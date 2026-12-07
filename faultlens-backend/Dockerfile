@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Stage 1: build. Dependencies are resolved in their own layer (only the POMs are copied first),
 # so a source-only change rebuilds in seconds instead of downloading everything again.
-FROM maven:3.9-eclipse-temurin-26 AS builder
+FROM maven:3.10.0-eclipse-temurin-27 AS builder
 WORKDIR /app
 
 COPY pom.xml ./
