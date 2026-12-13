@@ -20,6 +20,14 @@ Backend projesi, SOLID prensiplerine ve Separation of Concerns (Sorumlulukların
 
 ## ⚙️ Kurulum ve Çalıştırma
 
+### Database credentials
+
+`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS` configure the application database
+connection. `DB_OWNER_USER` and `DB_OWNER_PASS` optionally configure the schema-owner connection
+used by Flyway and log partition/retention maintenance; when unset, they use `DB_USER` and `DB_PASS`.
+The equivalent application properties are `faultlens.datasource.maintenance.username` and
+`faultlens.datasource.maintenance.password`.
+
 ### 1. Veritabanı ve Kafka
 Projenin ana dizinindeki `docker-compose.yml` ile PostgreSQL ve Kafka'yı ayağa kaldırdığınızdan emin olun.
 

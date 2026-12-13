@@ -11,6 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataAccessException;
@@ -49,7 +50,7 @@ public class LogPartitionMaintenance {
     private final Clock clock;
 
     @Autowired
-    public LogPartitionMaintenance(JdbcTemplate jdbc) {
+    public LogPartitionMaintenance(@Qualifier("maintenance") JdbcTemplate jdbc) {
         this(jdbc, Clock.systemUTC());
     }
 

@@ -27,6 +27,8 @@ spring:
       minimum-idle: 2
       connection-timeout: 30000
   jpa:
+    # A connection must not be acquired before request tenant scope has been established.
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     show-sql: false
@@ -117,6 +119,10 @@ management:
         add-additional-paths: true
 
 faultlens:
+  datasource:
+    maintenance:
+      username: ${DB_OWNER_USER:}
+      password: ${DB_OWNER_PASS:}
   jwt:
     # >= 32 bytes. Unset -> random per-process key (sessions end on restart). Generate: openssl rand -base64 48
     secret: ${JWT_SECRET:}

@@ -70,6 +70,8 @@ services:
       - DB_NAME=faultlens
       - DB_USER=faultlens
       - DB_PASS=faultlens
+      - DB_OWNER_USER=${DB_OWNER_USER:-}
+      - DB_OWNER_PASS=${DB_OWNER_PASS:-}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - KAFKA_SERVERS=kafka:29092
@@ -106,6 +108,8 @@ services:
       - DB_NAME=faultlens
       - DB_USER=faultlens
       - DB_PASS=faultlens
+      - DB_OWNER_USER=${DB_OWNER_USER:-}
+      - DB_OWNER_PASS=${DB_OWNER_PASS:-}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - KAFKA_SERVERS=kafka:29092

@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -46,7 +47,7 @@ public class LogRetentionJob {
     private final Clock clock;
 
     @Autowired
-    public LogRetentionJob(SystemSettingsService systemSettingsService, JdbcTemplate jdbcTemplate,
+    public LogRetentionJob(SystemSettingsService systemSettingsService, @Qualifier("maintenance") JdbcTemplate jdbcTemplate,
                            LogPartitionMaintenance partitions) {
         this(systemSettingsService, jdbcTemplate, partitions, Clock.systemUTC());
     }
