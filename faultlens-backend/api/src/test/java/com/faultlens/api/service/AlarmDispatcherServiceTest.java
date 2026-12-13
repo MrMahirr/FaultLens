@@ -1,6 +1,7 @@
 package com.faultlens.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,10 +12,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.faultlens.api.model.Alarm;
+import com.faultlens.api.model.AlarmRule;
 import com.faultlens.api.model.AlarmStatus;
 import com.faultlens.api.repository.AlarmRepository;
 import com.faultlens.common.dto.AnalysisResultDto;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,10 +38,12 @@ class AlarmDispatcherServiceTest {
 
     @Test
     void savesAnActiveAlarmCarryingTheAnalysisSource() {
-        dispatcher.dispatchAlarm(analysis(0.9));
+        dispatch(0.9);
 
         Alarm alarm = savedAlarm();
         assertThat(alarm.getSourceId()).as("regression: used to receive the log group id").isEqualTo(5L);
+        assertThat(alarm.getWorkspaceId()).isEqualTo(1L);
+        assertThat(alarm.getProjectId()).isEqualTo(2L);
         assertThat(alarm.getRuleId()).isEqualTo("AI_ANALYSIS");
         assertThat(alarm.getStatus()).isEqualTo(AlarmStatus.ACTIVE);
         assertThat(alarm.getTriggeredAt()).isNotNull();
@@ -51,9 +56,9 @@ class AlarmDispatcherServiceTest {
 
     @Test
     void severityIsCriticalOnlyAboveEightyPercentConfidence() {
-        dispatcher.dispatchAlarm(analysis(0.81));
-        dispatcher.dispatchAlarm(analysis(0.8));
-        dispatcher.dispatchAlarm(analysis(null));
+        dispatch(0.81);
+        dispatch(0.8);
+        dispatch(null);
 
         ArgumentCaptor<Alarm> captor = ArgumentCaptor.forClass(Alarm.class);
         verify(alarmRepository, times(3)).save(captor.capture());
@@ -63,11 +68,29 @@ class AlarmDispatcherServiceTest {
 
     @Test
     void storesTheAlarmBeforeHandingNotificationsToTheAsyncNotifier() {
-        dispatcher.dispatchAlarm(analysis(0.5));
+        dispatch(0.5);
 
         InOrder order = inOrder(alarmRepository, notifier);
         order.verify(alarmRepository).save(any(Alarm.class));
         order.verify(notifier).notifyAll(eq(AlarmDispatcherService.TITLE), contains("Grup ID: 42"));
+    }
+
+    @Test
+    void rejectsARuleFromAnotherProject() {
+        AlarmRule rule = AlarmRule.builder().id(4L).name("foreign").projectId(3L).workspaceId(1L).build();
+        assertThatThrownBy(() -> TenantContext.runAs(1L, 2L,
+                () -> dispatcher.raiseForRule(rule, Severity.ERROR, 9L, "foreign")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void requiresScopeBeforeCreatingAnAlarm() {
+        assertThatThrownBy(() -> dispatcher.dispatchAlarm(analysis(0.5)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    private void dispatch(Double confidence) {
+        TenantContext.runAs(1L, 2L, () -> dispatcher.dispatchAlarm(analysis(confidence)));
     }
 
     private Alarm savedAlarm() {

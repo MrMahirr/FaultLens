@@ -33,7 +33,8 @@ class LogPartitionIT extends AbstractIntegrationTest {
     }
 
     private void insert(String message, Instant at) {
-        jdbc.update("insert into log_entries (severity, message, timestamp) values ('INFO', ?, ?)", message, Timestamp.from(at));
+        jdbc.update("insert into log_entries (workspace_id, project_id, severity, message, timestamp) values (1, 1, 'INFO', ?, ?)",
+                message, Timestamp.from(at));
     }
 
     @Test

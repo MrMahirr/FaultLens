@@ -33,6 +33,7 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+    private ProjectSource source;
 
     private record User(String username, String token) {
     }
@@ -183,9 +184,12 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
 
     /** Processes one ERROR entry with the marker and returns the group it was stored in. */
     private long processEntryGroup(String marker) {
+        if (source == null) {
+            source = createProjectSource();
+        }
         String message = "java.lang.IllegalStateException: " + marker;
         String id = UUID.randomUUID().toString();
-        processor.processBatch(List.of(LogEventDto.builder()
+        inSourceScope(source, () -> processor.processBatchAttempt(List.of(fromSource(source, LogEventDto.builder()
                 .id(id)
                 .source("it")
                 .serviceName("collab-" + id)
@@ -193,7 +197,7 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
                 .message(message)
                 .rawLine(message)
                 .timestamp(Instant.now())
-                .build()));
+                .build()))));
         return jdbc.queryForObject("select group_id from log_entries where service_name = ?", Long.class,
                 "collab-" + id);
     }

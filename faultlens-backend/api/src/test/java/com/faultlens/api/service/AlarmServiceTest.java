@@ -17,6 +17,7 @@ import com.faultlens.common.dto.AnalysisResultDto;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -120,10 +121,12 @@ class AlarmServiceTest {
         analysis.setLogGroupId(77L);
         analysis.setSourceId(3L);
 
-        dispatcher.dispatchAlarm(analysis);
+        TenantContext.runAs(2L, 9L, () -> dispatcher.dispatchAlarm(analysis));
 
         ArgumentCaptor<Alarm> saved = ArgumentCaptor.forClass(Alarm.class);
         verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getWorkspaceId()).isEqualTo(2L);
+        assertThat(saved.getValue().getProjectId()).isEqualTo(9L);
         assertThat(saved.getValue().getSourceId()).isEqualTo(3L);
         assertThat(saved.getValue().getStatus()).isEqualTo(AlarmStatus.ACTIVE);
     }

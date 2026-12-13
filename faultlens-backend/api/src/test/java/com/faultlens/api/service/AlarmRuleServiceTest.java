@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
 class AlarmRuleServiceTest {
@@ -36,6 +38,10 @@ class AlarmRuleServiceTest {
             AlarmRule rule = inv.getArgument(0);
             if (rule.getId() == null) {
                 rule.setId(1L);
+            }
+            if (rule.getProjectId() == null) {
+                rule.setProjectId(1L);
+                rule.setWorkspaceId(1L);
             }
             return rule;
         });
@@ -55,7 +61,9 @@ class AlarmRuleServiceTest {
         assertThat(created.cooldownSec()).isEqualTo(900);
         assertThat(created.enabled()).isTrue();
         assertThat(created.createdBy()).isEqualTo("admin");
-        verify(events).publishEvent(any(AlarmRulesChangedEvent.class));
+        ArgumentCaptor<AlarmRulesChangedEvent> changed = ArgumentCaptor.forClass(AlarmRulesChangedEvent.class);
+        verify(events).publishEvent(changed.capture());
+        assertThat(changed.getValue().projectId()).isEqualTo(1L);
     }
 
     @Test
@@ -80,14 +88,17 @@ class AlarmRuleServiceTest {
 
     @Test
     void togglingAndDeletingAnnounceTheChange() {
-        AlarmRule rule = AlarmRule.builder().id(5L).name("r").type(AlarmRuleType.NEW_GROUP).severity(Severity.ERROR).build();
+        AlarmRule rule = AlarmRule.builder().id(5L).workspaceId(1L).projectId(3L).name("r")
+                .type(AlarmRuleType.NEW_GROUP).severity(Severity.ERROR).build();
         when(repository.findById(5L)).thenReturn(Optional.of(rule));
 
         assertThat(service.setEnabled(5L, false).enabled()).isFalse();
         service.delete(5L);
 
         verify(repository).delete(rule);
-        verify(events, org.mockito.Mockito.times(2)).publishEvent(any(AlarmRulesChangedEvent.class));
+        ArgumentCaptor<AlarmRulesChangedEvent> changed = ArgumentCaptor.forClass(AlarmRulesChangedEvent.class);
+        verify(events, times(2)).publishEvent(changed.capture());
+        assertThat(changed.getAllValues()).extracting(AlarmRulesChangedEvent::projectId).containsOnly(3L);
     }
 
     @Test

@@ -78,6 +78,8 @@ class LogRetentionIT extends AbstractIntegrationTest {
 
     private static LogGroup group(Instant seen) {
         return LogGroup.builder()
+                .workspaceId(1L)
+                .projectId(1L)
                 .fingerprint("retention-it-" + UUID.randomUUID())
                 .firstMessage("retention")
                 .severity(Severity.ERROR)
@@ -89,6 +91,8 @@ class LogRetentionIT extends AbstractIntegrationTest {
 
     private static LogEntry entry(String message, Instant timestamp, Long groupId) {
         return LogEntry.builder()
+                .workspaceId(1L)
+                .projectId(1L)
                 .severity(Severity.INFO)
                 .message(message)
                 .serviceName("retention-it")
@@ -99,6 +103,8 @@ class LogRetentionIT extends AbstractIntegrationTest {
 
     private static Analysis analysis(Long groupId, Long entryId, Instant at) {
         return Analysis.builder()
+                .workspaceId(1L)
+                .projectId(1L)
                 .logGroupId(groupId)
                 .logEntryId(entryId)
                 .rootCause("retention")
@@ -110,6 +116,8 @@ class LogRetentionIT extends AbstractIntegrationTest {
 
     private static Alarm alarm(AlarmStatus status, Instant triggeredAt) {
         return Alarm.builder()
+                .workspaceId(1L)
+                .projectId(1L)
                 .ruleId("RETENTION_IT")
                 .ruleName("retention")
                 .severity(Severity.ERROR)

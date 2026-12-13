@@ -140,6 +140,8 @@ public class IngestService {
 
         return LogEventDto.builder()
                 .id(UUID.randomUUID().toString())
+                .workspaceId(source.getWorkspaceId())
+                .projectId(source.getProjectId())
                 .source(source.getName())
                 .timestamp(record.timestamp() == null ? Instant.now() : record.timestamp())
                 .severity(record.severity())

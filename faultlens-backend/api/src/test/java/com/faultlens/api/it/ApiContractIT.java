@@ -75,6 +75,7 @@ class ApiContractIT extends AbstractIntegrationTest {
     private LogEventProducer producer;
 
     private String token;
+    private ProjectSource source;
 
     /** Runs one error log through the pipeline so every list endpoint has at least one row. */
     @BeforeAll
@@ -82,7 +83,8 @@ class ApiContractIT extends AbstractIntegrationTest {
         token = adminToken();
         String marker = "ApiContractIT" + UUID.randomUUID().toString().replace("-", "");
         String trace = "java.lang.IllegalStateException: contract\n\tat com.example." + marker + ".run(X.java:1)";
-        producer.send(LogEventDto.builder()
+        source = createProjectSource();
+        producer.send(fromSource(source, LogEventDto.builder()
                         .id(UUID.randomUUID().toString())
                         .source("it")
                         .serviceName("orders")
@@ -90,7 +92,7 @@ class ApiContractIT extends AbstractIntegrationTest {
                         .message(trace)
                         .rawLine(trace)
                         .timestamp(Instant.now())
-                        .build())
+                        .build()))
                 .get(10, TimeUnit.SECONDS);
         await().atMost(Duration.ofSeconds(60)).until(() -> items(get("/api/v1/alarms", token)).stream()
                 .anyMatch(alarm -> alarm.at("/message").asText().contains("Grup ID:")) && items(get("/api/v1/logs", token))

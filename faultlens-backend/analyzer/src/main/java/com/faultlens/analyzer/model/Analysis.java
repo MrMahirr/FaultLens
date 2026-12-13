@@ -20,6 +20,10 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "analyses")
 public class Analysis {
+    @Column(name = "workspace_id", nullable = false)
+    private Long workspaceId;
+    @Column(name = "project_id", nullable = false)
+    private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

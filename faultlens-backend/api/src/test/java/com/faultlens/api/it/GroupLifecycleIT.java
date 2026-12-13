@@ -32,6 +32,7 @@ class GroupLifecycleIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+    private ProjectSource source;
 
     @Test
     void resolvedGroupSeenAgainRegressesAndAlarms() {
@@ -181,8 +182,11 @@ class GroupLifecycleIT extends AbstractIntegrationTest {
 
     /** Processes one ERROR entry of the marker's group and returns the group id. */
     private long process(String marker, Instant timestamp) {
+        if (source == null) {
+            source = createProjectSource();
+        }
         String message = "java.lang.IllegalStateException: " + marker;
-        processor.processBatch(List.of(LogEventDto.builder()
+        inSourceScope(source, () -> processor.processBatchAttempt(List.of(fromSource(source, LogEventDto.builder()
                 .id(UUID.randomUUID().toString())
                 .source("it")
                 .serviceName("lifecycle")
@@ -190,7 +194,7 @@ class GroupLifecycleIT extends AbstractIntegrationTest {
                 .message(message)
                 .rawLine(message)
                 .timestamp(timestamp)
-                .build()));
+                .build()))));
         return jdbc.queryForObject("select id from log_groups where first_message like ?", Long.class, "%" + marker + "%");
     }
 

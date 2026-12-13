@@ -23,6 +23,11 @@ import lombok.NoArgsConstructor;
 @Table(name = "alarms")
 public class Alarm {
 
+    @Column(name = "workspace_id", nullable = false)
+    private Long workspaceId;
+    @Column(name = "project_id", nullable = false)
+    private Long projectId;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

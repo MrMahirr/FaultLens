@@ -1,5 +1,6 @@
 package com.faultlens.analyzer.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -10,6 +11,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 @Data
 @Builder
@@ -18,6 +21,13 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "deployments")
 public class Deployment {
+    /** REST-created deployments use database tenant defaults until request scoping is available. */
+    @Generated(event = EventType.INSERT)
+    @Column(name = "workspace_id", insertable = false, updatable = false)
+    private Long workspaceId;
+    @Generated(event = EventType.INSERT)
+    @Column(name = "project_id", insertable = false, updatable = false)
+    private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

@@ -12,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -64,7 +65,7 @@ public class AnalysisQueryService {
     /**
      * Triggers analysis for a group.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AnalysisResultDto trigger(Long groupId) {
         return analyzerService.analyzeGroup(groupId);
     }

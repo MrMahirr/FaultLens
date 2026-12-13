@@ -17,6 +17,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public class LogEventDto {
+    private Long workspaceId;
+    private Long projectId;
     private String id;
     private String source;
     private String cluster;

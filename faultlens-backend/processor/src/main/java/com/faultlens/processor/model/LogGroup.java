@@ -24,11 +24,15 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "log_groups")
 public class LogGroup {
+    @Column(name = "workspace_id", nullable = false)
+    private Long workspaceId;
+    @Column(name = "project_id", nullable = false)
+    private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 64)
+    @Column(nullable = false, length = 64)
     private String fingerprint;
 
     @Column(columnDefinition = "TEXT")

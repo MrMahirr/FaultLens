@@ -7,7 +7,11 @@ import com.faultlens.api.model.AlarmStatus;
 import com.faultlens.api.repository.AlarmRepository;
 import com.faultlens.common.dto.AnalysisResultDto;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantScope;
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,11 +35,14 @@ public class AlarmDispatcherService {
 
     public void dispatchAlarm(AnalysisResultDto analysis) {
         log.info("Dispatching alarm for analysis ID: {}", analysis.getId());
+        TenantScope scope = requireScope();
 
         Severity severityLevel = analysis.getConfidenceScore() != null && analysis.getConfidenceScore() > 0.8
                 ? Severity.CRITICAL : Severity.ERROR;
 
         Alarm alarm = Alarm.builder()
+                .workspaceId(scope.workspaceId())
+                .projectId(scope.projectId())
                 .ruleId("AI_ANALYSIS")
                 .ruleName("Yapay Zeka Kritik Hata Tespiti")
                 .sourceId(analysis.getSourceId())
@@ -62,8 +69,15 @@ public class AlarmDispatcherService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Alarm raiseForRule(AlarmRule rule, Severity severity, Long sourceId, String message) {
+        TenantScope scope = requireScope();
+        if ((rule.getProjectId() != null && !rule.getProjectId().equals(scope.projectId()))
+                || (rule.getWorkspaceId() != null && !rule.getWorkspaceId().equals(scope.workspaceId()))) {
+            throw new IllegalArgumentException("Alarm rule belongs to another project");
+        }
         log.info("Alarm rule {} ({}) fired", rule.getId(), rule.getName());
         Alarm alarm = alarmRepository.save(Alarm.builder()
+                .workspaceId(scope.workspaceId())
+                .projectId(scope.projectId())
                 .ruleId(RULE_PREFIX + rule.getId())
                 .alarmRuleId(rule.getId())
                 .ruleName(rule.getName())
@@ -74,9 +88,17 @@ public class AlarmDispatcherService {
                 .triggeredAt(Instant.now())
                 .build());
         countFired("rule", alarm.getSeverity());
-        notifier.notifyAll("Alarm: " + rule.getName(), message, alarm.getSeverity().name(), java.util.EnumSet.copyOf(
-                rule.getChannels().isEmpty() ? java.util.List.of(AlarmChannel.IN_APP) : rule.getChannels()));
+        notifier.notifyAll("Alarm: " + rule.getName(), message, alarm.getSeverity().name(), EnumSet.copyOf(
+                rule.getChannels().isEmpty() ? List.of(AlarmChannel.IN_APP) : rule.getChannels()));
         return alarm;
+    }
+
+    private TenantScope requireScope() {
+        TenantScope scope = TenantContext.current();
+        if (scope == null || scope.system() || scope.workspaceId() == null || scope.projectId() == null) {
+            throw new IllegalStateException("A project tenant scope is required to create an alarm");
+        }
+        return scope;
     }
 
     /** {@code faultlens_alarms_fired_total{kind,severity}} (P08). */

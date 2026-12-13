@@ -27,6 +27,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -39,6 +40,8 @@ class IngestIT extends AbstractIntegrationTest {
 
     @Autowired
     private LogEntryRepository entries;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private record Ingest(long sourceId, String token) {
     }
@@ -110,6 +113,58 @@ class IngestIT extends AbstractIntegrationTest {
         LogEntry entry = await().atMost(TIMEOUT).until(() -> stored(ingest.sourceId(), marker), Optional::isPresent).orElseThrow();
         assertThat(entry.getServiceName()).isEqualTo("payments");
         assertThat(entry.getSeverity().name()).isEqualTo("WARN");
+    }
+
+    @Test
+    void clientCannotChooseTheProject() {
+        Ingest ingest = httpSourceWithKey();
+        long projectTwo = jdbc.queryForObject("""
+                insert into projects (workspace_id, slug, name) values (1, ?, ?) returning id
+                """, Long.class, "ingest-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12),
+                "Ingest project two");
+        jdbc.update("update log_sources set project_id = ? where id = ?", projectTwo, ingest.sourceId());
+        jdbc.update("update api_keys set project_id = ? where source_id = ?", projectTwo, ingest.sourceId());
+
+        String restMarker = "rest-project-" + UUID.randomUUID();
+        ResponseEntity<JsonNode> restAccepted = exchange(HttpMethod.POST, "/api/v1/ingest/logs", ingest.token(), List.of(
+                Map.of("message", "REST " + restMarker, "severity", "INFO", "attributes",
+                        Map.of("sourceId", "9223372036854775807", "source_id", "9223372036854775807",
+                                "project_id", "1", "workspace_id", "1"))));
+        assertThat(restAccepted.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+        String otlpMarker = "otlp-project-" + UUID.randomUUID();
+        Resource.Builder resource = Resource.newBuilder();
+        resource.addAttributes(attribute("service.name", "payments"));
+        resource.addAttributes(attribute("sourceId", "9223372036854775807"));
+        resource.addAttributes(attribute("source_id", "9223372036854775807"));
+        resource.addAttributes(attribute("project_id", "1"));
+        resource.addAttributes(attribute("workspace_id", "1"));
+        ExportLogsServiceRequest export = ExportLogsServiceRequest.newBuilder()
+                .addResourceLogs(ResourceLogs.newBuilder().setResource(resource)
+                        .addScopeLogs(ScopeLogs.newBuilder().addLogRecords(LogRecord.newBuilder()
+                                .setTimeUnixNano(Instant.now().toEpochMilli() * 1_000_000L)
+                                .setSeverityNumber(SeverityNumber.SEVERITY_NUMBER_INFO)
+                                .setBody(AnyValue.newBuilder().setStringValue("OTLP " + otlpMarker)))))
+                .build();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(ingest.token());
+        headers.setContentType(MediaType.parseMediaType("application/x-protobuf"));
+        ResponseEntity<byte[]> otlpAccepted = rest.exchange("/v1/logs", HttpMethod.POST,
+                new HttpEntity<>(export.toByteArray(), headers), byte[].class);
+        assertThat(otlpAccepted.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        LogEntry restEntry = await().atMost(TIMEOUT).until(
+                () -> stored(ingest.sourceId(), restMarker).orElse(null), value -> value != null);
+        LogEntry otlpEntry = await().atMost(TIMEOUT).until(
+                () -> stored(ingest.sourceId(), otlpMarker).orElse(null), value -> value != null);
+        assertThat(restEntry.getProjectId()).isEqualTo(projectTwo);
+        assertThat(otlpEntry.getProjectId()).isEqualTo(projectTwo);
+        assertThat(restEntry.getSourceId()).isEqualTo(ingest.sourceId());
+        assertThat(otlpEntry.getSourceId()).isEqualTo(ingest.sourceId());
+    }
+
+    private static KeyValue attribute(String name, String value) {
+        return KeyValue.newBuilder().setKey(name).setValue(AnyValue.newBuilder().setStringValue(value)).build();
     }
 
     @Test

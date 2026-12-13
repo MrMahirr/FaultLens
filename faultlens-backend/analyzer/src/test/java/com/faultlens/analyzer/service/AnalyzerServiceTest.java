@@ -15,13 +15,21 @@ import com.faultlens.analyzer.repository.AnalysisRepository;
 import com.faultlens.common.dto.AnalysisResultDto;
 import com.faultlens.common.dto.LogEntryDto;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantKafkaHeaders;
+import com.faultlens.common.tenant.TenantScope;
 import com.faultlens.processor.model.LogGroup;
 import com.faultlens.processor.repository.LogGroupRepository;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.kafka.core.KafkaTemplate;
 
 class AnalyzerServiceTest {
@@ -32,7 +40,7 @@ class AnalyzerServiceTest {
     private LogGroupRepository logGroupRepository;
     private KafkaTemplate<String, AnalysisResultDto> kafkaTemplate;
     private AnalyzerService service;
-    private final java.util.concurrent.atomic.AtomicBoolean preferAi = new java.util.concurrent.atomic.AtomicBoolean(true);
+    private final AtomicBoolean preferAi = new AtomicBoolean(true);
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -44,6 +52,7 @@ class AnalyzerServiceTest {
         logGroupRepository = mock(LogGroupRepository.class);
         kafkaTemplate = mock(KafkaTemplate.class);
 
+        ObjectProvider<AnalyzerService> self = mock(ObjectProvider.class);
         service = new AnalyzerService(
                 ruleBasedEngine,
                 Optional.of(aiAnalysisEngine),
@@ -51,8 +60,10 @@ class AnalyzerServiceTest {
                 deploymentCorrelator,
                 analysisRepository,
                 logGroupRepository,
-                kafkaTemplate
+                kafkaTemplate,
+                self
         );
+        when(self.getObject()).thenReturn(service);
     }
 
     @Test
@@ -60,7 +71,7 @@ class AnalyzerServiceTest {
         LogEntryDto entry = LogEntryDto.builder().groupId(1L).build();
         when(logGroupRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.analyze(entry))
+        assertThatThrownBy(() -> inProject(1L, () -> service.analyze(entry)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("Log group not found: 1");
     }
@@ -74,6 +85,8 @@ class AnalyzerServiceTest {
 
         LogGroup group = new LogGroup();
         group.setId(1L);
+        group.setWorkspaceId(7L);
+        group.setProjectId(11L);
         when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
 
         AnalysisResult ruleResult = new AnalysisResult("Rule Cause", "Rule Suggestion", null, 0.8, "RULE");
@@ -87,6 +100,8 @@ class AnalyzerServiceTest {
 
         Analysis savedAnalysis = Analysis.builder()
                 .id(500L)
+                .workspaceId(7L)
+                .projectId(11L)
                 .logGroupId(1L)
                 .logEntryId(100L)
                 .rootCause("AI Cause")
@@ -97,15 +112,31 @@ class AnalyzerServiceTest {
                 .build();
         when(analysisRepository.save(any(Analysis.class))).thenReturn(savedAnalysis);
 
-        AnalysisResultDto result = service.analyze(entry);
+        AnalysisResultDto result = TenantContext.runAs(7L, 11L, () -> service.analyze(entry));
 
         assertThat(result).isNotNull();
         assertThat(result.getRootCause()).isEqualTo("AI Cause");
         assertThat(result.getConfidenceScore()).isEqualTo(0.95);
         assertThat(result.getEngineType()).isEqualTo("AI");
 
-        verify(analysisRepository).save(any(Analysis.class));
-        verify(kafkaTemplate).send(eq("log-analysis"), eq("1"), any(AnalysisResultDto.class));
+        ArgumentCaptor<Analysis> savedCaptor = ArgumentCaptor.forClass(Analysis.class);
+        verify(analysisRepository).save(savedCaptor.capture());
+        assertThat(savedCaptor.getValue().getWorkspaceId()).isEqualTo(7L);
+        assertThat(savedCaptor.getValue().getProjectId()).isEqualTo(11L);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<ProducerRecord<String, AnalysisResultDto>> recordCaptor =
+                (ArgumentCaptor<ProducerRecord<String, AnalysisResultDto>>) (ArgumentCaptor<?>)
+                        ArgumentCaptor.forClass(ProducerRecord.class);
+        verify(kafkaTemplate).send(recordCaptor.capture());
+        ProducerRecord<String, AnalysisResultDto> record = recordCaptor.getValue();
+        assertThat(record.topic()).isEqualTo("log-analysis");
+        assertThat(record.key()).isEqualTo("1");
+        assertThat(record.value()).isSameAs(result);
+        assertThat(TenantKafkaHeaders.read(record.headers())).contains(new TenantScope(7L, 11L, false));
+        assertThat(new String(record.headers().lastHeader(TenantKafkaHeaders.WORKSPACE_ID).value(), StandardCharsets.UTF_8))
+                .isEqualTo("7");
+        assertThat(new String(record.headers().lastHeader(TenantKafkaHeaders.PROJECT_ID).value(), StandardCharsets.UTF_8))
+                .isEqualTo("11");
     }
 
     @Test
@@ -115,6 +146,8 @@ class AnalyzerServiceTest {
         LogEntryDto entry = LogEntryDto.builder().id(100L).groupId(1L).build();
         LogGroup group = new LogGroup();
         group.setId(1L);
+        group.setWorkspaceId(1L);
+        group.setProjectId(1L);
         when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
         when(ruleBasedEngine.analyze(eq(entry), eq(group)))
                 .thenReturn(new AnalysisResult("Rule Cause", "Rule Suggestion", null, 0.4, "RULE_BASED"));
@@ -122,10 +155,10 @@ class AnalyzerServiceTest {
         when(deploymentCorrelator.correlate(entry)).thenReturn(Optional.empty());
         when(analysisRepository.save(any(Analysis.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        AnalysisResultDto result = service.analyze(entry);
+        AnalysisResultDto result = inProject(1L, () -> service.analyze(entry));
 
         assertThat(result.getEngineType()).isEqualTo("RULE_BASED");
-        org.mockito.Mockito.verify(aiAnalysisEngine, org.mockito.Mockito.never()).analyze(any(), any());
+        verify(aiAnalysisEngine, never()).analyze(any(), any());
     }
 
     @Test
@@ -137,6 +170,8 @@ class AnalyzerServiceTest {
 
         LogGroup group = new LogGroup();
         group.setId(1L);
+        group.setWorkspaceId(1L);
+        group.setProjectId(1L);
         when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
 
         AnalysisResult ruleResult = new AnalysisResult("Rule Cause", "Rule Suggestion", null, 0.8, "RULE");
@@ -160,9 +195,37 @@ class AnalyzerServiceTest {
                 .build();
         when(analysisRepository.save(any(Analysis.class))).thenReturn(savedAnalysis);
 
-        AnalysisResultDto result = service.analyze(entry);
+        AnalysisResultDto result = inProject(1L, () -> service.analyze(entry));
 
         assertThat(result.getConfidenceScore()).isEqualTo(0.5);
         assertThat(result.getAffectedDeployment()).isEqualTo("v1.1");
+    }
+
+    @Test
+    void analyzeRejectsAGroupFromAnotherProjectAsNotFound() {
+        LogGroup group = new LogGroup();
+        group.setId(1L);
+        group.setProjectId(2L);
+        when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
+
+        assertThatThrownBy(() -> inProject(1L, () -> service.analyze(LogEntryDto.builder().groupId(1L).build())))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Log group not found");
+    }
+
+    @Test
+    void analyzeGroupKeepsAnExistingScopeAndHidesForeignGroups() {
+        LogGroup group = new LogGroup();
+        group.setId(1L);
+        group.setProjectId(2L);
+        when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
+
+        assertThatThrownBy(() -> inProject(1L, () -> service.analyzeGroup(1L)))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Log group not found: 1");
+    }
+
+    private static <T> T inProject(long projectId, Supplier<T> work) {
+        return TenantContext.runAs(1L, projectId, work);
     }
 }

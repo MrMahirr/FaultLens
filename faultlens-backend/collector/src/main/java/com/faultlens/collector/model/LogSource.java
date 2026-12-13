@@ -16,7 +16,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
+import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
 
 @Data
@@ -26,6 +28,14 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "log_sources")
 public class LogSource {
+    /** REST-created sources use the database default until request scoping is added. */
+    @Generated(event = EventType.INSERT)
+    @Column(name = "workspace_id", insertable = false, updatable = false)
+    private Long workspaceId;
+
+    @Generated(event = EventType.INSERT)
+    @Column(name = "project_id", insertable = false, updatable = false)
+    private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

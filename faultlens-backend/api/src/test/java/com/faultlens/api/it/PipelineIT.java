@@ -52,8 +52,9 @@ class PipelineIT extends AbstractIntegrationTest {
                 java.lang.NullPointerException: Cannot invoke "String.length()" because "name" is null
                 \tat com.example.orders.%s.handle(OrderService.java:42)
                 \tat com.example.orders.OrderController.create(OrderController.java:17)""".formatted(marker);
+        ProjectSource source = createProjectSource();
 
-        producer.send(LogEventDto.builder()
+        producer.send(fromSource(source, LogEventDto.builder()
                 .id(UUID.randomUUID().toString())
                 .source("it")
                 .namespace("it")
@@ -64,7 +65,7 @@ class PipelineIT extends AbstractIntegrationTest {
                 .rawLine(trace)
                 .timestamp(Instant.now())
                 .labels(Map.of("stream", "stderr"))
-                .build()).get(10, TimeUnit.SECONDS);
+                .build())).get(10, TimeUnit.SECONDS);
 
         // 1. processor: entry + group persisted
         LogEntry entry = await().atMost(PIPELINE_TIMEOUT).until(

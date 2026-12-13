@@ -132,15 +132,16 @@ class LogContextIT extends AbstractIntegrationTest {
 
     private long source() {
         return jdbc.queryForObject("""
-                INSERT INTO log_sources (name, type, config, enabled) VALUES (?, 'DOCKER', '{}'::jsonb, false)
+                INSERT INTO log_sources (workspace_id, project_id, name, type, config, enabled)
+                VALUES (1, 1, ?, 'DOCKER', '{}'::jsonb, false)
                 RETURNING id
                 """, Long.class, "context-it-" + UUID.randomUUID());
     }
 
     private long insert(long source, String pod, Instant timestamp, String message) {
         return jdbc.queryForObject("""
-                INSERT INTO log_entries (source_id, severity, message, pod_name, timestamp)
-                VALUES (?, 'INFO', ?, ?, ?) RETURNING id
+                INSERT INTO log_entries (workspace_id, project_id, source_id, severity, message, pod_name, timestamp)
+                VALUES (1, 1, ?, 'INFO', ?, ?, ?) RETURNING id
                 """, Long.class, source, message, pod, Timestamp.from(timestamp));
     }
 }

@@ -9,6 +9,7 @@ import com.faultlens.common.dto.LogEventDto;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -164,6 +165,13 @@ public class CollectorOrchestrator {
         Long sourceId = source.getId();
         // Adapters deliver one event per line; the aggregator joins multi-line events (stack traces).
         MultilineAggregator aggregator = new MultilineAggregator(event -> {
+            // Tenant identity comes from the persisted source, never adapter supplied labels.
+            event.setWorkspaceId(source.getWorkspaceId());
+            event.setProjectId(source.getProjectId());
+            Map<String, String> labels = event.getLabels() == null
+                    ? new HashMap<>() : new HashMap<>(event.getLabels());
+            labels.put("sourceId", sourceId.toString());
+            event.setLabels(labels);
             Instant now = Instant.now();
             // In memory for the adapter (resume point on retry); persisted by flushLastSeen().
             source.setLastSeenAt(now);

@@ -19,7 +19,8 @@ class LogSearchIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
 
     private void insert(String message, Instant at) {
-        jdbc.update("insert into log_entries (severity, message, raw_line, timestamp) values ('ERROR', ?, ?, ?)",
+        jdbc.update("insert into log_entries (workspace_id, project_id, severity, message, raw_line, timestamp) "
+                        + "values (1, 1, 'ERROR', ?, ?, ?)",
                 message, at + " ERROR " + message, java.sql.Timestamp.from(at));
     }
 

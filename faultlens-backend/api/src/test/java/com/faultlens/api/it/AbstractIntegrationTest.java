@@ -2,6 +2,13 @@ package com.faultlens.api.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.faultlens.common.dto.LogEventDto;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantScope;
+import java.util.HashMap;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,6 +76,9 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     protected TestRestTemplate rest;
 
+    @Autowired
+    private JdbcTemplate tenantJdbc;
+
     /**
      * Returns an unrestricted admin token. On first use it performs the real first-login flow:
      * login with the initial password (restricted token) → change password → fresh token.
@@ -109,5 +119,34 @@ public abstract class AbstractIntegrationTest {
             headers.setBearerAuth(token);
         }
         return rest.exchange(path, method, new HttpEntity<>(body, headers), JsonNode.class);
+    }
+
+    /** Creates a real source through the public API and returns the tenant persisted on it. */
+    protected ProjectSource createProjectSource() {
+        ResponseEntity<JsonNode> response = exchange(HttpMethod.POST, "/api/v1/sources", adminToken(),
+                Map.of("name", "pipeline-it-" + UUID.randomUUID(), "type", "HTTP", "config", "{}", "enabled", true));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        long sourceId = response.getBody().at("/data/id").asLong();
+        Long workspaceId = tenantJdbc.queryForObject("select workspace_id from log_sources where id = ?", Long.class, sourceId);
+        Long projectId = tenantJdbc.queryForObject("select project_id from log_sources where id = ?", Long.class, sourceId);
+        return new ProjectSource(sourceId, new TenantScope(workspaceId, projectId, false));
+    }
+
+    /** Binds the project's scope while a test calls a processor service directly. */
+    protected <T> T inSourceScope(ProjectSource source, Supplier<T> work) {
+        return TenantContext.runAs(source.scope().workspaceId(), source.scope().projectId(), work);
+    }
+
+    /** Adds trusted source identity exactly as collector and ingest boundaries do. */
+    protected LogEventDto fromSource(ProjectSource source, LogEventDto event) {
+        event.setWorkspaceId(source.scope().workspaceId());
+        event.setProjectId(source.scope().projectId());
+        Map<String, String> labels = event.getLabels() == null ? new HashMap<>() : new HashMap<>(event.getLabels());
+        labels.put("sourceId", Long.toString(source.sourceId()));
+        event.setLabels(labels);
+        return event;
+    }
+
+    protected record ProjectSource(long sourceId, TenantScope scope) {
     }
 }

@@ -32,6 +32,7 @@ class AlarmRuleIT extends AbstractIntegrationTest {
 
     @Autowired
     private LogEventProducer producer;
+    private ProjectSource source;
 
     @Test
     void ruleIsStoredAndListed() {
@@ -106,7 +107,10 @@ class AlarmRuleIT extends AbstractIntegrationTest {
     }
 
     private void send(String trace) throws Exception {
-        producer.send(LogEventDto.builder()
+        if (source == null) {
+            source = createProjectSource();
+        }
+        producer.send(fromSource(source, LogEventDto.builder()
                         .id(UUID.randomUUID().toString())
                         .source("it")
                         .serviceName("rules")
@@ -114,7 +118,7 @@ class AlarmRuleIT extends AbstractIntegrationTest {
                         .message(trace)
                         .rawLine(trace)
                         .timestamp(Instant.now())
-                        .build())
+                        .build()))
                 .get(10, TimeUnit.SECONDS);
     }
 

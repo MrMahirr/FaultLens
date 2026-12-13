@@ -2,6 +2,7 @@ package com.faultlens.processor.service;
 
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.enums.GroupStatus;
+import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.processor.event.LogGroupCreatedEvent;
 import com.faultlens.processor.event.LogGroupRegressedEvent;
 import java.nio.charset.StandardCharsets;
@@ -50,8 +51,8 @@ public class LogGroupingService {
     private static final String REOPENS = "(" + REGRESSES + " OR " + UNIGNORES + ")";
 
     static final String UPSERT = """
-            INSERT INTO log_groups (fingerprint, first_message, severity, count, source_id, first_seen_at, last_seen_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO log_groups (workspace_id, project_id, fingerprint, first_message, severity, count, source_id, first_seen_at, last_seen_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (project_id, fingerprint) DO UPDATE
                SET count = log_groups.count + EXCLUDED.count,
                    last_seen_at = GREATEST(log_groups.last_seen_at, EXCLUDED.last_seen_at),
@@ -65,14 +66,15 @@ public class LogGroupingService {
                       new.regression_count, new.merged_into_id
             """.formatted(REOPENS, REGRESSES);
 
+    // Both ends must be in the active project so a stale cross-project merge link cannot route entries across tenants.
     static final String MERGE_TARGETS = """
             SELECT s.fingerprint, t.fingerprint AS target
-              FROM log_groups s JOIN log_groups t ON t.id = s.merged_into_id
-             WHERE s.fingerprint = ANY (?)
+              FROM log_groups s JOIN log_groups t ON t.id = s.merged_into_id AND t.project_id = s.project_id
+             WHERE s.fingerprint = ANY (?) AND s.project_id = ?
             """;
 
     static final String INSERT_EVENT = """
-            INSERT INTO log_group_events (group_id, type, payload) VALUES (?, ?, ?::jsonb)
+            INSERT INTO log_group_events (workspace_id, project_id, group_id, type, payload) VALUES (?, ?, ?, ?, ?::jsonb)
             """;
 
     private final JdbcTemplate jdbc;
@@ -125,13 +127,15 @@ public class LogGroupingService {
      * expiries, are written to the group's timeline ({@code log_group_events}).
      */
     public GroupingResult groupAll(Collection<GroupCandidate> candidates) {
+        long projectId = TenantContext.requireProjectId();
+        long workspaceId = TenantContext.current().workspaceId();
         Map<GroupCandidate, String> fingerprints = new java.util.IdentityHashMap<>(candidates.size() * 2);
         for (GroupCandidate candidate : candidates) {
             fingerprints.put(candidate, fingerprint(candidate.message(), candidate.stackTrace(), candidate.severity()));
         }
         // Merged groups (2.2): their entries go to the target group. Resolved before locking, so
         // rows are locked in target-fingerprint order like any other batch.
-        Map<String, String> mergedInto = mergeTargets(new java.util.HashSet<>(fingerprints.values()));
+        Map<String, String> mergedInto = mergeTargets(new HashSet<>(fingerprints.values()));
         // Sorted: every transaction locks group rows in the same order -> no deadlocks.
         TreeMap<String, Aggregate> byFingerprint = new TreeMap<>();
         for (GroupCandidate candidate : candidates) {
@@ -146,10 +150,12 @@ public class LogGroupingService {
             GroupCandidate first = aggregate.first;
             jdbc.query(UPSERT, rs -> {
                 long id = rs.getLong("id");
-                // Merged after mergeTargets() read it (the merge committed in between): the count
-                // landed on the source, but the entries still go to the target, where they are seen.
+                // The merge link may change after mergeTargets() reads it. Route only when the
+                // returned target still belongs to this project; otherwise keep the source id.
                 Object lateMerge = rs.getObject("merged_into_id");
-                ids.put(fingerprint, lateMerge == null ? id : ((Number) lateMerge).longValue());
+                long targetId = lateMerge == null ? id
+                        : targetIdInProject(((Number) lateMerge).longValue(), id, projectId);
+                ids.put(fingerprint, targetId);
                 GroupStatus newStatus = GroupStatus.valueOf(rs.getString("new_status"));
                 if (newStatus == GroupStatus.IGNORED) {
                     muted.add(id);
@@ -171,11 +177,14 @@ public class LogGroupingService {
                 } else if (GroupStatus.IGNORED.name().equals(oldStatus)) {
                     timeline.add(new Object[] {id, "UNIGNORED", null});
                 }
-            }, fingerprint, first.message(), first.severity().name(), aggregate.count, first.sourceId(),
+            }, workspaceId, projectId, fingerprint, first.message(), first.severity().name(), aggregate.count, first.sourceId(),
                     Timestamp.from(aggregate.firstSeen), Timestamp.from(aggregate.lastSeen));
         });
         if (!timeline.isEmpty()) {
-            jdbc.batchUpdate(INSERT_EVENT, timeline);
+            List<Object[]> scopedTimeline = timeline.stream()
+                    .map(row -> new Object[] {workspaceId, projectId, row[0], row[1], row[2]})
+                    .toList();
+            jdbc.batchUpdate(INSERT_EVENT, scopedTimeline);
         }
         // Callers look entries up by their own fingerprint, merged or not.
         mergedInto.forEach((source, target) -> ids.put(source, ids.get(target)));
@@ -188,12 +197,23 @@ public class LogGroupingService {
      */
     private Map<String, String> mergeTargets(Set<String> fingerprints) {
         Map<String, String> targets = new HashMap<>();
-        jdbc.query(MERGE_TARGETS, ps -> ps.setArray(1, ps.getConnection().createArrayOf("varchar",
-                        fingerprints.toArray())),
+        jdbc.query(MERGE_TARGETS, ps -> {
+                    ps.setArray(1, ps.getConnection().createArrayOf("varchar", fingerprints.toArray()));
+                    ps.setLong(2, TenantContext.requireProjectId());
+                },
                 rs -> {
                     targets.put(rs.getString("fingerprint"), rs.getString("target"));
                 });
         return targets;
+    }
+
+    private long targetIdInProject(long targetId, long sourceId, long projectId) {
+        List<Long> targetProjects = jdbc.query("SELECT project_id FROM log_groups WHERE id = ?",
+                (rs, rowNum) -> rs.getLong(1), targetId);
+        if (targetProjects.isEmpty() || targetProjects.getFirst() != projectId) {
+            return sourceId;
+        }
+        return targetId;
     }
 
     /**

@@ -16,7 +16,9 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.generator.EventType;
 import org.hibernate.type.SqlTypes;
 
 /**
@@ -29,6 +31,13 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "alarm_rules")
 public class AlarmRule {
+    /** REST-created rules keep the database tenant defaults until Task 6 makes them writable. */
+    @Generated(event = EventType.INSERT)
+    @Column(name = "workspace_id", insertable = false, updatable = false)
+    private Long workspaceId;
+    @Generated(event = EventType.INSERT)
+    @Column(name = "project_id", insertable = false, updatable = false)
+    private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

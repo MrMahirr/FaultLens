@@ -1,5 +1,6 @@
 package com.faultlens.api.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -10,6 +11,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 /**
  * Scoped service token (P10 / 1.1). The token itself is never stored, only its SHA-256.
@@ -21,6 +24,13 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "api_keys")
 public class ApiKey {
+    /** The database default supplies tenant identity until API-key writes become scoped. */
+    @Generated(event = EventType.INSERT)
+    @Column(name = "workspace_id", insertable = false, updatable = false)
+    private Long workspaceId;
+    @Generated(event = EventType.INSERT)
+    @Column(name = "project_id", insertable = false, updatable = false)
+    private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

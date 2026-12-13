@@ -66,16 +66,17 @@ class MetricsIT extends AbstractIntegrationTest {
     @Test
     void ingestAlarmAndKafkaMetricsAreExported() throws Exception {
         String marker = "metrics-" + UUID.randomUUID();
-        producer.send(LogEventDto.builder()
+        ProjectSource source = createProjectSource();
+        producer.send(fromSource(source, LogEventDto.builder()
                 .severity(Severity.INFO)
                 .message("metrics probe " + marker)
                 .timestamp(Instant.now())
-                .build());
+                .build()));
 
         await().atMost(Duration.ofSeconds(60)).pollInterval(Duration.ofSeconds(1)).untilAsserted(() -> {
             String body = scrape(MANAGEMENT_PORT).body();
             assertThat(body).contains("faultlens_logs_ingested_total{")
-                    .containsPattern("faultlens_logs_ingested_total\\{[^}]*source=\"none\"");
+                    .containsPattern("faultlens_logs_ingested_total\\{[^}]*source=\"" + source.sourceId() + "\"");
             // consumer lag per group, from the Micrometer Kafka client metrics
             assertThat(body).contains("kafka_consumer_fetch_manager_records_lag_max");
             // computed lag per group/topic (end offset - committed offset)

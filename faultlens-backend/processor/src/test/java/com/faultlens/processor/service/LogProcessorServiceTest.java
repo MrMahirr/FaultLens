@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.faultlens.common.dto.LogEntryDto;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.processor.classifier.SeverityClassifier;
 import com.faultlens.processor.parser.PatternRegistry;
 import com.faultlens.processor.event.LogProcessedEvent;
@@ -27,7 +28,6 @@ class LogProcessorServiceTest {
     private LogGroupingService groupingService;
     private LogEntryRepository entryRepository;
     private ApplicationEventPublisher eventPublisher;
-    private org.springframework.kafka.core.KafkaTemplate<String, LogEventDto> dlqTemplate;
     private LogProcessorService service;
 
     @BeforeEach
@@ -37,15 +37,13 @@ class LogProcessorServiceTest {
         groupingService = mock(LogGroupingService.class);
         entryRepository = mock(LogEntryRepository.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
-        dlqTemplate = mock(org.springframework.kafka.core.KafkaTemplate.class);
 
         service = new LogProcessorService(
                 patternRegistry,
                 severityClassifier,
                 groupingService,
                 entryRepository,
-                eventPublisher,
-                dlqTemplate
+                eventPublisher
         );
     }
 
@@ -75,7 +73,7 @@ class LogProcessorServiceTest {
                 .build();
         when(entryRepository.saveAll(anyList())).thenReturn(List.of(entry));
 
-        LogEntryDto result = service.process(event);
+        LogEntryDto result = TenantContext.runAs(1L, 1L, () -> single(service.processBatchAttempt(List.of(event))));
 
         assertThat(result).isNotNull();
         assertThat(result.getId()).isEqualTo(789L);
@@ -113,7 +111,7 @@ class LogProcessorServiceTest {
                 .build();
         when(entryRepository.saveAll(anyList())).thenReturn(List.of(entry));
 
-        LogEntryDto result = service.process(event);
+        LogEntryDto result = TenantContext.runAs(1L, 1L, () -> single(service.processBatchAttempt(List.of(event))));
 
         assertThat(result.getSeverity()).isEqualTo(Severity.INFO);
         verify(eventPublisher).publishEvent(any(LogProcessedEvent.class));
@@ -136,12 +134,28 @@ class LogProcessorServiceTest {
         when(entryRepository.saveAll(anyList())).thenReturn(List.of(LogEntry.builder()
                 .id(789L).severity(Severity.ERROR).message("boom").groupId(456L).build()));
 
-        service.process(event);
+        TenantContext.runAs(1L, 1L, () -> single(service.processBatchAttempt(List.of(event))));
 
         org.mockito.ArgumentCaptor<LogProcessedEvent> published = org.mockito.ArgumentCaptor.forClass(LogProcessedEvent.class);
         verify(eventPublisher).publishEvent(published.capture());
         assertThat(published.getValue().toErrorQueue()).isEmpty();
         assertThat(published.getValue().toPublish()).hasSize(1);
         assertThat(published.getValue().mutedGroupIds()).containsExactly(456L);
+    }
+
+    @Test
+    void parseFailureIsReturnedForDlqAfterTheProjectAttemptAndIsNotSentInsideIt() {
+        LogEventDto event = new LogEventDto();
+        event.setMessage("unparseable");
+        when(patternRegistry.selectParser(event)).thenThrow(new IllegalArgumentException("invalid event"));
+
+        LogProcessorService.BatchResult result = TenantContext.runAs(1L, 1L,
+                () -> service.processBatchAttempt(List.of(event)));
+
+        assertThat(result.invalidEvents()).containsExactly(event);
+    }
+
+    private static LogEntryDto single(LogProcessorService.BatchResult result) {
+        return result.entries().isEmpty() ? null : result.entries().getFirst();
     }
 }

@@ -22,12 +22,13 @@ public class AlarmDeduplicator {
      * True if an alarm for {@code key} may be raised now (and starts its cooldown). A cooldown of
      * zero means no deduplication.
      */
-    public boolean tryAcquire(String key, Duration cooldown) {
+    public boolean tryAcquire(long projectId, String key, Duration cooldown) {
         if (cooldown == null || cooldown.isZero() || cooldown.isNegative()) {
             return true;
         }
         try {
-            return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(KEY_PREFIX + key, "1", cooldown));
+            return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(
+                    KEY_PREFIX + "project:" + projectId + ":" + key, "1", cooldown));
         } catch (RuntimeException ex) {
             log.warn("Alarm dedup unavailable (Redis); raising the alarm for {}", key, ex);
             return true;

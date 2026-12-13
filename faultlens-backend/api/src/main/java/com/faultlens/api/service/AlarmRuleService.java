@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * CRUD for alarm rules, with the type-specific validation bean validation cannot express.
- * Changes are picked up by {@link AlarmRuleEvaluator} on its next refresh (a few seconds).
+ * Changes mark the project's cached rules stale for the next processing event.
  */
 @Service
 @RequiredArgsConstructor
@@ -47,8 +47,9 @@ public class AlarmRuleService {
         rule.setCreatedAt(now);
         apply(rule, request);
         rule.setUpdatedAt(now);
-        AlarmRuleResponse saved = toResponse(repository.save(rule));
-        events.publishEvent(new AlarmRulesChangedEvent());
+        AlarmRule savedRule = repository.save(rule);
+        AlarmRuleResponse saved = toResponse(savedRule);
+        events.publishEvent(new AlarmRulesChangedEvent(savedRule.getProjectId()));
         return saved;
     }
 
@@ -58,7 +59,7 @@ public class AlarmRuleService {
         apply(rule, request);
         rule.setUpdatedAt(Instant.now());
         AlarmRuleResponse saved = toResponse(repository.save(rule));
-        events.publishEvent(new AlarmRulesChangedEvent());
+        events.publishEvent(new AlarmRulesChangedEvent(rule.getProjectId()));
         return saved;
     }
 
@@ -68,7 +69,7 @@ public class AlarmRuleService {
         rule.setEnabled(enabled);
         rule.setUpdatedAt(Instant.now());
         AlarmRuleResponse saved = toResponse(repository.save(rule));
-        events.publishEvent(new AlarmRulesChangedEvent());
+        events.publishEvent(new AlarmRulesChangedEvent(rule.getProjectId()));
         return saved;
     }
 
@@ -77,8 +78,10 @@ public class AlarmRuleService {
      */
     @Transactional
     public void delete(Long id) {
-        repository.delete(find(id));
-        events.publishEvent(new AlarmRulesChangedEvent());
+        AlarmRule rule = find(id);
+        long projectId = rule.getProjectId();
+        repository.delete(rule);
+        events.publishEvent(new AlarmRulesChangedEvent(projectId));
     }
 
     private AlarmRule find(Long id) {
