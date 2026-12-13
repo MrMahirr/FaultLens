@@ -8,6 +8,7 @@ import com.faultlens.api.dto.AuthDtos.TokenResponse;
 import com.faultlens.api.dto.AuthDtos.UpdateProfileRequest;
 import com.faultlens.api.service.AuthService;
 import com.faultlens.api.service.AuthService.AuthSession;
+import com.faultlens.api.security.CurrentUser;
 import com.faultlens.common.dto.ApiResponse;
 import jakarta.validation.Valid;
 import java.security.Principal;
@@ -81,7 +82,7 @@ public class AuthController {
      */
     @GetMapping("/profile")
     public ResponseEntity<ApiResponse<ProfileResponse>> getProfile(Principal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(authService.getProfile(principal.getName())));
+        return ResponseEntity.ok(ApiResponse.ok(authService.getProfile(CurrentUser.require(principal).id())));
     }
 
     /**
@@ -91,7 +92,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<ProfileUpdateResponse>> updateProfile(
             Principal principal,
             @Valid @RequestBody UpdateProfileRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(authService.updateProfile(principal.getName(), request)));
+        return ResponseEntity.ok(ApiResponse.ok(authService.updateProfile(CurrentUser.require(principal).id(), request)));
     }
 
     /**
@@ -102,7 +103,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<TokenResponse>> changePassword(
             Principal principal,
             @Valid @RequestBody ChangePasswordRequest request) {
-        return withSession(authService.changePassword(principal.getName(), request));
+        return withSession(authService.changePassword(CurrentUser.require(principal).id(), request));
     }
 
     private ResponseEntity<ApiResponse<TokenResponse>> withSession(AuthSession session) {

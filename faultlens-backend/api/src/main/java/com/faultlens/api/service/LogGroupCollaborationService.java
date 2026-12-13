@@ -72,9 +72,9 @@ public class LogGroupCollaborationService {
     public LogGroupDto assign(Long id, String assignee, String actor) {
         LogGroup group = find(id);
         String requested = assignee == null || assignee.isBlank() ? null : assignee.trim();
-        String target = requested == null ? null : users.findByUsername(requested)
-                .map(UserAccount::getUsername)
+        UserAccount assigneeUser = requested == null ? null : users.findByUsername(requested)
                 .orElseThrow(() -> new FaultLensException("No such user: " + requested, "UNKNOWN_USER"));
+        String target = assigneeUser == null ? null : assigneeUser.getUsername();
         if (java.util.Objects.equals(group.getAssignee(), target)) {
             throw new ConflictException(target == null ? "Log group is not assigned"
                     : "Log group is already assigned to " + target, "GROUP_ASSIGNEE_UNCHANGED");
@@ -86,8 +86,8 @@ public class LogGroupCollaborationService {
         Metrics.counter("faultlens.log_groups.assignments", "assigned", String.valueOf(target != null)).increment();
 
         if (target != null && !target.equals(actor)) {
-            String notified = target;
-            afterCommit(() -> notifications.notifyAssigned(notified, id, group.getFirstMessage(), actor));
+            long notifiedUserId = assigneeUser.getId();
+            afterCommit(() -> notifications.notifyAssigned(notifiedUserId, id, group.getFirstMessage(), actor));
         }
         LogGroupDto dto = mapper.toLogGroupDto(group);
         dto.setAssignee(target);

@@ -52,6 +52,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     return;
                 }
                 Claims claims = jwtService.parse(token);
+                CurrentUser currentUser = JwtService.currentUser(claims).orElse(null);
+                if (currentUser == null) {
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 if (JwtService.requiresPasswordChange(claims) && !isAllowedDuringPasswordChange(request)) {
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -68,7 +74,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                 .toList()
                         : List.of();
                 SecurityContextHolder.getContext().setAuthentication(
-                        new UsernamePasswordAuthenticationToken(claims.getSubject(), null, authorities));
+                        new UsernamePasswordAuthenticationToken(currentUser, null, authorities));
             } catch (Exception ignored) {
                 log.debug("JWT authentication failed");
                 SecurityContextHolder.clearContext();

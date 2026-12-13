@@ -94,7 +94,7 @@ class AuthServiceTest {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
         JwtService jwtService = new JwtService(SECRET, 60_000);
-        UserAccount user = UserAccount.builder()
+        UserAccount user = UserAccount.builder().id(4L)
                 .username("admin")
                 .password("hash")
                 .role("ADMIN")
@@ -107,7 +107,7 @@ class AuthServiceTest {
         var response = service.login(new LoginRequest("admin", "secret")).token();
 
         assertThat(jwtService.validateToken(response.token())).isTrue();
-        assertThat(jwtService.extractUsername(response.token())).isEqualTo("admin");
+        assertThat(jwtService.parse(response.token()).getSubject()).isEqualTo("4");
         assertThat(response.expiresAt()).isNotNull();
     }
 
@@ -149,7 +149,7 @@ class AuthServiceTest {
     void loginFlagsPendingPasswordChangeInResponseAndToken() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         JwtService jwtService = new JwtService(SECRET, 60_000);
-        UserAccount admin = UserAccount.builder()
+        UserAccount admin = UserAccount.builder().id(4L)
                 .username("admin").password(bcrypt.encode("Initial-Pass-1")).role("ADMIN")
                 .mustChangePassword(true).build();
         when(repository.findByUsername("admin")).thenReturn(Optional.of(admin));
@@ -165,14 +165,14 @@ class AuthServiceTest {
     void changePasswordClearsFlagAndReturnsUnrestrictedToken() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         JwtService jwtService = new JwtService(SECRET, 60_000);
-        UserAccount admin = UserAccount.builder()
+        UserAccount admin = UserAccount.builder().id(4L)
                 .username("admin").password(bcrypt.encode("Initial-Pass-1")).role("ADMIN")
                 .mustChangePassword(true).build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(repository.findById(4L)).thenReturn(Optional.of(admin));
         when(repository.save(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         AuthService service = authService(repository, bcrypt, jwtService);
 
-        var response = service.changePassword("admin", new ChangePasswordRequest("Initial-Pass-1", "Brand-New-Pass-2")).token();
+        var response = service.changePassword(4L, new ChangePasswordRequest("Initial-Pass-1", "Brand-New-Pass-2")).token();
 
         assertThat(admin.isMustChangePassword()).isFalse();
         assertThat(bcrypt.matches("Brand-New-Pass-2", admin.getPassword())).isTrue();
@@ -183,13 +183,13 @@ class AuthServiceTest {
     @Test
     void changePasswordWithWrongCurrentPasswordIsNotAnAuthFailure() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount admin = UserAccount.builder()
+        UserAccount admin = UserAccount.builder().id(4L)
                 .username("admin").password(bcrypt.encode("Initial-Pass-1")).role("ADMIN").build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(repository.findById(4L)).thenReturn(Optional.of(admin));
         AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
 
         // 400 (FaultLensException), not 401: a 401 would log the user out in the frontend
-        assertThatThrownBy(() -> service.changePassword("admin", new ChangePasswordRequest("wrong", "Brand-New-Pass-2")))
+        assertThatThrownBy(() -> service.changePassword(4L, new ChangePasswordRequest("wrong", "Brand-New-Pass-2")))
                 .isInstanceOf(FaultLensException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "INVALID_CURRENT_PASSWORD");
     }
@@ -197,12 +197,12 @@ class AuthServiceTest {
     @Test
     void changePasswordRejectsReusingCurrentPassword() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount admin = UserAccount.builder()
+        UserAccount admin = UserAccount.builder().id(4L)
                 .username("admin").password(bcrypt.encode("Initial-Pass-1")).role("ADMIN").build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(repository.findById(4L)).thenReturn(Optional.of(admin));
         AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
 
-        assertThatThrownBy(() -> service.changePassword("admin", new ChangePasswordRequest("Initial-Pass-1", "Initial-Pass-1")))
+        assertThatThrownBy(() -> service.changePassword(4L, new ChangePasswordRequest("Initial-Pass-1", "Initial-Pass-1")))
                 .isInstanceOf(FaultLensException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "PASSWORD_REUSED");
     }
@@ -213,30 +213,30 @@ class AuthServiceTest {
     void renameReturnsATokenForTheNewUsername() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         JwtService jwtService = new JwtService(SECRET, 60_000);
-        UserAccount user = UserAccount.builder().username("admin").password("hash").role("ADMIN").build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(user));
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        when(repository.findById(4L)).thenReturn(Optional.of(user));
         when(repository.findByUsername("mahir")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         AuthService service = authService(repository, mock(PasswordEncoder.class), jwtService);
 
-        var response = service.updateProfile("admin", new UpdateProfileRequest("  mahir ", "m@example.com"));
+        var response = service.updateProfile(4L, new UpdateProfileRequest("  mahir ", "m@example.com"));
 
         assertThat(response.username()).isEqualTo("mahir");
         assertThat(response.email()).isEqualTo("m@example.com");
-        assertThat(jwtService.extractUsername(response.token())).isEqualTo("mahir");
+        assertThat(jwtService.parse(response.token()).get("username", String.class)).isEqualTo("mahir");
         assertThat(response.expiresAt()).isNotNull();
     }
 
     @Test
     void renamingToATakenUsernameIsAConflict() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount user = UserAccount.builder().username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        when(repository.findById(4L)).thenReturn(Optional.of(user));
         UserAccount other = UserAccount.builder().username("ops").password("hash").role("ADMIN").build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(user));
         when(repository.findByUsername("ops")).thenReturn(Optional.of(other));
         AuthService service = authService(repository, mock(PasswordEncoder.class), new JwtService(SECRET, 60_000));
 
-        assertThatThrownBy(() -> service.updateProfile("admin", new UpdateProfileRequest("ops", null)))
+        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("ops", null)))
                 .isInstanceOf(ConflictException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "USERNAME_TAKEN");
     }
@@ -244,14 +244,14 @@ class AuthServiceTest {
     @Test
     void concurrentlyTakenUsernameIsAConflictToo() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount user = UserAccount.builder().username("admin").password("hash").role("ADMIN").build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(user));
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        when(repository.findById(4L)).thenReturn(Optional.of(user));
         when(repository.findByUsername("ops")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(UserAccount.class)))
                 .thenThrow(new DataIntegrityViolationException("users_username_key"));
         AuthService service = authService(repository, mock(PasswordEncoder.class), new JwtService(SECRET, 60_000));
 
-        assertThatThrownBy(() -> service.updateProfile("admin", new UpdateProfileRequest("ops", null)))
+        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("ops", null)))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -259,14 +259,14 @@ class AuthServiceTest {
     void keepingTheUsernameStillReturnsAWorkingToken() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         JwtService jwtService = new JwtService(SECRET, 60_000);
-        UserAccount user = UserAccount.builder().username("admin").password("hash").role("ADMIN").build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(user));
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        when(repository.findById(4L)).thenReturn(Optional.of(user));
         when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         AuthService service = authService(repository, mock(PasswordEncoder.class), jwtService);
 
-        var response = service.updateProfile("admin", new UpdateProfileRequest("admin", "new@example.com"));
+        var response = service.updateProfile(4L, new UpdateProfileRequest("admin", "new@example.com"));
 
-        assertThat(jwtService.extractUsername(response.token())).isEqualTo("admin");
+        assertThat(jwtService.parse(response.token()).getSubject()).isEqualTo("4");
         assertThat(response.email()).isEqualTo("new@example.com");
     }
 }

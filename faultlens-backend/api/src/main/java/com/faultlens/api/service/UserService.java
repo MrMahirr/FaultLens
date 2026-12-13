@@ -60,10 +60,10 @@ public class UserService {
     }
 
     @Transactional
-    public UserResponse changeRole(Long id, String role, String actingUsername) {
+    public UserResponse changeRole(Long id, String role, long actingUserId) {
         requireValidRole(role);
         UserAccount user = find(id);
-        if (user.getUsername().equals(actingUsername)) {
+        if (user.getId().equals(actingUserId)) {
             throw new FaultLensException("You cannot change your own role", "CANNOT_CHANGE_OWN_ROLE");
         }
         if (Roles.ADMIN.equals(user.getRole()) && !Roles.ADMIN.equals(role)) {
@@ -84,9 +84,9 @@ public class UserService {
     }
 
     @Transactional
-    public void delete(Long id, String actingUsername) {
+    public void delete(Long id, long actingUserId) {
         UserAccount user = find(id);
-        if (user.getUsername().equals(actingUsername)) {
+        if (user.getId().equals(actingUserId)) {
             throw new FaultLensException("You cannot delete your own account", "CANNOT_DELETE_SELF");
         }
         if (Roles.ADMIN.equals(user.getRole())) {

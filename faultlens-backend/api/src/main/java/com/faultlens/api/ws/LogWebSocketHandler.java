@@ -134,14 +134,14 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
      * Sends a pre-serialized payload to the sessions of one user (P10 / 2.2: "assigned to you").
      * Only this instance's sessions, like {@link #broadcastRaw}.
      */
-    public void sendRawToUser(String username, String payload) {
-        if (sessions.isEmpty() || username == null) {
+    public void sendRawToUser(long userId, String payload) {
+        if (sessions.isEmpty()) {
             return;
         }
         broadcastExecutor.submit(() -> {
             for (WebSocketSession session : sessions.values()) {
                 if (!session.isOpen()
-                        || !username.equals(session.getAttributes().get(JwtHandshakeInterceptor.ATTR_USERNAME))) {
+                        || !Long.valueOf(userId).equals(session.getAttributes().get(JwtHandshakeInterceptor.ATTR_USER_ID))) {
                     continue;
                 }
                 try {

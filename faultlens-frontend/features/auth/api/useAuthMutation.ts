@@ -30,7 +30,7 @@ export const useLoginMutation = () => {
       let role = "VIEWER";
 
       if (payload) {
-        username = payload.sub;
+        username = payload.username ?? "admin";
         role = payload.roles?.[0]?.replace("ROLE_", "") || "VIEWER";
       }
 

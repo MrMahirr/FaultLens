@@ -21,6 +21,7 @@ import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Locks the security filter chain end to end (P05's Spring Security 7 upgrade rewrites it):
@@ -32,6 +33,8 @@ class AuthIT extends AbstractIntegrationTest {
 
     @Autowired
     private JwtService jwtService;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void loginWithWrongPasswordIsRejected() {
@@ -45,6 +48,42 @@ class AuthIT extends AbstractIntegrationTest {
     void protectedEndpointRequiresToken() {
         assertThat(get("/api/v1/alarms", null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(get("/api/v1/alarms", "not-a-jwt").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void legacyUsernameSubjectTokenIsUnauthorizedForProtectedEndpoints() {
+        String legacy = legacyToken();
+        assertThat(get("/api/v1/alarms", legacy).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void authProfileAndPasswordEndpointsRequireCurrentUserIdentity() {
+        for (String token : new String[] {null, legacyToken()}) {
+            assertThat(get("/api/v1/auth/profile", token).getStatusCode())
+                    .as("GET profile with token %s", token == null ? "missing" : "legacy")
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(exchange(HttpMethod.PUT, "/api/v1/auth/profile", token,
+                    Map.of("username", "ali", "email", "ali@example.test")).getStatusCode())
+                    .as("PUT profile with token %s", token == null ? "missing" : "legacy")
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(exchange(HttpMethod.PUT, "/api/v1/auth/password", token,
+                    Map.of("current_password", "old-pass-1", "new_password", "new-pass-2")).getStatusCode())
+                    .as("PUT password with token %s", token == null ? "missing" : "legacy")
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    private static String legacyToken() {
+        var signingKey = io.jsonwebtoken.security.Keys.hmacShaKeyFor(
+                "faultlens-integration-test-secret-at-least-32-bytes-long"
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return io.jsonwebtoken.Jwts.builder()
+                .subject("admin")
+                .claim("roles", List.of("ADMIN"))
+                .issuedAt(new java.util.Date())
+                .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(signingKey, io.jsonwebtoken.Jwts.SIG.HS256)
+                .compact();
     }
 
     @Test
@@ -124,7 +163,7 @@ class AuthIT extends AbstractIntegrationTest {
 
     @Test
     void passwordChangeTokenOnlyReachesTheAllowedEndpoints() {
-        String restricted = jwtService.generateToken("admin", List.of("ADMIN"), true);
+        String restricted = jwtService.generateToken(userId("admin"), "admin", List.of("ADMIN"), true);
 
         ResponseEntity<JsonNode> blocked = get("/api/v1/alarms", restricted);
         assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
@@ -155,11 +194,53 @@ class AuthIT extends AbstractIntegrationTest {
 
     @Test
     void webSocketRejectsMissingInvalidOrRestrictedTokens() {
-        String restricted = jwtService.generateToken("admin", List.of("ADMIN"), true);
+        String restricted = jwtService.generateToken(userId("admin"), "admin", List.of("ADMIN"), true);
 
         assertThatThrownBy(() -> connect(ALLOWED_ORIGIN)).isInstanceOf(Exception.class);
         assertThatThrownBy(() -> connect(ALLOWED_ORIGIN, "bearer", "not-a-jwt")).isInstanceOf(Exception.class);
         assertThatThrownBy(() -> connect(ALLOWED_ORIGIN, "bearer", restricted)).isInstanceOf(Exception.class);
+    }
+
+    @Test
+    void renamedUsersOldTokenDoesNotReachTheNewOwnerOfTheName() {
+        String sharedName = "rename-" + UUID.randomUUID().toString().substring(0, 8);
+        String userA = sharedName;
+        String userB = "takeover-" + UUID.randomUUID().toString().substring(0, 8);
+        String admin = adminToken();
+        assertThat(exchange(HttpMethod.POST, "/api/v1/users", admin,
+                Map.of("username", userA, "role", "VIEWER", "password", "first-pass-1"))
+                .getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String restrictedA = login(userA, "first-pass-1").getBody().at("/data/token").asText();
+        ResponseEntity<JsonNode> changedPassword = exchange(HttpMethod.PUT, "/api/v1/auth/password", restrictedA,
+                Map.of("current_password", "first-pass-1", "new_password", "first-pass-2"));
+        assertThat(changedPassword.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String oldToken = changedPassword.getBody().at("/data/token").asText();
+        ResponseEntity<JsonNode> renamed = exchange(HttpMethod.PUT, "/api/v1/auth/profile", oldToken,
+                Map.of("username", userB, "email", "a@example.test"));
+        assertThat(renamed.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(exchange(HttpMethod.POST, "/api/v1/users", admin,
+                Map.of("username", userA, "role", "VIEWER", "password", "second-pass-1"))
+                .getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        ResponseEntity<JsonNode> oldTokenProfile = get("/api/v1/auth/profile", oldToken);
+        assertThat(oldTokenProfile.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(oldTokenProfile.getBody().at("/data/username").asText()).isEqualTo(userB);
+
+        ResponseEntity<JsonNode> oldTokenUpdate = exchange(HttpMethod.PUT, "/api/v1/auth/profile", oldToken,
+                Map.of("username", userB, "email", "changed@example.test"));
+        assertThat(oldTokenUpdate.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get("/api/v1/auth/profile", oldToken).getBody().at("/data/email").asText())
+                .isEqualTo("changed@example.test");
+        String ownerToken = login(userA, "second-pass-1").getBody().at("/data/token").asText();
+        ResponseEntity<JsonNode> newOwnerProfile = get("/api/v1/auth/profile", ownerToken);
+        assertThat(newOwnerProfile.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(newOwnerProfile.getBody().at("/data/username").asText()).isEqualTo(userA);
+        assertThat(newOwnerProfile.getBody().at("/data/email").asText()).isNullOrEmpty();
+    }
+
+    private long userId(String username) {
+        return jdbc.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, username);
     }
 
     @Test

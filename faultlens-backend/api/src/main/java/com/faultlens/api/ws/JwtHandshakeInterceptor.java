@@ -28,6 +28,8 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
     public static final String BEARER_PROTOCOL = "bearer";
     /** Session attribute holding the authenticated username. */
     public static final String ATTR_USERNAME = "faultlens.username";
+    /** Session attribute holding the stable authenticated user id. */
+    public static final String ATTR_USER_ID = "faultlens.userId";
     /** Session attribute holding the token expiry in epoch milliseconds. */
     public static final String ATTR_EXPIRES_AT = "faultlens.expiresAt";
 
@@ -51,12 +53,18 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
         }
 
         Claims claims = jwtService.parse(token.get());
+        var currentUser = JwtService.currentUser(claims);
+        if (currentUser.isEmpty()) {
+            response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
+        }
         if (JwtService.requiresPasswordChange(claims)) {
             log.debug("WebSocket handshake rejected for {}: password change required", claims.getSubject());
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
-        attributes.put(ATTR_USERNAME, claims.getSubject());
+        attributes.put(ATTR_USER_ID, currentUser.get().id());
+        attributes.put(ATTR_USERNAME, currentUser.get().username());
         if (claims.getExpiration() != null) {
             attributes.put(ATTR_EXPIRES_AT, claims.getExpiration().getTime());
         }

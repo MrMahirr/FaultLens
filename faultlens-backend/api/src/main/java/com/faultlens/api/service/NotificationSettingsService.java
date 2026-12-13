@@ -30,8 +30,8 @@ public class NotificationSettingsService {
      * Creates default settings if none exist.
      */
     @Transactional
-    public NotificationSettingsResponse getByUsername(String username) {
-        UserAccount user = findUser(username);
+    public NotificationSettingsResponse getByUserId(long userId) {
+        UserAccount user = findUser(userId);
         NotificationSettings settings = settingsRepository.findByUserId(user.getId())
                 .orElseGet(() -> createDefault(user.getId()));
         return toResponse(settings, user);
@@ -41,8 +41,8 @@ public class NotificationSettingsService {
      * Updates notification preferences for the given user.
      */
     @Transactional
-    public NotificationSettingsResponse update(String username, UpdateNotificationRequest request) {
-        UserAccount user = findUser(username);
+    public NotificationSettingsResponse update(long userId, UpdateNotificationRequest request) {
+        UserAccount user = findUser(userId);
         NotificationSettings settings = settingsRepository.findByUserId(user.getId())
                 .orElseGet(() -> createDefault(user.getId()));
 
@@ -70,8 +70,8 @@ public class NotificationSettingsService {
         return toResponse(saved, user);
     }
 
-    private UserAccount findUser(String username) {
-        return userRepository.findByUsername(username)
+    private UserAccount findUser(long userId) {
+        return userRepository.findById(userId)
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
     }
 

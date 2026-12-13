@@ -6,6 +6,7 @@ import com.faultlens.api.dto.SettingsDtos.UpdateNotificationRequest;
 import com.faultlens.api.dto.SettingsDtos.UpdateSystemSettingsRequest;
 import com.faultlens.api.service.NotificationSettingsService;
 import com.faultlens.api.service.SystemSettingsService;
+import com.faultlens.api.security.CurrentUser;
 import com.faultlens.common.dto.ApiResponse;
 import jakarta.validation.Valid;
 import java.security.Principal;
@@ -32,7 +33,7 @@ public class SettingsController {
      */
     @GetMapping("/notifications")
     public ResponseEntity<ApiResponse<NotificationSettingsResponse>> getNotifications(Principal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(notificationSettingsService.getByUsername(principal.getName())));
+        return ResponseEntity.ok(ApiResponse.ok(notificationSettingsService.getByUserId(CurrentUser.require(principal).id())));
     }
 
     /**
@@ -42,7 +43,7 @@ public class SettingsController {
     public ResponseEntity<ApiResponse<NotificationSettingsResponse>> updateNotifications(
             Principal principal,
             @Valid @RequestBody UpdateNotificationRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(notificationSettingsService.update(principal.getName(), request)));
+        return ResponseEntity.ok(ApiResponse.ok(notificationSettingsService.update(CurrentUser.require(principal).id(), request)));
     }
 
     /**

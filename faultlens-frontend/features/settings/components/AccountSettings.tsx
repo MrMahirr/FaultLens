@@ -60,7 +60,7 @@ export function AccountSettings() {
       const profile = response.data?.data;
       const { user: currentUser, login } = useAuthStore.getState();
       if (profile?.token && currentUser) {
-        // The token's subject is the username: after a rename only the fresh token is valid.
+        // A profile rename returns a fresh token with the updated username claim.
         login(profile.token, { ...currentUser, username: profile.username, email: profile.email });
       } else if (profile) {
         updateUser({ username: profile.username, email: profile.email });

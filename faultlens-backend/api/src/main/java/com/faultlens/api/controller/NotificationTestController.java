@@ -7,6 +7,7 @@ import com.faultlens.api.service.InAppNotificationService;
 import com.faultlens.api.service.NotificationSettingsService;
 import com.faultlens.api.service.SlackNotificationService;
 import com.faultlens.api.service.SlackWebhookUrls;
+import com.faultlens.api.security.CurrentUser;
 import com.faultlens.common.dto.ApiResponse;
 import java.security.Principal;
 import tools.jackson.databind.PropertyNamingStrategies;
@@ -63,7 +64,7 @@ public class NotificationTestController {
      */
     @PostMapping("/email")
     public ResponseEntity<ApiResponse<String>> testEmail(Principal principal) {
-        var settings = notificationSettingsService.getByUsername(principal.getName());
+        var settings = notificationSettingsService.getByUserId(CurrentUser.require(principal).id());
         if (!settings.emailAvailable()) {
             return ResponseEntity.badRequest().body(ApiResponse.error(
                     "Sunucuda SMTP yapılandırılmamış (SMTP_HOST). Yöneticinize başvurun.", 400));

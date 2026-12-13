@@ -23,7 +23,7 @@ class JwtHandshakeInterceptorTest {
 
     @Test
     void acceptsValidBearerTokenAndStoresSessionAttributes() {
-        String token = jwtService.generateToken("admin", List.of("ADMIN"));
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
         Map<String, Object> attributes = new HashMap<>();
         MockHttpServletResponse servletResponse = new MockHttpServletResponse();
 
@@ -33,6 +33,7 @@ class JwtHandshakeInterceptorTest {
 
         assertThat(allowed).isTrue();
         assertThat(attributes).containsEntry(JwtHandshakeInterceptor.ATTR_USERNAME, "admin");
+        assertThat(attributes).containsEntry(JwtHandshakeInterceptor.ATTR_USER_ID, 1L);
         assertThat((Long) attributes.get(JwtHandshakeInterceptor.ATTR_EXPIRES_AT))
                 .isGreaterThan(System.currentTimeMillis());
     }
@@ -55,18 +56,18 @@ class JwtHandshakeInterceptorTest {
     @Test
     void rejectsTokenSignedWithAnotherSecret() {
         JwtService other = new JwtService("another-secret-that-is-also-at-least-256-bits-long", 60_000);
-        assertRejected(request("bearer, " + other.generateToken("admin", List.of("ADMIN"))));
+        assertRejected(request("bearer, " + other.generateToken(1L, "admin", List.of("ADMIN"))));
     }
 
     @Test
     void rejectsExpiredToken() {
         JwtService shortLived = new JwtService(SECRET, -1_000);
-        assertRejected(request("bearer, " + shortLived.generateToken("admin", List.of("ADMIN"))));
+        assertRejected(request("bearer, " + shortLived.generateToken(1L, "admin", List.of("ADMIN"))));
     }
 
     @Test
     void rejectsTokenWithPendingPasswordChange() {
-        String token = jwtService.generateToken("admin", List.of("ADMIN"), true);
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"), true);
         MockHttpServletResponse servletResponse = new MockHttpServletResponse();
 
         boolean allowed = interceptor.beforeHandshake(
@@ -75,6 +76,18 @@ class JwtHandshakeInterceptorTest {
 
         assertThat(allowed).isFalse();
         assertThat(servletResponse.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+    }
+
+    @Test
+    void rejectsLegacyUsernameSubject() {
+        assertRejected(request("bearer, " + legacyToken()));
+    }
+
+    private static String legacyToken() {
+        var key = io.jsonwebtoken.security.Keys.hmacShaKeyFor(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return io.jsonwebtoken.Jwts.builder().subject("admin").claim("roles", List.of("ADMIN"))
+                .issuedAt(new java.util.Date()).expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, io.jsonwebtoken.Jwts.SIG.HS256).compact();
     }
 
     @Test

@@ -47,7 +47,7 @@ public class InAppNotificationService {
      * Tells one user that a log group was assigned to them (P10 / 2.2). Best effort: the
      * assignment itself is already stored and on the group's timeline.
      */
-    public void notifyAssigned(String username, long groupId, String groupMessage, String assignedBy) {
+    public void notifyAssigned(long userId, long groupId, String groupMessage, String assignedBy) {
         try {
             Map<String, Object> payload = Map.of(
                 "id", UUID.randomUUID().toString(),
@@ -58,7 +58,7 @@ public class InAppNotificationService {
                 "assigned_by", assignedBy == null ? "" : assignedBy,
                 "timestamp", Instant.now().toString()
             );
-            logWebSocketHandler.sendRawToUser(username, objectMapper.writeValueAsString(payload));
+            logWebSocketHandler.sendRawToUser(userId, objectMapper.writeValueAsString(payload));
         } catch (Exception e) {
             log.error("Failed to send the assignment notification", e);
         }

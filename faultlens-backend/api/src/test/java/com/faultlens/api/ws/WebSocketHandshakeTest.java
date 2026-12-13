@@ -48,7 +48,7 @@ class WebSocketHandshakeTest {
 
     @Test
     void connectsWithValidTokenAndNegotiatesBearerProtocol() throws Exception {
-        String token = jwtService.generateToken("admin", List.of("ADMIN"));
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
 
         WebSocketSession session = connect(ALLOWED_ORIGIN, "bearer", token);
         try {
@@ -72,7 +72,7 @@ class WebSocketHandshakeTest {
 
     @Test
     void rejectsHandshakeFromDisallowedOrigin() {
-        String token = jwtService.generateToken("admin", List.of("ADMIN"));
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
 
         assertThatThrownBy(() -> connect("https://evil.example", "bearer", token))
                 .isInstanceOf(ExecutionException.class);

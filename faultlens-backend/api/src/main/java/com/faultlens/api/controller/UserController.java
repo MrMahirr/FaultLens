@@ -5,6 +5,7 @@ import com.faultlens.api.dto.UserDtos.ResetPasswordRequest;
 import com.faultlens.api.dto.UserDtos.UpdateRoleRequest;
 import com.faultlens.api.dto.UserDtos.UserResponse;
 import com.faultlens.api.security.Roles;
+import com.faultlens.api.security.CurrentUser;
 import com.faultlens.api.service.UserService;
 import com.faultlens.common.dto.ApiResponse;
 import jakarta.validation.Valid;
@@ -49,7 +50,7 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserResponse>> changeRole(@PathVariable Long id,
                                                                 @Valid @RequestBody UpdateRoleRequest request,
                                                                 Principal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(service.changeRole(id, request.role(), principal.getName())));
+        return ResponseEntity.ok(ApiResponse.ok(service.changeRole(id, request.role(), CurrentUser.require(principal).id())));
     }
 
     @PostMapping("/{id}/reset-password")
@@ -61,7 +62,7 @@ public class UserController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> delete(@PathVariable Long id, Principal principal) {
-        service.delete(id, principal.getName());
+        service.delete(id, CurrentUser.require(principal).id());
         return ResponseEntity.noContent().build();
     }
 }

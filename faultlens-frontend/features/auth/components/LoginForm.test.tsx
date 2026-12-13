@@ -10,11 +10,11 @@ import { LoginForm } from "./LoginForm";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
-/** Unsigned JWT whose payload carries the given subject and roles. */
-function jwt(sub: string, roles: string[]) {
-  const payload = Buffer.from(JSON.stringify({ sub, roles, exp: 9_999_999_999 })).toString(
-    "base64url",
-  );
+/** Unsigned JWT whose payload carries stable identity and roles. */
+function jwt(sub: string, username: string, roles: string[]) {
+  const payload = Buffer.from(
+    JSON.stringify({ sub, username, roles, exp: 9_999_999_999 }),
+  ).toString("base64url");
   return `e30.${payload}.sig`;
 }
 
@@ -48,7 +48,7 @@ describe("LoginForm", () => {
         sentBody = await request.json();
         return HttpResponse.json(
           ok({
-            token: jwt("mahir", ["ROLE_ADMIN"]),
+            token: jwt("42", "mahir", ["ROLE_ADMIN"]),
             expires_at: "2026-11-05T10:00:00Z",
             must_change_password: false,
           }),
@@ -66,14 +66,14 @@ describe("LoginForm", () => {
       role: "ADMIN",
       mustChangePassword: false,
     });
-    expect(useAuthStore.getState().token).toBe(jwt("mahir", ["ROLE_ADMIN"]));
+    expect(useAuthStore.getState().token).toBe(jwt("42", "mahir", ["ROLE_ADMIN"]));
   });
 
   it("sends a user with a bootstrap password to /change-password", async () => {
     server.use(
       http.post(`${API}/auth/login`, () =>
         HttpResponse.json(
-          ok({ token: jwt("admin", ["ADMIN"]), expires_at: "x", must_change_password: true }),
+          ok({ token: jwt("1", "admin", ["ADMIN"]), expires_at: "x", must_change_password: true }),
         ),
       ),
     );

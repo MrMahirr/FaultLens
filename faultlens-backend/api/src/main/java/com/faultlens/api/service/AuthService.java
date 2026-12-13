@@ -80,8 +80,8 @@ public class AuthService {
     /**
      * Returns the profile of the authenticated user.
      */
-    public ProfileResponse getProfile(String username) {
-        UserAccount user = findUserByUsername(username);
+    public ProfileResponse getProfile(long userId) {
+        UserAccount user = findUserById(userId);
         return new ProfileResponse(user.getUsername(), user.getEmail(), user.getRole());
     }
 
@@ -89,8 +89,8 @@ public class AuthService {
      * Updates the profile (username, email) of the authenticated user.
      */
     @Transactional
-    public ProfileUpdateResponse updateProfile(String currentUsername, UpdateProfileRequest request) {
-        UserAccount user = findUserByUsername(currentUsername);
+    public ProfileUpdateResponse updateProfile(long userId, UpdateProfileRequest request) {
+        UserAccount user = findUserById(userId);
         String newUsername = request.username().trim();
         if (!newUsername.equals(user.getUsername()) && userRepository.findByUsername(newUsername).isPresent()) {
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
@@ -104,8 +104,6 @@ public class AuthService {
             // taken concurrently between the check and the insert (unique constraint)
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
         }
-        // The JWT subject is the username: after a rename the caller's token points at nobody.
-        // (Refresh tokens map to the user id and keep working.)
         TokenResponse token = accessTokenFor(saved);
         return new ProfileUpdateResponse(saved.getUsername(), saved.getEmail(), saved.getRole(),
                 token.token(), token.expiresAt());
@@ -119,8 +117,8 @@ public class AuthService {
      * 401 would make the frontend log the user out.
      */
     @Transactional
-    public AuthSession changePassword(String username, ChangePasswordRequest request) {
-        UserAccount user = findUserByUsername(username);
+    public AuthSession changePassword(long userId, ChangePasswordRequest request) {
+        UserAccount user = findUserById(userId);
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
             throw new FaultLensException("Current password is incorrect", "INVALID_CURRENT_PASSWORD");
         }
@@ -136,8 +134,8 @@ public class AuthService {
         return sessionFor(saved);
     }
 
-    private UserAccount findUserByUsername(String username) {
-        return userRepository.findByUsername(username)
+    private UserAccount findUserById(long userId) {
+        return userRepository.findById(userId)
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
     }
 
@@ -148,7 +146,7 @@ public class AuthService {
 
     private TokenResponse accessTokenFor(UserAccount user) {
         String token = jwtService.generateToken(
-                user.getUsername(), List.of(user.getRole()), user.isMustChangePassword());
+                user.getId(), user.getUsername(), List.of(user.getRole()), user.isMustChangePassword());
         return new TokenResponse(token, jwtService.expiresAt(), user.isMustChangePassword());
     }
 }

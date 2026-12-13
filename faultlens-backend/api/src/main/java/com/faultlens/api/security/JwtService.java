@@ -9,6 +9,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import javax.crypto.SecretKey;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Service;
 public class JwtService {
     /** Claim set while the user still has to replace a bootstrap/default password. */
     public static final String CLAIM_PASSWORD_CHANGE = "pwd_change";
+    /** Claim holding the mutable username separately from the stable user id subject. */
+    public static final String CLAIM_USERNAME = "username";
 
     /** HS256 needs at least 256 bits of key material. */
     static final int MIN_SECRET_BYTES = 32;
@@ -64,20 +67,21 @@ public class JwtService {
     }
 
     /**
-     * Generates a JWT for the supplied username and roles.
+     * Generates a JWT with stable account identity so a later username change cannot retarget it.
      */
-    public String generateToken(String username, List<String> roles) {
-        return generateToken(username, roles, false);
+    public String generateToken(long userId, String username, List<String> roles) {
+        return generateToken(userId, username, roles, false);
     }
 
     /**
      * Generates a JWT; when {@code passwordChangeRequired} is true the token only grants access to
      * the password-change flow (enforced by {@link JwtAuthFilter}).
      */
-    public String generateToken(String username, List<String> roles, boolean passwordChangeRequired) {
+    public String generateToken(long userId, String username, List<String> roles, boolean passwordChangeRequired) {
         Instant now = Instant.now();
         var builder = Jwts.builder()
-                .subject(username)
+                .subject(Long.toString(userId))
+                .claim(CLAIM_USERNAME, username)
                 .claim("roles", roles);
         if (passwordChangeRequired) {
             builder.claim(CLAIM_PASSWORD_CHANGE, true);
@@ -116,10 +120,24 @@ public class JwtService {
     }
 
     /**
-     * Extracts the username from a valid token.
+     * Reads stable account identity from claims; malformed legacy identity claims cannot authenticate.
+     */
+    public static Optional<CurrentUser> currentUser(Claims claims) {
+        try {
+            long id = Long.parseLong(claims.getSubject());
+            String username = claims.get(CLAIM_USERNAME, String.class);
+            return id > 0 && username != null && !username.isBlank()
+                    ? Optional.of(new CurrentUser(id, username)) : Optional.empty();
+        } catch (RuntimeException ex) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Extracts the username from a valid current-format token.
      */
     public String extractUsername(String token) {
-        return parse(token).getSubject();
+        return currentUser(parse(token)).orElseThrow().username();
     }
 
     /**

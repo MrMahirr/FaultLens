@@ -67,9 +67,9 @@ class UserServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(user(1, "root", "ADMIN")));
         when(repository.countByRole("ADMIN")).thenReturn(1L);
 
-        assertThatThrownBy(() -> service.changeRole(1L, "EDITOR", "other"))
+        assertThatThrownBy(() -> service.changeRole(1L, "EDITOR", 2L))
                 .isInstanceOf(FaultLensException.class).extracting("errorCode").isEqualTo("LAST_ADMIN");
-        assertThatThrownBy(() -> service.delete(1L, "other"))
+        assertThatThrownBy(() -> service.delete(1L, 2L))
                 .isInstanceOf(FaultLensException.class).extracting("errorCode").isEqualTo("LAST_ADMIN");
         verify(repository, never()).delete(any());
     }
@@ -79,9 +79,9 @@ class UserServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(user(1, "root", "ADMIN")));
         when(repository.countByRole("ADMIN")).thenReturn(3L);
 
-        assertThatThrownBy(() -> service.delete(1L, "root"))
+        assertThatThrownBy(() -> service.delete(1L, 1L))
                 .extracting("errorCode").isEqualTo("CANNOT_DELETE_SELF");
-        assertThatThrownBy(() -> service.changeRole(1L, "VIEWER", "root"))
+        assertThatThrownBy(() -> service.changeRole(1L, "VIEWER", 1L))
                 .extracting("errorCode").isEqualTo("CANNOT_CHANGE_OWN_ROLE");
     }
 
@@ -90,8 +90,8 @@ class UserServiceTest {
         when(repository.findById(2L)).thenReturn(Optional.of(user(2, "mehmet", "ADMIN")));
         when(repository.countByRole("ADMIN")).thenReturn(2L);
 
-        assertThat(service.changeRole(2L, "EDITOR", "root").role()).isEqualTo("EDITOR");
-        assertThatThrownBy(() -> service.changeRole(2L, "OWNER", "root"))
+        assertThat(service.changeRole(2L, "EDITOR", 1L).role()).isEqualTo("EDITOR");
+        assertThatThrownBy(() -> service.changeRole(2L, "OWNER", 1L))
                 .extracting("errorCode").isEqualTo("INVALID_ROLE");
     }
 
