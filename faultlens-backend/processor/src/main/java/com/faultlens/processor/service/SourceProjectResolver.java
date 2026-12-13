@@ -42,6 +42,7 @@ public class SourceProjectResolver {
             cache.remove(sourceId);
         }
         TenantScope found = TenantContext.runAsSystem("resolve legacy source tenant", () -> {
+            // Deliberately without a project: the project is what is being looked up (P11 / 7).
             var rows = jdbc.query("SELECT workspace_id, project_id FROM log_sources WHERE id = ?", (rs, row) ->
                     new TenantScope(rs.getLong(1), rs.getLong(2), false), sourceId);
             return rows.isEmpty() ? null : rows.getFirst();

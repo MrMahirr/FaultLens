@@ -8,7 +8,6 @@ import com.faultlens.common.enums.Severity;
 import com.faultlens.processor.event.LogProcessedEvent;
 import com.faultlens.processor.kafka.LogEventBatchProcessor;
 import com.faultlens.processor.model.LogEntry;
-import com.faultlens.processor.repository.LogEntryRepository;
 import io.micrometer.core.instrument.Metrics;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,8 +40,6 @@ class AfterCommitFailureIT extends AbstractIntegrationTest {
     @Autowired
     private LogEventBatchProcessor batchProcessor;
     @Autowired
-    private LogEntryRepository entries;
-    @Autowired
     private Environment environment;
 
     @Test
@@ -62,7 +59,7 @@ class AfterCommitFailureIT extends AbstractIntegrationTest {
             assertThat(noDlqMessageWith(dlq, marker)).isTrue();
         }
 
-        List<LogEntry> stored = entries.findAll().stream()
+        List<LogEntry> stored = allRows(LogEntry.class).stream()
                 .filter(entry -> entry.getMessage().contains(marker)).toList();
         assertThat(stored).hasSize(1);
         assertThat(LISTENER_CALLS.get() - callsBefore).isEqualTo(1);

@@ -24,6 +24,9 @@ import org.springframework.stereotype.Service;
  * </ul>
  * Every delete runs in batches of {@value #BATCH_SIZE} rows, each its own short statement, so a
  * large backlog does not become one huge transaction holding locks on the hot tables.
+ *
+ * <p>Deliberately without a project (P11 / 7): the retention is one setting of the installation and
+ * applies to the data of all projects. It runs on the maintenance connection, never for a request.
  */
 @Slf4j
 @Service

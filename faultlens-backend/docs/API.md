@@ -66,6 +66,9 @@ X-FaultLens-Project: 1
   the API documentation.
 - **API keys** belong to the project they were created in. Requests with a key always work there and
   ignore the header.
+- Lists, counts and bulk deletes cover this project only. An id of another project answers exactly
+  like one that does not exist, also inside a request body (merge target, the `source_id` of a key,
+  the `source_ids` of an alarm rule: `404 SOURCE_NOT_FOUND`).
 - The default project of an existing installation has the id `1`.
 
 ---
@@ -341,11 +344,13 @@ Requires authentication.
 - `GET /api/v1/logs/groups` also takes `assignee` (username); merged groups are never listed.
 - Collaboration (P10 / 2.2; EDITOR or ADMIN unless noted):
   - `PUT /api/v1/logs/groups/{id}/assignee` `{ "assignee": "alice" }` (null unassigns; 400
-    `UNKNOWN_USER`, 409 `GROUP_ASSIGNEE_UNCHANGED`). The assignee is notified in-app.
-  - `GET /api/v1/logs/groups/assignees` → `[{ "username": … }]`.
+    `UNKNOWN_USER` unless the user has access to the project, 409 `GROUP_ASSIGNEE_UNCHANGED`). The
+    assignee is notified in-app.
+  - `GET /api/v1/logs/groups/assignees` → `[{ "username": … }]`, the users with access to the project.
   - `GET|POST /api/v1/logs/groups/{id}/comments` (`{ "body": … }`, plain text ≤ 10 000; POST → 201),
     `PUT|DELETE /api/v1/logs/groups/{id}/comments/{commentId}` (edit: author only; delete: author or
-    admin → 204; else 403).
+    admin → 204; else 403). The author is the account, not the name: it survives a rename, and
+    comments whose account is unknown or deleted can only be deleted, by an admin.
   - `POST /api/v1/logs/groups/{id}/merge` `{ "target_id": 12 }`: new entries go to the target (400
     `INVALID_MERGE` for itself or a merged target, 409 `GROUP_ALREADY_MERGED`).
     `POST /api/v1/logs/groups/{id}/unmerge` (ADMIN; 409 `GROUP_NOT_MERGED`).

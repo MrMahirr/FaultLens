@@ -4,7 +4,6 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.faultlens.api.ws.LogWebSocketHandler;
@@ -18,17 +17,18 @@ class InAppNotificationServiceTest {
 
     @Test
     void alarmsGoToTheProjectOfTheAlarm() {
-        TenantContext.runAs(3L, 8L, () -> service.broadcastAlarm("title", "disk full"));
+        service.broadcastAlarm(8L, "title", "disk full");
 
         verify(handler).sendToProject(eq(8L), contains("disk full"));
         verifyNoMoreInteractions(handler);
     }
 
     @Test
-    void anAlarmWithoutAProjectIsShownToNobody() {
-        service.broadcastAlarm("title", "disk full");
+    void theProjectOfTheThreadDoesNotDecideWhoSeesAnAlarm() {
+        TenantContext.runAs(3L, 9L, () -> service.broadcastAlarm(8L, "title", "disk full"));
 
-        verifyNoInteractions(handler);
+        verify(handler).sendToProject(eq(8L), contains("disk full"));
+        verifyNoMoreInteractions(handler);
     }
 
     @Test

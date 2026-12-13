@@ -17,6 +17,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.PartitionKey;
 import org.hibernate.type.SqlTypes;
 
 /**
@@ -32,8 +33,12 @@ public class AlarmRule {
     /** Set from the request's project when the rule is created; it never moves to another one. */
     @Column(name = "workspace_id", nullable = false, updatable = false)
     private Long workspaceId;
+
+    /** Part of the WHERE clause of every UPDATE and DELETE of the entity, next to the id (P11 / 7). */
+    @PartitionKey
     @Column(name = "project_id", nullable = false, updatable = false)
     private Long projectId;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -82,6 +87,10 @@ public class AlarmRule {
 
     @Column(name = "created_by")
     private String createdBy;
+
+    /** The account behind {@link #createdBy}; null if it is unknown or deleted. */
+    @Column(name = "created_by_user_id")
+    private Long createdByUserId;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;

@@ -23,7 +23,7 @@ import org.springframework.web.util.HtmlUtils;
  */
 @Slf4j
 @Component
-public class EmailChannel implements NotificationChannel {
+public class EmailChannel implements PersonalChannel {
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z").withZone(ZoneId.systemDefault());
 

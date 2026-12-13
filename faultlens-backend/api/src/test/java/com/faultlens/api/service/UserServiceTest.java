@@ -3,6 +3,7 @@ package com.faultlens.api.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
@@ -29,6 +30,7 @@ class UserServiceTest {
     private UserService service;
     private RefreshTokenStore refreshTokens;
     private DefaultWorkspaceMembership workspaceMembership;
+    private AccountGroupLocks groupLocks;
 
     @BeforeEach
     void setUp() {
@@ -43,7 +45,8 @@ class UserServiceTest {
         });
         refreshTokens = mock(RefreshTokenStore.class);
         workspaceMembership = mock(DefaultWorkspaceMembership.class);
-        service = new UserService(repository, encoder, refreshTokens, workspaceMembership);
+        groupLocks = mock(AccountGroupLocks.class);
+        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks);
     }
 
     private static UserAccount user(long id, String username, String role) {
@@ -126,6 +129,18 @@ class UserServiceTest {
         assertThat(service.changeRole(2L, "EDITOR", 1L).role()).isEqualTo("EDITOR");
         assertThatThrownBy(() -> service.changeRole(2L, "OWNER", 1L))
                 .extracting("errorCode").isEqualTo("INVALID_ROLE");
+    }
+
+    @Test
+    void locksTheGroupsOfAnAccountBeforeDeletingIt() {
+        UserAccount stored = user(3, "ali", "EDITOR");
+        when(repository.findById(3L)).thenReturn(Optional.of(stored));
+
+        service.delete(3L, 1L);
+
+        var inOrder = inOrder(groupLocks, repository);
+        inOrder.verify(groupLocks).lockGroupsOf(3L);
+        inOrder.verify(repository).delete(stored);
     }
 
     @Test

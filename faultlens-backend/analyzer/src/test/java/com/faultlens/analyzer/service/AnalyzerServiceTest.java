@@ -69,7 +69,7 @@ class AnalyzerServiceTest {
     @Test
     void analyzeThrowsExceptionWhenGroupNotFound() {
         LogEntryDto entry = LogEntryDto.builder().groupId(1L).build();
-        when(logGroupRepository.findById(1L)).thenReturn(Optional.empty());
+        when(logGroupRepository.findByIdAndProjectId(1L, 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> inProject(1L, () -> service.analyze(entry)))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -87,7 +87,7 @@ class AnalyzerServiceTest {
         group.setId(1L);
         group.setWorkspaceId(7L);
         group.setProjectId(11L);
-        when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(logGroupRepository.findByIdAndProjectId(1L, 11L)).thenReturn(Optional.of(group));
 
         AnalysisResult ruleResult = new AnalysisResult("Rule Cause", "Rule Suggestion", null, 0.8, "RULE");
         AnalysisResult aiResult = new AnalysisResult("AI Cause", "AI Suggestion", null, 0.95, "AI");
@@ -148,7 +148,7 @@ class AnalyzerServiceTest {
         group.setId(1L);
         group.setWorkspaceId(1L);
         group.setProjectId(1L);
-        when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(logGroupRepository.findByIdAndProjectId(1L, 1L)).thenReturn(Optional.of(group));
         when(ruleBasedEngine.analyze(eq(entry), eq(group)))
                 .thenReturn(new AnalysisResult("Rule Cause", "Rule Suggestion", null, 0.4, "RULE_BASED"));
         when(aiAnalysisEngine.isAvailable()).thenReturn(true);
@@ -172,7 +172,7 @@ class AnalyzerServiceTest {
         group.setId(1L);
         group.setWorkspaceId(1L);
         group.setProjectId(1L);
-        when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(logGroupRepository.findByIdAndProjectId(1L, 1L)).thenReturn(Optional.of(group));
 
         AnalysisResult ruleResult = new AnalysisResult("Rule Cause", "Rule Suggestion", null, 0.8, "RULE");
 
@@ -206,7 +206,7 @@ class AnalyzerServiceTest {
         LogGroup group = new LogGroup();
         group.setId(1L);
         group.setProjectId(2L);
-        when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(logGroupRepository.findByIdAndProjectId(1L, 2L)).thenReturn(Optional.of(group));
 
         assertThatThrownBy(() -> inProject(1L, () -> service.analyze(LogEntryDto.builder().groupId(1L).build())))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -218,7 +218,7 @@ class AnalyzerServiceTest {
         LogGroup group = new LogGroup();
         group.setId(1L);
         group.setProjectId(2L);
-        when(logGroupRepository.findById(1L)).thenReturn(Optional.of(group));
+        when(logGroupRepository.findByIdAndProjectId(1L, 2L)).thenReturn(Optional.of(group));
 
         assertThatThrownBy(() -> inProject(1L, () -> service.analyzeGroup(1L)))
                 .isInstanceOf(ResourceNotFoundException.class)

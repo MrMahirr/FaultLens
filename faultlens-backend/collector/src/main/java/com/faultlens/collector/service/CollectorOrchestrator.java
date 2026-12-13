@@ -41,7 +41,7 @@ public class CollectorOrchestrator {
     private final SourceLeaseManager leases;
     private final SourceHealthReporter health;
     private final Map<com.faultlens.common.enums.LogSourceType, LogSourceAdapter> adapters;
-    private final Map<Long, Future<?>> runningTasks = new ConcurrentHashMap<>();
+    private final Map<Long, RunningTask> runningTasks = new ConcurrentHashMap<>();
     /** Sources stopped on purpose; their task ending is not an error. */
     private final Set<Long> stopping = ConcurrentHashMap.newKeySet();
     /** Latest delivery time per source not yet written; one UPDATE per source per flush. */
@@ -76,6 +76,13 @@ public class CollectorOrchestrator {
         pendingLastSeen.merge(sourceId, Instant.now(), (a, b) -> a.isAfter(b) ? a : b);
     }
 
+    /**
+     * A started source with the adapter that runs it. Kept in memory, so stopping needs no lookup of
+     * the source: it may be deleted by now, or edited to another type (and so another adapter).
+     */
+    private record RunningTask(LogSourceAdapter adapter, Future<?> future) {
+    }
+
     private static boolean isPushed(LogSource source) {
         return source.getType() != null && source.getType().isPushed();
     }
@@ -94,7 +101,7 @@ public class CollectorOrchestrator {
     public void reconcile() {
         List<LogSource> enabled;
         try {
-            enabled = repository.findByEnabledTrue();
+            enabled = repository.findByEnabledTrue(); // of all projects, see the repository
         } catch (RuntimeException ex) {
             log.warn("Collector reconcile skipped: could not load sources", ex);
             return;
@@ -151,8 +158,8 @@ public class CollectorOrchestrator {
     }
 
     private void startLocal(LogSource source) {
-        Future<?> existing = runningTasks.get(source.getId());
-        if (existing != null && !existing.isDone() && !existing.isCancelled()) {
+        RunningTask existing = runningTasks.get(source.getId());
+        if (existing != null && !existing.future().isDone()) {
             return;
         }
         runningTasks.remove(source.getId());
@@ -216,20 +223,15 @@ public class CollectorOrchestrator {
                 aggregators.remove(sourceId, aggregator);
             }
         });
-        runningTasks.put(sourceId, future);
+        runningTasks.put(sourceId, new RunningTask(adapter, future));
     }
 
     private void stopLocal(Long sourceId) {
         stopping.add(sourceId);
-        repository.findById(sourceId).ifPresent(source -> {
-            LogSourceAdapter adapter = adapters.get(source.getType());
-            if (adapter != null) {
-                adapter.stopStreaming(String.valueOf(sourceId));
-            }
-        });
-        Future<?> future = runningTasks.remove(sourceId);
-        if (future != null) {
-            future.cancel(true);
+        RunningTask task = runningTasks.remove(sourceId);
+        if (task != null) {
+            task.adapter().stopStreaming(String.valueOf(sourceId));
+            task.future().cancel(true);
         }
     }
 
@@ -238,8 +240,8 @@ public class CollectorOrchestrator {
      * adapter returned (e.g. a LOCAL_FILE path outside the allow-list) or failed is not streaming.
      */
     public boolean isStreaming(Long sourceId) {
-        Future<?> future = sourceId == null ? null : runningTasks.get(sourceId);
-        return future != null && !future.isDone();
+        RunningTask task = sourceId == null ? null : runningTasks.get(sourceId);
+        return task != null && !task.future().isDone();
     }
 
     /** True if some instance holds the source's lease (is collecting it). */

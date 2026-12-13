@@ -17,6 +17,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.PartitionKey;
 import org.hibernate.type.SqlTypes;
 
 @Data
@@ -30,8 +31,11 @@ public class LogSource {
     @Column(name = "workspace_id", nullable = false, updatable = false)
     private Long workspaceId;
 
+    /** Part of the WHERE clause of every UPDATE and DELETE of the entity, next to the id (P11 / 7). */
+    @PartitionKey
     @Column(name = "project_id", nullable = false, updatable = false)
     private Long projectId;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

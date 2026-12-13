@@ -3,6 +3,7 @@ package com.faultlens.api.controller;
 import com.faultlens.api.dto.ApiKeyDtos.ApiKeyResponse;
 import com.faultlens.api.dto.ApiKeyDtos.CreateApiKeyRequest;
 import com.faultlens.api.dto.ApiKeyDtos.CreatedApiKeyResponse;
+import com.faultlens.api.security.Actor;
 import com.faultlens.api.security.Roles;
 import com.faultlens.api.service.ApiKeyService;
 import com.faultlens.common.dto.ApiResponse;
@@ -44,7 +45,7 @@ public class ApiKeyController {
     public ResponseEntity<ApiResponse<CreatedApiKeyResponse>> create(@Valid @RequestBody CreateApiKeyRequest request,
                                                                       Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok(service.create(request, principal.getName())));
+                .body(ApiResponse.ok(service.create(request, Actor.of(principal))));
     }
 
     @DeleteMapping("/{id}")

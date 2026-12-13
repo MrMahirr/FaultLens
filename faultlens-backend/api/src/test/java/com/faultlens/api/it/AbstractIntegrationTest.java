@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
+import jakarta.persistence.EntityManager;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -91,6 +93,9 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate tenantJdbc;
 
+    @Autowired
+    private EntityManager entityManager;
+
     /**
      * Returns an unrestricted admin token. On first use it performs the real first-login flow:
      * login with the initial password (restricted token) → change password → fresh token.
@@ -173,6 +178,19 @@ public abstract class AbstractIntegrationTest {
         labels.put("sourceId", Long.toString(source.sourceId()));
         event.setLabels(labels);
         return event;
+    }
+
+    /**
+     * The stored rows of all projects. The repositories cannot read them without a project, and a
+     * test has to find its rows wherever they ended up.
+     */
+    protected <T> List<T> allRows(Class<T> entity) {
+        return entityManager.createQuery("select e from " + entity.getSimpleName() + " e", entity).getResultList();
+    }
+
+    /** The stored row with this id, whichever project it is in. */
+    protected <T> Optional<T> row(Class<T> entity, Long id) {
+        return Optional.ofNullable(entityManager.find(entity, id));
     }
 
     protected record ProjectSource(long sourceId, TenantScope scope) {

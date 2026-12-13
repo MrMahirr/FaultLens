@@ -14,4 +14,9 @@ public record Notification(String title, String message, String severity, Instan
     public static Notification of(String title, String message) {
         return new Notification(title, message, null, Instant.now());
     }
+
+    /** The same announcement, with the project as the first line of the text. */
+    public Notification inProject(String projectName) {
+        return new Notification(title, "Proje: " + projectName + "\n" + message, severity, at);
+    }
 }

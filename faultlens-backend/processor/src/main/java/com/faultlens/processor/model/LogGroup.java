@@ -54,14 +54,18 @@ public class LogGroup {
     private Instant resolvedAt;
     @Column(length = 100)
     private String resolvedBy;
+    /** The account behind {@link #resolvedBy}; null if it is unknown or deleted, meaningless without the name. */
+    private Long resolvedByUserId;
     private Instant ignoreUntil;
     private Instant regressedAt;
     @Column(nullable = false)
     private Integer regressionCount;
 
-    /** Collaboration (P10 / 2.2). Username of the person working on it. */
+    /** Collaboration (P10 / 2.2). Username of the person working on it, as it was when assigned. */
     @Column(length = 100)
     private String assignee;
+    /** The account behind {@link #assignee}; null if it is unknown or deleted, meaningless without the name. */
+    private Long assigneeUserId;
     private Instant assignedAt;
     /** New entries go to this group (processor); null = not merged. */
     private Long mergedIntoId;

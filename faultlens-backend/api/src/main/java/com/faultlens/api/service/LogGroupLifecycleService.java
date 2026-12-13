@@ -2,8 +2,8 @@ package com.faultlens.api.service;
 
 import com.faultlens.api.dto.LogGroupDtos.GroupStatusUpdateRequest;
 import com.faultlens.api.dto.LogGroupDtos.LogGroupEventDto;
-import com.faultlens.api.mapper.ApiDtoMapper;
 import com.faultlens.api.model.LogGroupEventType;
+import com.faultlens.api.security.Actor;
 import com.faultlens.api.service.LogGroupTimeline.Details;
 import com.faultlens.common.dto.LogGroupDto;
 import com.faultlens.common.enums.GroupStatus;
@@ -29,33 +29,31 @@ import org.springframework.transaction.annotation.Transactional;
 public class LogGroupLifecycleService {
     private static final String UPDATE = """
             UPDATE log_groups
-               SET status = ?, resolved_at = ?, resolved_by = ?, ignore_until = ?
-             WHERE id = ? AND status = ?
+               SET status = ?, resolved_at = ?, resolved_by = ?, resolved_by_user_id = ?, ignore_until = ?
+             WHERE id = ? AND project_id = ? AND status = ?
             """;
 
     private final LogGroupTimeline timeline;
     private final JdbcTemplate jdbc;
-    private final ApiDtoMapper mapper;
+    private final LogGroupPresenter presenter;
 
-    public LogGroupLifecycleService(LogGroupTimeline timeline, JdbcTemplate jdbc, ApiDtoMapper mapper) {
+    public LogGroupLifecycleService(LogGroupTimeline timeline, JdbcTemplate jdbc, LogGroupPresenter presenter) {
         this.timeline = timeline;
         this.jdbc = jdbc;
-        this.mapper = mapper;
+        this.presenter = presenter;
     }
 
     /** One group (404 GROUP_NOT_FOUND). */
     @Transactional(readOnly = true)
     public LogGroupDto get(Long id) {
-        return mapper.toLogGroupDto(timeline.find(id));
+        return presenter.present(timeline.find(id));
     }
 
     /**
      * Resolves, ignores or reopens a group and records it on the timeline.
-     *
-     * @param actor username of the caller
      */
     @Transactional
-    public LogGroupDto updateStatus(Long id, GroupStatusUpdateRequest request, String actor) {
+    public LogGroupDto updateStatus(Long id, GroupStatusUpdateRequest request, Actor actor) {
         LogGroup group = timeline.find(id);
         GroupStatus from = group.getStatus();
         GroupStatus to = request.status();
@@ -66,8 +64,9 @@ public class LogGroupLifecycleService {
                 group.getIgnoreUntil(), now);
 
         boolean open = to == GroupStatus.UNRESOLVED;
-        int updated = jdbc.update(UPDATE, to.name(), open ? null : Timestamp.from(now), open ? null : actor,
-                ignoreUntil == null ? null : Timestamp.from(ignoreUntil), id, from.name());
+        int updated = jdbc.update(UPDATE, to.name(), open ? null : Timestamp.from(now), open ? null : actor.name(),
+                open ? null : actor.userId(), ignoreUntil == null ? null : Timestamp.from(ignoreUntil),
+                id, group.getProjectId(), from.name());
         if (updated == 0) {
             throw new ConflictException("Log group " + id + " changed meanwhile; reload and try again",
                     "GROUP_STATUS_CONFLICT");
@@ -77,10 +76,10 @@ public class LogGroupLifecycleService {
 
         // Not on the managed entity: Hibernate would flush every column at commit and overwrite
         // the count / last_seen_at the processor may have written since we read the group.
-        LogGroupDto dto = mapper.toLogGroupDto(group);
+        LogGroupDto dto = presenter.present(group);
         dto.setStatus(to);
         dto.setResolvedAt(open ? null : now);
-        dto.setResolvedBy(open ? null : actor);
+        dto.setResolvedBy(open ? null : actor.name());
         dto.setIgnoreUntil(ignoreUntil);
         return dto;
     }

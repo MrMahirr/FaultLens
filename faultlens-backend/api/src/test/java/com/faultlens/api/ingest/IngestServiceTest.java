@@ -42,7 +42,7 @@ class IngestServiceTest {
         http.setEnabled(true);
         http.setWorkspaceId(1L);
         http.setProjectId(2L);
-        when(sources.findById(5L)).thenReturn(Optional.of(http));
+        when(sources.findByIdAndProjectId(5L, 2L)).thenReturn(Optional.of(http));
         when(producer.send(any())).thenReturn(CompletableFuture.completedFuture(null));
     }
 
@@ -111,6 +111,8 @@ class IngestServiceTest {
     @Test
     void refusesASourceOfAnotherProject() {
         http.setProjectId(3L);
+        when(sources.findByIdAndProjectId(5L, 2L)).thenReturn(Optional.empty());
+        when(sources.findByIdAndProjectId(5L, 3L)).thenReturn(Optional.of(http));
 
         assertThatThrownBy(() -> ingest(5L, List.of(log("a")), "json"))
                 .isInstanceOfSatisfying(IngestRejectedException.class, ex -> {

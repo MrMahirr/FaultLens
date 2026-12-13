@@ -11,8 +11,6 @@ import com.faultlens.api.alarm.AlarmRulesChangedEvent;
 import com.faultlens.processor.model.LogEntry;
 import com.faultlens.processor.model.LogGroup;
 import com.faultlens.processor.kafka.LogEventBatchProcessor;
-import com.faultlens.processor.repository.LogEntryRepository;
-import com.faultlens.processor.repository.LogGroupRepository;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,10 +39,6 @@ class TenantPipelineIT extends AbstractIntegrationTest {
     @Autowired
     private LogEventProducer producer;
     @Autowired
-    private LogEntryRepository entries;
-    @Autowired
-    private LogGroupRepository groups;
-    @Autowired
     private JdbcTemplate jdbc;
     @Autowired
     private Environment environment;
@@ -62,7 +56,7 @@ class TenantPipelineIT extends AbstractIntegrationTest {
         send(fromSource(second, error(marker)));
 
         await().atMost(TIMEOUT).untilAsserted(() -> {
-            List<LogGroup> matching = groups.findAll().stream()
+            List<LogGroup> matching = allRows(LogGroup.class).stream()
                     .filter(group -> group.getFirstMessage() != null && group.getFirstMessage().contains(marker))
                     .toList();
             assertThat(matching).hasSize(2);
@@ -80,14 +74,14 @@ class TenantPipelineIT extends AbstractIntegrationTest {
         send(fromSource(projectTwo, error(marker)));
 
         await().atMost(TIMEOUT).untilAsserted(() -> {
-            assertThat(groups.findAll().stream().filter(group -> group.getFirstMessage().contains(marker)))
+            assertThat(allRows(LogGroup.class).stream().filter(group -> group.getFirstMessage().contains(marker)))
                     .hasSize(2);
         });
-        LogGroup sourceGroup = groups.findAll().stream()
+        LogGroup sourceGroup = allRows(LogGroup.class).stream()
                 .filter(group -> group.getProjectId().equals(projectOne.scope().projectId())
                         && group.getFirstMessage().contains(marker))
                 .findFirst().orElseThrow();
-        LogGroup foreignGroup = groups.findAll().stream()
+        LogGroup foreignGroup = allRows(LogGroup.class).stream()
                 .filter(group -> group.getProjectId().equals(projectTwo.scope().projectId())
                         && group.getFirstMessage().contains(marker))
                 .findFirst().orElseThrow();
@@ -96,14 +90,14 @@ class TenantPipelineIT extends AbstractIntegrationTest {
         send(fromSource(projectOne, error(marker)));
 
         await().atMost(TIMEOUT).untilAsserted(() -> {
-            List<LogEntry> projectOneEntries = entries.findAll().stream()
+            List<LogEntry> projectOneEntries = allRows(LogEntry.class).stream()
                     .filter(entry -> entry.getMessage().contains(marker)
                             && entry.getProjectId().equals(projectOne.scope().projectId()))
                     .toList();
             assertThat(projectOneEntries).hasSize(2);
             assertThat(projectOneEntries).extracting(LogEntry::getGroupId)
                     .containsOnly(sourceGroup.getId());
-            assertThat(entries.findAll().stream().filter(entry -> entry.getMessage().contains(marker)
+            assertThat(allRows(LogEntry.class).stream().filter(entry -> entry.getMessage().contains(marker)
                     && entry.getProjectId().equals(projectTwo.scope().projectId())))
                     .extracting(LogEntry::getGroupId).containsOnly(foreignGroup.getId());
         });
@@ -118,7 +112,7 @@ class TenantPipelineIT extends AbstractIntegrationTest {
         producer.send(legacy).get(10, TimeUnit.SECONDS);
 
         LogEntry stored = await().atMost(TIMEOUT).until(
-                () -> entries.findAll().stream().filter(entry -> entry.getMessage().contains(marker)).findFirst().orElse(null),
+                () -> allRows(LogEntry.class).stream().filter(entry -> entry.getMessage().contains(marker)).findFirst().orElse(null),
                 value -> value != null);
         assertThat(source.scope().projectId()).isNotEqualTo(1L);
         assertThat(stored.getProjectId()).isEqualTo(source.scope().projectId());
@@ -161,13 +155,13 @@ class TenantPipelineIT extends AbstractIntegrationTest {
 
             assertThat(pollForMessage(consumer, marker + " failing")).contains(marker + " failing");
             await().atMost(TIMEOUT).untilAsserted(() -> {
-                List<LogEntry> stored = entries.findAll().stream()
+                List<LogEntry> stored = allRows(LogEntry.class).stream()
                         .filter(entry -> entry.getMessage().contains(marker + " succeeding"))
                         .toList();
                 assertThat(stored).hasSize(1);
                 assertThat(stored.getFirst().getProjectId()).isEqualTo(succeeding.scope().projectId());
             });
-            assertThat(entries.findAll().stream().filter(entry -> entry.getMessage().contains(marker + " failing")))
+            assertThat(allRows(LogEntry.class).stream().filter(entry -> entry.getMessage().contains(marker + " failing")))
                     .isEmpty();
         }
     }
@@ -190,7 +184,7 @@ class TenantPipelineIT extends AbstractIntegrationTest {
             String marker = "tenant-rule-scope-" + UUID.randomUUID();
             send(fromSource(projectOne, error(marker)));
             LogEntry projectOneEntry = await().atMost(TIMEOUT).until(
-                    () -> entries.findAll().stream()
+                    () -> allRows(LogEntry.class).stream()
                             .filter(entry -> entry.getMessage().contains(marker)
                                     && entry.getProjectId().equals(projectOne.scope().projectId()))
                             .findFirst().orElse(null),
@@ -261,7 +255,7 @@ class TenantPipelineIT extends AbstractIntegrationTest {
         String marker = "tenant-manual-analysis-" + UUID.randomUUID();
         send(fromSource(source, error(marker)));
         LogGroup group = await().atMost(TIMEOUT).until(
-                () -> groups.findAll().stream().filter(candidate -> candidate.getFirstMessage().contains(marker)
+                () -> allRows(LogGroup.class).stream().filter(candidate -> candidate.getFirstMessage().contains(marker)
                         && candidate.getProjectId().equals(source.scope().projectId())).findFirst().orElse(null),
                 value -> value != null);
 

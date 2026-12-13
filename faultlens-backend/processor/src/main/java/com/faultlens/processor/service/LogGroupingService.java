@@ -59,6 +59,7 @@ public class LogGroupingService {
                    status = CASE WHEN %1$s THEN 'UNRESOLVED' ELSE log_groups.status END,
                    resolved_at = CASE WHEN %1$s THEN NULL ELSE log_groups.resolved_at END,
                    resolved_by = CASE WHEN %1$s THEN NULL ELSE log_groups.resolved_by END,
+                   resolved_by_user_id = CASE WHEN %1$s THEN NULL ELSE log_groups.resolved_by_user_id END,
                    ignore_until = CASE WHEN %1$s THEN NULL ELSE log_groups.ignore_until END,
                    regressed_at = CASE WHEN %2$s THEN NOW() ELSE log_groups.regressed_at END,
                    regression_count = log_groups.regression_count + CASE WHEN %2$s THEN 1 ELSE 0 END
@@ -208,12 +209,9 @@ public class LogGroupingService {
     }
 
     private long targetIdInProject(long targetId, long sourceId, long projectId) {
-        List<Long> targetProjects = jdbc.query("SELECT project_id FROM log_groups WHERE id = ?",
-                (rs, rowNum) -> rs.getLong(1), targetId);
-        if (targetProjects.isEmpty() || targetProjects.getFirst() != projectId) {
-            return sourceId;
-        }
-        return targetId;
+        List<Long> target = jdbc.queryForList("SELECT id FROM log_groups WHERE id = ? AND project_id = ?",
+                Long.class, targetId, projectId);
+        return target.isEmpty() ? sourceId : targetId;
     }
 
     /**

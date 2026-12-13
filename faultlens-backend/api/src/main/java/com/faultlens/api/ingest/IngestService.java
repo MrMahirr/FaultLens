@@ -15,7 +15,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -108,12 +107,10 @@ public class IngestService {
             throw new IngestRejectedException(HttpStatus.FORBIDDEN, "API_KEY_NO_SOURCE",
                     "This API key is not bound to an HTTP source (it may have been deleted)");
         }
-        LogSource source = sources.findById(sourceId).orElseThrow(() -> new IngestRejectedException(
-                HttpStatus.FORBIDDEN, "API_KEY_NO_SOURCE", "The source of this API key no longer exists"));
-        if (!Objects.equals(source.getProjectId(), TenantContext.requireProjectId())) {
-            throw new IngestRejectedException(HttpStatus.FORBIDDEN, "API_KEY_NO_SOURCE",
-                    "The source of this API key belongs to another project");
-        }
+        // The tenant of the request is the key's project: a source of another one is as good as gone.
+        LogSource source = sources.findByIdAndProjectId(sourceId, TenantContext.requireProjectId())
+                .orElseThrow(() -> new IngestRejectedException(
+                        HttpStatus.FORBIDDEN, "API_KEY_NO_SOURCE", "The source of this API key no longer exists"));
         if (source.getType() != LogSourceType.HTTP) {
             throw new IngestRejectedException(HttpStatus.FORBIDDEN, "API_KEY_NO_SOURCE",
                     "The source of this API key is not an HTTP source");

@@ -4,6 +4,7 @@ import com.faultlens.api.dto.LogContextDto;
 import com.faultlens.api.mapper.ApiDtoMapper;
 import com.faultlens.common.dto.LogEntryDto;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.processor.model.LogEntry;
 import com.faultlens.processor.repository.LogEntryRepository;
 import jakarta.persistence.EntityManager;
@@ -47,7 +48,7 @@ public class LogContextService {
 
     @Transactional(readOnly = true)
     public LogContextDto context(Long id, int before, int after) {
-        LogEntry anchor = entries.findById(id)
+        LogEntry anchor = entries.findByIdAndProjectId(id, TenantContext.requireProjectId())
                 .orElseThrow(() -> new ResourceNotFoundException("Log not found: " + id, "LOG_NOT_FOUND"));
         Duration window = Duration.ofMinutes(WINDOW_MINUTES);
 
@@ -66,8 +67,9 @@ public class LogContextService {
 
     @SuppressWarnings("unchecked")
     private List<LogEntry> side(LogEntry anchor, boolean older, int limit, Duration window) {
-        StringBuilder sql = new StringBuilder("SELECT * FROM log_entries WHERE ");
-        sql.append(anchor.getSourceId() == null ? "source_id IS NULL" : "source_id = :source");
+        // Entries without a source would match those of every project: the source alone is no scope.
+        StringBuilder sql = new StringBuilder("SELECT * FROM log_entries WHERE project_id = :project");
+        sql.append(anchor.getSourceId() == null ? " AND source_id IS NULL" : " AND source_id = :source");
         sql.append(anchor.getPodName() == null ? " AND pod_name IS NULL" : " AND pod_name = :pod");
         if (older) {
             sql.append(" AND (timestamp, id) < (:ts, :id) AND timestamp BETWEEN :bound AND :ts"
@@ -79,6 +81,7 @@ public class LogContextService {
         sql.append(" LIMIT :limit");
 
         Query query = entityManager.createNativeQuery(sql.toString(), LogEntry.class);
+        query.setParameter("project", anchor.getProjectId());
         if (anchor.getSourceId() != null) {
             query.setParameter("source", anchor.getSourceId());
         }

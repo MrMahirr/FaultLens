@@ -2,8 +2,10 @@ package com.faultlens.api.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.faultlens.api.security.JwtService;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.TenantScope;
 import com.faultlens.processor.service.LogProcessorService;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -12,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -33,7 +37,20 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private JwtService jwt;
     private ProjectSource source;
+    private TenantFixture tenants;
+
+    @BeforeEach
+    void setUp() {
+        tenants = new TenantFixture(jdbc, jwt);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        tenants.cleanUp();
+    }
 
     private record User(String username, String token) {
     }
@@ -158,11 +175,219 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
         assertThat(merge(admin, d, 999_999_999L).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
+    /* ── P11 / 7: projects and account ids ──────────────────── */
+
+    @Test
+    void assigneeFromAnotherWorkspaceIsRejected() {
+        String admin = adminToken();
+        long groupId = process(marker());
+        TenantFixture.User stranger = tenants.workspaceMember(tenants.workspace(), "OWNER");
+        TenantFixture.User colleague = tenants.workspaceMember(source.scope().workspaceId(), "MEMBER");
+
+        for (String name : List.of(stranger.username(), colleague.username())) {
+            ResponseEntity<JsonNode> refused = put(admin, groupId, Map.of("assignee", name));
+            assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(refused.getBody().at("/error/code").asText()).isEqualTo("UNKNOWN_USER");
+            assertThat(get("/api/v1/logs/groups/assignees", admin).getBody().at("/data").toString()).doesNotContain(name);
+        }
+        assertThat(jdbc.queryForObject("select assignee is null and assignee_user_id is null from log_groups where id = ?",
+                Boolean.class, groupId)).isTrue();
+
+        tenants.joinProject(colleague, source.scope(), "VIEWER");
+        assertThat(put(admin, groupId, Map.of("assignee", colleague.username())).getStatusCode()).isEqualTo(HttpStatus.OK);
+        tenants.removeFromProject(colleague, source.scope());
+        assertThat(group(admin, groupId).at("/assignee").asText()).as("stays as history").isEqualTo(colleague.username());
+    }
+
+    @Test
+    void newOwnerOfAUsernameCannotEditOldComments() {
+        User author = user("EDITOR");
+        long groupId = process(marker());
+        long commentId = comment(author, groupId, "mine");
+        assertThat(put(adminToken(), groupId, Map.of("assignee", author.username())).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        rename(author, author.username() + "-new");
+        User impostor = user("EDITOR", author.username());
+
+        assertThat(editComment(impostor, groupId, commentId, "hijack").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(deleteComment(impostor, groupId, commentId).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(commentOf(groupId).at("/body").asText()).isEqualTo("mine");
+        assertThat(commentOf(groupId).at("/author").asText()).isEqualTo(author.username() + "-new");
+        assertThat(listedIds(adminToken(), "&assignee=" + impostor.username()))
+                .as("the group is not theirs either").isEmpty();
+    }
+
+    @Test
+    void renamedAuthorCanStillEdit() {
+        User author = user("EDITOR");
+        long groupId = process(marker());
+        long commentId = comment(author, groupId, "first");
+        put(adminToken(), groupId, Map.of("assignee", author.username()));
+        exchange(HttpMethod.PATCH, "/api/v1/logs/groups/" + groupId, author.token(), Map.of("status", "RESOLVED"));
+
+        User renamed = rename(author, author.username() + "-new");
+
+        ResponseEntity<JsonNode> edited = editComment(renamed, groupId, commentId, "second");
+        assertThat(edited.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(edited.getBody().at("/data/author").asText()).isEqualTo(renamed.username());
+        assertThat(listedIds(adminToken(), "&assignee=" + renamed.username())).containsExactly(groupId);
+        assertThat(listedIds(adminToken(), "&assignee=" + author.username())).isEmpty();
+        JsonNode group = group(adminToken(), groupId);
+        assertThat(group.at("/assignee").asText()).isEqualTo(renamed.username());
+        assertThat(group.at("/resolved_by").asText()).isEqualTo(renamed.username());
+        assertThat(get("/api/v1/logs/groups/" + groupId + "/events", adminToken()).getBody().at("/data/0/actor").asText())
+                .isEqualTo(renamed.username());
+        assertThat(deleteComment(renamed, groupId, commentId).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    void aCommentWithoutAnAccountBelongsToNobody() {
+        User author = user("EDITOR");
+        long groupId = process(marker());
+        long commentId = comment(author, groupId, "old");
+        jdbc.update("update log_group_comments set author_user_id = null where id = ?", commentId);
+
+        assertThat(editComment(author, groupId, commentId, "x").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(deleteComment(author, groupId, commentId).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        User admin = new User("admin", adminToken());
+        assertThat(editComment(admin, groupId, commentId, "x").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(commentOf(groupId).at("/author").asText()).as("the stored name").isEqualTo(author.username());
+        assertThat(deleteComment(admin, groupId, commentId).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    /** A version from before V31 cleared the name and knew nothing of the id. */
+    @Test
+    void anIdWithoutANameAssignsNobody() {
+        String admin = adminToken();
+        User editor = user("EDITOR");
+        long groupId = process(marker());
+        put(admin, groupId, Map.of("assignee", editor.username()));
+        exchange(HttpMethod.PATCH, "/api/v1/logs/groups/" + groupId, editor.token(), Map.of("status", "RESOLVED"));
+        jdbc.update("update log_groups set assignee = null, resolved_by = null, status = 'UNRESOLVED' where id = ? "
+                + "and assignee_user_id is not null and resolved_by_user_id is not null", groupId);
+
+        JsonNode group = group(admin, groupId);
+        assertThat(group.at("/status").asText()).as("the row had both ids").isEqualTo("UNRESOLVED");
+        assertThat(group.at("/assignee").isNull()).isTrue();
+        assertThat(group.at("/resolved_by").isNull()).isTrue();
+        assertThat(listedIds(admin, "&assignee=" + editor.username())).isEmpty();
+        Map<String, Object> unassign = new HashMap<>();
+        unassign.put("assignee", null);
+        assertThat(put(admin, groupId, unassign).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        assertThat(put(admin, groupId, Map.of("assignee", editor.username())).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(listedIds(admin, "&assignee=" + editor.username())).containsExactly(groupId);
+        assertThat(timelineTypes(admin, groupId)).first().isEqualTo("ASSIGNED");
+    }
+
+    @Test
+    void mergeAcrossProjectsIsRefused() {
+        String admin = adminToken();
+        long own = process(marker());
+        TenantScope other = tenants.project(source.scope().workspaceId()); // the admin has access to both
+        long foreign = groupIn(other);
+        long foreignMerged = groupIn(other);
+        jdbc.update("update log_groups set merged_into_id = ? where id = ?", foreign, foreignMerged);
+        String before = rowsOf(own, foreign, foreignMerged);
+
+        for (ResponseEntity<JsonNode> refused : List.of(merge(admin, own, foreign), merge(admin, foreign, own))) {
+            assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(refused.getBody().at("/error/code").asText()).isEqualTo("GROUP_NOT_FOUND");
+        }
+        assertThat(exchange(HttpMethod.POST, "/api/v1/logs/groups/" + foreignMerged + "/unmerge", admin, null)
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        assertThat(rowsOf(own, foreign, foreignMerged)).isEqualTo(before);
+        assertThat(jdbc.queryForObject("select count(*) from log_group_events where group_id = ?", Long.class, foreign)).isZero();
+    }
+
+    @Test
+    void timelineAndCommentsCarryTheProjectOfTheGroup() {
+        TenantScope project = tenants.project(tenants.workspace());
+        TenantFixture.User owner = tenants.workspaceMember(project.workspaceId(), "OWNER");
+        long groupId = groupIn(project);
+        long target = groupIn(project);
+        String path = "/api/v1/logs/groups/" + groupId;
+
+        assertThat(inProject(project, HttpMethod.POST, path + "/comments", owner, Map.of("body", "hello")).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(inProject(project, HttpMethod.PUT, path + "/assignee", owner, Map.of("assignee", owner.username()))
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(inProject(project, HttpMethod.PATCH, path, owner, Map.of("status", "RESOLVED")).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(inProject(project, HttpMethod.POST, path + "/merge", owner, Map.of("target_id", target)).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(inProject(project, HttpMethod.POST, path + "/unmerge", owner, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        String tenant = project.workspaceId() + "/" + project.projectId() + "/" + owner.id();
+        assertThat(jdbc.queryForList("select workspace_id || '/' || project_id || '/' || author_user_id "
+                + "from log_group_comments where group_id = ?", String.class, groupId)).containsExactly(tenant);
+        assertThat(jdbc.queryForList("select workspace_id || '/' || project_id || '/' || actor_user_id "
+                + "from log_group_events where group_id in (?, ?)", String.class, groupId, target))
+                .hasSize(7).containsOnly(tenant);
+    }
+
     /* ── Helpers ────────────────────────────────────────────── */
+
+    private long groupIn(TenantScope project) {
+        return jdbc.queryForObject("insert into log_groups (workspace_id, project_id, fingerprint, first_message, severity) "
+                        + "values (?, ?, ?, 'foreign', 'ERROR') returning id", Long.class,
+                project.workspaceId(), project.projectId(), "collab-" + UUID.randomUUID());
+    }
+
+    private String rowsOf(long... groupIds) {
+        StringBuilder rows = new StringBuilder();
+        for (long id : groupIds) {
+            rows.append(jdbc.queryForObject("select to_jsonb(g)::text from log_groups g where id = ?", String.class, id));
+        }
+        return rows.toString();
+    }
+
+    private ResponseEntity<JsonNode> inProject(TenantScope project, HttpMethod method, String path,
+                                               TenantFixture.User user, Object body) {
+        return exchangeInProject(project.projectId(), method, path, user.token(), body);
+    }
+
+    private long comment(User author, long groupId, String body) {
+        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/logs/groups/" + groupId + "/comments",
+                author.token(), Map.of("body", body));
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return created.getBody().at("/data/id").asLong();
+    }
+
+    private ResponseEntity<JsonNode> editComment(User user, long groupId, long commentId, String body) {
+        return exchange(HttpMethod.PUT, "/api/v1/logs/groups/" + groupId + "/comments/" + commentId, user.token(),
+                Map.of("body", body));
+    }
+
+    private ResponseEntity<JsonNode> deleteComment(User user, long groupId, long commentId) {
+        return exchange(HttpMethod.DELETE, "/api/v1/logs/groups/" + groupId + "/comments/" + commentId, user.token(), null);
+    }
+
+    /** The group's only comment, as everybody sees it. */
+    private JsonNode commentOf(long groupId) {
+        JsonNode comments = get("/api/v1/logs/groups/" + groupId + "/comments", adminToken()).getBody().at("/data");
+        assertThat(comments).hasSize(1);
+        return comments.get(0);
+    }
+
+    private JsonNode group(String token, long groupId) {
+        return get("/api/v1/logs/groups/" + groupId, token).getBody().at("/data");
+    }
+
+    private User rename(User user, String username) {
+        ResponseEntity<JsonNode> renamed = exchange(HttpMethod.PUT, "/api/v1/auth/profile", user.token(),
+                Map.of("username", username, "email", username + "@example.com"));
+        assertThat(renamed.getStatusCode()).as("%s", renamed.getBody()).isEqualTo(HttpStatus.OK);
+        return new User(username, renamed.getBody().at("/data/token").asText());
+    }
 
     /** Creates a user through the admin API and completes its first-login password change. */
     private User user(String role) {
-        String username = "collab-" + role.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8);
+        return user(role, "collab-" + role.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8));
+    }
+
+    private User user(String role, String username) {
         ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/users", adminToken(),
                 Map.of("username", username, "role", role, "password", INITIAL));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);

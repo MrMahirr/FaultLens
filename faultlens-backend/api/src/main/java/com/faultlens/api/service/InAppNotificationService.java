@@ -2,7 +2,6 @@ package com.faultlens.api.service;
 
 import tools.jackson.databind.ObjectMapper;
 import com.faultlens.api.ws.LogWebSocketHandler;
-import com.faultlens.common.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,15 +19,14 @@ public class InAppNotificationService {
     private final ObjectMapper objectMapper;
 
     /**
-     * Sends an alarm to the open dashboards of the current project (the alarm's, carried along by
-     * the notifier's task). Without a project nothing is sent.
+     * Sends an alarm to the open dashboards of its project.
      *
+     * @param projectId The project of the alarm
      * @param title The alarm title
      * @param message The alarm details
      */
-    public void broadcastAlarm(String title, String message) {
+    public void broadcastAlarm(long projectId, String title, String message) {
         try {
-            long projectId = TenantContext.requireProjectId();
             logWebSocketHandler.sendToProject(projectId, alarmPayload(title, message));
             log.info("Sent in-app notification to project {}: {}", projectId, title);
         } catch (Exception e) {

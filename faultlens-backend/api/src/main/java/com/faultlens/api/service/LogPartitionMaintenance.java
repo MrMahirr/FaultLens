@@ -30,6 +30,8 @@ import org.springframework.stereotype.Service;
  * </ul>
  * Safe with several instances: a concurrent create is reported and ignored, and each DROP
  * waits at most {@value #LOCK_TIMEOUT} for its lock, otherwise it is retried the next night.
+ *
+ * <p>Deliberately without a project (P11 / 7): a partition holds the entries of one day of all projects.
  */
 @Slf4j
 @Service

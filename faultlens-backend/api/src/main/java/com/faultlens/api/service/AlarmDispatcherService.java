@@ -4,6 +4,7 @@ import com.faultlens.api.model.Alarm;
 import com.faultlens.api.model.AlarmChannel;
 import com.faultlens.api.model.AlarmRule;
 import com.faultlens.api.model.AlarmStatus;
+import com.faultlens.api.notification.Notification;
 import com.faultlens.api.repository.AlarmRepository;
 import com.faultlens.common.dto.AnalysisResultDto;
 import com.faultlens.common.enums.Severity;
@@ -58,7 +59,8 @@ public class AlarmDispatcherService {
 
         alarmRepository.save(alarm);
         countFired("analysis", alarm.getSeverity());
-        notifier.notifyAll(TITLE, alarm.getMessage());
+        notifier.notifyProject(scope.projectId(), Notification.of(TITLE, alarm.getMessage()),
+                EnumSet.allOf(AlarmChannel.class));
     }
 
     /**
@@ -88,8 +90,9 @@ public class AlarmDispatcherService {
                 .triggeredAt(Instant.now())
                 .build());
         countFired("rule", alarm.getSeverity());
-        notifier.notifyAll("Alarm: " + rule.getName(), message, alarm.getSeverity().name(), EnumSet.copyOf(
-                rule.getChannels().isEmpty() ? List.of(AlarmChannel.IN_APP) : rule.getChannels()));
+        notifier.notifyProject(scope.projectId(),
+                new Notification("Alarm: " + rule.getName(), message, alarm.getSeverity().name(), Instant.now()),
+                EnumSet.copyOf(rule.getChannels().isEmpty() ? List.of(AlarmChannel.IN_APP) : rule.getChannels()));
         return alarm;
     }
 

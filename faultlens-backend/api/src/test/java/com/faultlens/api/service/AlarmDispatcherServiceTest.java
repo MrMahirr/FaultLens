@@ -3,7 +3,7 @@ package com.faultlens.api.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -12,12 +12,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.faultlens.api.model.Alarm;
+import com.faultlens.api.model.AlarmChannel;
 import com.faultlens.api.model.AlarmRule;
 import com.faultlens.api.model.AlarmStatus;
 import com.faultlens.api.repository.AlarmRepository;
 import com.faultlens.common.dto.AnalysisResultDto;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.tenant.TenantContext;
+import java.util.EnumSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -72,7 +74,10 @@ class AlarmDispatcherServiceTest {
 
         InOrder order = inOrder(alarmRepository, notifier);
         order.verify(alarmRepository).save(any(Alarm.class));
-        order.verify(notifier).notifyAll(eq(AlarmDispatcherService.TITLE), contains("Grup ID: 42"));
+        order.verify(notifier).notifyProject(eq(2L), argThat(notification ->
+                        notification.title().equals(AlarmDispatcherService.TITLE)
+                                && notification.message().contains("Grup ID: 42")),
+                eq(EnumSet.allOf(AlarmChannel.class)));
     }
 
     @Test

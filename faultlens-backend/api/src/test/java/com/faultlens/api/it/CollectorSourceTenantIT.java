@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.faultlens.processor.model.LogEntry;
-import com.faultlens.processor.repository.LogEntryRepository;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -30,8 +29,6 @@ import tools.jackson.databind.ObjectMapper;
 class CollectorSourceTenantIT extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
-    @Autowired
-    private LogEntryRepository entries;
     @Autowired
     private Environment environment;
 
@@ -63,7 +60,7 @@ class CollectorSourceTenantIT extends AbstractIntegrationTest {
             assertThat(event.at("/project_id").asLong()).isEqualTo(projectId);
 
             LogEntry entry = await().atMost(Duration.ofSeconds(60)).until(
-                    () -> entries.findAll().stream().filter(value -> value.getMessage().contains(marker)).findFirst().orElse(null),
+                    () -> allRows(LogEntry.class).stream().filter(value -> value.getMessage().contains(marker)).findFirst().orElse(null),
                     value -> value != null);
             assertThat(entry.getSourceId()).isEqualTo(sourceId);
             assertThat(entry.getWorkspaceId()).isEqualTo(workspaceId);

@@ -22,13 +22,14 @@ public class DeploymentService {
     private final ApiDtoMapper mapper;
 
     /**
-     * Lists deployment history, newest first. {@code query} matches the service name anywhere,
+     * Lists the project's deployment history, newest first. {@code query} matches the service name anywhere,
      * case-insensitively (LIKE wildcards in it are literal); {@code environment} is an exact
      * match. Blank or null means no filter.
      */
     @Transactional(readOnly = true)
     public PagedResponse<DeploymentDto> list(String query, String environment, int page, int size) {
         Page<DeploymentDto> result = repository.search(
+                        TenantContext.requireProjectId(),
                         containsPattern(query),
                         environment == null ? "" : environment.trim(),
                         PageRequest.of(page, size))

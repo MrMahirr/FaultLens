@@ -42,7 +42,7 @@ public class LogErrorConsumer {
         Long groupId = entry.getGroupId();
         long projectId = TenantContext.requireProjectId();
         if (groupId != null) {
-            if (analysedWithinWindow(groupId)) {
+            if (analysedWithinWindow(projectId, groupId)) {
                 return;
             }
             if (!throttle.tryAcquire(projectId, groupId)) {
@@ -53,8 +53,9 @@ public class LogErrorConsumer {
         analyzerService.analyze(entry);
     }
 
-    private boolean analysedWithinWindow(Long groupId) {
-        Optional<Analysis> lastAnalysis = analysisRepository.findFirstByLogGroupIdOrderByAnalyzedAtDesc(groupId);
+    private boolean analysedWithinWindow(long projectId, Long groupId) {
+        Optional<Analysis> lastAnalysis =
+                analysisRepository.findFirstByProjectIdAndLogGroupIdOrderByAnalyzedAtDesc(projectId, groupId);
         Instant windowStart = Instant.now().minus(AnalysisThrottle.WINDOW);
         return lastAnalysis.isPresent() && lastAnalysis.get().getAnalyzedAt().isAfter(windowStart);
     }

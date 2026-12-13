@@ -18,7 +18,6 @@ import com.faultlens.processor.repository.LogGroupRepository;
 import io.micrometer.core.instrument.Metrics;
 import io.micrometer.core.instrument.Timer;
 import java.time.Instant;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -58,12 +57,7 @@ public class AnalyzerService {
      */
     @Transactional
     public AnalysisResultDto analyze(LogEntryDto entry) {
-        long projectId = TenantContext.requireProjectId();
-        LogGroup group = logGroupRepository.findById(entry.getGroupId())
-                .orElseThrow(() -> new ResourceNotFoundException("Log group not found: " + entry.getGroupId()));
-        if (!Objects.equals(group.getProjectId(), projectId)) {
-            throw new ResourceNotFoundException("Log group not found: " + entry.getGroupId());
-        }
+        LogGroup group = findGroup(entry.getGroupId());
         long started = System.nanoTime();
         AnalysisResult result = selectBestResult(
                 ruleBasedEngine.analyze(entry, group),
@@ -100,22 +94,10 @@ public class AnalyzerService {
     }
 
     /**
-     * Triggers analysis for a group without a concrete log entry.
+     * Triggers analysis for a group of the current project without a concrete log entry.
      */
     public AnalysisResultDto analyzeGroup(Long groupId) {
-        LogGroup group = logGroupRepository.findById(groupId)
-                .orElseThrow(() -> new ResourceNotFoundException("Log group not found: " + groupId));
-        var currentScope = TenantContext.current();
-        if (currentScope != null) {
-            if (currentScope.system() || !Objects.equals(currentScope.projectId(), group.getProjectId())) {
-                throw new ResourceNotFoundException("Log group not found: " + groupId);
-            }
-            return analyzeInScope(groupId, group);
-        }
-        return TenantContext.runAs(group.getWorkspaceId(), group.getProjectId(), () -> analyzeInScope(groupId, group));
-    }
-
-    private AnalysisResultDto analyzeInScope(Long groupId, LogGroup group) {
+        LogGroup group = findGroup(groupId);
         LogEntryDto entry = LogEntryDto.builder()
                 .groupId(groupId)
                 .message(group.getFirstMessage())
@@ -123,6 +105,12 @@ public class AnalyzerService {
                 .timestamp(group.getLastSeenAt())
                 .build();
         return self.getObject().analyze(entry);
+    }
+
+    /** A group of another project is as unknown as one that does not exist. */
+    private LogGroup findGroup(Long groupId) {
+        return logGroupRepository.findByIdAndProjectId(groupId, TenantContext.requireProjectId())
+                .orElseThrow(() -> new ResourceNotFoundException("Log group not found: " + groupId));
     }
 
     /**

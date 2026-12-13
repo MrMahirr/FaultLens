@@ -13,7 +13,6 @@ import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.dto.LogEventDto;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -88,8 +87,6 @@ class CollectorOrchestratorTest {
         source.setEnabled(true);
         source.setType(LogSourceType.SSH);
 
-        when(repository.findById(1L)).thenReturn(Optional.of(source));
-
         // Start source to create running task
         orchestrator.startSource(source);
         
@@ -144,11 +141,24 @@ class CollectorOrchestratorTest {
         orchestrator.shutdown();
     }
 
+    /** The database already has the new type by then; the stream that runs is the one to stop. */
+    @Test
+    void stoppingUsesTheAdapterThatRunsTheSource() {
+        adapterBlocksUntilStopped();
+        LogSource source = enabledSource(1L);
+        orchestrator.startSource(source);
+        source.setType(LogSourceType.DOCKER);
+
+        orchestrator.stopSource(1L);
+
+        verify(mockAdapter).stopStreaming("1");
+        assertThat(orchestrator.isStreaming(1L)).isFalse();
+    }
+
     @Test
     void aSourceWhoseLeaseWasTakenOverStopsHere() {
         adapterBlocksUntilStopped();
         LogSource source = enabledSource(1L);
-        when(repository.findById(1L)).thenReturn(Optional.of(source));
         orchestrator.startSource(source);
         verify(leases).takeOver(1L);
 
@@ -163,7 +173,6 @@ class CollectorOrchestratorTest {
     void reconcileStopsSourcesDisabledElsewhereAndHandsBackTheLease() {
         adapterBlocksUntilStopped();
         LogSource source = enabledSource(1L);
-        when(repository.findById(1L)).thenReturn(Optional.of(source));
         when(repository.findByEnabledTrue()).thenReturn(List.of(source));
         orchestrator.reconcile();
         verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());

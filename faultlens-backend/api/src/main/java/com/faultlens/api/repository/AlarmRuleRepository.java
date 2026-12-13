@@ -2,11 +2,28 @@ package com.faultlens.api.repository;
 
 import com.faultlens.api.model.AlarmRule;
 import java.util.List;
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
-public interface AlarmRuleRepository extends JpaRepository<AlarmRule, Long> {
+/** Every access names its project; see {@link AlarmRepository} for why this is no JpaRepository. */
+public interface AlarmRuleRepository extends Repository<AlarmRule, Long> {
+    /**
+     * Stores a rule in the project set on it. Not scoped by itself: pass only a new entity or one read
+     * through this repository. One built by hand with the id of an existing row would be merged into
+     * that row; ProjectMoveGuard refuses that if its workspace or project differs from the row's.
+     */
+    AlarmRule save(AlarmRule rule);
+
+    Optional<AlarmRule> findByIdAndProjectId(Long id, Long projectId);
 
     List<AlarmRule> findByProjectIdAndEnabledTrue(Long projectId);
 
-    List<AlarmRule> findAllByOrderByCreatedAtDesc();
+    List<AlarmRule> findByProjectIdOrderByCreatedAtDesc(Long projectId);
+
+    @Modifying
+    @Query("delete from AlarmRule r where r.id = :id and r.projectId = :projectId")
+    int deleteByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
 }

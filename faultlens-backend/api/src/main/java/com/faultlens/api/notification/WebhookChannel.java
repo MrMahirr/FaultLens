@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Slf4j
 @Component
-public class WebhookChannel implements NotificationChannel {
+public class WebhookChannel implements PersonalChannel {
     private final ObjectMapper objectMapper;
     private final boolean allowPrivateHosts;
     private final String appUrl;

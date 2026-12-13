@@ -1,5 +1,7 @@
 package com.faultlens.api.workspace;
 
+import static com.faultlens.api.workspace.ProjectAccessSql.PROJECT_ACCESS;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +10,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,21 +21,18 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class MembershipService {
-    /**
-     * Workspace owners and admins are ADMIN in every project of the workspace; members have the role
-     * of their project membership. The workspace membership is always required, so a project
-     * membership left behind by a removal grants nothing. Deleted workspaces have no users.
-     */
     private static final String ACCESS = """
-            SELECT wanted.user_id, p.workspace_id, p.id AS project_id,
-                   CASE WHEN wm.role IN ('OWNER', 'ADMIN') THEN 'ADMIN' ELSE pm.role END AS role
+            SELECT access.user_id, access.workspace_id, access.project_id, access.role
               FROM unnest(?::bigint[], ?::bigint[]) AS wanted (user_id, project_id)
-              JOIN projects p ON p.id = wanted.project_id
-              JOIN workspaces w ON w.id = p.workspace_id AND w.deleted_at IS NULL
-              JOIN workspace_members wm ON wm.workspace_id = p.workspace_id AND wm.user_id = wanted.user_id
-              LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = wanted.user_id
-             WHERE wm.role IN ('OWNER', 'ADMIN') OR pm.role IS NOT NULL
-            """;
+              JOIN %s access ON access.user_id = wanted.user_id AND access.project_id = wanted.project_id
+            """.formatted(PROJECT_ACCESS);
+    private static final String USERS = """
+            SELECT u.id, u.username
+              FROM %s access JOIN users u ON u.id = access.user_id
+             WHERE access.project_id = ?
+            """.formatted(PROJECT_ACCESS);
+    private static final RowMapper<ProjectUser> USER = (rs, row) ->
+            new ProjectUser(rs.getLong("id"), rs.getString("username"));
 
     private final JdbcTemplate jdbc;
 
@@ -45,6 +45,16 @@ public class MembershipService {
     /** Those of the given pairs that have access, checked with one query. */
     public Set<UserProject> withAccess(Collection<UserProject> wanted) {
         return wanted.isEmpty() ? Set.of() : load(wanted).keySet();
+    }
+
+    /** Everyone with access to the project, by name. */
+    public List<ProjectUser> users(long projectId) {
+        return jdbc.query(USERS + " ORDER BY u.username", USER, projectId);
+    }
+
+    /** The user with this name, if they have access to the project. */
+    public Optional<ProjectUser> user(long projectId, String username) {
+        return jdbc.query(USERS + " AND u.username = ?", USER, projectId, username).stream().findFirst();
     }
 
     private Map<UserProject, ProjectAccess> load(Collection<UserProject> wanted) {

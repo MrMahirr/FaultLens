@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 /** Each opted-in user's Slack incoming webhook. */
 @Component
 @RequiredArgsConstructor
-public class SlackChannel implements NotificationChannel {
+public class SlackChannel implements PersonalChannel {
     private final SlackNotificationService slack;
 
     @Override

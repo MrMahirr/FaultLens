@@ -17,6 +17,7 @@ import com.faultlens.common.exception.ResourceNotFoundException;
 import com.faultlens.common.tenant.TenantContext;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -98,9 +99,9 @@ class LogSourceServiceTest {
 
     @Test
     void getThrowsResourceNotFoundExceptionWhenNotFound() {
-        when(repository.findById(1L)).thenReturn(Optional.empty());
+        when(repository.findByIdAndProjectId(1L, 6L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.get(1L))
+        assertThatThrownBy(() -> inProject(() -> service.get(1L)))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("Log source not found: 1");
     }
@@ -109,9 +110,9 @@ class LogSourceServiceTest {
     void getReturnsSourceWhenFound() {
         LogSource source = new LogSource();
         source.setId(1L);
-        when(repository.findById(1L)).thenReturn(Optional.of(source));
+        when(repository.findByIdAndProjectId(1L, 6L)).thenReturn(Optional.of(source));
 
-        LogSource result = service.get(1L);
+        LogSource result = inProject(() -> service.get(1L));
 
         assertThat(result).isEqualTo(source);
     }
@@ -120,12 +121,30 @@ class LogSourceServiceTest {
     void deleteStopsSourceAndDeletesFromRepository() {
         LogSource source = new LogSource();
         source.setId(1L);
-        when(repository.findById(1L)).thenReturn(Optional.of(source));
+        when(repository.findByIdAndProjectId(1L, 6L)).thenReturn(Optional.of(source));
 
-        service.delete(1L);
+        inProject(() -> {
+            service.delete(1L);
+            return null;
+        });
 
         verify(orchestrator).stopSource(1L);
-        verify(repository).delete(source);
+        verify(repository).deleteByIdAndProjectId(1L, 6L);
+    }
+
+    @Test
+    void deletingASourceOfAnotherProjectDoesNotStopItsCollection() {
+        LogSource foreign = new LogSource();
+        foreign.setId(1L);
+        when(repository.findByIdAndProjectId(1L, 7L)).thenReturn(Optional.of(foreign));
+
+        assertThatThrownBy(() -> inProject(() -> {
+            service.delete(1L);
+            return null;
+        })).isInstanceOf(ResourceNotFoundException.class);
+
+        verifyNoInteractions(orchestrator);
+        verify(repository, never()).deleteByIdAndProjectId(any(), any());
     }
 
     @Test
@@ -134,10 +153,10 @@ class LogSourceServiceTest {
         source.setId(1L);
         source.setEnabled(false);
 
-        when(repository.findById(1L)).thenReturn(Optional.of(source));
+        when(repository.findByIdAndProjectId(1L, 6L)).thenReturn(Optional.of(source));
         when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        LogSource result = service.enable(1L);
+        LogSource result = inProject(() -> service.enable(1L));
 
         assertThat(result.isEnabled()).isTrue();
         verify(orchestrator).startSource(source);
@@ -149,10 +168,10 @@ class LogSourceServiceTest {
         source.setId(1L);
         source.setEnabled(true);
 
-        when(repository.findById(1L)).thenReturn(Optional.of(source));
+        when(repository.findByIdAndProjectId(1L, 6L)).thenReturn(Optional.of(source));
         when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        LogSource result = service.disable(1L);
+        LogSource result = inProject(() -> service.disable(1L));
 
         assertThat(result.isEnabled()).isFalse();
         verify(orchestrator).stopSource(1L);
@@ -162,10 +181,10 @@ class LogSourceServiceTest {
     void testConnectionDelegatesToOrchestrator() {
         LogSource source = new LogSource();
         source.setId(1L);
-        when(repository.findById(1L)).thenReturn(Optional.of(source));
+        when(repository.findByIdAndProjectId(1L, 6L)).thenReturn(Optional.of(source));
         when(orchestrator.testSource(source)).thenReturn(true);
 
-        boolean result = service.testConnection(1L);
+        boolean result = inProject(() -> service.testConnection(1L));
 
         assertThat(result).isTrue();
         verify(orchestrator).testSource(source);
@@ -177,14 +196,14 @@ class LogSourceServiceTest {
                 .id(7L).name("ssh").type(LogSourceType.SSH)
                 .config("{\"host\":\"10.0.0.5\",\"username\":\"deploy\",\"password\":\"s3cret!\"}")
                 .enabled(false).build();
-        when(repository.findById(7L)).thenReturn(Optional.of(existing));
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(existing));
         when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
         doCallRealMethod().when(mapper).updateEntity(any(LogSource.class), any(LogSourceUpdateRequest.class));
 
-        service.update(7L, LogSourceUpdateRequest.builder()
+        inProject(() -> service.update(7L, LogSourceUpdateRequest.builder()
                 .name("ssh").type(LogSourceType.SSH).enabled(false)
                 .config("{\"host\":\"10.0.0.6\",\"username\":\"deploy\",\"password\":\"••••••••\"}")
-                .build());
+                .build()));
 
         assertThat(existing.getConfig()).contains("\"password\":\"s3cret!\"").contains("10.0.0.6");
     }
@@ -194,13 +213,13 @@ class LogSourceServiceTest {
         LogSource existing = LogSource.builder()
                 .id(7L).name("ssh").type(LogSourceType.SSH)
                 .config("{\"password\":\"old\"}").enabled(false).build();
-        when(repository.findById(7L)).thenReturn(Optional.of(existing));
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(existing));
         when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
         doCallRealMethod().when(mapper).updateEntity(any(LogSource.class), any(LogSourceUpdateRequest.class));
 
-        service.update(7L, LogSourceUpdateRequest.builder()
+        inProject(() -> service.update(7L, LogSourceUpdateRequest.builder()
                 .name("ssh").type(LogSourceType.SSH).enabled(false)
-                .config("{\"password\":\"new-secret\"}").build());
+                .config("{\"password\":\"new-secret\"}").build()));
 
         assertThat(existing.getConfig()).contains("new-secret").doesNotContain("old");
     }
@@ -229,5 +248,10 @@ class LogSourceServiceTest {
         TenantContext.runAs(4L, 6L, () -> service.create(source));
 
         verifyNoInteractions(pathPolicy);
+    }
+
+    /** As a request of project 6 runs it. */
+    private static <T> T inProject(Supplier<T> work) {
+        return TenantContext.runAs(4L, 6L, work);
     }
 }

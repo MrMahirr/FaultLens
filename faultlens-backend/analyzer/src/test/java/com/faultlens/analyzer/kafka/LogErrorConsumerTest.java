@@ -48,7 +48,7 @@ class LogErrorConsumerTest {
         values = mock(ValueOperations.class);
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         when(redis.opsForValue()).thenReturn(values);
-        when(repository.findFirstByLogGroupIdOrderByAnalyzedAtDesc(any())).thenReturn(Optional.empty());
+        when(repository.findFirstByProjectIdAndLogGroupIdOrderByAnalyzedAtDesc(any(), any())).thenReturn(Optional.empty());
         consumer = new LogErrorConsumer(analyzer, repository, new AnalysisThrottle(redis),
                 new RecordTenantScopeResolver(mock(SourceProjectResolver.class)));
     }
@@ -81,7 +81,7 @@ class LogErrorConsumerTest {
     void groupAnalysedWithinTheLastHourIsSkippedWithoutTouchingRedis() {
         Analysis recent = new Analysis();
         recent.setAnalyzedAt(Instant.now().minusSeconds(600));
-        when(repository.findFirstByLogGroupIdOrderByAnalyzedAtDesc(7L)).thenReturn(Optional.of(recent));
+        when(repository.findFirstByProjectIdAndLogGroupIdOrderByAnalyzedAtDesc(1L, 7L)).thenReturn(Optional.of(recent));
 
         consumer.consume(record(entry(7L)));
 

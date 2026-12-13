@@ -29,6 +29,7 @@ import com.faultlens.common.dto.ApiResponse;
 import com.faultlens.common.enums.Severity;
 import java.time.Instant;
 import java.util.Map;
+import com.faultlens.api.security.Actor;
 import com.faultlens.api.security.Roles;
 import com.faultlens.common.dto.PagedResponse;
 import com.faultlens.common.dto.LogEntryDto;
@@ -126,8 +127,7 @@ public class LogController {
     public ResponseEntity<ApiResponse<LogGroupDto>> updateGroupStatus(@PathVariable Long id,
                                                                       @Valid @RequestBody GroupStatusUpdateRequest request,
                                                                       Principal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(lifecycle.updateStatus(id, request,
-                principal == null ? null : principal.getName())));
+        return ResponseEntity.ok(ApiResponse.ok(lifecycle.updateStatus(id, request, Actor.of(principal))));
     }
 
     /**
@@ -138,7 +138,7 @@ public class LogController {
     public ResponseEntity<ApiResponse<LogGroupDto>> assignGroup(@PathVariable Long id,
                                                                 @Valid @RequestBody AssignRequest request,
                                                                 Principal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(collaboration.assign(id, request.assignee(), name(principal))));
+        return ResponseEntity.ok(ApiResponse.ok(collaboration.assign(id, request.assignee(), Actor.of(principal))));
     }
 
     /**
@@ -165,7 +165,7 @@ public class LogController {
                                                                           @Valid @RequestBody CommentRequest request,
                                                                           Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok(collaboration.addComment(id, request.body(), name(principal))));
+                .body(ApiResponse.ok(collaboration.addComment(id, request.body(), Actor.of(principal))));
     }
 
     /** Only the author edits (403 otherwise). */
@@ -176,7 +176,7 @@ public class LogController {
                                                                            @Valid @RequestBody CommentRequest request,
                                                                            Principal principal) {
         return ResponseEntity.ok(ApiResponse.ok(
-                collaboration.editComment(id, commentId, request.body(), name(principal))));
+                collaboration.editComment(id, commentId, request.body(), Actor.of(principal))));
     }
 
     /** The author or an admin deletes (403 otherwise). */
@@ -187,7 +187,7 @@ public class LogController {
                                                    Authentication authentication) {
         boolean admin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(authority -> ("ROLE_" + Roles.ADMIN).equals(authority.getAuthority()));
-        collaboration.deleteComment(id, commentId, authentication == null ? null : authentication.getName(), admin);
+        collaboration.deleteComment(id, commentId, Actor.of(authentication), admin);
         return ResponseEntity.noContent().build();
     }
 
@@ -199,7 +199,7 @@ public class LogController {
     public ResponseEntity<ApiResponse<LogGroupDto>> mergeGroup(@PathVariable Long id,
                                                                @Valid @RequestBody MergeRequest request,
                                                                Principal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(collaboration.merge(id, request.targetId(), name(principal))));
+        return ResponseEntity.ok(ApiResponse.ok(collaboration.merge(id, request.targetId(), Actor.of(principal))));
     }
 
     /**
@@ -208,11 +208,7 @@ public class LogController {
     @PreAuthorize(Roles.ADMIN_ONLY)
     @PostMapping("/groups/{id}/unmerge")
     public ResponseEntity<ApiResponse<LogGroupDto>> unmergeGroup(@PathVariable Long id, Principal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(collaboration.unmerge(id, name(principal))));
-    }
-
-    private static String name(Principal principal) {
-        return principal == null ? null : principal.getName();
+        return ResponseEntity.ok(ApiResponse.ok(collaboration.unmerge(id, Actor.of(principal))));
     }
 
     /**

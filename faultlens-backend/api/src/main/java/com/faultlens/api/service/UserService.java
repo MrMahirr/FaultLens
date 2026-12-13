@@ -34,6 +34,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokens;
     private final DefaultWorkspaceMembership workspaceMembership;
+    private final AccountGroupLocks groupLocks;
 
     public List<UserResponse> list() {
         return repository.findAllByOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
@@ -104,6 +105,7 @@ public class UserService {
             requireAnotherAdmin();
         }
         workspaceMembership.remove(user.getId(), actingUserId);
+        groupLocks.lockGroupsOf(user.getId());
         repository.delete(user);
         refreshTokens.revokeAll(user.getId());
     }

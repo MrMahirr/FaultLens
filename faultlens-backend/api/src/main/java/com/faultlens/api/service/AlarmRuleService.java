@@ -7,14 +7,20 @@ import com.faultlens.api.model.AlarmChannel;
 import com.faultlens.api.model.AlarmRule;
 import com.faultlens.api.model.AlarmRuleType;
 import com.faultlens.api.repository.AlarmRuleRepository;
+import com.faultlens.api.security.Actor;
+import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import lombok.RequiredArgsConstructor;
@@ -31,10 +37,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AlarmRuleService {
     private final AlarmRuleRepository repository;
+    private final LogSourceRepository sources;
+    private final AccountNames accountNames;
     private final ApplicationEventPublisher events;
 
     public List<AlarmRuleResponse> list() {
-        return repository.findAllByOrderByCreatedAtDesc().stream().map(AlarmRuleService::toResponse).toList();
+        List<AlarmRule> rules = repository.findByProjectIdOrderByCreatedAtDesc(TenantContext.requireProjectId());
+        AccountNames.Names names = accountNames.of(rules.stream().map(AlarmRule::getCreatedByUserId).toList());
+        return rules.stream().map(rule -> toResponse(rule, names)).toList();
     }
 
     public AlarmRuleResponse get(Long id) {
@@ -42,11 +52,13 @@ public class AlarmRuleService {
     }
 
     @Transactional
-    public AlarmRuleResponse create(AlarmRuleRequest request, String username) {
+    public AlarmRuleResponse create(AlarmRuleRequest request, Actor creator) {
         Instant now = Instant.now();
         AlarmRule rule = new AlarmRule();
-        rule.setCreatedBy(username);
+        rule.setCreatedBy(creator.name());
+        rule.setCreatedByUserId(creator.userId());
         rule.setCreatedAt(now);
+        requireSourcesOfProject(request.sourceIds(), rule.getSourceIds());
         apply(rule, request);
         TenantScope tenant = TenantContext.requireProjectScope();
         rule.setWorkspaceId(tenant.workspaceId());
@@ -61,6 +73,7 @@ public class AlarmRuleService {
     @Transactional
     public AlarmRuleResponse update(Long id, AlarmRuleRequest request) {
         AlarmRule rule = find(id);
+        requireSourcesOfProject(request.sourceIds(), rule.getSourceIds());
         apply(rule, request);
         rule.setUpdatedAt(Instant.now());
         AlarmRuleResponse saved = toResponse(repository.save(rule));
@@ -83,15 +96,37 @@ public class AlarmRuleService {
      */
     @Transactional
     public void delete(Long id) {
-        AlarmRule rule = find(id);
-        long projectId = rule.getProjectId();
-        repository.delete(rule);
+        long projectId = TenantContext.requireProjectId();
+        if (repository.deleteByIdAndProjectId(id, projectId) == 0) {
+            throw notFound(id);
+        }
         events.publishEvent(new AlarmRulesChangedEvent(projectId));
     }
 
+    /** A rule of another project is as unknown as one that does not exist. */
     private AlarmRule find(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Alarm rule not found: " + id, "ALARM_RULE_NOT_FOUND"));
+        return repository.findByIdAndProjectId(id, TenantContext.requireProjectId()).orElseThrow(() -> notFound(id));
+    }
+
+    private static ResourceNotFoundException notFound(Long id) {
+        return new ResourceNotFoundException("Alarm rule not found: " + id, "ALARM_RULE_NOT_FOUND");
+    }
+
+    /**
+     * The sources a request adds to a rule must exist in the project (404 SOURCE_NOT_FOUND); one of
+     * another project does not exist for the caller. Sources the rule already has are not checked
+     * again: one that was deleted meanwhile must not block every other change of the rule.
+     */
+    private void requireSourcesOfProject(Collection<Long> requested, Collection<Long> present) {
+        Set<Long> added = new HashSet<>(requested == null ? Set.of() : requested);
+        added.removeAll(present);
+        if (added.isEmpty()) {
+            return;
+        }
+        added.removeAll(sources.findIdsInProject(TenantContext.requireProjectId(), added));
+        if (!added.isEmpty()) {
+            throw new ResourceNotFoundException("Source not found", "SOURCE_NOT_FOUND");
+        }
     }
 
     private static void apply(AlarmRule rule, AlarmRuleRequest request) {
@@ -134,10 +169,15 @@ public class AlarmRuleService {
         rule.setEnabled(request.enabled() == null || request.enabled());
     }
 
-    static AlarmRuleResponse toResponse(AlarmRule rule) {
+    private AlarmRuleResponse toResponse(AlarmRule rule) {
+        return toResponse(rule, accountNames.of(Collections.singleton(rule.getCreatedByUserId())));
+    }
+
+    private static AlarmRuleResponse toResponse(AlarmRule rule, AccountNames.Names names) {
         return new AlarmRuleResponse(rule.getId(), rule.getName(), rule.getType(), rule.getSeverity(),
                 rule.getWindowSec(), rule.getThreshold(), rule.getPattern(), List.copyOf(rule.getSourceIds()),
-                List.copyOf(rule.getChannels()), rule.getCooldownSec(), rule.isEnabled(), rule.getCreatedBy(),
+                List.copyOf(rule.getChannels()), rule.getCooldownSec(), rule.isEnabled(),
+                names.show(rule.getCreatedByUserId(), rule.getCreatedBy()),
                 rule.getCreatedAt(), rule.getUpdatedAt());
     }
 }

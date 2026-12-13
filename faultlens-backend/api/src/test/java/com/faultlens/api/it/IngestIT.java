@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.faultlens.processor.model.LogEntry;
-import com.faultlens.processor.repository.LogEntryRepository;
 import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceRequest;
 import io.opentelemetry.proto.common.v1.AnyValue;
 import io.opentelemetry.proto.common.v1.KeyValue;
@@ -39,8 +38,6 @@ class IngestIT extends AbstractIntegrationTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
 
     @Autowired
-    private LogEntryRepository entries;
-    @Autowired
     private JdbcTemplate jdbc;
 
     private record Ingest(long sourceId, String token) {
@@ -60,7 +57,7 @@ class IngestIT extends AbstractIntegrationTest {
     }
 
     private Optional<LogEntry> stored(long sourceId, String marker) {
-        return entries.findAll().stream()
+        return allRows(LogEntry.class).stream()
                 .filter(e -> e.getSourceId() != null && e.getSourceId() == sourceId)
                 .filter(e -> e.getMessage() != null && e.getMessage().contains(marker))
                 .findFirst();

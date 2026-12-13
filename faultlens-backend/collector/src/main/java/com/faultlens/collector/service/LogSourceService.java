@@ -76,23 +76,25 @@ public class LogSourceService {
     }
 
     /**
-     * Deletes a log source and stops its stream.
+     * Deletes a log source and stops its stream. The source is looked up first: an id of another
+     * project must not stop the collection there.
      */
     public void delete(Long id) {
+        get(id);
         orchestrator.stopSource(id);
-        repository.delete(get(id));
+        repository.deleteByIdAndProjectId(id, TenantContext.requireProjectId());
     }
 
     /**
-     * Returns all configured sources.
+     * Returns the sources of the current project.
      */
     @Transactional(readOnly = true)
     public List<LogSource> list() {
-        return repository.findAll();
+        return repository.findByProjectId(TenantContext.requireProjectId());
     }
 
     /**
-     * Returns all configured sources.
+     * Returns the sources of the current project.
      */
     @Transactional(readOnly = true)
     public List<LogSource> findAll() {
@@ -100,19 +102,12 @@ public class LogSourceService {
     }
 
     /**
-     * Returns sources by type.
-     */
-    @Transactional(readOnly = true)
-    public List<LogSource> findByType(LogSourceType type) {
-        return repository.findByType(type);
-    }
-
-    /**
-     * Returns a source by id.
+     * Returns a source of the current project; one of another project is as unknown as a missing one.
      */
     @Transactional(readOnly = true)
     public LogSource get(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Log source not found: " + id));
+        return repository.findByIdAndProjectId(id, TenantContext.requireProjectId())
+                .orElseThrow(() -> new ResourceNotFoundException("Log source not found: " + id));
     }
 
     /**

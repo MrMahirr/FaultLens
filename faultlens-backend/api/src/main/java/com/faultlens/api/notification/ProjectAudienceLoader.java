@@ -1,0 +1,50 @@
+package com.faultlens.api.notification;
+
+import static com.faultlens.api.workspace.ProjectAccessSql.PROJECT_ACCESS;
+
+import com.faultlens.api.model.NotificationSettings;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/**
+ * Loads the users an alarm of a project may be sent to: those with access to it right now, by the
+ * same rule as every request ({@code ProjectAccessSql}). One query for access, address and opt-ins,
+ * so there is no moment in which a recipient is known but their access is not.
+ */
+@Component
+@RequiredArgsConstructor
+public class ProjectAudienceLoader {
+    private static final String AUDIENCE = """
+            SELECT w.name || ' / ' || p.name AS project_name, u.username, u.email, s.user_id,
+                   s.email_enabled, s.slack_enabled, s.slack_webhook, s.webhook_enabled, s.webhook_url
+              FROM %s access
+              JOIN projects p ON p.id = access.project_id
+              JOIN workspaces w ON w.id = access.workspace_id
+              JOIN users u ON u.id = access.user_id
+              JOIN notification_settings s ON s.user_id = u.id
+             WHERE access.project_id = ?
+             ORDER BY u.id
+            """.formatted(PROJECT_ACCESS);
+
+    private record Row(String projectName, Recipient recipient) {
+    }
+
+    private final JdbcTemplate jdbc;
+
+    public ProjectAudience load(long projectId) {
+        List<Row> rows = jdbc.query(AUDIENCE, (rs, row) -> new Row(rs.getString("project_name"), new Recipient(
+                rs.getString("username"), rs.getString("email"),
+                NotificationSettings.builder()
+                        .userId(rs.getLong("user_id"))
+                        .emailEnabled(rs.getBoolean("email_enabled"))
+                        .slackEnabled(rs.getBoolean("slack_enabled"))
+                        .slackWebhook(rs.getString("slack_webhook"))
+                        .webhookEnabled(rs.getBoolean("webhook_enabled"))
+                        .webhookUrl(rs.getString("webhook_url"))
+                        .build())), projectId);
+        return new ProjectAudience(rows.isEmpty() ? null : rows.getFirst().projectName(),
+                rows.stream().map(Row::recipient).toList());
+    }
+}
