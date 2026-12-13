@@ -2,6 +2,7 @@ package com.faultlens.api.config;
 
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
+import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Set;
@@ -39,15 +40,18 @@ public class DatabaseInitializer implements CommandLineRunner {
 
     private final UserAccountRepository userAccountRepository;
     private final PasswordEncoder passwordEncoder;
+    private final DefaultWorkspaceMembership workspaceMembership;
     private final String initialPassword;
     private final SecureRandom random = new SecureRandom();
 
     public DatabaseInitializer(
             UserAccountRepository userAccountRepository,
             PasswordEncoder passwordEncoder,
+            DefaultWorkspaceMembership workspaceMembership,
             @Value("${faultlens.security.admin-initial-password:}") String initialPassword) {
         this.userAccountRepository = userAccountRepository;
         this.passwordEncoder = passwordEncoder;
+        this.workspaceMembership = workspaceMembership;
         this.initialPassword = initialPassword;
     }
 
@@ -65,13 +69,15 @@ public class DatabaseInitializer implements CommandLineRunner {
                 },
                 () -> {
                     log.info("No '{}' account found; creating it.", ADMIN_USERNAME);
-                    userAccountRepository.save(UserAccount.builder()
+                    UserAccount created = userAccountRepository.save(UserAccount.builder()
                             .username(ADMIN_USERNAME)
                             .password(passwordEncoder.encode(resolveInitialPassword()))
                             .role("ADMIN")
+                            .platformAdmin(true)
                             .mustChangePassword(true)
                             .createdAt(Instant.now())
                             .build());
+                    workspaceMembership.addNewUser(created.getId(), created.getRole());
                 });
     }
 

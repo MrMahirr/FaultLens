@@ -1,0 +1,96 @@
+package com.faultlens.api.workspace;
+
+import com.faultlens.api.security.Roles;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Keeps the seeded default workspace aligned with the legacy global user role.
+ * This bridge remains until workspace member management is implemented in Task 18.
+ */
+@Service
+@RequiredArgsConstructor
+public class DefaultWorkspaceMembership {
+    public static final long DEFAULT_WORKSPACE_ID = 1L;
+    public static final long DEFAULT_PROJECT_ID = 1L;
+
+    private final JdbcTemplate jdbc;
+
+    @Transactional
+    public void addNewUser(long userId, String role) {
+        lockDefaultWorkspace();
+        applyRole(userId, role, null);
+    }
+
+    @Transactional
+    public void updateRole(long userId, String role, long actingAdminId) {
+        lockDefaultWorkspace();
+        applyRole(userId, role, actingAdminId);
+    }
+
+    /** Serializes user administration and rejects actors whose global role changed while waiting. */
+    @Transactional
+    public void lockAndVerifyActingAdmin(long actingAdminId) {
+        lockDefaultWorkspace();
+        String role = jdbc.queryForObject("SELECT COALESCE((SELECT role FROM users WHERE id = ?), '')",
+                String.class, actingAdminId);
+        if (!Roles.ADMIN.equals(role)) {
+            throw new AccessDeniedException("The acting user is no longer an admin");
+        }
+    }
+
+    @Transactional
+    public void remove(long userId, long actingAdminId) {
+        lockDefaultWorkspace();
+        transferOwnershipIfNeeded(userId, actingAdminId);
+        jdbc.update("DELETE FROM project_members WHERE project_id = ? AND user_id = ?", DEFAULT_PROJECT_ID, userId);
+        jdbc.update("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?",
+                DEFAULT_WORKSPACE_ID, userId);
+    }
+
+    private void applyRole(long userId, String role, Long actingAdminId) {
+        boolean admin = Roles.ADMIN.equals(role);
+        jdbc.update("UPDATE users SET platform_admin = ? WHERE id = ?", admin, userId);
+        if (admin) {
+            Boolean hasOwner = jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id = ? AND role = ?)",
+                    Boolean.class, DEFAULT_WORKSPACE_ID, WorkspaceRole.OWNER.name());
+            WorkspaceRole membershipRole = Boolean.TRUE.equals(hasOwner) ? WorkspaceRole.ADMIN : WorkspaceRole.OWNER;
+            jdbc.update("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?) "
+                    + "ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = "
+                    + "CASE WHEN workspace_members.role = ? THEN ? ELSE EXCLUDED.role END",
+                    DEFAULT_WORKSPACE_ID, userId, membershipRole.name(), WorkspaceRole.OWNER.name(),
+                    WorkspaceRole.OWNER.name());
+            jdbc.update("DELETE FROM project_members WHERE project_id = ? AND user_id = ?", DEFAULT_PROJECT_ID, userId);
+        } else {
+            if (actingAdminId != null) {
+                transferOwnershipIfNeeded(userId, actingAdminId);
+            }
+            jdbc.update("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?) "
+                    + "ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = ?",
+                    DEFAULT_WORKSPACE_ID, userId, WorkspaceRole.MEMBER.name(), WorkspaceRole.MEMBER.name());
+            ProjectRole projectRole = ProjectRole.valueOf(role);
+            jdbc.update("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?) "
+                    + "ON CONFLICT (project_id, user_id) DO UPDATE SET role = EXCLUDED.role",
+                    DEFAULT_PROJECT_ID, userId, projectRole.name());
+        }
+    }
+
+    private void lockDefaultWorkspace() {
+        jdbc.queryForObject("SELECT id FROM workspaces WHERE id = ? FOR UPDATE", Long.class, DEFAULT_WORKSPACE_ID);
+    }
+
+    private void transferOwnershipIfNeeded(long userId, long actingAdminId) {
+        int affected = jdbc.update("UPDATE workspace_members SET role = ? "
+                + "WHERE workspace_id = ? AND user_id = ? AND role = ?",
+                WorkspaceRole.ADMIN.name(), DEFAULT_WORKSPACE_ID, userId, WorkspaceRole.OWNER.name());
+        if (affected > 0) {
+            jdbc.update("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?) "
+                    + "ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = ?",
+                    DEFAULT_WORKSPACE_ID, actingAdminId, WorkspaceRole.OWNER.name(), WorkspaceRole.OWNER.name());
+        }
+    }
+}

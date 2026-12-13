@@ -1,5 +1,6 @@
 package com.faultlens.api.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -26,6 +27,10 @@ public class UserAccount {
     private String email;
     private String role;
     private Instant createdAt;
+
+    @Column(name = "platform_admin", nullable = false)
+    @Builder.Default
+    private boolean platformAdmin = false;
 
     /** When true the user may only change their password until they do so. */
     @Builder.Default

@@ -6,6 +6,7 @@ import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.api.security.Roles;
+import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
@@ -32,6 +33,7 @@ public class UserService {
     private final UserAccountRepository repository;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokens;
+    private final DefaultWorkspaceMembership workspaceMembership;
 
     public List<UserResponse> list() {
         return repository.findAllByOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
@@ -48,20 +50,25 @@ public class UserService {
                 .username(username)
                 .email(blankToNull(request.email()))
                 .role(request.role())
+                .platformAdmin(Roles.ADMIN.equals(request.role()))
                 .password(passwordEncoder.encode(request.password()))
                 .mustChangePassword(true)
                 .createdAt(Instant.now())
                 .build();
+        UserAccount saved;
         try {
-            return toResponse(repository.saveAndFlush(user));
+            saved = repository.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
         }
+        workspaceMembership.addNewUser(saved.getId(), saved.getRole());
+        return toResponse(saved);
     }
 
     @Transactional
     public UserResponse changeRole(Long id, String role, long actingUserId) {
         requireValidRole(role);
+        workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         UserAccount user = find(id);
         if (user.getId().equals(actingUserId)) {
             throw new FaultLensException("You cannot change your own role", "CANNOT_CHANGE_OWN_ROLE");
@@ -70,7 +77,10 @@ public class UserService {
             requireAnotherAdmin();
         }
         user.setRole(role);
-        return toResponse(repository.save(user));
+        user.setPlatformAdmin(Roles.ADMIN.equals(role));
+        UserAccount saved = repository.save(user);
+        workspaceMembership.updateRole(saved.getId(), role, actingUserId);
+        return toResponse(saved);
     }
 
     @Transactional
@@ -85,6 +95,7 @@ public class UserService {
 
     @Transactional
     public void delete(Long id, long actingUserId) {
+        workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         UserAccount user = find(id);
         if (user.getId().equals(actingUserId)) {
             throw new FaultLensException("You cannot delete your own account", "CANNOT_DELETE_SELF");
@@ -92,6 +103,7 @@ public class UserService {
         if (Roles.ADMIN.equals(user.getRole())) {
             requireAnotherAdmin();
         }
+        workspaceMembership.remove(user.getId(), actingUserId);
         repository.delete(user);
         refreshTokens.revokeAll(user.getId());
     }

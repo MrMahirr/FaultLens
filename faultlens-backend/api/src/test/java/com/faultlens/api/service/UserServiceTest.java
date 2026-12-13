@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -12,17 +13,22 @@ import com.faultlens.api.dto.UserDtos.CreateUserRequest;
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.security.RefreshTokenStore;
+import com.faultlens.api.security.Roles;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
+import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.dao.DataIntegrityViolationException;
 
 class UserServiceTest {
     private UserAccountRepository repository;
     private UserService service;
     private RefreshTokenStore refreshTokens;
+    private DefaultWorkspaceMembership workspaceMembership;
 
     @BeforeEach
     void setUp() {
@@ -36,7 +42,8 @@ class UserServiceTest {
             return user;
         });
         refreshTokens = mock(RefreshTokenStore.class);
-        service = new UserService(repository, encoder, refreshTokens);
+        workspaceMembership = mock(DefaultWorkspaceMembership.class);
+        service = new UserService(repository, encoder, refreshTokens, workspaceMembership);
     }
 
     private static UserAccount user(long id, String username, String role) {
@@ -63,6 +70,17 @@ class UserServiceTest {
     }
 
     @Test
+    void doesNotMapMembershipFailuresToUsernameConflicts() {
+        doThrow(new DataIntegrityViolationException("membership constraint failed"))
+                .when(workspaceMembership).addNewUser(9L, "VIEWER");
+
+        assertThatThrownBy(() -> service.create(
+                new CreateUserRequest("ayse", null, "VIEWER", "initial-pass")))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .isNotInstanceOf(ConflictException.class);
+    }
+
+    @Test
     void neverLeavesTheSystemWithoutAnAdmin() {
         when(repository.findById(1L)).thenReturn(Optional.of(user(1, "root", "ADMIN")));
         when(repository.countByRole("ADMIN")).thenReturn(1L);
@@ -71,6 +89,21 @@ class UserServiceTest {
                 .isInstanceOf(FaultLensException.class).extracting("errorCode").isEqualTo("LAST_ADMIN");
         assertThatThrownBy(() -> service.delete(1L, 2L))
                 .isInstanceOf(FaultLensException.class).extracting("errorCode").isEqualTo("LAST_ADMIN");
+        verify(repository, never()).delete(any());
+    }
+
+    @Test
+    void rejectsRoleChangesAndDeletesWhenActingAdminIsStale() {
+        doThrow(new AccessDeniedException("The acting user is no longer an admin"))
+                .when(workspaceMembership).lockAndVerifyActingAdmin(2L);
+
+        assertThatThrownBy(() -> service.changeRole(1L, "EDITOR", 2L))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.delete(1L, 2L))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verify(repository, never()).findById(1L);
+        verify(repository, never()).countByRole(Roles.ADMIN);
         verify(repository, never()).delete(any());
     }
 
