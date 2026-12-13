@@ -168,6 +168,21 @@ class IngestIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void usersAreRefusedBeforeAProjectIsAskedFor() {
+        for (String path : List.of("/api/v1/ingest/logs", "/v1/logs")) {
+            // The admin is ADMIN of the default project; neither that nor an unusable header changes the answer.
+            for (String project : new String[] {null, Long.toString(DEFAULT_PROJECT), "abc", Long.toString(Long.MAX_VALUE)}) {
+                ResponseEntity<JsonNode> refused = exchangeWithProjectHeader(project, HttpMethod.POST, path,
+                        adminToken(), List.of(Map.of("message", "x")));
+                assertThat(refused.getStatusCode()).as("%s with project %s", path, project).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(refused.getBody().at("/error/code").asText()).isEqualTo("ACCESS_DENIED");
+            }
+            assertThat(exchange(HttpMethod.POST, path, null, List.of(Map.of("message", "x"))).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    @Test
     void userTokensAndUnboundKeysCannotIngest() {
         assertThat(exchange(HttpMethod.POST, "/api/v1/ingest/logs", adminToken(), List.of(Map.of("message", "x")))
                 .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);

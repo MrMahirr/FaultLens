@@ -2,6 +2,7 @@ package com.faultlens.api.workspace;
 
 import com.faultlens.api.security.Roles;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ public class DefaultWorkspaceMembership {
     public static final long DEFAULT_PROJECT_ID = 1L;
 
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public void addNewUser(long userId, String role) {
@@ -29,6 +31,7 @@ public class DefaultWorkspaceMembership {
     public void updateRole(long userId, String role, long actingAdminId) {
         lockDefaultWorkspace();
         applyRole(userId, role, actingAdminId);
+        events.publishEvent(new MembershipChangedEvent(userId));
     }
 
     /** Serializes user administration and rejects actors whose global role changed while waiting. */
@@ -49,6 +52,7 @@ public class DefaultWorkspaceMembership {
         jdbc.update("DELETE FROM project_members WHERE project_id = ? AND user_id = ?", DEFAULT_PROJECT_ID, userId);
         jdbc.update("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?",
                 DEFAULT_WORKSPACE_ID, userId);
+        events.publishEvent(new MembershipChangedEvent(userId));
     }
 
     private void applyRole(long userId, String role, Long actingAdminId) {

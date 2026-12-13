@@ -135,6 +135,10 @@ faultlens:
     refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
     login-max-failures: 5
     login-lock-duration: PT15M
+  ws:
+    # How often every open live session is checked against the project memberships. Changes are
+    # announced on Redis at once; this bounds the time when such a message is lost.
+    access-recheck-ms: 5000
   collector:
     file:
       # Comma-separated directories LOCAL_FILE sources may read; anything else is rejected.

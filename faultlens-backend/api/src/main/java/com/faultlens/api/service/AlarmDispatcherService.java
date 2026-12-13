@@ -35,7 +35,7 @@ public class AlarmDispatcherService {
 
     public void dispatchAlarm(AnalysisResultDto analysis) {
         log.info("Dispatching alarm for analysis ID: {}", analysis.getId());
-        TenantScope scope = requireScope();
+        TenantScope scope = TenantContext.requireProjectScope();
 
         Severity severityLevel = analysis.getConfidenceScore() != null && analysis.getConfidenceScore() > 0.8
                 ? Severity.CRITICAL : Severity.ERROR;
@@ -69,7 +69,7 @@ public class AlarmDispatcherService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Alarm raiseForRule(AlarmRule rule, Severity severity, Long sourceId, String message) {
-        TenantScope scope = requireScope();
+        TenantScope scope = TenantContext.requireProjectScope();
         if ((rule.getProjectId() != null && !rule.getProjectId().equals(scope.projectId()))
                 || (rule.getWorkspaceId() != null && !rule.getWorkspaceId().equals(scope.workspaceId()))) {
             throw new IllegalArgumentException("Alarm rule belongs to another project");
@@ -91,14 +91,6 @@ public class AlarmDispatcherService {
         notifier.notifyAll("Alarm: " + rule.getName(), message, alarm.getSeverity().name(), EnumSet.copyOf(
                 rule.getChannels().isEmpty() ? List.of(AlarmChannel.IN_APP) : rule.getChannels()));
         return alarm;
-    }
-
-    private TenantScope requireScope() {
-        TenantScope scope = TenantContext.current();
-        if (scope == null || scope.system() || scope.workspaceId() == null || scope.projectId() == null) {
-            throw new IllegalStateException("A project tenant scope is required to create an alarm");
-        }
-        return scope;
     }
 
     /** {@code faultlens_alarms_fired_total{kind,severity}} (P08). */

@@ -17,11 +17,17 @@ import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverters;
 import com.faultlens.api.dto.ErrorEnvelope;
 import io.swagger.v3.oas.models.media.ArraySchema;
+import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.parameters.HeaderParameter;
+import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.servers.Server;
 import com.faultlens.api.security.ApiKeyAuthFilter;
 import com.faultlens.api.security.ApiKeyScope;
+import com.faultlens.api.security.ProjectPaths;
+import com.faultlens.api.security.TenantFilter;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
@@ -134,19 +140,63 @@ public class OpenApiConfig {
                             + "`Authorization: Bearer flk_…` is accepted too. A key only reaches the "
                             + "endpoints of its scopes."));
             openApi.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((method, operation) -> {
-                List<String> scopes = Arrays.stream(ApiKeyScope.values())
-                        .filter(scope -> scope.allows(method.name(), path))
-                        .map(ApiKeyScope::value)
-                        .toList();
+                List<String> scopes = scopesFor(method, path);
                 if (scopes.isEmpty()) {
                     return;
                 }
                 SecurityRequirement apiKey = new SecurityRequirement().addList(API_KEY, scopes);
-                operation.setSecurity(scopes.equals(List.of(ApiKeyScope.LOGS_INGEST.value()))
+                operation.setSecurity(scopes.equals(INGEST_ONLY)
                         ? List.of(apiKey)
                         : List.of(new SecurityRequirement().addList(BEARER), apiKey));
             }));
         };
+    }
+
+    private static final List<String> INGEST_ONLY = List.of(ApiKeyScope.LOGS_INGEST.value());
+
+    /** The API key scopes that allow an operation; empty if only a user token does. */
+    private static List<String> scopesFor(PathItem.HttpMethod method, String path) {
+        return Arrays.stream(ApiKeyScope.values())
+                .filter(scope -> scope.allows(method.name(), path))
+                .map(ApiKeyScope::value)
+                .toList();
+    }
+
+    static final String PROJECT = "Project";
+    static final String PROJECT_FOR_USERS = "ProjectForUsers";
+
+    /**
+     * The project header, on exactly the operations {@link TenantFilter} asks it for (derived from
+     * {@link ProjectPaths}, like the credentials above). An API key has its own project, and OpenAPI
+     * cannot make a parameter depend on the credential: where a key may be used instead of a user
+     * token the header is optional in the schema and the description says who must send it. Ingest
+     * takes keys only and has no header.
+     */
+    @Bean
+    public OpenApiCustomizer projectHeader() {
+        return openApi -> {
+            openApi.getComponents()
+                    .addParameters(PROJECT, projectHeaderParameter(true, "Project to work on. "
+                            + "400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access."))
+                    .addParameters(PROJECT_FOR_USERS, projectHeaderParameter(false, "Project to work on. "
+                            + "Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND "
+                            + "without access); ignored with an API key, which belongs to one project."));
+            openApi.getPaths().forEach((path, item) -> item.readOperationsMap().forEach((method, operation) -> {
+                List<String> scopes = scopesFor(method, path);
+                if (ProjectPaths.requiresProject(path) && !scopes.equals(INGEST_ONLY)) {
+                    operation.addParametersItem(new Parameter().$ref(
+                            "#/components/parameters/" + (scopes.isEmpty() ? PROJECT : PROJECT_FOR_USERS)));
+                }
+            }));
+        };
+    }
+
+    private static Parameter projectHeaderParameter(boolean required, String description) {
+        return new HeaderParameter()
+                .name(TenantFilter.HEADER)
+                .required(required)
+                .description(description)
+                .schema(new IntegerSchema().format("int64").minimum(BigDecimal.ONE));
     }
 
     /**

@@ -40,6 +40,7 @@ def call(method, url, token=None, body=None):
     req.add_header("Content-Type", "application/json")
     if token:
         req.add_header("Authorization", "Bearer " + token)
+        req.add_header("X-FaultLens-Project", "1")  # the default project
     with urllib.request.urlopen(req, timeout=120) as resp:
         return json.loads(resp.read() or b"{}")
 

@@ -1,7 +1,6 @@
 package com.faultlens.api.security;
 
 import tools.jackson.databind.ObjectMapper;
-import com.faultlens.api.dto.ErrorEnvelope;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -11,7 +10,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -42,6 +40,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
+        if (SecurityContextHolder.getContext().getAuthentication() != null) {
+            // Sent with an API key as well: the key decides. Taking the user instead would let a
+            // request that was checked against the key's scopes and project leave both.
+            filterChain.doFilter(request, response);
+            return;
+        }
         String header = request.getHeader("Authorization");
         // API keys (flk_…) are handled by ApiKeyAuthFilter.
         if (header != null && header.startsWith("Bearer ") && !ApiKeyTokens.looksLikeKey(header.substring(7))) {
@@ -59,10 +63,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     return;
                 }
                 if (JwtService.requiresPasswordChange(claims) && !isAllowedDuringPasswordChange(request)) {
-                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    objectMapper.writeValue(response.getWriter(), ErrorEnvelope.of(
-                            "PASSWORD_CHANGE_REQUIRED", "Password must be changed before using the API"));
+                    SecurityErrors.write(response, objectMapper, HttpServletResponse.SC_FORBIDDEN,
+                            "PASSWORD_CHANGE_REQUIRED", "Password must be changed before using the API");
                     return;
                 }
                 Object rawRoles = claims.get("roles");

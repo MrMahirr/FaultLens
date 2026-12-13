@@ -1584,7 +1584,12 @@ export interface components {
     };
   };
   responses: never;
-  parameters: never;
+  parameters: {
+    /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+    Project: number;
+    /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+    ProjectForUsers: number;
+  };
   requestBodies: never;
   headers: never;
   pathItems: never;
@@ -1599,7 +1604,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1628,7 +1636,10 @@ export interface operations {
   alarmRuleList: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1657,7 +1668,10 @@ export interface operations {
   alarmRuleCreate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1690,7 +1704,10 @@ export interface operations {
   alarmRuleGet: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -1721,7 +1738,10 @@ export interface operations {
   alarmRuleUpdate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1756,7 +1776,10 @@ export interface operations {
   alarmRuleDelete: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1785,7 +1808,10 @@ export interface operations {
   alarmRuleDisable: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1816,7 +1842,10 @@ export interface operations {
   alarmRuleEnable: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1847,7 +1876,10 @@ export interface operations {
   alarmStats: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1876,7 +1908,10 @@ export interface operations {
   alarmDelete: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1905,7 +1940,10 @@ export interface operations {
   alarmAcknowledge: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1936,7 +1974,10 @@ export interface operations {
   alarmResolve: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1971,7 +2012,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2002,7 +2046,10 @@ export interface operations {
       query?: {
         sourceId?: number;
       };
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2031,7 +2078,10 @@ export interface operations {
   analysisTrigger: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         groupId: number;
       };
@@ -2062,7 +2112,10 @@ export interface operations {
   analysisGet: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2093,7 +2146,10 @@ export interface operations {
   apiKeyList: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2122,7 +2178,10 @@ export interface operations {
   apiKeyCreate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2155,7 +2214,10 @@ export interface operations {
   apiKeyRevoke: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2377,7 +2439,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2406,7 +2471,10 @@ export interface operations {
   deploymentCreate: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2485,7 +2553,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2516,7 +2587,10 @@ export interface operations {
       query: {
         sourceId: number;
       };
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2553,7 +2627,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2582,7 +2659,10 @@ export interface operations {
   logGroupAssignees: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2611,7 +2691,10 @@ export interface operations {
   logGroup: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -2642,7 +2725,10 @@ export interface operations {
   logUpdateGroupStatus: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2677,7 +2763,10 @@ export interface operations {
   logAssignGroup: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2712,7 +2801,10 @@ export interface operations {
   logGroupComments: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -2743,7 +2835,10 @@ export interface operations {
   logAddGroupComment: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2778,7 +2873,10 @@ export interface operations {
   logEditGroupComment: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
         commentId: number;
@@ -2814,7 +2912,10 @@ export interface operations {
   logDeleteGroupComment: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
         commentId: number;
@@ -2847,7 +2948,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -2878,7 +2982,10 @@ export interface operations {
   logGroupEvents: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -2909,7 +3016,10 @@ export interface operations {
   logMergeGroup: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2944,7 +3054,10 @@ export interface operations {
   logUnmergeGroup: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2977,7 +3090,10 @@ export interface operations {
       query?: {
         windowMinutes?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3006,7 +3122,10 @@ export interface operations {
   logDetail: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -3040,7 +3159,10 @@ export interface operations {
         before?: number;
         after?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -3319,7 +3441,10 @@ export interface operations {
   sourceList: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3348,7 +3473,10 @@ export interface operations {
   sourceCreate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3381,7 +3509,10 @@ export interface operations {
   sourceTestConfig: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3414,7 +3545,10 @@ export interface operations {
   sourceUpdate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -3449,7 +3583,10 @@ export interface operations {
   sourceDelete: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -3478,7 +3615,10 @@ export interface operations {
   sourceDisable: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -3509,7 +3649,10 @@ export interface operations {
   sourceEnable: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -3540,7 +3683,10 @@ export interface operations {
   sourceTest: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };

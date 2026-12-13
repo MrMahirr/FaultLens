@@ -18,6 +18,7 @@ import com.faultlens.api.repository.AlarmRuleRepository;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,10 +40,6 @@ class AlarmRuleServiceTest {
             if (rule.getId() == null) {
                 rule.setId(1L);
             }
-            if (rule.getProjectId() == null) {
-                rule.setProjectId(1L);
-                rule.setWorkspaceId(1L);
-            }
             return rule;
         });
         service = new AlarmRuleService(repository, events);
@@ -50,8 +47,9 @@ class AlarmRuleServiceTest {
 
     @Test
     void createsAThresholdRuleWithDefaultsAndAnnouncesTheChange() {
-        var created = service.create(new AlarmRuleRequest("Hata patlaması", AlarmRuleType.THRESHOLD, Severity.ERROR,
-                300, 50, "ignored for threshold", List.of(3L, 3L), null, null, null), "admin");
+        var created = TenantContext.runAs(1L, 1L, () -> service.create(new AlarmRuleRequest("Hata patlaması",
+                AlarmRuleType.THRESHOLD, Severity.ERROR,
+                300, 50, "ignored for threshold", List.of(3L, 3L), null, null, null), "admin"));
 
         assertThat(created.windowSec()).isEqualTo(300);
         assertThat(created.threshold()).isEqualTo(50);
@@ -64,6 +62,25 @@ class AlarmRuleServiceTest {
         ArgumentCaptor<AlarmRulesChangedEvent> changed = ArgumentCaptor.forClass(AlarmRulesChangedEvent.class);
         verify(events).publishEvent(changed.capture());
         assertThat(changed.getValue().projectId()).isEqualTo(1L);
+    }
+
+    @Test
+    void aNewRuleBelongsToTheCurrentProject() {
+        TenantContext.runAs(4L, 6L, () -> service.create(new AlarmRuleRequest("r", AlarmRuleType.NEW_GROUP,
+                Severity.ERROR, null, null, null, null, null, null, null), "admin"));
+
+        ArgumentCaptor<AlarmRule> saved = ArgumentCaptor.forClass(AlarmRule.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getWorkspaceId()).isEqualTo(4L);
+        assertThat(saved.getValue().getProjectId()).isEqualTo(6L);
+        verify(events).publishEvent(new AlarmRulesChangedEvent(6L));
+    }
+
+    @Test
+    void withoutAProjectNoRuleIsStored() {
+        assertThatThrownBy(() -> service.create(new AlarmRuleRequest("r", AlarmRuleType.NEW_GROUP, Severity.ERROR,
+                null, null, null, null, null, null, null), "admin")).isInstanceOf(IllegalStateException.class);
+        verify(repository, never()).save(any());
     }
 
     @Test

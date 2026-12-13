@@ -12,6 +12,8 @@ import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.exception.CollectorException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantScope;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,10 +38,13 @@ public class LogSourceService {
     }
 
     /**
-     * Creates a log source and starts streaming when enabled.
+     * Creates a log source in the current project and starts streaming when enabled.
      */
     public LogSource create(LogSource source) {
         validate(source);
+        TenantScope tenant = TenantContext.requireProjectScope();
+        source.setWorkspaceId(tenant.workspaceId());
+        source.setProjectId(tenant.projectId());
         LogSource saved = repository.save(source);
         if (saved.isEnabled()) {
             orchestrator.startSource(saved);

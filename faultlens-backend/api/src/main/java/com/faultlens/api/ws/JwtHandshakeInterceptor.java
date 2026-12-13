@@ -1,11 +1,14 @@
 package com.faultlens.api.ws;
 
 import com.faultlens.api.security.JwtService;
+import com.faultlens.api.workspace.MembershipService;
+import com.faultlens.common.tenant.TenantIds;
 import io.jsonwebtoken.Claims;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServerHttpRequest;
@@ -13,9 +16,11 @@ import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.server.HandshakeInterceptor;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Authenticates WebSocket handshakes with a JWT.
+ * Authenticates WebSocket handshakes with a JWT and checks the user's access to the project in
+ * {@code ?project={id}}; the session belongs to that project for its whole life.
  *
  * <p>Browsers cannot set an {@code Authorization} header on a WebSocket request, so the client
  * sends the token as a sub-protocol: {@code new WebSocket(url, ["bearer", token])}. This keeps
@@ -30,13 +35,19 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
     public static final String ATTR_USERNAME = "faultlens.username";
     /** Session attribute holding the stable authenticated user id. */
     public static final String ATTR_USER_ID = "faultlens.userId";
+    /** Session attribute holding the id of the project the session shows. */
+    public static final String ATTR_PROJECT_ID = "faultlens.projectId";
+    /** Query parameter naming the project; browsers cannot send a header with a handshake. */
+    static final String PROJECT_PARAMETER = "project";
     /** Session attribute holding the token expiry in epoch milliseconds. */
     public static final String ATTR_EXPIRES_AT = "faultlens.expiresAt";
 
     private final JwtService jwtService;
+    private final MembershipService memberships;
 
-    public JwtHandshakeInterceptor(JwtService jwtService) {
+    public JwtHandshakeInterceptor(JwtService jwtService, MembershipService memberships) {
         this.jwtService = jwtService;
+        this.memberships = memberships;
     }
 
     @Override
@@ -63,6 +74,17 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
+        OptionalLong projectId = requestedProject(request);
+        if (projectId.isEmpty()) {
+            response.setStatusCode(HttpStatus.BAD_REQUEST);
+            return false;
+        }
+        if (memberships.access(currentUser.get().id(), projectId.getAsLong()).isEmpty()) {
+            log.debug("WebSocket handshake rejected for {}: no access to the project", claims.getSubject());
+            response.setStatusCode(HttpStatus.FORBIDDEN);
+            return false;
+        }
+        attributes.put(ATTR_PROJECT_ID, projectId.getAsLong());
         attributes.put(ATTR_USER_ID, currentUser.get().id());
         attributes.put(ATTR_USERNAME, currentUser.get().username());
         if (claims.getExpiration() != null) {
@@ -78,6 +100,13 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             WebSocketHandler wsHandler,
             Exception exception) {
         // No-op
+    }
+
+    /** The project to show; empty unless the query names exactly one valid id. */
+    private static OptionalLong requestedProject(ServerHttpRequest request) {
+        List<String> values = UriComponentsBuilder.fromUri(request.getURI()).build()
+                .getQueryParams().get(PROJECT_PARAMETER);
+        return values == null || values.size() != 1 ? OptionalLong.empty() : TenantIds.parse(values.getFirst());
     }
 
     /**

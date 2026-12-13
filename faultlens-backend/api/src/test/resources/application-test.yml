@@ -19,6 +19,10 @@ faultlens:
       allowed-dirs: ${java.io.tmpdir}
   cors:
     allowed-origins: http://localhost:3000
+  ws:
+    # Off in practice: RealtimeIsolationIT must see the Redis announcement close a session, not this
+    # fallback, and runs the fallback itself.
+    access-recheck-ms: 86400000
 
 logging:
   level:

@@ -6,6 +6,7 @@ import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.util.HashMap;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,6 +48,17 @@ public abstract class AbstractIntegrationTest {
     protected static final String ADMIN_INITIAL_PASSWORD = "it-initial-pass-1";
     /** Password set by {@link #adminToken()} after the forced first-login change. */
     protected static final String ADMIN_PASSWORD = "it-admin-pass-2";
+
+    /** The project every existing installation starts with; its id is fixed by V27. */
+    protected static final long DEFAULT_PROJECT = 1L;
+    /**
+     * Paths on which nobody sends a project: those that work without one, and ingest, where the API
+     * key brings it. Written out here instead of asking the production class:
+     * a path that wrongly starts to need a project must fail the ITs.
+     */
+    private static final List<String> PATHS_WITHOUT_PROJECT = List.of(
+            "/api/v1/auth/", "/api/v1/users", "/api/v1/settings/", "/actuator/", "/livez", "/readyz", "/v3/api-docs",
+            "/api/v1/ingest/", "/v1/logs");
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18-alpine");
     static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0"));
@@ -112,8 +124,24 @@ public abstract class AbstractIntegrationTest {
         return exchange(HttpMethod.GET, path, token, null);
     }
 
+    /** Sends the request as the UI does: in the default project wherever a project is needed. */
     protected ResponseEntity<JsonNode> exchange(HttpMethod method, String path, String token, Object body) {
+        boolean withoutProject = PATHS_WITHOUT_PROJECT.stream().anyMatch(path::startsWith);
+        return exchangeWithProjectHeader(withoutProject ? null : Long.toString(DEFAULT_PROJECT), method, path, token, body);
+    }
+
+    protected ResponseEntity<JsonNode> exchangeInProject(long projectId, HttpMethod method, String path, String token,
+                                                         Object body) {
+        return exchangeWithProjectHeader(Long.toString(projectId), method, path, token, body);
+    }
+
+    /** {@code project} is the raw header value; null sends no header. */
+    protected ResponseEntity<JsonNode> exchangeWithProjectHeader(String project, HttpMethod method, String path,
+                                                                 String token, Object body) {
         HttpHeaders headers = new HttpHeaders();
+        if (project != null) {
+            headers.set("X-FaultLens-Project", project);
+        }
         headers.setContentType(MediaType.APPLICATION_JSON);
         if (token != null) {
             headers.setBearerAuth(token);

@@ -59,6 +59,17 @@ class TenantContextTest {
     }
 
     @Test
+    void requireProjectScopeNeedsWorkspaceAndProject() {
+        assertThatIllegalStateException().isThrownBy(TenantContext::requireProjectScope);
+        TenantContext.runAsSystem("maintenance", () -> assertThatIllegalStateException()
+                .isThrownBy(TenantContext::requireProjectScope));
+        TenantContext.runWithScope(new TenantScope(null, 2L, false), () -> assertThatIllegalStateException()
+                .isThrownBy(TenantContext::requireProjectScope));
+        assertThat(TenantContext.runAs(1, 2, TenantContext::requireProjectScope))
+                .isEqualTo(new TenantScope(1L, 2L, false));
+    }
+
+    @Test
     void runAsSupplierReturnsValueAndRestoresScope() {
         assertThat(TenantContext.runAs(1, 2, () -> "value")).isEqualTo("value");
         assertThat(TenantContext.current()).isNull();

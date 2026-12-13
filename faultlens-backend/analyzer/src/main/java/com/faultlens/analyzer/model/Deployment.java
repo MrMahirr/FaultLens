@@ -11,8 +11,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Generated;
-import org.hibernate.generator.EventType;
 
 @Data
 @Builder
@@ -21,12 +19,10 @@ import org.hibernate.generator.EventType;
 @Entity
 @Table(name = "deployments")
 public class Deployment {
-    /** REST-created deployments use database tenant defaults until request scoping is available. */
-    @Generated(event = EventType.INSERT)
-    @Column(name = "workspace_id", insertable = false, updatable = false)
+    /** Set from the request's project when the deployment is created; it never moves to another one. */
+    @Column(name = "workspace_id", nullable = false, updatable = false)
     private Long workspaceId;
-    @Generated(event = EventType.INSERT)
-    @Column(name = "project_id", insertable = false, updatable = false)
+    @Column(name = "project_id", nullable = false, updatable = false)
     private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

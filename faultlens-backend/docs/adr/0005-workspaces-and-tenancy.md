@@ -18,7 +18,7 @@ For `log_entries`, use a restricted `log_entries_scoped` view rather than row-le
 
 Keep account identity in the application using Spring Security rather than introducing Keycloak. JWT `sub` is the decimal user id, and `username` is a separate claim. The stable id prevents a token issued before a username rename from resolving to a later owner of the released name. Existing controller-facing principal names remain the username. Own-account operations and self-management checks use the authenticated id. Tokens from the old username-subject format are rejected and must be renewed through the refresh cookie.
 
-Workspace and project tables, workspace and project memberships, and `workspace_id` / `project_id` columns on the tenant-owned tables have been implemented. Request-scoped project selection, tenant filters in application queries and writers, row-level security, restricted database privileges, and the `log_entries_scoped` view are still planned and are not implemented yet.
+Workspace and project tables, workspace and project memberships, and `workspace_id` / `project_id` columns on the tenant-owned tables have been implemented. So has request-scoped project selection: user requests name their project in `X-FaultLens-Project` and run with the role of the membership, API keys run in the project of their key, and the statistics cache, the live log and in-app notifications are separated by project. Sources, alarm rules, deployments and API keys are created in the project of the request. Tenant filters in application queries and the remaining writers, row-level security, restricted database privileges, and the `log_entries_scoped` view are still planned and are not implemented yet.
 
 ## Consequences
 

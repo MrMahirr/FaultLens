@@ -7,6 +7,7 @@ import com.faultlens.collector.service.CollectorOrchestrator;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.TenantContext;
 import io.micrometer.core.instrument.Metrics;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -108,6 +110,10 @@ public class IngestService {
         }
         LogSource source = sources.findById(sourceId).orElseThrow(() -> new IngestRejectedException(
                 HttpStatus.FORBIDDEN, "API_KEY_NO_SOURCE", "The source of this API key no longer exists"));
+        if (!Objects.equals(source.getProjectId(), TenantContext.requireProjectId())) {
+            throw new IngestRejectedException(HttpStatus.FORBIDDEN, "API_KEY_NO_SOURCE",
+                    "The source of this API key belongs to another project");
+        }
         if (source.getType() != LogSourceType.HTTP) {
             throw new IngestRejectedException(HttpStatus.FORBIDDEN, "API_KEY_NO_SOURCE",
                     "The source of this API key is not an HTTP source");

@@ -255,7 +255,7 @@ class AuthIT extends AbstractIntegrationTest {
             headers.setSecWebSocketProtocol(List.of(protocols));
         }
         return new StandardWebSocketClient()
-                .execute(new TextWebSocketHandler(), headers, URI.create("ws://localhost:" + port + "/ws/logs"))
+                .execute(new TextWebSocketHandler(), headers, URI.create("ws://localhost:" + port + "/ws/logs?project=" + DEFAULT_PROJECT))
                 .get(10, TimeUnit.SECONDS);
     }
 }

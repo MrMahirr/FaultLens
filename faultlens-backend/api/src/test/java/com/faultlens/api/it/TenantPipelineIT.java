@@ -265,7 +265,7 @@ class TenantPipelineIT extends AbstractIntegrationTest {
                         && candidate.getProjectId().equals(source.scope().projectId())).findFirst().orElse(null),
                 value -> value != null);
 
-        ResponseEntity<JsonNode> response = exchange(HttpMethod.POST,
+        ResponseEntity<JsonNode> response = exchangeInProject(source.scope().projectId(), HttpMethod.POST,
                 "/api/v1/analyses/trigger/" + group.getId(), adminToken(), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);

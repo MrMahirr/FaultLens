@@ -2,11 +2,16 @@ package com.faultlens.api.ws;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.faultlens.api.security.JwtService;
+import com.faultlens.api.workspace.MembershipService;
+import com.faultlens.api.workspace.ProjectAccess;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.ServletServerHttpRequest;
@@ -19,7 +24,13 @@ class JwtHandshakeInterceptorTest {
     private static final String SECRET = "faultlens-test-secret-needs-at-least-256-bits-value";
 
     private final JwtService jwtService = new JwtService(SECRET, 60_000);
-    private final JwtHandshakeInterceptor interceptor = new JwtHandshakeInterceptor(jwtService);
+    private final MembershipService memberships = mock(MembershipService.class);
+    private final JwtHandshakeInterceptor interceptor = new JwtHandshakeInterceptor(jwtService, memberships);
+
+    @BeforeEach
+    void adminMayUseProjectSeven() {
+        when(memberships.access(1L, 7L)).thenReturn(Optional.of(new ProjectAccess(3L, 7L, "VIEWER")));
+    }
 
     @Test
     void acceptsValidBearerTokenAndStoresSessionAttributes() {
@@ -34,8 +45,35 @@ class JwtHandshakeInterceptorTest {
         assertThat(allowed).isTrue();
         assertThat(attributes).containsEntry(JwtHandshakeInterceptor.ATTR_USERNAME, "admin");
         assertThat(attributes).containsEntry(JwtHandshakeInterceptor.ATTR_USER_ID, 1L);
+        assertThat(attributes).containsEntry(JwtHandshakeInterceptor.ATTR_PROJECT_ID, 7L);
         assertThat((Long) attributes.get(JwtHandshakeInterceptor.ATTR_EXPIRES_AT))
                 .isGreaterThan(System.currentTimeMillis());
+    }
+
+    @Test
+    void rejectsAMissingOrInvalidProject() {
+        for (String query : new String[] {null, "project=", "project=abc", "project=0", "project=-7", "project=%2B7",
+                "project=99999999999999999999", "project=7&project=8", "Project=7"}) {
+            assertRejectedWithToken(query, HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @Test
+    void rejectsAProjectTheUserCannotUse() {
+        assertRejectedWithToken("project=8", HttpStatus.FORBIDDEN);
+    }
+
+    private void assertRejectedWithToken(String query, HttpStatus expected) {
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
+        MockHttpServletResponse servletResponse = new MockHttpServletResponse();
+        Map<String, Object> attributes = new HashMap<>();
+
+        boolean allowed = interceptor.beforeHandshake(request("bearer, " + token, query),
+                new ServletServerHttpResponse(servletResponse), mock(WebSocketHandler.class), attributes);
+
+        assertThat(allowed).as("query %s", query).isFalse();
+        assertThat(servletResponse.getStatus()).as("query %s", query).isEqualTo(expected.value());
+        assertThat(attributes).isEmpty();
     }
 
     @Test
@@ -109,7 +147,12 @@ class JwtHandshakeInterceptorTest {
     }
 
     private static ServletServerHttpRequest request(String protocolHeader) {
+        return request(protocolHeader, "project=7");
+    }
+
+    private static ServletServerHttpRequest request(String protocolHeader, String query) {
         MockHttpServletRequest servletRequest = new MockHttpServletRequest("GET", "/ws/logs");
+        servletRequest.setQueryString(query);
         if (protocolHeader != null) {
             servletRequest.addHeader("Sec-WebSocket-Protocol", protocolHeader);
         }

@@ -2,43 +2,39 @@ package com.faultlens.api.redis;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
-import com.faultlens.api.ws.LogWebSocketHandler;
-import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.tenant.TenantContext;
 import java.time.Duration;
 import java.util.Map;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.connection.Message;
-import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class CacheService implements MessageListener {
-    public static final String REALTIME_CHANNEL = "log-realtime";
+public class CacheService {
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
-    private final LogWebSocketHandler webSocketHandler;
 
     /**
      * Returns cached dashboard stats or computes and stores them for five minutes.
      */
     public Map<String, Long> getStats(String sourceId, String window, Supplier<Map<String, Long>> supplier) {
-        String key = "faultlens:stats:%s:%s".formatted(sourceId == null ? "all" : sourceId, window);
-        return getStatsByKey(key, supplier);
+        return getStatsByKey("%s:%s".formatted(sourceId == null ? "all" : sourceId, window), supplier);
     }
 
     /**
      * Returns cached stats for a window in minutes.
      */
     public Map<String, Long> getStats(int windowMinutes, Supplier<Map<String, Long>> supplier) {
-        return getStatsByKey("faultlens:stats:" + windowMinutes, supplier);
+        return getStatsByKey(Integer.toString(windowMinutes), supplier);
     }
 
-    private Map<String, Long> getStatsByKey(String key, Supplier<Map<String, Long>> supplier) {
+    private Map<String, Long> getStatsByKey(String suffix, Supplier<Map<String, Long>> supplier) {
+        // Outside the try: without a project there is no value that may be shown, not even a live one.
+        String key = "faultlens:stats:%d:%s".formatted(TenantContext.requireProjectId(), suffix);
         try {
             String cached = redisTemplate.opsForValue().get(key);
             if (cached != null) {
@@ -51,24 +47,5 @@ public class CacheService implements MessageListener {
             log.warn("Stats cache failed, using live value", ex);
             return supplier.get();
         }
-    }
-
-    /**
-     * Publishes an error log to the realtime Redis channel.
-     */
-    public void publishRealtime(LogEntryDto entry) {
-        try {
-            redisTemplate.convertAndSend(REALTIME_CHANNEL, objectMapper.writeValueAsString(entry));
-        } catch (Exception ex) {
-            log.error("Could not publish realtime log", ex);
-        }
-    }
-
-    /**
-     * Receives Redis pub/sub messages and forwards them to WebSocket sessions.
-     */
-    @Override
-    public void onMessage(Message message, byte[] pattern) {
-        webSocketHandler.broadcastRaw(new String(message.getBody()));
     }
 }

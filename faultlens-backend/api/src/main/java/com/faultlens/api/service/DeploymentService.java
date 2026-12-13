@@ -5,6 +5,8 @@ import com.faultlens.analyzer.repository.DeploymentRepository;
 import com.faultlens.api.dto.DeploymentDto;
 import com.faultlens.api.mapper.ApiDtoMapper;
 import com.faultlens.common.dto.PagedResponse;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantScope;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -53,9 +55,15 @@ public class DeploymentService {
     }
 
     /**
-     * Creates a deployment record.
+     * Creates a deployment record in the current project.
      */
     public DeploymentDto create(DeploymentDto deployment) {
-        return mapper.toDeploymentDto(repository.save(mapper.toDeploymentEntity(deployment)));
+        TenantScope tenant = TenantContext.requireProjectScope();
+        Deployment entity = mapper.toDeploymentEntity(deployment);
+        // With an id from the request, save() would overwrite that row, whichever project it is in.
+        entity.setId(null);
+        entity.setWorkspaceId(tenant.workspaceId());
+        entity.setProjectId(tenant.projectId());
+        return mapper.toDeploymentDto(repository.save(entity));
     }
 }

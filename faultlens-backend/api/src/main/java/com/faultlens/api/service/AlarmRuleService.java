@@ -9,6 +9,8 @@ import com.faultlens.api.model.AlarmRuleType;
 import com.faultlens.api.repository.AlarmRuleRepository;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantScope;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -46,6 +48,9 @@ public class AlarmRuleService {
         rule.setCreatedBy(username);
         rule.setCreatedAt(now);
         apply(rule, request);
+        TenantScope tenant = TenantContext.requireProjectScope();
+        rule.setWorkspaceId(tenant.workspaceId());
+        rule.setProjectId(tenant.projectId());
         rule.setUpdatedAt(now);
         AlarmRule savedRule = repository.save(rule);
         AlarmRuleResponse saved = toResponse(savedRule);

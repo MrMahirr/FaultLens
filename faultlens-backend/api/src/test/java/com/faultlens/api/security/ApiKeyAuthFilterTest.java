@@ -10,8 +10,11 @@ import static org.mockito.Mockito.when;
 
 import com.faultlens.api.service.ApiKeyService;
 import com.faultlens.api.service.ApiKeyService.VerifiedKey;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantScope;
 import java.util.EnumSet;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +36,8 @@ class ApiKeyAuthFilterTest {
     void allowByDefault() {
         when(rateLimiter.tryAcquire(any())).thenReturn(true);
         when(service.verify(TOKEN)).thenReturn(Optional.of(
-                new VerifiedKey(7L, "ci", EnumSet.of(ApiKeyScope.DEPLOYMENTS_WRITE), null)));
+                new VerifiedKey(7L, "ci", EnumSet.of(ApiKeyScope.DEPLOYMENTS_WRITE), null,
+                        new TenantScope(3L, 8L, false))));
     }
 
     @AfterEach
@@ -66,6 +70,18 @@ class ApiKeyAuthFilterTest {
         assertThat(auth.getAuthorities()).extracting(GrantedAuthority::getAuthority)
                 .containsExactly("SCOPE_deployments:write");
         verify(service).recordUse(7L, "127.0.0.1");
+    }
+
+    @Test
+    void runsTheRequestInTheKeysProjectWhateverTheProjectHeaderSays() throws Exception {
+        AtomicReference<TenantScope> seen = new AtomicReference<>();
+        MockHttpServletRequest request = bearer("POST", "/api/v1/deployments");
+        request.addHeader(TenantFilter.HEADER, "99");
+
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> seen.set(TenantContext.current()));
+
+        assertThat(seen.get()).isEqualTo(new TenantScope(3L, 8L, false));
+        assertThat(TenantContext.current()).as("after the request").isNull();
     }
 
     @Test

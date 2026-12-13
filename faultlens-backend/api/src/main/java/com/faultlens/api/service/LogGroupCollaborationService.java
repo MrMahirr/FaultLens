@@ -87,7 +87,8 @@ public class LogGroupCollaborationService {
 
         if (target != null && !target.equals(actor)) {
             long notifiedUserId = assigneeUser.getId();
-            afterCommit(() -> notifications.notifyAssigned(notifiedUserId, id, group.getFirstMessage(), actor));
+            afterCommit(() -> notifications.notifyAssigned(
+                    group.getProjectId(), notifiedUserId, id, group.getFirstMessage(), actor));
         }
         LogGroupDto dto = mapper.toLogGroupDto(group);
         dto.setAssignee(target);

@@ -16,6 +16,7 @@ import com.faultlens.collector.service.CollectorOrchestrator;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.TenantContext;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,8 +40,15 @@ class IngestServiceTest {
         http.setName("orders-http");
         http.setType(LogSourceType.HTTP);
         http.setEnabled(true);
+        http.setWorkspaceId(1L);
+        http.setProjectId(2L);
         when(sources.findById(5L)).thenReturn(Optional.of(http));
         when(producer.send(any())).thenReturn(CompletableFuture.completedFuture(null));
+    }
+
+    /** As the API key filter runs it: in the project of the key. */
+    private int ingest(Long sourceId, List<PushedLog> records, String format) {
+        return TenantContext.runAs(1L, 2L, () -> service.ingest(sourceId, records, format));
     }
 
     private static PushedLog log(String message) {
@@ -52,7 +60,7 @@ class IngestServiceTest {
         PushedLog record = new PushedLog(null, null, "Payment failed", "java.lang.X: y\n\tat a.B.c(B.java:1)",
                 "orders", "prod", "pod-1", "app", "eu", Map.of("sourceId", "999", "stream", "stderr", "order", "42"));
 
-        assertThat(service.ingest(5L, List.of(record, log("second")), "json")).isEqualTo(2);
+        assertThat(ingest(5L, List.of(record, log("second")), "json")).isEqualTo(2);
 
         ArgumentCaptor<LogEventDto> sent = ArgumentCaptor.forClass(LogEventDto.class);
         verify(producer, times(2)).send(sent.capture());
@@ -74,37 +82,49 @@ class IngestServiceTest {
 
     @Test
     void rejectsWholeRequestsBeforeWritingAnything() {
-        assertThatThrownBy(() -> service.ingest(5L, List.of(log("a"), log("b"), log("c"), log("d")), "json"))
+        assertThatThrownBy(() -> ingest(5L, List.of(log("a"), log("b"), log("c"), log("d")), "json"))
                 .isInstanceOfSatisfying(IngestRejectedException.class,
                         ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE));
-        assertThatThrownBy(() -> service.ingest(5L, List.of(log("a"), log(" ")), "json"))
+        assertThatThrownBy(() -> ingest(5L, List.of(log("a"), log(" ")), "json"))
                 .hasMessageContaining("Record 1");
         verify(producer, never()).send(any());
     }
 
     @Test
     void refusesKeysWithoutAUsableSource() {
-        assertThatThrownBy(() -> service.ingest(null, List.of(log("a")), "json"))
+        assertThatThrownBy(() -> ingest(null, List.of(log("a")), "json"))
                 .isInstanceOfSatisfying(IngestRejectedException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo("API_KEY_NO_SOURCE"));
 
         http.setEnabled(false);
-        assertThatThrownBy(() -> service.ingest(5L, List.of(log("a")), "json"))
+        assertThatThrownBy(() -> ingest(5L, List.of(log("a")), "json"))
                 .isInstanceOfSatisfying(IngestRejectedException.class,
                         ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT));
 
         http.setEnabled(true);
         http.setType(LogSourceType.SSH);
-        assertThatThrownBy(() -> service.ingest(5L, List.of(log("a")), "json"))
+        assertThatThrownBy(() -> ingest(5L, List.of(log("a")), "json"))
                 .isInstanceOfSatisfying(IngestRejectedException.class,
                         ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
+    @Test
+    void refusesASourceOfAnotherProject() {
+        http.setProjectId(3L);
+
+        assertThatThrownBy(() -> ingest(5L, List.of(log("a")), "json"))
+                .isInstanceOfSatisfying(IngestRejectedException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+                    assertThat(ex.getErrorCode()).isEqualTo("API_KEY_NO_SOURCE");
+                });
+        verify(producer, never()).send(any());
     }
 
     @Test
     void answers503WhenKafkaDoesNotAcknowledge() {
         when(producer.send(any())).thenReturn(CompletableFuture.failedFuture(new IllegalStateException("down")));
 
-        assertThatThrownBy(() -> service.ingest(5L, List.of(log("a")), "otlp"))
+        assertThatThrownBy(() -> ingest(5L, List.of(log("a")), "otlp"))
                 .isInstanceOfSatisfying(IngestRejectedException.class, ex -> {
                     assertThat(ex.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
                     assertThat(ex.getRetryAfterSeconds()).isEqualTo(5L);

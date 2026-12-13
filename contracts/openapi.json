@@ -52,6 +52,8 @@
             "maximum" : 200,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -86,6 +88,9 @@
     "/api/v1/alarms/rules" : {
       "get" : {
         "operationId" : "alarmRuleList",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/ProjectForUsers"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -117,6 +122,9 @@
       },
       "post" : {
         "operationId" : "alarmRuleCreate",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -163,6 +171,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -191,6 +201,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -231,6 +243,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -278,6 +292,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -315,6 +331,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -344,6 +362,9 @@
     "/api/v1/alarms/stats" : {
       "get" : {
         "operationId" : "alarmStats",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/ProjectForUsers"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -385,6 +406,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -415,6 +438,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -452,6 +477,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -489,6 +516,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -542,6 +571,8 @@
             "format" : "int32",
             "default" : 50
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -579,6 +610,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -616,6 +649,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -645,6 +680,9 @@
     "/api/v1/api-keys" : {
       "get" : {
         "operationId" : "apiKeyList",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -671,6 +709,9 @@
       },
       "post" : {
         "operationId" : "apiKeyCreate",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -717,6 +758,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -979,6 +1022,8 @@
             "maximum" : 200,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -1006,6 +1051,9 @@
       },
       "post" : {
         "operationId" : "deploymentCreate",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/ProjectForUsers"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1168,6 +1216,8 @@
             "maximum" : 1000,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1210,6 +1260,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -1288,6 +1340,8 @@
             "maximum" : 1000,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1322,6 +1376,9 @@
     "/api/v1/logs/groups/assignees" : {
       "get" : {
         "operationId" : "logGroupAssignees",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/ProjectForUsers"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -1363,6 +1420,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1403,6 +1462,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1450,6 +1511,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1497,6 +1560,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1537,6 +1602,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1592,6 +1659,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -1628,6 +1697,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1696,6 +1767,8 @@
             "maximum" : 1000,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1738,6 +1811,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1780,6 +1855,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1827,6 +1904,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -1865,6 +1944,8 @@
             "format" : "int32",
             "default" : 60
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1907,6 +1988,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1971,6 +2054,8 @@
             "maximum" : 200,
             "minimum" : 0
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -2265,6 +2350,9 @@
     "/api/v1/sources" : {
       "get" : {
         "operationId" : "sourceList",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -2291,6 +2379,9 @@
       },
       "post" : {
         "operationId" : "sourceCreate",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2329,6 +2420,9 @@
     "/api/v1/sources/test-config" : {
       "post" : {
         "operationId" : "sourceTestConfig",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2375,6 +2469,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -2403,6 +2499,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -2450,6 +2548,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -2487,6 +2587,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -2524,6 +2626,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -2795,6 +2899,30 @@
     }
   },
   "components" : {
+    "parameters" : {
+      "Project" : {
+        "description" : "Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access.",
+        "in" : "header",
+        "name" : "X-FaultLens-Project",
+        "required" : true,
+        "schema" : {
+          "type" : "integer",
+          "format" : "int64",
+          "minimum" : 1
+        }
+      },
+      "ProjectForUsers" : {
+        "description" : "Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project.",
+        "in" : "header",
+        "name" : "X-FaultLens-Project",
+        "required" : false,
+        "schema" : {
+          "type" : "integer",
+          "format" : "int64",
+          "minimum" : 1
+        }
+      }
+    },
     "schemas" : {
       "AlarmDto" : {
         "type" : "object",

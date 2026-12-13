@@ -66,7 +66,7 @@ flowchart TD
     GroupServ -->|Pessimistic Lock & Save| PG
     
     KafkaCons -->|Redis Publish| RedisPub
-    RedisPub -->|Channel: log-realtime| Rds
+    RedisPub -->|Channel: log-realtime:projectId| Rds
     
     KafkaCons -->|If Error/Critical| ErrTopic
     ErrTopic -->|Analyze Stream| AnalyzerService

@@ -1,18 +1,18 @@
 package com.faultlens.api.ws;
 
-import tools.jackson.databind.ObjectMapper;
-import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.api.workspace.UserProject;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,23 +25,28 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
+/**
+ * The live sessions of {@code /ws/logs}. Everything is sent to the sessions of one project or of one
+ * user; there is no way to reach all sessions (P11 / 6).
+ */
 @Slf4j
 @Component
 public class LogWebSocketHandler extends TextWebSocketHandler implements SubProtocolCapable, DisposableBean {
     /** Application close code sent when the session's JWT has expired (4000-4999 = app-defined). */
     static final CloseStatus TOKEN_EXPIRED = new CloseStatus(4401, "Token expired");
 
-    private final ObjectMapper objectMapper;
-    private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
-    
+    private final ProjectSessions sessions;
+    private final SessionAccessGuard accessGuard;
     private final int maxConnections;
     private final ExecutorService broadcastExecutor;
     private final ScheduledExecutorService heartbeatScheduler;
 
     public LogWebSocketHandler(
-            ObjectMapper objectMapper,
+            ProjectSessions sessions,
+            SessionAccessGuard accessGuard,
             @Value("${faultlens.ws.max-connections:1000}") int maxConnections) {
-        this.objectMapper = objectMapper;
+        this.sessions = sessions;
+        this.accessGuard = accessGuard;
         this.maxConnections = maxConnections;
         
         // Bounded thread pool to prevent OOM
@@ -74,7 +79,7 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
     }
 
     /**
-     * Registers a client session.
+     * Registers a client session under the project checked at the handshake.
      */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -84,10 +89,33 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
             return;
         }
 
+        Optional<UserProject> owner = ProjectSessions.ownerOf(session);
+        if (owner.isEmpty()) {
+            log.warn("Rejecting session {} without a user and project", session.getId());
+            session.close(CloseStatus.POLICY_VIOLATION.withReason("Project required"));
+            return;
+        }
+
         // Decorate session to handle slow consumers and enable concurrent/async writes safely
         WebSocketSession decoratedSession = new ConcurrentWebSocketSessionDecorator(session, 5000, 1024 * 1024);
-        sessions.put(session.getId(), decoratedSession);
+        sessions.add(owner.get().projectId(), decoratedSession);
         log.info("WebSocket connection established: {}. Active sessions: {}", session.getId(), sessions.size());
+        recheckAccess(decoratedSession);
+    }
+
+    /**
+     * Asks once more now that the session is registered. A membership change after the handshake
+     * check is either visible to this query or announced after the registration, in which case the
+     * listener finds the session.
+     */
+    private void recheckAccess(WebSocketSession session) throws IOException {
+        try {
+            accessGuard.recheck(List.of(session));
+        } catch (RuntimeException ex) {
+            log.error("Could not confirm the project access of session {}, closing it", session.getId(), ex);
+            sessions.remove(session);
+            session.close(CloseStatus.SERVER_ERROR);
+        }
     }
 
     /**
@@ -95,32 +123,40 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
      */
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        sessions.remove(session.getId());
+        sessions.remove(session);
         log.info("WebSocket connection closed: {}. Reason: {}. Active sessions: {}", session.getId(), status, sessions.size());
     }
 
     /**
-     * Broadcasts a log entry DTO to all connected clients.
+     * Sends a pre-serialized payload to the sessions of one project, asynchronously. Only this
+     * instance's sessions, like the other send methods.
      */
-    public void broadcast(LogEntryDto entry) {
-        try {
-            broadcastRaw(objectMapper.writeValueAsString(entry));
-        } catch (Exception ex) {
-            log.error("Could not serialize websocket log entry", ex);
-        }
+    public void sendToProject(long projectId, String payload) {
+        send(() -> sessions.inProject(projectId), payload);
     }
 
-    /**
-     * Broadcasts a pre-serialized payload asynchronously to all connected clients.
-     */
-    public void broadcastRaw(String payload) {
-        if (sessions.isEmpty()) {
+    /** Sends a pre-serialized payload to one user's sessions in one project (P10 / 2.2). */
+    public void sendToUserInProject(long projectId, long userId, String payload) {
+        send(() -> sessions.ofUser(userId).stream().filter(session -> ProjectSessions.ownerOf(session)
+                .filter(owner -> owner.projectId() == projectId).isPresent()).toList(), payload);
+    }
+
+    /** Sends a pre-serialized payload to one user's sessions, whichever project they show. */
+    public void sendToUser(long userId, String payload) {
+        send(() -> sessions.ofUser(userId), payload);
+    }
+
+    /** The receivers are looked up when the message is sent: a session withdrawn meanwhile gets nothing. */
+    private void send(Supplier<Collection<WebSocketSession>> receivers, String payload) {
+        if (sessions.size() == 0) {
             return;
         }
-
         broadcastExecutor.submit(() -> {
-            sessions.values().removeIf(session -> !session.isOpen());
-            for (WebSocketSession session : sessions.values()) {
+            for (WebSocketSession session : receivers.get()) {
+                if (!session.isOpen()) {
+                    sessions.remove(session);
+                    continue;
+                }
                 try {
                     session.sendMessage(new TextMessage(payload));
                 } catch (Exception ex) {
@@ -131,44 +167,19 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
     }
 
     /**
-     * Sends a pre-serialized payload to the sessions of one user (P10 / 2.2: "assigned to you").
-     * Only this instance's sessions, like {@link #broadcastRaw}.
-     */
-    public void sendRawToUser(long userId, String payload) {
-        if (sessions.isEmpty()) {
-            return;
-        }
-        broadcastExecutor.submit(() -> {
-            for (WebSocketSession session : sessions.values()) {
-                if (!session.isOpen()
-                        || !Long.valueOf(userId).equals(session.getAttributes().get(JwtHandshakeInterceptor.ATTR_USER_ID))) {
-                    continue;
-                }
-                try {
-                    session.sendMessage(new TextMessage(payload));
-                } catch (Exception ex) {
-                    log.warn("WebSocket send to user failed for session {}: {}", session.getId(), ex.getMessage());
-                }
-            }
-        });
-    }
-
-    /**
      * Periodically pings all sessions to clean up dead connections and closes sessions whose
      * token has expired, so a revoked/expired login cannot keep streaming logs.
      */
     void sendHeartbeats() {
-        if (sessions.isEmpty()) {
-            return;
-        }
-        
-        sessions.values().removeIf(session -> !session.isOpen());
-        
         long now = System.currentTimeMillis();
-        for (WebSocketSession session : sessions.values()) {
+        for (WebSocketSession session : sessions.all()) {
+            if (!session.isOpen()) {
+                sessions.remove(session);
+                continue;
+            }
             if (isExpired(session, now)) {
                 log.info("Closing WebSocket session {}: token expired", session.getId());
-                sessions.remove(session.getId());
+                sessions.remove(session);
                 try {
                     session.close(TOKEN_EXPIRED);
                 } catch (IOException ioEx) {
@@ -208,14 +219,14 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
             Thread.currentThread().interrupt();
         }
         
-        for (WebSocketSession session : sessions.values()) {
+        for (WebSocketSession session : sessions.all()) {
+            sessions.remove(session);
             try {
                 session.close(CloseStatus.GOING_AWAY);
             } catch (IOException e) {
                 // Ignore
             }
         }
-        sessions.clear();
     }
 }
 

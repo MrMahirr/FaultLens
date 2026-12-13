@@ -5,7 +5,7 @@ import com.faultlens.api.service.InAppNotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** WebSocket broadcast to every open dashboard. */
+/** WebSocket message to every open dashboard of the alarm's project. */
 @Component
 @RequiredArgsConstructor
 public class InAppChannel implements NotificationChannel {

@@ -1,6 +1,7 @@
 package com.faultlens.api.ws;
 
 import com.faultlens.api.security.JwtService;
+import com.faultlens.api.workspace.MembershipService;
 import java.util.Arrays;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
@@ -21,16 +22,19 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 public class WebSocketConfig implements WebSocketConfigurer {
     private final LogWebSocketHandler handler;
     private final JwtService jwtService;
+    private final MembershipService memberships;
     private final int maxConnections;
     private final String[] allowedOrigins;
 
     public WebSocketConfig(
             LogWebSocketHandler handler,
             JwtService jwtService,
+            MembershipService memberships,
             @Value("${faultlens.ws.max-connections:1000}") int maxConnections,
             @Value("${faultlens.cors.allowed-origins:http://localhost:3000}") String allowedOrigins) {
         this.handler = handler;
         this.jwtService = jwtService;
+        this.memberships = memberships;
         this.maxConnections = maxConnections;
         this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
@@ -48,7 +52,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(handler, "/ws/logs")
                 .setAllowedOrigins(allowedOrigins)
-                .addInterceptors(new JwtHandshakeInterceptor(jwtService), new HandshakeLimitInterceptor());
+                .addInterceptors(new JwtHandshakeInterceptor(jwtService, memberships), new HandshakeLimitInterceptor());
     }
 
     /**

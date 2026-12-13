@@ -61,11 +61,16 @@ public final class TenantContext {
 
     /** Returns the current project id, rejecting absent and system scopes. */
     public static long requireProjectId() {
+        return requireProjectScope().projectId();
+    }
+
+    /** Returns the current workspace and project, rejecting absent, system and incomplete scopes. */
+    public static TenantScope requireProjectScope() {
         TenantScope scope = current();
-        if (scope == null || scope.system() || scope.projectId() == null) {
+        if (scope == null || scope.system() || scope.workspaceId() == null || scope.projectId() == null) {
             throw new IllegalStateException("A project tenant scope is required");
         }
-        return scope.projectId();
+        return scope;
     }
 
     private static void validateReason(String reason) {

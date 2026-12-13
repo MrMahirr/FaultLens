@@ -12,6 +12,8 @@ import com.faultlens.api.security.ApiKeyScope;
 import com.faultlens.api.security.ApiKeyTokens;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantScope;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -50,8 +52,8 @@ public class ApiKeyService {
         this.sources = sources;
     }
 
-    /** An authenticated key: what the security filter needs. */
-    public record VerifiedKey(Long id, String name, Set<ApiKeyScope> scopes, Long sourceId) {
+    /** An authenticated key: what the security filter needs. {@code tenant} is the key's project. */
+    public record VerifiedKey(Long id, String name, Set<ApiKeyScope> scopes, Long sourceId, TenantScope tenant) {
     }
 
     public List<ApiKeyResponse> list() {
@@ -61,11 +63,14 @@ public class ApiKeyService {
 
     @Transactional
     public CreatedApiKeyResponse create(CreateApiKeyRequest request, String createdBy) {
+        TenantScope tenant = TenantContext.requireProjectScope();
         Set<ApiKeyScope> scopes = parseScopes(request.scopes());
-        Long sourceId = requireIngestSource(scopes, request.sourceId());
+        Long sourceId = requireIngestSource(scopes, request.sourceId(), tenant);
         ApiKeyTokens.Generated generated = ApiKeyTokens.generate();
         Instant now = Instant.now();
         ApiKey key = ApiKey.builder()
+                .workspaceId(tenant.workspaceId())
+                .projectId(tenant.projectId())
                 .name(request.name().trim())
                 .prefix(generated.prefix())
                 .secretHash(generated.hash())
@@ -99,7 +104,8 @@ public class ApiKeyService {
                 .flatMap(repository::findByPrefix)
                 .filter(key -> key.isActive(now))
                 .filter(key -> ApiKeyTokens.matches(token, key.getSecretHash()))
-                .map(key -> new VerifiedKey(key.getId(), key.getName(), storedScopes(key.getScopes()), key.getSourceId()));
+                .map(key -> new VerifiedKey(key.getId(), key.getName(), storedScopes(key.getScopes()), key.getSourceId(),
+                        new TenantScope(key.getWorkspaceId(), key.getProjectId(), false)));
     }
 
     /**
@@ -124,9 +130,9 @@ public class ApiKeyService {
 
     /**
      * A logs:ingest key needs an HTTP source; other keys have none (a source on them would
-     * suggest a binding that does nothing).
+     * suggest a binding that does nothing). A source of another project does not exist for the caller.
      */
-    private Long requireIngestSource(Set<ApiKeyScope> scopes, Long sourceId) {
+    private Long requireIngestSource(Set<ApiKeyScope> scopes, Long sourceId, TenantScope tenant) {
         if (!scopes.contains(ApiKeyScope.LOGS_INGEST)) {
             if (sourceId != null) {
                 throw new FaultLensException("source_id is only used with the logs:ingest scope", "INVALID_API_KEY_SOURCE");
@@ -137,6 +143,7 @@ public class ApiKeyService {
             throw new FaultLensException("A logs:ingest key needs source_id (an HTTP source)", "INVALID_API_KEY_SOURCE");
         }
         LogSource source = sources.findById(sourceId)
+                .filter(found -> tenant.projectId().equals(found.getProjectId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Source not found", "SOURCE_NOT_FOUND"));
         if (source.getType() != LogSourceType.HTTP) {
             throw new FaultLensException("Logs can only be pushed to an HTTP source", "INVALID_API_KEY_SOURCE");

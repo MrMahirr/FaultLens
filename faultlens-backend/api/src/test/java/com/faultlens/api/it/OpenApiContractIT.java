@@ -193,6 +193,34 @@ class OpenApiContractIT extends AbstractIntegrationTest {
         assertThat(paths.at("/~1api~1v1~1sources/get/security").isMissingNode()).isTrue();
     }
 
+    /** Written out here rather than taken from the production list, like the paths in the base class. */
+    private static final List<String> WITHOUT_PROJECT = List.of(
+            "/api/v1/auth/", "/api/v1/users", "/api/v1/settings", "/api/v1/ingest/", "/v1/logs");
+
+    @Test
+    void documentsTheProjectHeaderWhereItIsNeededAndOnlyThere() throws IOException {
+        JsonNode document = document();
+        JsonNode parameters = document.at("/components/parameters");
+        assertThat(parameters.at("/Project/name").asText()).isEqualTo("X-FaultLens-Project");
+        assertThat(parameters.at("/Project/required").asBoolean()).isTrue();
+        // A key brings its own project, so here the schema cannot demand the header.
+        assertThat(parameters.at("/ProjectForUsers/name").asText()).isEqualTo("X-FaultLens-Project");
+        assertThat(parameters.at("/ProjectForUsers/required").asBoolean(false)).isFalse();
+
+        document.at("/paths").propertyStream().forEach(path -> path.getValue().forEach(operation -> {
+            List<String> refs = operation.at("/parameters").valueStream()
+                    .map(parameter -> parameter.at("/$ref").asText(""))
+                    .filter(ref -> ref.startsWith("#/components/parameters/Project")).toList();
+            boolean acceptsKeys = operation.at("/security").toString().contains("apiKey");
+            if (WITHOUT_PROJECT.stream().anyMatch(path.getKey()::startsWith)) {
+                assertThat(refs).as(path.getKey()).isEmpty();
+            } else {
+                assertThat(refs).as(path.getKey()).containsExactly(
+                        "#/components/parameters/" + (acceptsKeys ? "ProjectForUsers" : "Project"));
+            }
+        }));
+    }
+
     @Test
     void documentsTheIngestBodies() throws IOException {
         JsonNode paths = document().at("/paths");

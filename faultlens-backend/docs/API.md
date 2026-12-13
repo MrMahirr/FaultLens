@@ -30,6 +30,9 @@ checks its DTOs against them at compile time (`shared/api/contract.check.ts`).
 - **Credentials** (`securitySchemes`): `bearerAuth` (user JWT) is the default; operations an API-key
   scope covers list `apiKey` (`X-FaultLens-Key` or `Authorization: Bearer flk_…`) with the scope.
   Derived from `ApiKeyScope`; ingest endpoints take an API key only.
+- **Project header** (`components/parameters`): operations that need `X-FaultLens-Project` reference
+  `Project`, or `ProjectForUsers` (optional in the schema) where an API key may be used instead of a
+  user token. Derived from `ProjectPaths`, see *Projects* below.
 - The document is OpenAPI 3.1 throughout (schemas included: nullability as a type array).
 - After an intended API change:
 
@@ -40,6 +43,30 @@ checks its DTOs against them at compile time (`shared/api/contract.check.ts`).
   ```
 
   and commit `contracts/openapi.json` with `shared/api/schema.d.ts`. CI fails if either is stale.
+
+### Projects (P11 / 6)
+
+Every request with a user token works in one project, named by its id in a header (the ingest
+endpoints take API keys only and refuse users):
+
+```
+X-FaultLens-Project: 1
+```
+
+| Answer | Reason |
+|---|---|
+| `400 PROJECT_REQUIRED` | The header is missing or not a positive number |
+| `404 PROJECT_NOT_FOUND` | The project does not exist **or** the user has no access to it (same answer) |
+
+- The membership decides the role inside the project: owners and admins of the workspace are `ADMIN`
+  in all its projects, others have the role of their project membership. The user's global role does
+  not count here; it only counts on the endpoints without a project.
+- **No project** (a header is ignored): `/api/v1/auth`, `/api/v1/account`, `/api/v1/workspaces`,
+  `/api/v1/invitations`, `/api/v1/platform`, `/api/v1/settings`, `/api/v1/users`, the actuator and
+  the API documentation.
+- **API keys** belong to the project they were created in. Requests with a key always work there and
+  ignore the header.
+- The default project of an existing installation has the id `1`.
 
 ---
 
@@ -374,7 +401,7 @@ Requires authentication.
 ## 3b. Log Ingest (`/api/v1/ingest/logs`, `/v1/logs`)
 
 Applications push logs themselves (P10 / 1.2). Only API keys with the `logs:ingest` scope may call
-these endpoints (user tokens get `403`); the key is bound to an **HTTP** source (`source_id` at key
+these endpoints (user tokens get `403 ACCESS_DENIED`, with or without a project header); the key is bound to an **HTTP** source (`source_id` at key
 creation), and every record is stored under that source. Records go to the `log-raw` topic like
 collected logs.
 
@@ -458,22 +485,24 @@ Alarm object: `id, rule_id, rule_name, source_id, severity, status, message, tri
 
 ## 5. Real-time Log Stream WebSocket (`/ws/logs`)
 
-A stateless, full-duplex WebSocket stream intended for front-end dashboards to receive parsed, structured logs instantly.
+A stateless, full-duplex WebSocket stream intended for front-end dashboards to receive parsed, structured logs instantly. A connection shows one project: its log entries, its alarms and the user's assignments in it.
 
-- **Endpoint:** `ws://localhost:3500/ws/logs`
+- **Endpoint:** `ws://localhost:3500/ws/logs?project={id}`
 - **Authentication (required):** send the JWT from `/api/v1/auth/login` as WebSocket sub-protocols `["bearer", <token>]`. Browsers cannot set an `Authorization` header on WebSocket requests, and a query parameter would leak the token into proxy/access logs.
   ```js
-  const ws = new WebSocket("ws://localhost:3500/ws/logs", ["bearer", token]);
+  const ws = new WebSocket("ws://localhost:3500/ws/logs?project=1", ["bearer", token]);
   // server selects the "bearer" sub-protocol: ws.protocol === "bearer"
   ```
-  CLI example: `wscat -c ws://localhost:3500/ws/logs -s bearer -s <token> -o http://localhost:3000`
+  CLI example: `wscat -c 'ws://localhost:3500/ws/logs?project=1' -s bearer -s <token> -o http://localhost:3000`
 - **Handshake rejections:**
   | Status | Reason |
   |---|---|
+  | `400` | `project` is missing, repeated or not a positive number |
   | `401` | Missing, malformed, wrongly signed or expired token |
-  | `403` | `Origin` not in `CORS_ORIGINS` (same allow-list as the REST API) |
+  | `403` | `Origin` not in `CORS_ORIGINS` (same allow-list as the REST API), or no access to the project |
   | `503` | Global connection limit reached (`faultlens.ws.max-connections`, default 1000) |
 - **Token expiry:** the server checks open sessions every 10 seconds and closes those whose token has expired with close code **`4401` (`Token expired`)**. Clients should not auto-retry on `4401`; reconnect after obtaining a new token.
+- **Lost access:** when the user loses access to the project (removed, deleted), the session is closed with **`4403` (`Project access lost`)**, normally at once. Should the announcement between the instances get lost, the check of all open sessions closes it within about 5 seconds (`faultlens.ws.access-recheck-ms`). Clients should not reconnect to that project.
 - **Message Payload Broadcast (Server to Client):**
   ```json
   {

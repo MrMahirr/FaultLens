@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class JwtAuthFilterTest {
@@ -84,6 +85,19 @@ class JwtAuthFilterTest {
 
         assertThat(chain.getRequest()).isNull();
         assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void aRequestAuthenticatedByAnApiKeyStaysWithTheKey() throws Exception {
+        var key = new UsernamePasswordAuthenticationToken("api-key:ci", null, List.of());
+        SecurityContextHolder.getContext().setAuthentication(key);
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request("POST", "/api/v1/deployments", jwtService.generateToken(1L, "admin", List.of("ADMIN"))),
+                new MockHttpServletResponse(), chain);
+
+        assertThat(chain.getRequest()).isNotNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(key);
     }
 
     private String restrictedToken() {

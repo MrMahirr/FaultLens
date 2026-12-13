@@ -14,6 +14,7 @@ import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.exception.CollectorException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,11 +44,24 @@ class LogSourceServiceTest {
 
         when(repository.save(any(LogSource.class))).thenReturn(source);
 
-        LogSource result = service.create(source);
+        LogSource result = TenantContext.runAs(4L, 6L, () -> service.create(source));
 
         assertThat(result).isNotNull();
         verify(repository).save(source);
         verify(orchestrator).startSource(source);
+    }
+
+    @Test
+    void aNewSourceBelongsToTheCurrentProjectBeforeItIsCollected() {
+        LogSource source = new LogSource();
+        source.setWorkspaceId(1L);
+        source.setProjectId(1L);
+        when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TenantContext.runAs(4L, 6L, () -> service.create(source));
+
+        verify(orchestrator).startSource(argThat(started ->
+                started.getWorkspaceId() == 4L && started.getProjectId() == 6L));
     }
 
     @Test
@@ -58,7 +72,7 @@ class LogSourceServiceTest {
 
         when(repository.save(any(LogSource.class))).thenReturn(source);
 
-        LogSource result = service.create(source);
+        LogSource result = TenantContext.runAs(4L, 6L, () -> service.create(source));
 
         assertThat(result).isNotNull();
         verify(repository).save(source);
@@ -75,7 +89,7 @@ class LogSourceServiceTest {
         when(mapper.toEntity(request)).thenReturn(source);
         when(repository.save(source)).thenReturn(source);
 
-        LogSource result = service.create(request);
+        LogSource result = TenantContext.runAs(4L, 6L, () -> service.create(request));
 
         assertThat(result).isNotNull();
         verify(mapper).toEntity(request);
@@ -212,7 +226,7 @@ class LogSourceServiceTest {
                 .name("docker").type(LogSourceType.DOCKER).config("{}").enabled(false).build();
         when(repository.save(source)).thenReturn(source);
 
-        service.create(source);
+        TenantContext.runAs(4L, 6L, () -> service.create(source));
 
         verifyNoInteractions(pathPolicy);
     }

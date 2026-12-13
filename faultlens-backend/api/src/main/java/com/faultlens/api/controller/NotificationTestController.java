@@ -104,7 +104,8 @@ public class NotificationTestController {
         String title = "FaultLens Test Bildirimi";
         String message = principal.getName() + " kullanıcısı tarayıcı/uygulama içi bildirimleri test ediyor.";
         
-        inAppNotificationService.broadcastAlarm(title, message);
+        // Settings work without a project, so this goes to the caller only.
+        inAppNotificationService.sendTest(CurrentUser.require(principal).id(), title, message);
         
         return ResponseEntity.ok(ApiResponse.ok("Push bildirimi WebSocket üzerinden başarıyla yayınlandı."));
     }
