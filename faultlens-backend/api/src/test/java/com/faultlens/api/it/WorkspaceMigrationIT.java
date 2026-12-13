@@ -133,7 +133,7 @@ class WorkspaceMigrationIT extends AbstractIntegrationTest {
         assertThat(ownerId).isEqualTo(oldestAdmin.getLong(1));
     }
 
-    private static String createDatabase() throws SQLException {
+    static String createDatabase() throws SQLException {
         String database = "workspace_it_" + UUID.randomUUID().toString().replace("-", "");
         try (Connection connection = adminConnection(); Statement statement = connection.createStatement()) {
             statement.execute("CREATE DATABASE " + database);
@@ -141,26 +141,26 @@ class WorkspaceMigrationIT extends AbstractIntegrationTest {
         return database;
     }
 
-    private static void dropDatabase(String database) throws SQLException {
+    static void dropDatabase(String database) throws SQLException {
         try (Connection connection = adminConnection(); Statement statement = connection.createStatement()) {
             statement.execute("DROP DATABASE IF EXISTS " + database + " WITH (FORCE)");
         }
     }
 
-    private static Connection adminConnection() throws SQLException {
+    static Connection adminConnection() throws SQLException {
         return DriverManager.getConnection(databaseUrl("postgres"), POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 
-    private static Connection connection(String database) throws SQLException {
+    static Connection connection(String database) throws SQLException {
         return DriverManager.getConnection(databaseUrl(database), POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 
-    private static String databaseUrl(String database) {
+    static String databaseUrl(String database) {
         String jdbcUrl = POSTGRES.getJdbcUrl();
         return jdbcUrl.substring(0, jdbcUrl.lastIndexOf('/') + 1) + database;
     }
 
-    private static void migrate(String database, String target) {
+    static void migrate(String database, String target) {
         FluentConfiguration configuration = Flyway.configure()
                 .dataSource(databaseUrl(database), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .locations("classpath:db/migration")

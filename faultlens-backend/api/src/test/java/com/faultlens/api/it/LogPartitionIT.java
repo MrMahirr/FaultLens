@@ -54,6 +54,21 @@ class LogPartitionIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void newPartitionHasTheProjectIndex() {
+        LocalDate day = LocalDate.now(ZoneOffset.UTC).plusDays(30);
+        jdbc.queryForObject("select faultlens_ensure_log_partitions(?, ?)", Integer.class,
+                Date.valueOf(day), Date.valueOf(day));
+        String partition = partitionOf(day);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM pg_inherits inheritance
+                JOIN pg_index child_index ON child_index.indexrelid = inheritance.inhrelid
+                JOIN pg_class child_table ON child_table.oid = child_index.indrelid
+                WHERE inheritance.inhparent = 'idx_log_entries_project'::regclass
+                  AND child_table.relname = ? AND child_index.indisvalid
+                """, Integer.class, partition)).isEqualTo(1);
+    }
+
+    @Test
     void retentionDropsWholeExpiredDays() {
         int days = settings.getLogRetentionDays();
         LocalDate expiredDay = LocalDate.now(ZoneOffset.UTC).minusDays(days + 10L);

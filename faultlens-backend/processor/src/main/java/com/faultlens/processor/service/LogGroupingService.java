@@ -52,7 +52,7 @@ public class LogGroupingService {
     static final String UPSERT = """
             INSERT INTO log_groups (fingerprint, first_message, severity, count, source_id, first_seen_at, last_seen_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (fingerprint) DO UPDATE
+            ON CONFLICT (project_id, fingerprint) DO UPDATE
                SET count = log_groups.count + EXCLUDED.count,
                    last_seen_at = GREATEST(log_groups.last_seen_at, EXCLUDED.last_seen_at),
                    status = CASE WHEN %1$s THEN 'UNRESOLVED' ELSE log_groups.status END,

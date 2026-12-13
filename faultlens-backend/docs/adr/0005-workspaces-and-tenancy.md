@@ -12,11 +12,13 @@ FaultLens needs personal and company workspaces, workspace membership, and proje
 
 Use shared tables with non-null `workspace_id` and/or `project_id` on tenant-owned records. Requests identify a project in `X-FaultLens-Project`; the API checks workspace and project membership, derives the effective roles, and establishes the database tenant context for the transaction. The database also enforces isolation: row-level security applies to smaller tenant tables, and restricted database privileges prevent application code from bypassing the scoped access path.
 
-For `log_entries`, use a restricted `log_entries_scoped` view rather than row-level security. A PostgreSQL 18 measurement on 1 million rows across 50 projects, searching for a rare term, measured 49.7 ms with RLS and 0.28 ms with the view. Under RLS, PostgreSQL did not use the trigram index for the non-leakproof `LIKE` predicate; the view retained indexed search. The application role is to have no direct table access and only the scoped view privileges. This is a measured design decision; the tenant schema, policies, grants, and view are not yet built by this task.
+For `log_entries`, use a restricted `log_entries_scoped` view rather than row-level security. A PostgreSQL 18 measurement on 1 million rows across 50 projects, searching for a rare term, measured 49.7 ms with RLS and 0.28 ms with the view. Under RLS, PostgreSQL did not use the trigram index for the non-leakproof `LIKE` predicate; the view retained indexed search. The application role is to have no direct table access and only the scoped view privileges. This is a measured design decision; the policies, grants, and view are not built yet.
+
+`log_entries` carries `workspace_id` and `project_id` but has no project foreign key in V28, because adding or validating a foreign key on its partitioned parent would scan the partitions; the scoped view and its privileges provide its planned tenant boundary.
 
 Keep account identity in the application using Spring Security rather than introducing Keycloak. JWT `sub` is the decimal user id, and `username` is a separate claim. The stable id prevents a token issued before a username rename from resolving to a later owner of the released name. Existing controller-facing principal names remain the username. Own-account operations and self-management checks use the authenticated id. Tokens from the old username-subject format are rejected and must be renewed through the refresh cookie.
 
-The workspace and project ids are planned to be carried by request context, checked against membership, and enforced by database policies or restricted views. Workspace tables, tenant filters, migrations, and database enforcement are decisions in this ADR and are not claimed as implemented here.
+Workspace and project tables, workspace and project memberships, and `workspace_id` / `project_id` columns on the tenant-owned tables have been implemented. Request-scoped project selection, tenant filters in application queries and writers, row-level security, restricted database privileges, and the `log_entries_scoped` view are still planned and are not implemented yet.
 
 ## Consequences
 
