@@ -10,7 +10,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.api.account.AuthProperties;
 import com.faultlens.api.account.IdentifierResolver;
+import com.faultlens.api.account.PendingAccountPolicy;
 import com.faultlens.api.dto.AuthDtos.ChangePasswordRequest;
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
 import com.faultlens.api.dto.AuthDtos.UpdateProfileRequest;
@@ -23,6 +25,7 @@ import com.faultlens.api.security.RefreshTokenStore;
 import java.time.Duration;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
+import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,13 +40,15 @@ class AuthServiceTest {
     private final LoginAttemptLimiter loginLimiter = mock(LoginAttemptLimiter.class);
 
     private AuthService authService(UserAccountRepository repository, PasswordEncoder encoder, JwtService jwt) {
-        return new AuthService(repository, new IdentifierResolver(repository), encoder, jwt, refreshTokens, loginLimiter);
+        return new AuthService(repository, new IdentifierResolver(repository), encoder, jwt, refreshTokens, loginLimiter,
+                new PendingAccountPolicy(new AuthProperties()));
     }
 
     @Test
     void lockedUsernamesAreRejectedBeforeThePasswordIsChecked() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
+                .activatedAt(Instant.now()).build();
         when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(loginLimiter.isLocked(4L, "admin")).thenReturn(true);
@@ -58,7 +63,8 @@ class AuthServiceTest {
     @Test
     void failuresAreCountedAndSuccessResetsTheCounterAndIssuesARefreshToken() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
+                .activatedAt(Instant.now()).build();
         when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.matches("right", "hash")).thenReturn(true);
@@ -81,9 +87,11 @@ class AuthServiceTest {
     void authenticatesByEmailAndRejectsPasswordlessAccountsThroughBcryptPath() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         UserAccount withPassword = UserAccount.builder().id(4L).username("admin")
-                .email("admin@faultlens.com").password(bcrypt.encode("secret-1")).role("ADMIN").build();
+                .email("admin@faultlens.com").password(bcrypt.encode("secret-1")).role("ADMIN")
+                .activatedAt(Instant.now()).build();
         UserAccount passwordless = UserAccount.builder().id(5L).username("google-user")
-                .email("google@example.com").password(null).role("VIEWER").build();
+                .email("google@example.com").password(null).role("VIEWER")
+                .activatedAt(Instant.now()).build();
         when(repository.findByEmailIgnoreCase("ADMIN@FAULTLENS.COM")).thenReturn(Optional.of(withPassword));
         when(repository.findByEmailIgnoreCase("google@example.com")).thenReturn(Optional.of(passwordless));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
@@ -133,6 +141,7 @@ class AuthServiceTest {
                 .username("admin")
                 .password("hash")
                 .role("ADMIN")
+                .activatedAt(Instant.now())
                 .build();
         when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret", "hash")).thenReturn(true);
@@ -186,6 +195,7 @@ class AuthServiceTest {
         JwtService jwtService = new JwtService(SECRET, 60_000);
         UserAccount admin = UserAccount.builder().id(4L)
                 .username("admin").password(bcrypt.encode("Initial-Pass-1")).role("ADMIN")
+                .activatedAt(Instant.now())
                 .mustChangePassword(true).build();
         when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(admin));
         AuthService service = authService(repository, bcrypt, jwtService);
@@ -202,6 +212,7 @@ class AuthServiceTest {
         JwtService jwtService = new JwtService(SECRET, 60_000);
         UserAccount admin = UserAccount.builder().id(4L)
                 .username("admin").password(bcrypt.encode("Initial-Pass-1")).role("ADMIN")
+                .activatedAt(Instant.now())
                 .mustChangePassword(true).build();
         when(repository.findById(4L)).thenReturn(Optional.of(admin));
         when(repository.save(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -248,7 +259,8 @@ class AuthServiceTest {
     void renameReturnsATokenForTheNewUsername() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         JwtService jwtService = new JwtService(SECRET, 60_000);
-        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
+                .activatedAt(Instant.now()).build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
         when(repository.findByUsernameIgnoreCase("mahir")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -265,7 +277,8 @@ class AuthServiceTest {
     @Test
     void renamingToATakenUsernameIsAConflict() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
+                .activatedAt(Instant.now()).build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
         UserAccount other = UserAccount.builder().username("ops").password("hash").role("ADMIN").build();
         when(repository.findByUsernameIgnoreCase("ops")).thenReturn(Optional.of(other));
@@ -279,7 +292,8 @@ class AuthServiceTest {
     @Test
     void concurrentlyTakenUsernameIsAConflictToo() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
+                .activatedAt(Instant.now()).build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
         when(repository.findByUsernameIgnoreCase("ops")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(UserAccount.class)))
@@ -294,7 +308,8 @@ class AuthServiceTest {
     void keepingTheUsernameStillReturnsAWorkingToken() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         JwtService jwtService = new JwtService(SECRET, 60_000);
-        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
+                .activatedAt(Instant.now()).build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
         when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         AuthService service = authService(repository, mock(PasswordEncoder.class), jwtService);
@@ -309,7 +324,8 @@ class AuthServiceTest {
     void renameNormalizesToLowerCaseAndRejectsInvalidNewUsernames() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         JwtService jwtService = new JwtService(SECRET, 60_000);
-        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
+                .activatedAt(Instant.now()).build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
         when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         AuthService service = authService(repository, mock(PasswordEncoder.class), jwtService);
@@ -366,7 +382,8 @@ class AuthServiceTest {
     @Test
     void profileUpdateClassifiesConstraintViolationsByIndexNameOnly() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
-        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
+                .activatedAt(Instant.now()).build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
         AuthService service = authService(repository, mock(PasswordEncoder.class), new JwtService(SECRET, 60_000));
 
@@ -381,8 +398,54 @@ class AuthServiceTest {
         // Unrelated check constraint mentioning "email" is not disguised as EMAIL_TAKEN or USERNAME_TAKEN.
         when(repository.saveAndFlush(any(UserAccount.class))).thenThrow(new DataIntegrityViolationException(
                 "new row for relation \"users\" violates check constraint \"users_email_not_blank\""));
-        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("admin", "a@example.com")))
+        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("email_user", "a@example.com")))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .isNotInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void neverActivatedAccountAlwaysGets401EvenWithTheRightPassword() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount unverified = UserAccount.builder().id(9L).username("pending")
+                .email("pending@example.test").password(bcrypt.encode("Right-Pass-1!")).role("VIEWER")
+                .activatedAt(null).build();
+        when(repository.findByUsernameIgnoreCase("pending")).thenReturn(Optional.of(unverified));
+        AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
+
+        // Wrong password: 401 AUTH_FAILED
+        assertThatThrownBy(() -> service.login(new LoginRequest("pending", "Wrong-Pass-1!")))
+                .isInstanceOf(BadCredentialsException.class);
+
+        // Correct password: still 401, identical to an unknown account (no "not verified" oracle).
+        assertThatThrownBy(() -> service.login(new LoginRequest("pending", "Right-Pass-1!")))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Invalid username or password");
+    }
+
+    @Test
+    void pendingAccountPastItsFortyEightHoursIsTreatedAsNonExistent() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount stale = UserAccount.builder().id(11L).username("stale")
+                .email("stale@example.test").password(bcrypt.encode("Right-Pass-1!")).role("VIEWER")
+                .createdAt(Instant.now().minus(Duration.ofHours(49))).activatedAt(null).build();
+        when(repository.findByUsernameIgnoreCase("stale")).thenReturn(Optional.of(stale));
+        AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("stale", "Right-Pass-1!")))
+                .isInstanceOf(BadCredentialsException.class);
+        // Treated as unknown: the lock counter is keyed by the identifier, not by an account id.
+        verify(loginLimiter).recordFailure(null, "stale");
+    }
+
+    @Test
+    void loginWithPasswordOver72BytesDoesNotThrow500() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount active = UserAccount.builder().id(10L).username("alice")
+                .password(bcrypt.encode("Right-Pass-1!")).role("VIEWER").activatedAt(Instant.now()).build();
+        when(repository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(active));
+        AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("alice", "ş".repeat(40))))
+                .isInstanceOf(BadCredentialsException.class);
     }
 }

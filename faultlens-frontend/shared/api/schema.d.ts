@@ -228,6 +228,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/config": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["accountConfig"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/login": {
     parameters: {
       query?: never;
@@ -302,6 +318,54 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["authRefresh"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/register": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountRegister"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/resend-verification": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountResendVerification"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/verify-email": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountVerifyEmail"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1071,6 +1135,13 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseAuthConfigResponse: {
+      data?: components["schemas"]["AuthConfigResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseClearedResponse: {
       data?: components["schemas"]["ClearedResponse"];
       message?: string;
@@ -1271,6 +1342,13 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseRegistrationAcceptedResponse: {
+      data?: components["schemas"]["RegistrationAcceptedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseString: {
       data?: string;
       message?: string;
@@ -1318,6 +1396,10 @@ export interface components {
     };
     AssignableUser: {
       username?: string;
+    };
+    AuthConfigResponse: {
+      google_enabled?: boolean;
+      registration_enabled?: boolean;
     };
     ChangePasswordRequest: {
       current_password: string;
@@ -1658,6 +1740,23 @@ export interface components {
       token?: string;
       username?: string;
     };
+    RegisterRequest: {
+      /** @enum {string} */
+      account_type: "COMPANY" | "PERSONAL";
+      /** Format: email */
+      email: string;
+      locale?: string;
+      password: string;
+      username: string;
+      workspace_name?: string;
+    };
+    RegistrationAcceptedResponse: {
+      status?: string;
+    };
+    ResendVerificationRequest: {
+      /** Format: email */
+      email: string;
+    };
     ResetPasswordRequest: {
       password: string;
     };
@@ -1717,6 +1816,10 @@ export interface components {
       must_change_password?: boolean;
       role?: string;
       username?: string;
+    };
+    VerifyEmailRequest: {
+      password: string;
+      token: string;
     };
     WebhookTestRequest: {
       webhook_url?: string;
@@ -2400,6 +2503,35 @@ export interface operations {
       };
     };
   };
+  accountConfig: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseAuthConfigResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   authLogin: {
     parameters: {
       query?: never;
@@ -2567,6 +2699,105 @@ export interface operations {
       };
     };
     requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseTokenResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountRegister: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RegisterRequest"];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseRegistrationAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountResendVerification: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResendVerificationRequest"];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseRegistrationAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountVerifyEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VerifyEmailRequest"];
+      };
+    };
     responses: {
       /** @description OK */
       200: {

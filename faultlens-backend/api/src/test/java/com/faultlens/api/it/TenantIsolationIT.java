@@ -441,6 +441,25 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 f -> "/api/v1/workspaces", f -> Map.of("name", CREATED_PREFIX + UUID.randomUUID())));
 
         // Public auth lifecycle
+        put(table, HttpMethod.GET, "/api/v1/auth/config", EndpointSpec.publicAuth(
+                "/api/v1/auth/config", f -> null, HttpStatus.OK));
+        put(table, HttpMethod.POST, "/api/v1/auth/register", EndpointSpec.publicAuth(
+                "/api/v1/auth/register",
+                f -> Map.of("username", "iso-probe-" + UUID.randomUUID().toString().substring(0, 8),
+                        "email", f.ownerB().username() + "@example.test",
+                        "password", "Probe-Pass-1!",
+                        "account_type", "PERSONAL",
+                        "workspace_name", "Probe WS",
+                        "locale", "tr"),
+                HttpStatus.FORBIDDEN));
+        put(table, HttpMethod.POST, "/api/v1/auth/verify-email", EndpointSpec.publicAuth(
+                "/api/v1/auth/verify-email",
+                f -> Map.of("token", "invalid-probe-token", "password", "Probe-Pass-1!"),
+                HttpStatus.FORBIDDEN));
+        put(table, HttpMethod.POST, "/api/v1/auth/resend-verification", EndpointSpec.publicAuth(
+                "/api/v1/auth/resend-verification",
+                f -> Map.of("email", f.ownerB().username() + "@example.test"),
+                HttpStatus.FORBIDDEN));
         put(table, HttpMethod.POST, "/api/v1/auth/login", EndpointSpec.publicAuth(
                 "/api/v1/auth/login",
                 f -> Map.of("username", f.ownerB().username(), "password", "wrong-password"),

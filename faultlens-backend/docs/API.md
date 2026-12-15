@@ -130,7 +130,7 @@ installation's default language. The old `/api/v1/users` and `/api/v1/settings/s
 
 ## 1. Authentication Endpoints (`/api/v1/auth`)
 
-`/login` and `/refresh` are public; `/profile` and `/password` require a bearer token.
+`/login`, `/refresh`, `/config`, `/register`, `/verify-email` and `/resend-verification` are public; `/profile` and `/password` require a bearer token.
 
 > **Initial admin account.** On first start the backend creates `admin` with the password from
 > `ADMIN_INITIAL_PASSWORD`, or generates one and prints it **once** in the backend log. An admin
@@ -161,7 +161,7 @@ installation's default language. The old `/api/v1/users` and `/api/v1/settings/s
     "timestamp": "2026-05-25T15:30:00.000Z"
   }
   ```
-- **Error Codes:** `401 AUTH_FAILED` (invalid identifier/password, unknown account, or passwordless external-identity account — same response and BCrypt verification work), `429 LOGIN_LOCKED` with `Retry-After` (after 5 failed attempts on the same resolved account across username/e-mail, or on the same unknown identifier).
+- **Error Codes:** `401 AUTH_FAILED` (invalid identifier/password, unknown account, passwordless external-identity account, **or a self-registered account that is not verified yet — even with the right password**; same response and BCrypt verification work for all of them. See *Registration* below for why there is no `EMAIL_NOT_VERIFIED`), `429 LOGIN_LOCKED` with `Retry-After` (after 5 failed attempts on the same resolved account across username/e-mail, or on the same unknown identifier).
 - **Password change required:** when `must_change_password` is `true`, the token only allows
   `PUT /auth/password`, `GET /auth/profile` and `POST /auth/refresh`. Every other endpoint answers
   `403` with error code `PASSWORD_CHANGE_REQUIRED`, and the WebSocket handshake is refused (`403`).
@@ -190,6 +190,19 @@ installation's default language. The old `/api/v1/users` and `/api/v1/settings/s
 - **Request Body:** `{ "current_password": "...", "new_password": "..." }` (`new_password`: 8-128 characters, must differ from the current one)
 - **Response (`200 OK`):** a fresh token (same shape as login) with `must_change_password: false`. Clients should replace their stored token.
 - **Error Codes:** `400 INVALID_CURRENT_PASSWORD`, `400 PASSWORD_REUSED`, `422 VALIDATION_FAILED`. A wrong current password is deliberately **not** `401`, so clients do not treat it as a logged-out session.
+
+### D. Registration (P11 / 13)
+
+All four endpoints answer `403 REGISTRATION_DISABLED` while `REGISTRATION_ENABLED=false`.
+
+- `GET /api/v1/auth/config` -> `{ "registration_enabled": bool, "google_enabled": bool }`.
+- `POST /api/v1/auth/register` `{ username, email, password, account_type: PERSONAL|COMPANY, workspace_name?, locale?: tr|en }` -> **always `202`** `{ "status": "VERIFICATION_SENT" }`, whether the e-mail is new, belongs to a pending account (that account is deleted and replaced) or to an activated account (that address gets an "already registered" mail instead). A taken or reserved username is `409 USERNAME_TAKEN`; `400 PASSWORD_TOO_SHORT|PASSWORD_TOO_LONG` (8 characters, 72 UTF-8 bytes), `400 INVALID_USERNAME|RESERVED_USERNAME`. `429 RATE_LIMITED` + `Retry-After`: 10 registrations/hour per client IP (IPv6 per /64) and 3 mails/hour + 10/day per e-mail address.
+- `POST /api/v1/auth/verify-email` `{ token, password }` (the password chosen at registration) -> `200` token response + refresh cookie; creates the workspace (`OWNER`) and the `Genel` project in one transaction. `400 TOKEN_EXPIRED | INVALID_TOKEN | ALREADY_VERIFIED`; `400 VERIFICATION_FAILED` for a wrong password (the token is kept; **5 wrong passwords burn that token**, the answer is then `INVALID_TOKEN` and a new link is needed). This limiter is keyed by the token, never shared with the sign-in lockout.
+- `POST /api/v1/auth/resend-verification` `{ email }` -> always `202`, same body for unknown, activated and pending addresses.
+
+**Lifetime.** A pending account lives exactly `created_at + 48h`; resends do not extend it and the new token expires at `min(issue + 24h, created_at + 48h)`. Past that instant the account is treated as non-existent everywhere (and deleted on touch); the hourly cleanup job is only garbage collection. The username reservation made on the "already registered" path ends at the same instant, so the moment a name frees up does not tell the two paths apart.
+
+**Why sign-in of an unverified account is `401`, not `403 EMAIL_NOT_VERIFIED`.** An earlier plan returned `403 EMAIL_NOT_VERIFIED` once the password was right. Registering `(u, e, p)` and then signing in as `(u, p)` would then reveal whether `e` was an activated account (`401`: `u` was never created) or new (`403`). Every failed sign-in is therefore `401 AUTH_FAILED` and the sign-in form shows a neutral hint (verify the link in your e-mail / resend it).
 
 ---
 

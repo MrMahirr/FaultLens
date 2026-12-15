@@ -62,6 +62,7 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
             Map.entry("users", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("user_identities", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("auth_tokens", "DELETE, INSERT, SELECT, UPDATE"),
+            Map.entry("pending_registrations", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("notification_settings", "INSERT, SELECT, UPDATE"),
             Map.entry("system_settings", "SELECT, UPDATE"),
             // Columns, not tables (V34): who may create and rename them, and nothing else.
@@ -73,6 +74,10 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
 
     /** Has a project_id, but no data of the project: it says who may use one, and is read to decide that. */
     private static final List<String> REVIEWED_WITHOUT_POLICY = List.of("project_members");
+
+    /** Tables with INSERT rights whose primary key is a foreign key rather than a BIGSERIAL sequence. */
+    private static final List<String> WITHOUT_ID_SEQUENCE = List.of(
+            "workspace_members", "project_members", "pending_registrations");
 
     @Autowired
     private JdbcTemplate app;
@@ -488,7 +493,7 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
                 + "and has_sequence_privilege(?, format('%I.%I', schemaname, sequencename), 'USAGE, SELECT, UPDATE')",
                 String.class, APP_ROLE)).as("sequences of the tables the role inserts into")
                 .containsExactlyInAnyOrderElementsOf(RIGHTS.entrySet().stream()
-                        .filter(entry -> entry.getValue().contains("INSERT") && !entry.getKey().endsWith("_members"))
+                        .filter(entry -> entry.getValue().contains("INSERT") && !WITHOUT_ID_SEQUENCE.contains(entry.getKey()))
                         .map(entry -> (entry.getKey().equals(VIEW) ? "log_entries" : entry.getKey()) + "_id_seq").toList());
         assertThat(owner.queryForObject("select count(*) from pg_default_acl", Long.class)).as("default privileges").isZero();
     }

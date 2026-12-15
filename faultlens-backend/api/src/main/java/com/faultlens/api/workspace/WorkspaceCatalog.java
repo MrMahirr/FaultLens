@@ -38,6 +38,17 @@ class WorkspaceCatalog {
                 "INSERT INTO workspaces (slug, name, type) VALUES (?, ?, 'COMPANY') RETURNING id", Long.class, slug, name);
     }
 
+    /**
+     * Attempts to insert a workspace with the given type; returns empty when {@code slug} raced
+     * with another transaction so callers can pick the next free slug inside the same transaction.
+     */
+    Optional<Long> tryInsertWorkspace(String slug, String name, WorkspaceType type) {
+        return jdbc.query(
+                "INSERT INTO workspaces (slug, name, type) VALUES (?, ?, ?) "
+                        + "ON CONFLICT (slug) DO NOTHING RETURNING id",
+                (rs, row) -> rs.getLong("id"), slug, name, type.name()).stream().findFirst();
+    }
+
     void insertMember(long workspaceId, long userId, WorkspaceRole role) {
         jdbc.update("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?)",
                 workspaceId, userId, role.name());

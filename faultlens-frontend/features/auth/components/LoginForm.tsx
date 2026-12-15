@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +12,7 @@ import { Input } from "@/shared/components/ui/Input";
 import { PasswordInput } from "@/shared/components/ui/PasswordInput";
 import { Button } from "@/shared/components/ui/Button";
 import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
+import { useAuthConfig } from "@/features/auth/api/useAuthConfig";
 import { useLoginMutation } from "@/features/auth/api/useAuthMutation";
 
 /* ── Validation Schema (messages are "validation" keys) ────── */
@@ -33,6 +35,7 @@ function LoginForm() {
   const v = useValidationMessage();
   const router = useRouter();
   const loginMutation = useLoginMutation();
+  const { data: authConfig } = useAuthConfig();
   const [failures, setFailures] = useState(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -112,6 +115,15 @@ function LoginForm() {
         </div>
       )}
 
+      {loginMutation.isError && !locked && (
+        <p className="xs t3">
+          {t("newHere")}{" "}
+          <Link href="/verify-email" className="link">
+            {t("resendLink")}
+          </Link>
+        </p>
+      )}
+
       <Button
         type="submit"
         variant="primary"
@@ -125,6 +137,15 @@ function LoginForm() {
       </Button>
 
       <p className="xs t3 text-center">{t("forgot")}</p>
+
+      {authConfig?.registrationEnabled && (
+        <p className="xs t3 text-center pt-2 border-t border-[var(--line)]">
+          {t("noAccount")}{" "}
+          <Link href="/register" className="link">
+            {t("registerLink")}
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

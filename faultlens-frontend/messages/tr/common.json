@@ -74,6 +74,13 @@
     "passwordSame": "Yeni şifre mevcut şifreden farklı olmalıdır",
     "max100": "En fazla 100 karakter",
     "slugInvalid": "Kısa ad 3-40 karakter olmalı: küçük harf, rakam ve tire; harf ya da rakamla başlamalı",
-    "slugReserved": "Bu kısa ad uygulama için ayrılmış"
+    "slugReserved": "Bu kısa ad uygulama için ayrılmış",
+    "usernameInvalid": "Kullanıcı adı 3-50 karakter olmalı, küçük harf veya rakamla başlamalı ve yalnızca a-z, 0-9, '.', '_', '-' içermeli",
+    "usernameReserved": "Bu kullanıcı adı sistem için ayrılmış",
+    "passwordMaxBytes": "Şifre en fazla 72 bayt (UTF-8) olabilir",
+    "workspaceNameRequired": "Firma hesapları için çalışma alanı adı gereklidir",
+    "workspaceNameMin": "Çalışma alanı adı en az 2 karakter olmalıdır",
+    "emailRequired": "E-posta gereklidir",
+    "passwordRequired": "Şifre gereklidir"
   }
 }

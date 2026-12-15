@@ -148,11 +148,25 @@ class LogSearchIT extends AbstractIntegrationTest {
                 select * from log_entries_scoped where project_id = 1 and timestamp >= now() - interval '1 day'
                    and (lower(message) like '%zqxw-term%' or lower(raw_line) like '%zqxw-term%')
                 """);
-        assertThat(plan)
-                // Project-scoped GIN trigram indexes (V33): on a small test table PostgreSQL may
-                // put project_id in Filter rather than Index Cond, so assert the index names used.
-                .containsPattern("Bitmap Index Scan on \\S+_project_message_trgm_idx")
-                .containsPattern("Bitmap Index Scan on \\S+_project_raw_line_trgm_idx")
-                .doesNotContain("Seq Scan");
+        assertThat(plan).doesNotContain("Seq Scan");
+        // Project-scoped GIN trigram indexes (V33). The index NAME depends on how the day's
+        // partition came to exist (the V33 migration names them *_project_message_trgm_idx, the
+        // maintenance function that creates a partition after V33 lets PostgreSQL name them, and
+        // which partition holds "today" depends on the session/UTC date at the time), so assert
+        // the definitions of the indexes the plan really used, not their names.
+        java.util.List<String> usedIndexes = new java.util.ArrayList<>();
+        java.util.regex.Matcher scans = java.util.regex.Pattern.compile("Bitmap Index Scan on (\\S+)").matcher(plan);
+        while (scans.find()) {
+            usedIndexes.add(scans.group(1));
+        }
+        assertThat(usedIndexes).isNotEmpty();
+        java.util.List<String> definitions = usedIndexes.stream()
+                .map(name -> ownerJdbc().queryForObject(
+                        "select indexdef from pg_indexes where indexname = ?", String.class, name))
+                .toList();
+        assertThat(definitions).allSatisfy(def -> assertThat(def)
+                .contains("USING gin").contains("gin_trgm_ops").contains("project_id"));
+        assertThat(definitions).anyMatch(def -> def.contains("lower(message)"));
+        assertThat(definitions).anyMatch(def -> def.contains("lower(raw_line)"));
     }
 }

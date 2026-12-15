@@ -52,9 +52,14 @@ import type { ConnectionTestResponse, LogSourceDto } from "@/features/sources/ty
 import type { CreateUserInput, ManagedUser } from "@/features/users/types/user.types";
 import type { Role } from "@/features/auth/hooks/useCan";
 import type {
+  AuthConfigResponse,
   ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
+  RegisterRequest,
+  RegistrationAcceptedResponse,
+  ResendVerificationRequest,
+  VerifyEmailRequest,
 } from "@/features/auth/api/authApi";
 import type { DefaultLanguageDto } from "@/features/settings/api/useDefaultLanguage";
 import type { SystemSettingsDto } from "@/features/platform/api/usePlatformSettings";
@@ -132,6 +137,11 @@ export type FieldChecks = [
   Expect<SameKeys<LoginRequest, "LoginRequest">>,
   Expect<SameKeys<LoginResponse, "TokenResponse">>,
   Expect<SameKeys<ChangePasswordRequest, "ChangePasswordRequest">>,
+  Expect<SameKeys<AuthConfigResponse, "AuthConfigResponse">>,
+  Expect<SameKeys<RegisterRequest, "RegisterRequest">>,
+  Expect<SameKeys<RegistrationAcceptedResponse, "RegistrationAcceptedResponse">>,
+  Expect<SameKeys<VerifyEmailRequest, "VerifyEmailRequest">>,
+  Expect<SameKeys<ResendVerificationRequest, "ResendVerificationRequest">>,
   Expect<SameKeys<SystemSettingsDto, "SystemSettingsResponse">>,
   Expect<SameKeys<Workspace, "WorkspaceResponse">>,
   Expect<SameKeys<WorkspaceProject, "WorkspaceProjectResponse">>,

@@ -10,13 +10,22 @@ import { Button } from "@/shared/components/ui/Button";
 import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
 import { getApiErrorCode, getApiErrorMessage } from "@/shared/api/errors";
 import { useChangePasswordMutation } from "@/features/auth/api/useAuthMutation";
+import { PasswordStrength } from "@/features/auth/components/PasswordStrength";
+import {
+  MAX_PASSWORD_BYTES,
+  MIN_PASSWORD_LENGTH,
+  utf8ByteLength,
+} from "@/features/auth/lib/validation";
 
 /* ── Validation Schema (messages are "validation" keys) ────── */
 
 const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "currentPasswordRequired"),
-    newPassword: z.string().min(8, "newPasswordMin").max(128, "max128"),
+    newPassword: z
+      .string()
+      .min(MIN_PASSWORD_LENGTH, "newPasswordMin")
+      .refine((value) => utf8ByteLength(value) <= MAX_PASSWORD_BYTES, "passwordMaxBytes"),
     confirmPassword: z.string(),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
@@ -29,31 +38,6 @@ const changePasswordSchema = z
   });
 
 type ChangePasswordFormData = z.infer<typeof changePasswordSchema>;
-
-/* ── Strength ──────────────────────────────────────────────── */
-
-type Rule = "length" | "case" | "digit" | "symbol" | "different";
-
-function checkRules(password: string, current: string): Record<Rule, boolean> {
-  return {
-    length: password.length >= 8,
-    case: /[a-z]/.test(password) && /[A-Z]/.test(password),
-    digit: /\d/.test(password),
-    symbol: /[^A-Za-z0-9]/.test(password),
-    different: password.length > 0 && password !== current,
-  };
-}
-
-/** 0–4: one point per guideline met beyond the minimum length, 0 if too short. */
-function strengthOf(rules: Record<Rule, boolean>, password: string): 0 | 1 | 2 | 3 | 4 {
-  if (!rules.length) return 0;
-  const score = [rules.case, rules.digit, rules.symbol, password.length >= 12].filter(
-    Boolean,
-  ).length;
-  return Math.min(4, Math.max(1, score)) as 1 | 2 | 3 | 4;
-}
-
-const STRENGTH_COLOR = ["var(--crit)", "var(--crit)", "var(--warn)", "var(--ok)", "var(--ok)"];
 
 /* ── Component ─────────────────────────────────────────────── */
 
@@ -77,8 +61,6 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
   });
 
   const [current = "", next = ""] = useWatch({ control, name: ["currentPassword", "newPassword"] });
-  const rules = checkRules(next, current);
-  const strength = strengthOf(rules, next);
 
   const onSubmit = ({ currentPassword, newPassword }: ChangePasswordFormData) => {
     mutation.mutate({ currentPassword, newPassword }, { onSuccess });
@@ -88,6 +70,7 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
     const code = getApiErrorCode(mutation.error);
     if (code === "INVALID_CURRENT_PASSWORD") return t("errors.invalidCurrent");
     if (code === "PASSWORD_REUSED") return v("passwordSame");
+    if (code === "PASSWORD_TOO_LONG") return t("errors.passwordTooLong");
     return getApiErrorMessage(mutation.error, t("errors.failed"));
   })();
 
@@ -104,41 +87,11 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
         <PasswordInput
           label={t("new")}
           autoComplete="new-password"
+          aria-describedby="change-password-rules"
           error={v(errors.newPassword?.message)}
           {...register("newPassword")}
         />
-        {next && (
-          <>
-            <div
-              className="strength"
-              role="meter"
-              aria-valuemin={0}
-              aria-valuemax={4}
-              aria-valuenow={strength}
-              aria-label={t("strength", { level: t(`levels.${strength}`) })}
-            >
-              {[1, 2, 3, 4].map((i) => (
-                <i
-                  key={i}
-                  className={i <= strength ? "on" : undefined}
-                  style={
-                    i <= strength ? { ["--c" as string]: STRENGTH_COLOR[strength] } : undefined
-                  }
-                />
-              ))}
-            </div>
-            <p className="xs t3" aria-live="polite">
-              {t("strength", { level: t(`levels.${strength}`) })}
-            </p>
-          </>
-        )}
-        <ul className="checklist" aria-label={t("new")}>
-          {(Object.keys(rules) as Rule[]).map((rule) => (
-            <li key={rule} className={rules[rule] ? "ok" : undefined}>
-              {t(`rules.${rule}`)}
-            </li>
-          ))}
-        </ul>
+        <PasswordStrength id="change-password-rules" password={next} currentPassword={current} />
       </div>
 
       <PasswordInput

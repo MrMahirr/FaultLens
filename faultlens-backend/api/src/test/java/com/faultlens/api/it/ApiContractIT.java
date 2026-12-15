@@ -71,6 +71,8 @@ class ApiContractIT extends AbstractIntegrationTest {
     static final Set<String> PROFILE = Set.of("username", "email", "role");
     static final Set<String> TOKEN = Set.of("token", "expires_at", "must_change_password");
     static final Set<String> PROFILE_UPDATE = Set.of("username", "email", "role", "token", "expires_at");
+    static final Set<String> AUTH_CONFIG = Set.of("registration_enabled", "google_enabled");
+    static final Set<String> REGISTRATION_ACCEPTED = Set.of("status");
 
     @Autowired
     private LogEventProducer producer;
@@ -158,6 +160,7 @@ class ApiContractIT extends AbstractIntegrationTest {
         assertObject(get("/api/v1/settings/notifications", token), NOTIFICATION_SETTINGS);
         assertObject(get("/api/v1/platform/settings", token), SYSTEM_SETTINGS);
         assertObject(get("/api/v1/settings/language", token), DEFAULT_LANGUAGE);
+        assertObject(get("/api/v1/auth/config", null), AUTH_CONFIG);
         assertObject(get("/api/v1/auth/profile", token), PROFILE);
         assertObject(login("admin", ADMIN_PASSWORD), TOKEN);
         // Same username (other ITs share the admin token); a rename is covered by AuthServiceTest.

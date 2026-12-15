@@ -56,6 +56,14 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles policy or account-state refusals with a stable domain error code (403).
+     */
+    @ExceptionHandler(com.faultlens.common.exception.ForbiddenException.class)
+    public ResponseEntity<ErrorEnvelope> handleForbidden(com.faultlens.common.exception.ForbiddenException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage()));
+    }
+
+    /**
      * Handles a username locked after too many failed logins (429 + Retry-After).
      */
     @ExceptionHandler(com.faultlens.api.security.LoginLockedException.class)

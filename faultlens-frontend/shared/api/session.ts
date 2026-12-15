@@ -18,9 +18,15 @@ let inFlight: Promise<string | null> | null = null;
 export function isAuthEndpoint(url: string | undefined): boolean {
   return (
     !!url &&
-    [Endpoints.AUTH.LOGIN, Endpoints.AUTH.REFRESH, Endpoints.AUTH.LOGOUT].some((endpoint) =>
-      url.startsWith(endpoint),
-    )
+    [
+      Endpoints.AUTH.CONFIG,
+      Endpoints.AUTH.REGISTER,
+      Endpoints.AUTH.VERIFY_EMAIL,
+      Endpoints.AUTH.RESEND_VERIFICATION,
+      Endpoints.AUTH.LOGIN,
+      Endpoints.AUTH.REFRESH,
+      Endpoints.AUTH.LOGOUT,
+    ].some((endpoint) => url.startsWith(endpoint))
   );
 }
 

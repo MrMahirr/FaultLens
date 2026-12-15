@@ -29,6 +29,11 @@ describe("LoginForm", () => {
   beforeEach(() => {
     push.mockReset();
     useAuthStore.setState({ token: null, user: null });
+    server.use(
+      http.get(`${API}/auth/config`, () =>
+        HttpResponse.json(ok({ registration_enabled: false, google_enabled: false })),
+      ),
+    );
   });
 
   it("validates the fields before calling the API", async () => {
@@ -136,5 +141,44 @@ describe("LoginForm", () => {
     await submit("admin", "whatever-pass");
 
     expect(await screen.findByText("Geçersiz kullanıcı adı veya şifre")).toBeInTheDocument();
+  });
+
+  it("hides the register link when registration is disabled and shows it when enabled", async () => {
+    const { unmount } = renderWithQuery(<LoginForm />);
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Kayıt ol" })).not.toBeInTheDocument(),
+    );
+    unmount();
+
+    server.use(
+      http.get(`${API}/auth/config`, () =>
+        HttpResponse.json(ok({ registration_enabled: true, google_enabled: false })),
+      ),
+    );
+    renderWithQuery(<LoginForm />);
+    const link = await screen.findByRole("link", { name: "Kayıt ol" });
+    expect(link).toHaveAttribute("href", "/register");
+  });
+
+  it("shows a neutral hint with a resend link after a failed sign-in (no unverified oracle)", async () => {
+    server.use(
+      http.post(`${API}/auth/login`, () =>
+        HttpResponse.json(fail("AUTH_FAILED", "Invalid username or password"), { status: 401 }),
+      ),
+    );
+    renderWithQuery(<LoginForm />);
+
+    expect(screen.queryByText(/Yeni mi kayıt oldunuz/)).toBeNull();
+    await submit("pending@example.com", "Strong-Pass-1!");
+
+    expect(await screen.findByText("Invalid username or password")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Yeni mi kayıt oldunuz\? Önce e-postanızdaki bağlantıyla hesabınızı doğrulayın\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Doğrulama e-postasını yeniden gönder" }),
+    ).toHaveAttribute("href", "/verify-email");
   });
 });

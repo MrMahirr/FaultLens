@@ -132,6 +132,30 @@ class LoginIdentifierIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void neverActivatedAccountAlwaysReturns401EvenWithTheMatchingPassword() {
+        String suffix = shortId();
+        String username = "unver-" + suffix;
+        String email = "unver." + suffix + "@example.test";
+        long userId = owner.queryForObject(
+                "INSERT INTO users (username, password, email, role, activated_at) "
+                        + "VALUES (?, ?, ?, 'VIEWER', NULL) RETURNING id",
+                Long.class, username, passwordEncoder.encode("Pending-Pass-1!"), email);
+        createdUsers.add(userId);
+
+        // Wrong password on never-activated account -> 401 AUTH_FAILED (same as unknown/reserved username).
+        ResponseEntity<JsonNode> wrongPass = login(username, "Wrong-Pass-1!");
+        assertThat(wrongPass.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(wrongPass.getBody().at("/error/code").asText()).isEqualTo("AUTH_FAILED");
+        assertThat(wrongPass.getBody().at("/error/message").asText()).isEqualTo("Invalid username or password");
+
+        // Correct password on a never-activated account -> the very same 401 (no "not verified" oracle).
+        ResponseEntity<JsonNode> rightPass = login(username, "Pending-Pass-1!");
+        assertThat(rightPass.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(rightPass.getBody().at("/error/code").asText()).isEqualTo("AUTH_FAILED");
+        assertThat(rightPass.getBody().at("/error/message").asText()).isEqualTo("Invalid username or password");
+    }
+
+    @Test
     void preventsIdentifierTakeoverViaEmailCollisionAndEnforcesUsernameRules() {
         String suffix = shortId();
         String aliceLegacyUsername = "alice-" + suffix + "@corp.test";

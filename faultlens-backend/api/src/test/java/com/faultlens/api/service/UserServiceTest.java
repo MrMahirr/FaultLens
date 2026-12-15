@@ -119,9 +119,9 @@ class UserServiceTest {
 
     @Test
     void rejectsTakenUsernames() {
-        when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user(1, "admin", "ADMIN")));
+        when(repository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(user(2, "alice", "EDITOR")));
 
-        assertThatThrownBy(() -> service.create(new CreateUserRequest("admin", null, "EDITOR", "initial-pass"), 1L))
+        assertThatThrownBy(() -> service.create(new CreateUserRequest("alice", null, "EDITOR", "initial-pass"), 1L))
                 .isInstanceOf(ConflictException.class);
     }
 

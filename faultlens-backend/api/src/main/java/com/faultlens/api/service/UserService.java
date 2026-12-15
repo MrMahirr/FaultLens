@@ -1,5 +1,6 @@
 package com.faultlens.api.service;
 
+import com.faultlens.api.account.PasswordPolicy;
 import com.faultlens.api.account.UserAccountConflicts;
 import com.faultlens.api.account.UsernamePolicy;
 import com.faultlens.api.dto.UserDtos.CreateUserRequest;
@@ -50,6 +51,7 @@ public class UserService {
         requireValidRole(request.role());
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         String username = UsernamePolicy.normalizeAndValidate(request.username());
+        PasswordPolicy.validate(request.password());
         String email = blankToNull(request.email());
         if (repository.findByUsernameIgnoreCase(username).isPresent()
                 || repository.findByEmailIgnoreCase(username).isPresent()) {
@@ -107,6 +109,7 @@ public class UserService {
     public UserResponse resetPassword(Long id, String password, long actingUserId) {
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         UserAccount user = find(id);
+        PasswordPolicy.validate(password);
         user.setPassword(passwordEncoder.encode(password));
         user.setMustChangePassword(true);
         UserAccount saved = repository.save(user);

@@ -3,8 +3,14 @@
     <include resource="org/springframework/boot/logging/logback/defaults.xml" />
     
     <!-- Case-insensitive regex masking pattern for sensitive keys like password, privateKey, secret, token, authorization -->
-    <property name="CONSOLE_LOG_PATTERN" 
-              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(${LOG_LEVEL_PATTERN:-%5p}) %clr(${PID:- }){magenta} %clr(---){faint} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %replace(%m){'((?i)\&quot;?(?:password|privatekey|secret|token|authorization)\&quot;?\s*[:=]\s*)\&quot;?[^\&quot;\s,]*\&quot;?', '$1&quot;[MASKED]&quot;'}%n" />
+    <property name="MASKED_MSG"
+              value="%replace(%m){'((?i)\&quot;?(?:password|privatekey|secret|token|authorization)\&quot;?\s*[:=]\s*)\&quot;?[^\&quot;\s,]*\&quot;?', '$1&quot;[MASKED]&quot;'}" />
+
+    <property name="CONSOLE_LOG_PATTERN"
+              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(${LOG_LEVEL_PATTERN:-%5p}) %clr(${PID:- }){magenta} %clr(---){faint} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} ${MASKED_MSG}%n" />
+
+    <property name="FILE_LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level %logger{36} - ${MASKED_MSG}%n" />
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
@@ -20,7 +26,7 @@
             <maxHistory>7</maxHistory>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+            <pattern>${FILE_LOG_PATTERN}</pattern>
             <charset>utf8</charset>
         </encoder>
     </appender>

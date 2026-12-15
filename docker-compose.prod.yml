@@ -6,8 +6,9 @@ services:
     image: faultlens-backend:latest
     container_name: faultlens-backend-prod
     restart: always
+    # Published on loopback only; host Nginx (deploy/nginx.conf) is the sole public entry point.
     ports:
-      - "${BACKEND_PORT:-3500}:3500"
+      - "127.0.0.1:${BACKEND_PORT:-3500}:3500"
     environment:
       # Database connection should point to managed DB
       - DB_HOST=${DB_HOST}
@@ -31,6 +32,10 @@ services:
       # Refresh cookie is Secure (HTTPS; browsers also accept it on http://localhost).
       # Set false only for plain-HTTP access through another host name or IP.
       - REFRESH_COOKIE_SECURE=${REFRESH_COOKIE_SECURE:-true}
+      - REGISTRATION_ENABLED=${REGISTRATION_ENABLED:-false}
+      # The pinned network below makes the gateway (the TCP peer host Nginx appears as) stable.
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.30.0.1/32}
+      - FAULTLENS_IDENTITY_PEPPER=${FAULTLENS_IDENTITY_PEPPER:-}
       # Alarm e-mails over SMTP; SMTP_HOST empty -> the e-mail channel is off.
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}
@@ -100,8 +105,9 @@ services:
     image: faultlens-frontend:latest
     container_name: faultlens-frontend-prod
     restart: always
+    # Published on loopback only; host Nginx (deploy/nginx.conf) is the sole public entry point.
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
     logging:
       driver: "json-file"
       options:
@@ -112,6 +118,19 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+
+# Pinned so the bridge gateway (the address host Nginx reaches the containers from) never changes;
+# TRUSTED_PROXIES defaults to 172.30.0.1/32 accordingly. Change both together if the subnet clashes.
+networks:
+  default:
+    # Own, explicitly named network: prod never shares (or changes) the dev stack's faultlens_default.
+    name: faultlens-prod-net
+    # First deploy after this change: run the usual `docker compose -f docker-compose.prod.yml up -d`;
+    # the containers are recreated on this network (no data volume changes). TRUSTED_PROXIES stays 172.30.0.1/32.
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1
 
 volumes:
   faultlens_backups:

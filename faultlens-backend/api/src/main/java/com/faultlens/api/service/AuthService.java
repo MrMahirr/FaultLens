@@ -1,6 +1,8 @@
 package com.faultlens.api.service;
 
 import com.faultlens.api.account.IdentifierResolver;
+import com.faultlens.api.account.PasswordPolicy;
+import com.faultlens.api.account.PendingAccountPolicy;
 import com.faultlens.api.account.UserAccountConflicts;
 import com.faultlens.api.account.UsernamePolicy;
 import com.faultlens.api.dto.AuthDtos.ChangePasswordRequest;
@@ -42,8 +44,7 @@ public class AuthService {
      * (external-provider-only) account, so password verification work runs regardless and timing
      * does not distinguish unknown accounts from wrong passwords. Never accepted as a match.
      */
-    static final String DUMMY_PASSWORD_HASH =
-            "$2a$10$7EqJtq98hPqEX7fNZaFWoOHi6M9tN/w.0d5V0pD2X5p3V9M5mJ2uG";
+    static final String DUMMY_PASSWORD_HASH = PasswordPolicy.DUMMY_BCRYPT_HASH;
 
     private final UserAccountRepository userRepository;
     private final IdentifierResolver identifierResolver;
@@ -51,6 +52,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenStore refreshTokens;
     private final LoginAttemptLimiter loginLimiter;
+    private final PendingAccountPolicy pendingAccounts;
 
     /** Response body plus the refresh token for the cookie ({@code null}: none issued). */
     public record AuthSession(TokenResponse token, String refreshToken) {
@@ -59,23 +61,48 @@ public class AuthService {
     /**
      * Authenticates a user by username or e-mail. After too many failures the resolved account
      * (or unknown identifier) is locked for a while, whether or not the next password is right.
+     *
+     * <p>Anti-enumeration: sign-in always runs BCrypt (against {@link #DUMMY_PASSWORD_HASH} when no
+     * account or no password exists) and answers {@code 401 AUTH_FAILED} for every failure,
+     * including a never-activated (pending) self-registered account whose password IS correct. A
+     * distinct "e-mail not verified" answer would let someone who registers {@code (u, e, p)} and
+     * then signs in as {@code (u, p)} learn whether {@code e} was already an activated account
+     * (401) or new (403). The UI shows a neutral hint about verifying the e-mail instead. A
+     * pending account past its 48h life is treated as non-existent.
      */
     public AuthSession login(LoginRequest request) {
         String identifier = request.username();
         UserAccount user = identifierResolver.resolve(identifier).orElse(null);
-        Long accountId = user == null ? null : user.getId();
+        if (pendingAccounts.isExpiredPending(user)) {
+            user = null;
+        }
+        // A never-activated (pending) account is keyed by the typed identifier like an unknown one:
+        // keyed by id, its username and e-mail would share a counter while an activated account's
+        // does not, which would tell a new e-mail from a registered one (lock u, then try the e-mail).
+        boolean pending = user != null && user.getActivatedAt() == null;
+        Long accountId = user == null || pending ? null : user.getId();
         if (loginLimiter.isLocked(accountId, identifier)) {
             throw new LoginLockedException(loginLimiter.lockDuration());
         }
         String storedHash = user == null ? null : user.getPassword();
         boolean hasPassword = storedHash != null && !storedHash.isBlank();
-        boolean passwordMatches = passwordEncoder.matches(
+        boolean overByteLimit = PasswordPolicy.utf8ByteLength(request.password()) > PasswordPolicy.MAX_BYTES;
+        boolean passwordMatches = !overByteLimit && passwordEncoder.matches(
                 request.password(), hasPassword ? storedHash : DUMMY_PASSWORD_HASH);
-        if (!hasPassword || !passwordMatches) {
+        if (overByteLimit) {
+            // Still pay BCrypt work so >72-byte passwords never throw 500 or leak timing.
+            passwordEncoder.matches("dummy-password-for-timing", DUMMY_PASSWORD_HASH);
+        }
+        if (!hasPassword || !passwordMatches || pending) {
             loginLimiter.recordFailure(accountId, identifier);
             throw new BadCredentialsException("Invalid username or password");
         }
         loginLimiter.reset(accountId, identifier);
+        return sessionFor(user);
+    }
+
+    /** Issues an access JWT and refresh token for an already-authenticated/verified account. */
+    public AuthSession issueSession(UserAccount user) {
         return sessionFor(user);
     }
 
@@ -159,6 +186,7 @@ public class AuthService {
         if (request.newPassword().equals(request.currentPassword())) {
             throw new FaultLensException("New password must differ from the current password", "PASSWORD_REUSED");
         }
+        PasswordPolicy.validate(request.newPassword());
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         UserAccount saved = userRepository.save(user);

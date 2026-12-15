@@ -42,4 +42,13 @@ class UsernamePolicyTest {
                 .isInstanceOf(FaultLensException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "INVALID_USERNAME");
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"admin", "ADMIN", "root", "system", "support", "faultlens", "api-key"})
+    void rejectsReservedUsernames(String reserved) {
+        assertThat(UsernamePolicy.isValid(reserved.toLowerCase(java.util.Locale.ROOT))).isFalse();
+        assertThatThrownBy(() -> UsernamePolicy.normalizeAndValidate(reserved))
+                .isInstanceOf(FaultLensException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "RESERVED_USERNAME");
+    }
 }

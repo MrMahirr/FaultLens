@@ -12,6 +12,10 @@ const API_ORIGIN = BASE.replace(/\/api\/v1\/?$/, "");
 export const Endpoints = {
   // ── Auth ──────────────────────────────────────────────────
   AUTH: {
+    CONFIG: `${BASE}/auth/config`,
+    REGISTER: `${BASE}/auth/register`,
+    VERIFY_EMAIL: `${BASE}/auth/verify-email`,
+    RESEND_VERIFICATION: `${BASE}/auth/resend-verification`,
     LOGIN: `${BASE}/auth/login`,
     REFRESH: `${BASE}/auth/refresh`,
     LOGOUT: `${BASE}/auth/logout`,

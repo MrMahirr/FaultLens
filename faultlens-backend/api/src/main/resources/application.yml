@@ -144,6 +144,23 @@ faultlens:
     refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
     login-max-failures: 5
     login-lock-duration: PT15M
+    # Public self-registration switch (P11 / 13). Keep false until P11 / 23 sign-off.
+    registration-enabled: ${REGISTRATION_ENABLED:false}
+    # Non-empty enables Google sign-in button in /auth/config (wired in P11 / 15).
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    # Comma-separated proxy IPs/CIDRs whose X-Forwarded-For header is trusted (e.g. 172.30.0.1/32, the pinned
+    # gateway of docker-compose.prod.yml, or 127.0.0.1/32,::1/128 on the host).
+    # Empty = ignore X-Forwarded-For and use the direct peer address (logs WARN if registration is enabled).
+    trusted-proxies: ${TRUSTED_PROXIES:}
+    register-rate-limit-per-hour-per-ip: ${AUTH_REGISTER_RATE_LIMIT_PER_IP:10}
+    mail-rate-limit-per-hour-per-email: ${AUTH_MAIL_RATE_LIMIT_PER_EMAIL:3}
+    mail-rate-limit-per-day-per-email: ${AUTH_MAIL_RATE_LIMIT_PER_EMAIL_DAY:10}
+    verify-max-attempts-per-token: ${AUTH_VERIFY_MAX_ATTEMPTS:5}
+    verify-rate-limit-per-hour-per-ip: ${AUTH_VERIFY_RATE_LIMIT_PER_IP:30}
+    # Secret pepper for the HMAC pseudonyms of e-mails/usernames in Redis; blank = derived from JWT_SECRET.
+    identity-pepper: ${FAULTLENS_IDENTITY_PEPPER:}
+    unverified-account-ttl: ${AUTH_UNVERIFIED_ACCOUNT_TTL:PT48H}
+    unverified-cleanup-interval: ${AUTH_UNVERIFIED_CLEANUP_INTERVAL:PT1H}
   ws:
     # How often every open live session is checked against the project memberships. Changes are
     # announced on Redis at once; this bounds the time when such a message is lost.

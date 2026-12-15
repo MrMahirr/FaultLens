@@ -52,7 +52,7 @@ Uygulama başarıyla başlatıldığında **http://localhost:3000** adresinden a
 | Kafka | `localhost:9092` | container içinden `kafka:29092` |
 | Kafka UI | `http://localhost:8090` | |
 
-Nginx örneği (`deploy/nginx.conf`) aynı portlara yönlendirir: `/api/v1` ve `/ws` → 3500, geri kalan → 3000.
+Nginx örneği (`deploy/nginx.conf`) aynı portlara yönlendirir: `/api/v1` ve `/ws` → 3500, geri kalan → 3000. Üretim compose dosyasında (`docker-compose.prod.yml`) backend ve frontend yalnızca `127.0.0.1` üzerinde yayınlanır; tek halka açık giriş Nginx'tir. `REGISTRATION_ENABLED=true` iken `TRUSTED_PROXIES` değerini sabitlenmiş Docker köprü ağ geçidine (`docker-compose.prod.yml` ağı `172.30.0.0/24`, geçit `172.30.0.1`; üretim compose dosyasında boş/atanmamış değer `172.30.0.1/32` olur, hiçbir proxy'ye güvenmemek için `none` yazın; doğrudan host kurulumda `127.0.0.1/32,::1/128`) ayarlayın; güvenilen proxy yoksa başlangıçta uyarı loglanır ve `X-Forwarded-For` yok sayılır. Üretim compose ağı `faultlens-prod-net` adıyla ayrıdır (geliştirme `faultlens_default` ağından bağımsız): bu değişiklikten sonraki ilk dağıtımda her zamanki `docker compose -f docker-compose.prod.yml up -d` yeterlidir; konteynerler yeni ağda yeniden oluşturulur, veri birimleri değişmez ve `TRUSTED_PROXIES` `172.30.0.1/32` kalır. Redis'te tutulan e-posta/kullanıcı adı özetleri için `FAULTLENS_IDENTITY_PEPPER` tanımlayın (boşsa `JWT_SECRET`'tan türetilir).
 
 ## 📚 Entegrasyon Rehberi
 Kendi projelerinizi FaultLens'e nasıl bağlayacağınızı öğrenmek için [INTEGRATION_GUIDE.md](./INTEGRATION_GUIDE.md) dosyasını inceleyebilirsiniz.

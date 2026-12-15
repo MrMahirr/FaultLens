@@ -100,6 +100,9 @@ services:
       # Refresh cookie is Secure (HTTPS; browsers also accept it on http://localhost).
       # Set false only for plain-HTTP access through another host name or IP.
       - REFRESH_COOKIE_SECURE=${REFRESH_COOKIE_SECURE:-true}
+      - REGISTRATION_ENABLED=${REGISTRATION_ENABLED:-false}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+      - FAULTLENS_IDENTITY_PEPPER=${FAULTLENS_IDENTITY_PEPPER:-}
       # Alarm e-mails over SMTP; SMTP_HOST empty -> the e-mail channel is off.
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}

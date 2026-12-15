@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 /** Reachable without a session; "/" is the public landing page. */
-const publicPaths = ["/", "/login"];
+const publicPaths = ["/", "/login", "/register", "/verify-email"];
 
 /** Bare project root (`/w/{workspace}/p/{project}`) lands on its overview. */
 const PROJECT_ROOT_RE = /^\/w\/([^/]+)\/p\/([^/]+)\/?$/;
@@ -36,9 +36,9 @@ export function proxy(request: NextRequest) {
 
   const signedIn = hasSession(request);
 
-  // Signed-in users skip the landing page and the sign-in form.
+  // Signed-in users skip the landing page and sign-in/sign-up forms.
   // /dashboard redirects client-side to the tab's last used or first accessible project.
-  if (pathname === "/login" || pathname === "/") {
+  if (pathname === "/login" || pathname === "/register" || pathname === "/") {
     if (signedIn) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }

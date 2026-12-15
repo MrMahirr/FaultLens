@@ -261,6 +261,12 @@ body {
   outline-offset: 2px;
 }
 
+/* Headings that only receive focus programmatically (state changes) are not controls: no ring. */
+[data-focus-target]:focus,
+[data-focus-target]:focus-visible {
+  outline: none;
+}
+
 ::selection {
   background: var(--mark);
   color: var(--fg);

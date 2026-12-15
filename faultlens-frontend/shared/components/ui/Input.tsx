@@ -14,6 +14,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   fullWidth?: boolean;
   /** Interactive control inside the field's right edge (e.g. show password), centred on it. */
   trailing?: ReactNode;
+  /**
+   * Text announced politely by a persistent, visually hidden live node (e.g. the Caps Lock
+   * warning). Empty string keeps the node mounted but silent.
+   */
+  liveStatus?: string;
 }
 
 /* ── Component (Instrument .field / .input) ────────────────── */
@@ -28,6 +33,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       iconPosition = "left",
       fullWidth = true,
       trailing,
+      liveStatus,
       className,
       id,
       ...props
@@ -99,6 +105,12 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           <p id={hintId} className="help">
             {hint}
           </p>
+        )}
+
+        {liveStatus !== undefined && (
+          <span className="sr" role="status" aria-live="polite" aria-atomic="true">
+            {liveStatus}
+          </span>
         )}
       </div>
     );
