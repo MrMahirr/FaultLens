@@ -19,17 +19,26 @@ package com.faultlens.api.security;
  *   <li>on the paths listed in {@link ProjectPaths} it is the <b>global</b> role of the user, taken
  *       from the token: the administrators of the platform.</li>
  * </ul>
- * An operation on the platform must therefore live under a path listed in {@link ProjectPaths}.
- * {@link #ADMIN_ONLY} alone does not protect it: on any other path it lets every workspace owner in.
+ * An operation on the platform must therefore live under a path listed in {@link ProjectPaths} and
+ * require {@link #PLATFORM_ADMIN_ONLY}. {@link #ADMIN_ONLY} alone does not protect it: on any other
+ * path it lets every workspace owner in.
+ *
+ * <p>{@code PLATFORM_ADMIN} is an authority of its own, given by {@link JwtAuthFilter} to accounts whose
+ * global role is {@code ADMIN} (the bootstrap and every account an admin made one). The membership of a
+ * project never carries it, so it cannot be mistaken for the project's ADMIN.
  */
 public final class Roles {
     public static final String ADMIN = "ADMIN";
     public static final String EDITOR = "EDITOR";
     public static final String VIEWER = "VIEWER";
+    /** Administrates the installation: accounts and system settings. Not a role in any workspace. */
+    public static final String PLATFORM_ADMIN = "PLATFORM_ADMIN";
 
     public static final String CAN_EDIT = "hasAnyRole('ADMIN', 'EDITOR')";
     /** Admin of the project or of the platform, depending on the path (see above). */
     public static final String ADMIN_ONLY = "hasRole('ADMIN')";
+    /** Administrator of the platform, whatever the caller's role in a workspace. */
+    public static final String PLATFORM_ADMIN_ONLY = "hasRole('" + PLATFORM_ADMIN + "')";
     /** Editors, or an API key with the {@code deployments:write} scope (CI). */
     public static final String CAN_RECORD_DEPLOYMENT = CAN_EDIT + " or hasAuthority('SCOPE_deployments:write')";
 

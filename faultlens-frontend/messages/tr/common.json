@@ -70,6 +70,9 @@
     "newPasswordMin": "Yeni şifre en az 8 karakter olmalıdır",
     "max128": "En fazla 128 karakter olabilir",
     "passwordMismatch": "Şifreler eşleşmiyor",
-    "passwordSame": "Yeni şifre mevcut şifreden farklı olmalıdır"
+    "passwordSame": "Yeni şifre mevcut şifreden farklı olmalıdır",
+    "max100": "En fazla 100 karakter",
+    "slugInvalid": "Kısa ad 3-40 karakter olmalı: küçük harf, rakam ve tire; harf ya da rakamla başlamalı",
+    "slugReserved": "Bu kısa ad uygulama için ayrılmış"
   }
 }

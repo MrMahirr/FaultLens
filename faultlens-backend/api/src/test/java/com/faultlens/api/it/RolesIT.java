@@ -22,7 +22,7 @@ class RolesIT extends AbstractIntegrationTest {
     /** Creates a user through the admin API and completes its first-login password change. */
     private String tokenFor(String role) {
         String username = role.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8);
-        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/users", adminToken(),
+        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/platform/users", adminToken(),
                 Map.of("username", username, "role", role, "password", INITIAL));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(created.getBody().at("/data/must_change_password").asBoolean()).isTrue();
@@ -55,7 +55,7 @@ class RolesIT extends AbstractIntegrationTest {
         assertThat(denied.getBody().at("/error/code").asText()).isEqualTo("ACCESS_DENIED");
         assertThat(exchange(HttpMethod.POST, "/api/v1/sources/" + sourceId + "/enable", viewer, null)
                 .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(get("/api/v1/users", viewer).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(get("/api/v1/platform/users", viewer).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 
         assertThat(exchange(HttpMethod.DELETE, "/api/v1/sources/" + sourceId, adminToken(), null)
                 .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
@@ -74,7 +74,7 @@ class RolesIT extends AbstractIntegrationTest {
 
     @Test
     void adminManagesUsersButCannotRemoveTheLastAdmin() {
-        ResponseEntity<JsonNode> users = get("/api/v1/users", adminToken());
+        ResponseEntity<JsonNode> users = get("/api/v1/platform/users", adminToken());
         assertThat(users.getStatusCode()).isEqualTo(HttpStatus.OK);
         long adminId = 0;
         for (JsonNode user : users.getBody().at("/data")) {
@@ -82,11 +82,11 @@ class RolesIT extends AbstractIntegrationTest {
                 adminId = user.at("/id").asLong();
             }
         }
-        ResponseEntity<JsonNode> self = exchange(HttpMethod.DELETE, "/api/v1/users/" + adminId, adminToken(), null);
+        ResponseEntity<JsonNode> self = exchange(HttpMethod.DELETE, "/api/v1/platform/users/" + adminId, adminToken(), null);
         assertThat(self.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(self.getBody().at("/error/code").asText()).isEqualTo("CANNOT_DELETE_SELF");
 
-        ResponseEntity<JsonNode> badRole = exchange(HttpMethod.POST, "/api/v1/users", adminToken(),
+        ResponseEntity<JsonNode> badRole = exchange(HttpMethod.POST, "/api/v1/platform/users", adminToken(),
                 Map.of("username", "x-" + UUID.randomUUID(), "role", "OWNER", "password", INITIAL));
         assertThat(badRole.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     }

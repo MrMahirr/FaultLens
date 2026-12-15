@@ -11,7 +11,7 @@ public final class ProjectAccessSql {
      *
      * <p>Workspace owners and admins are ADMIN in every project of the workspace; members have the
      * role of their project membership. The workspace membership is always required, so a project
-     * membership left behind by a removal grants nothing. Deleted workspaces have no users.
+     * membership left behind by a removal grants nothing. Deleted workspaces and deleted projects have no users.
      *
      * <p>Always restrict it by project or user: PostgreSQL pulls the subquery up into the outer
      * query, so only those rows are read.
@@ -23,7 +23,7 @@ public final class ProjectAccessSql {
                JOIN workspaces w ON w.id = p.workspace_id AND w.deleted_at IS NULL
                JOIN workspace_members wm ON wm.workspace_id = p.workspace_id
                LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = wm.user_id
-              WHERE wm.role IN ('OWNER', 'ADMIN') OR pm.role IS NOT NULL)
+              WHERE p.deleted_at IS NULL AND (wm.role IN ('OWNER', 'ADMIN') OR pm.role IS NOT NULL))
             """;
 
     private ProjectAccessSql() {

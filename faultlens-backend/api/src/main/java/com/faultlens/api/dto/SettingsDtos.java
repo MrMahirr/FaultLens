@@ -52,6 +52,11 @@ public final class SettingsDtos {
             boolean aiAvailable) {
     }
 
+    /** What any signed-in user may know of the system settings. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record DefaultLanguageResponse(String language) {
+    }
+
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record UpdateSystemSettingsRequest(
             @NotNull @Min(0) @Max(3650) Integer logRetentionDays,

@@ -1,18 +1,15 @@
 package com.faultlens.api.controller;
 
 import com.faultlens.api.dto.SettingsDtos.NotificationSettingsResponse;
-import com.faultlens.api.dto.SettingsDtos.SystemSettingsResponse;
+import com.faultlens.api.dto.SettingsDtos.DefaultLanguageResponse;
 import com.faultlens.api.dto.SettingsDtos.UpdateNotificationRequest;
-import com.faultlens.api.dto.SettingsDtos.UpdateSystemSettingsRequest;
 import com.faultlens.api.service.NotificationSettingsService;
 import com.faultlens.api.service.SystemSettingsService;
 import com.faultlens.api.security.CurrentUser;
 import com.faultlens.common.dto.ApiResponse;
 import jakarta.validation.Valid;
 import java.security.Principal;
-import com.faultlens.api.security.Roles;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -47,20 +44,11 @@ public class SettingsController {
     }
 
     /**
-     * Returns the global system settings.
+     * Returns the installation's default language. Every signed-in user reads it (the interface
+     * starts in it); the other system settings are for platform admins ({@code /platform/settings}).
      */
-    @GetMapping("/system")
-    public ResponseEntity<ApiResponse<SystemSettingsResponse>> getSystemSettings() {
-        return ResponseEntity.ok(ApiResponse.ok(systemSettingsService.getSettings()));
-    }
-
-    /**
-     * Updates the global system settings.
-     */
-    @PreAuthorize(Roles.ADMIN_ONLY)
-    @PutMapping("/system")
-    public ResponseEntity<ApiResponse<SystemSettingsResponse>> updateSystemSettings(
-            @Valid @RequestBody UpdateSystemSettingsRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(systemSettingsService.updateSettings(request)));
+    @GetMapping("/language")
+    public ResponseEntity<ApiResponse<DefaultLanguageResponse>> getDefaultLanguage() {
+        return ResponseEntity.ok(ApiResponse.ok(systemSettingsService.getDefaultLanguage()));
     }
 }

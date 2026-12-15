@@ -33,7 +33,8 @@ class ApiKeyServiceTest {
             scopes.add(TenantContext.current());
             return 1;
         });
-        ApiKeyService service = new ApiKeyService(repository, mock(LogSourceRepository.class), mock(AccountNames.class));
+        ApiKeyService service = new ApiKeyService(repository, mock(LogSourceRepository.class), mock(AccountNames.class),
+                projectId -> { });
 
         service.recordUse(service.verify(token.token()).orElseThrow(), "127.0.0.1");
 

@@ -1141,10 +1141,16 @@ select.input {
   color: var(--fg-2);
 }
 .menu-item:hover,
+.menu-item[data-active],
 .menu-item[aria-selected="true"],
 .menu-item[aria-checked="true"] {
   background: var(--hover);
   color: var(--fg);
+}
+/* The row a keyboard or pointer is on: a bar in the text colour, so it reads without the fill
+   (3:1 against the surface in both themes, WCAG 1.4.11). */
+.menu-item[data-active] {
+  box-shadow: inset 3px 0 0 var(--fg);
 }
 .menu-item .k,
 .menu-item .tick {
@@ -1484,6 +1490,11 @@ select.input {
   }
   .draw {
     stroke-dashoffset: 0;
+  }
+  /* A still placeholder, not a shimmer frozen at its last frame. */
+  .skel {
+    animation: none;
+    background: var(--line);
   }
 }
 

@@ -4,16 +4,16 @@ import { useEffect } from "react";
 import { useLocale } from "next-intl";
 import { isLocale } from "@/i18n/config";
 import { hasExplicitLocale, useChangeLocale } from "@/shared/lib/locale";
-import { useSystemSettingsQuery } from "@/features/settings/api/useSystemSettings";
+import { useDefaultLanguageQuery } from "@/features/settings/api/useDefaultLanguage";
 
 /**
- * Applies the instance default language (system_settings.language) until the user picks one
+ * Applies the instance default language (system_settings.language, read from /settings/language) until the user picks one
  * in the language menu; the user's choice always wins.
  */
 export function LocaleSync() {
   const locale = useLocale();
   const { change } = useChangeLocale();
-  const { data } = useSystemSettingsQuery();
+  const { data } = useDefaultLanguageQuery();
 
   useEffect(() => {
     const target = data?.language;

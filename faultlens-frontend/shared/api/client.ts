@@ -20,10 +20,10 @@ const PROJECTLESS_PREFIXES = [
   "/api/v1/auth",
   "/api/v1/account",
   "/api/v1/workspaces",
+  "/api/v1/projects",
   "/api/v1/invitations",
   "/api/v1/platform",
   "/api/v1/settings",
-  "/api/v1/users",
 ] as const;
 
 /**

@@ -13,6 +13,7 @@ import com.faultlens.api.security.ApiKeyScope;
 import com.faultlens.api.security.ApiKeyTokens;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.ProjectLiveness;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.time.Duration;
@@ -48,12 +49,15 @@ public class ApiKeyService {
     private final ApiKeyRepository repository;
     private final LogSourceRepository sources;
     private final AccountNames accountNames;
+    private final ProjectLiveness projects;
     private final Map<Long, Instant> lastUsageWrite = new ConcurrentHashMap<>();
 
-    public ApiKeyService(ApiKeyRepository repository, LogSourceRepository sources, AccountNames accountNames) {
+    public ApiKeyService(ApiKeyRepository repository, LogSourceRepository sources, AccountNames accountNames,
+                         ProjectLiveness projects) {
         this.repository = repository;
         this.sources = sources;
         this.accountNames = accountNames;
+        this.projects = projects;
     }
 
     /** An authenticated key: what the security filter needs. {@code tenant} is the key's project. */
@@ -70,6 +74,7 @@ public class ApiKeyService {
     @Transactional
     public CreatedApiKeyResponse create(CreateApiKeyRequest request, Actor creator) {
         TenantScope tenant = TenantContext.requireProjectScope();
+        projects.requireLive(tenant.projectId());
         Set<ApiKeyScope> scopes = parseScopes(request.scopes());
         Long sourceId = requireIngestSource(scopes, request.sourceId(), tenant);
         ApiKeyTokens.Generated generated = ApiKeyTokens.generate();
@@ -110,7 +115,7 @@ public class ApiKeyService {
     }
 
     /**
-     * Verifies a presented token; empty for unknown, malformed, revoked or expired keys. Outside the
+     * Verifies a presented token; empty for unknown, malformed, revoked or expired keys, and for keys of a deleted project. Outside the
      * class-level transaction, because the scope has to be set before a connection is taken.
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)

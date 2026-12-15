@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -69,11 +70,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 }
                 Object rawRoles = claims.get("roles");
                 List<SimpleGrantedAuthority> authorities = rawRoles instanceof List<?> roles
-                        ? roles.stream()
+                        ? withPlatformAdmin(roles.stream()
                                 .map(String::valueOf)
                                 .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
-                                .map(SimpleGrantedAuthority::new)
-                                .toList()
+                                .toList())
                         : List.of();
                 SecurityContextHolder.getContext().setAuthentication(
                         new UsernamePasswordAuthenticationToken(currentUser, null, authorities));
@@ -83,6 +83,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    /** The global ADMIN role is what makes an account an administrator of the platform. */
+    private static List<SimpleGrantedAuthority> withPlatformAdmin(List<String> roles) {
+        Stream<String> all = roles.contains("ROLE_" + Roles.ADMIN)
+                ? Stream.concat(roles.stream(), Stream.of("ROLE_" + Roles.PLATFORM_ADMIN))
+                : roles.stream();
+        return all.distinct().map(SimpleGrantedAuthority::new).toList();
     }
 
     private static boolean isAllowedDuringPasswordChange(HttpServletRequest request) {

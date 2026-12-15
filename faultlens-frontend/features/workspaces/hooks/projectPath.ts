@@ -47,3 +47,11 @@ export function stripProjectPrefix(pathname: string): {
     sectionPath: match[3] || "/dashboard",
   };
 }
+
+const WORKSPACE_PREFIX_RE = /^\/w\/([^/]+)(?:\/|$)/;
+
+/** The workspace slug of any `/w/{workspace}/…` address (project pages and workspace settings). */
+export function workspaceSlugFromPath(pathname: string): string | null {
+  const match = WORKSPACE_PREFIX_RE.exec(pathname);
+  return match ? safeDecodeURIComponent(match[1]) : null;
+}

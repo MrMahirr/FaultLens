@@ -4,17 +4,20 @@ import { HttpMethod } from "@/shared/api/methods";
 import type { Role } from "@/features/auth/hooks/useCan";
 import type { CreateUserInput, ManagedUser } from "../types/user.types";
 
-/** User management REST client (/api/v1/users, ADMIN only). */
+/** User management REST client (/api/v1/platform/users, platform administrator only). */
 export const UserApi = {
   list: async (): Promise<ManagedUser[]> => {
-    const response = await apiClient({ method: HttpMethod.GET, url: Endpoints.USERS.LIST });
+    const response = await apiClient({
+      method: HttpMethod.GET,
+      url: Endpoints.PLATFORM.USERS.LIST,
+    });
     return response.data.data;
   },
 
   create: async (input: CreateUserInput): Promise<ManagedUser> => {
     const response = await apiClient({
       method: HttpMethod.POST,
-      url: Endpoints.USERS.LIST,
+      url: Endpoints.PLATFORM.USERS.LIST,
       data: input,
     });
     return response.data.data;
@@ -23,7 +26,7 @@ export const UserApi = {
   changeRole: async (id: number, role: Role): Promise<ManagedUser> => {
     const response = await apiClient({
       method: HttpMethod.PUT,
-      url: Endpoints.USERS.ROLE(id),
+      url: Endpoints.PLATFORM.USERS.ROLE(id),
       data: { role },
     });
     return response.data.data;
@@ -32,13 +35,13 @@ export const UserApi = {
   resetPassword: async (id: number, password: string): Promise<ManagedUser> => {
     const response = await apiClient({
       method: HttpMethod.POST,
-      url: Endpoints.USERS.RESET_PASSWORD(id),
+      url: Endpoints.PLATFORM.USERS.RESET_PASSWORD(id),
       data: { password },
     });
     return response.data.data;
   },
 
   remove: async (id: number): Promise<void> => {
-    await apiClient({ method: HttpMethod.DELETE, url: Endpoints.USERS.DETAIL(id) });
+    await apiClient({ method: HttpMethod.DELETE, url: Endpoints.PLATFORM.USERS.DETAIL(id) });
   },
 };

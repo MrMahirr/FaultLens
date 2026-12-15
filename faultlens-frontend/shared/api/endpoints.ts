@@ -22,6 +22,13 @@ export const Endpoints = {
   // ── Workspaces ────────────────────────────────────────────
   WORKSPACES: {
     LIST: `${BASE}/workspaces`,
+    DETAIL: (id: number) => `${BASE}/workspaces/${id}`,
+    PROJECTS: (id: number) => `${BASE}/workspaces/${id}/projects`,
+  },
+
+  // ── Projects (workspace OWNER/ADMIN manage them) ──────────
+  PROJECTS: {
+    DETAIL: (id: number) => `${BASE}/projects/${id}`,
   },
 
   // ── Logs ──────────────────────────────────────────────────
@@ -67,12 +74,15 @@ export const Endpoints = {
     RULE_DISABLE: (id: number) => `${BASE}/alarms/rules/${id}/disable`,
   },
 
-  // ── Users (ADMIN) ─────────────────────────────────────────
-  USERS: {
-    LIST: `${BASE}/users`,
-    DETAIL: (id: number) => `${BASE}/users/${id}`,
-    ROLE: (id: number) => `${BASE}/users/${id}/role`,
-    RESET_PASSWORD: (id: number) => `${BASE}/users/${id}/reset-password`,
+  // ── Platform (global ADMIN only: ROLE_PLATFORM_ADMIN) ────
+  PLATFORM: {
+    SETTINGS: `${BASE}/platform/settings`,
+    USERS: {
+      LIST: `${BASE}/platform/users`,
+      DETAIL: (id: number) => `${BASE}/platform/users/${id}`,
+      ROLE: (id: number) => `${BASE}/platform/users/${id}/role`,
+      RESET_PASSWORD: (id: number) => `${BASE}/platform/users/${id}/reset-password`,
+    },
   },
 
   // ── Analyses ──────────────────────────────────────────────
@@ -92,7 +102,8 @@ export const Endpoints = {
   // ── Settings ──────────────────────────────────────────────
   SETTINGS: {
     NOTIFICATIONS: `${BASE}/settings/notifications`,
-    SYSTEM: `${BASE}/settings/system`,
+    /** The instance default language: readable by every signed-in user. */
+    LANGUAGE: `${BASE}/settings/language`,
     TEST: {
       SLACK: `${BASE}/settings/notifications/test/slack`,
       EMAIL: `${BASE}/settings/notifications/test/email`,

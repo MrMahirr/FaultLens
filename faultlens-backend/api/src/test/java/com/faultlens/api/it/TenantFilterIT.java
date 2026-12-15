@@ -135,9 +135,9 @@ class TenantFilterIT extends AbstractIntegrationTest {
                 owner.token(), null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
         // The header must not lend the project role to the platform's endpoints.
-        assertError(exchangeInProject(project.projectId(), HttpMethod.GET, "/api/v1/users", owner.token(), null),
+        assertError(exchangeInProject(project.projectId(), HttpMethod.GET, "/api/v1/platform/users", owner.token(), null),
                 HttpStatus.FORBIDDEN, "ACCESS_DENIED");
-        assertError(exchangeInProject(project.projectId(), HttpMethod.PUT, "/api/v1/settings/system", owner.token(),
+        assertError(exchangeInProject(project.projectId(), HttpMethod.PUT, "/api/v1/platform/settings", owner.token(),
                 Map.of("log_retention_days", 30, "default_engine", "rule", "language", "tr")), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
     }
 
@@ -147,7 +147,7 @@ class TenantFilterIT extends AbstractIntegrationTest {
 
         assertError(sources(Long.toString(project.projectId()), platformAdmin),
                 HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND");
-        assertThat(get("/api/v1/users", platformAdmin.token()).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get("/api/v1/platform/users", platformAdmin.token()).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
@@ -256,8 +256,8 @@ class TenantFilterIT extends AbstractIntegrationTest {
         User platformAdmin = tenants.user("ADMIN");
         for (String path : new String[] {"/api/v1/sources/", "/api/v1//sources", "//api/v1/sources", "/API/v1/sources",
                 "/api/v1/SOURCES", "/api/v1/%73ources", "/api/v1/sources%2F", "/api/v1/sources;x=1",
-                "/api/v1/users/../sources", "/api/v1/users/%2e%2e/sources", "/api/v1/users/..;/sources",
-                "/api/v1/users%2F..%2Fsources", "/api/v1/auth/%252e%252e/sources", "/ws/../api/v1/sources",
+                "/api/v1/platform/users/../sources", "/api/v1/platform/users/%2e%2e/sources",
+                "/api/v1/platform/users/..;/sources", "/api/v1/platform/users%2F..%2Fsources", "/api/v1/auth/%252e%252e/sources", "/ws/../api/v1/sources",
                 "/actuator/..%2fapi/v1/sources"}) {
             HttpResponse<String> response = send(raw(path).header("Authorization", "Bearer " + platformAdmin.token()));
             assertThat(response.statusCode()).as("%s: %s", path, response.body()).isIn(400, 401, 404);
@@ -267,8 +267,9 @@ class TenantFilterIT extends AbstractIntegrationTest {
                 .contains("PROJECT_REQUIRED");
 
         // Workspace owner, ADMIN in the project only: no spelling may open the user administration.
-        for (String path : new String[] {"/api/v1/users/", "/api/v1//users", "//api/v1/users", "/API/v1/users",
-                "/api/v1/%75sers", "/api/v1/sources/../users", "/api/v1/sources/%2e%2e/users", "/api/v1/users;x=1"}) {
+        for (String path : new String[] {"/api/v1/platform/users/", "/api/v1/platform//users", "//api/v1/platform/users",
+                "/API/v1/platform/users", "/api/v1/platform/%75sers", "/api/v1/sources/../platform/users",
+                "/api/v1/sources/%2e%2e/platform/users", "/api/v1/platform/users;x=1"}) {
             HttpResponse<String> response = send(raw(path).header("Authorization", "Bearer " + owner.token())
                     .header(HEADER, Long.toString(project.projectId())));
             assertThat(response.statusCode()).as("%s: %s", path, response.body()).isIn(400, 401, 403, 404);

@@ -65,8 +65,10 @@ import tools.jackson.databind.JsonNode;
 class TenantIsolationIT extends AbstractIntegrationTest {
     private static final long UNKNOWN_ID = 999_999_999_999L;
     private static final ProjectData UNKNOWN_DATA = new ProjectData(
-            null, "unknown", UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID,
+            new TenantScope(UNKNOWN_ID, UNKNOWN_ID, false), "unknown", UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID,
             UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID);
+    /** Names of the workspaces the matrix creates through the API; removed after each test. */
+    private static final String CREATED_PREFIX = "iso-created-";
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
 
     /** Every discovered application endpoint must fall into one of these isolation contracts. */
@@ -81,6 +83,12 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         PROJECT_SCOPED_WRITE,
         /** Ingest endpoints take API keys only: user tokens are refused with 403 regardless of project header. */
         API_KEY_INGEST,
+        /**
+         * Manages a workspace or project by its id, on a path without a project: B's ids answer 404 like
+         * unknown ids whatever header is sent, and B's rows stay as they were. Own ids prove that the
+         * endpoint is reached (and that a member without management rights is refused).
+         */
+        WORKSPACE_MANAGEMENT,
         /** Platform-admin endpoints: a workspace OWNER without platform ADMIN is refused with 403. */
         GLOBAL_ADMIN,
         /** Authenticated global read-only endpoint: exposes no tenant-specific data. */
@@ -161,6 +169,12 @@ class TenantIsolationIT extends AbstractIntegrationTest {
 
         static EndpointSpec apiKeyIngest(String path, Function<Fixtures, Object> body) {
             return new EndpointSpec(EndpointKind.API_KEY_INGEST, null, f -> path, body, HttpStatus.FORBIDDEN, null, null);
+        }
+
+        static EndpointSpec management(Function<ProjectData, String> itemPath, Function<Fixtures, Object> body,
+                                       BiConsumer<TenantIsolationIT, JsonNode> ownIdsControl) {
+            return new EndpointSpec(EndpointKind.WORKSPACE_MANAGEMENT, itemPath,
+                    f -> itemPath.apply(f.foreign()), body, HttpStatus.NOT_FOUND, null, ownIdsControl);
         }
 
         static EndpointSpec globalAdmin(Function<Fixtures, String> path, Function<Fixtures, Object> body) {
@@ -351,23 +365,45 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 "/v1/logs", f -> Map.of("resourceLogs", List.of())));
 
         // Platform-admin user & system settings endpoints (not accessible to a workspace-only OWNER)
-        put(table, HttpMethod.GET, "/api/v1/users", EndpointSpec.globalAdmin(f -> "/api/v1/users", f -> null));
-        put(table, HttpMethod.POST, "/api/v1/users", EndpointSpec.globalAdmin(
-                f -> "/api/v1/users",
+        put(table, HttpMethod.GET, "/api/v1/platform/users", EndpointSpec.globalAdmin(
+                f -> "/api/v1/platform/users", f -> null));
+        put(table, HttpMethod.POST, "/api/v1/platform/users", EndpointSpec.globalAdmin(
+                f -> "/api/v1/platform/users",
                 f -> Map.of("username", "probe-" + UUID.randomUUID().toString().substring(0, 8),
                         "role", "VIEWER", "password", "initial-pass-1")));
-        put(table, HttpMethod.PUT, "/api/v1/users/{id}/role", EndpointSpec.globalAdmin(
-                f -> "/api/v1/users/" + f.ownerB().id() + "/role", f -> Map.of("role", "ADMIN")));
-        put(table, HttpMethod.POST, "/api/v1/users/{id}/reset-password", EndpointSpec.globalAdmin(
-                f -> "/api/v1/users/" + f.ownerB().id() + "/reset-password", f -> Map.of("password", "reset-pass-1")));
-        put(table, HttpMethod.DELETE, "/api/v1/users/{id}", EndpointSpec.globalAdmin(
-                f -> "/api/v1/users/" + f.ownerB().id(), f -> null));
-        put(table, HttpMethod.PUT, "/api/v1/settings/system", EndpointSpec.globalAdmin(
-                f -> "/api/v1/settings/system",
+        put(table, HttpMethod.PUT, "/api/v1/platform/users/{id}/role", EndpointSpec.globalAdmin(
+                f -> "/api/v1/platform/users/" + f.ownerB().id() + "/role", f -> Map.of("role", "ADMIN")));
+        put(table, HttpMethod.POST, "/api/v1/platform/users/{id}/reset-password", EndpointSpec.globalAdmin(
+                f -> "/api/v1/platform/users/" + f.ownerB().id() + "/reset-password",
+                f -> Map.of("password", "reset-pass-1")));
+        put(table, HttpMethod.DELETE, "/api/v1/platform/users/{id}", EndpointSpec.globalAdmin(
+                f -> "/api/v1/platform/users/" + f.ownerB().id(), f -> null));
+        put(table, HttpMethod.GET, "/api/v1/platform/settings", EndpointSpec.globalAdmin(
+                f -> "/api/v1/platform/settings", f -> null));
+        put(table, HttpMethod.PUT, "/api/v1/platform/settings", EndpointSpec.globalAdmin(
+                f -> "/api/v1/platform/settings",
                 f -> Map.of("log_retention_days", 30, "default_engine", "rule", "language", "tr")));
 
         // Global authenticated read
-        put(table, HttpMethod.GET, "/api/v1/settings/system", EndpointSpec.globalAuthenticated("/api/v1/settings/system"));
+        put(table, HttpMethod.GET, "/api/v1/settings/language", EndpointSpec.globalAuthenticated("/api/v1/settings/language"));
+
+        // Workspace and project management (P11 / 11): by id, without a project header
+        put(table, HttpMethod.PATCH, "/api/v1/workspaces/{id}", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId(),
+                f -> Map.of("name", "hijack-" + UUID.randomUUID()),
+                TenantIsolationIT::assertOwnWorkspaceManagement));
+        put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/projects", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/projects",
+                f -> Map.of("name", "hijack-" + UUID.randomUUID()),
+                TenantIsolationIT::assertOwnProjectCreation));
+        put(table, HttpMethod.PATCH, "/api/v1/projects/{id}", EndpointSpec.management(
+                d -> "/api/v1/projects/" + d.project().projectId(),
+                f -> Map.of("name", "hijack-" + UUID.randomUUID()),
+                TenantIsolationIT::assertOwnProjectRename));
+        put(table, HttpMethod.DELETE, "/api/v1/projects/{id}", EndpointSpec.management(
+                d -> "/api/v1/projects/" + d.project().projectId() + "?confirm_name=" + d.marker(),
+                f -> null,
+                TenantIsolationIT::assertOwnProjectDeletion));
 
         // Self-account endpoints (always scoped to CurrentUser.id(), even if B's project header is sent)
         put(table, HttpMethod.GET, "/api/v1/auth/profile", EndpointSpec.selfAccount(
@@ -399,6 +435,10 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 "/api/v1/settings/notifications/test/push", f -> null, HttpStatus.OK));
         put(table, HttpMethod.GET, "/api/v1/workspaces", EndpointSpec.selfAccount(
                 "/api/v1/workspaces", f -> null, HttpStatus.OK, TenantIsolationIT::assertWorkspacesIsolated));
+        // Creating a workspace is for platform administrators only (until quotas, P11 / 22): a
+        // workspace owner is refused whatever project header is sent. WorkspaceManagementIT covers 201.
+        put(table, HttpMethod.POST, "/api/v1/workspaces", EndpointSpec.globalAdmin(
+                f -> "/api/v1/workspaces", f -> Map.of("name", CREATED_PREFIX + UUID.randomUUID())));
 
         // Public auth lifecycle
         put(table, HttpMethod.POST, "/api/v1/auth/login", EndpointSpec.publicAuth(
@@ -501,6 +541,7 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                     "faultlens:stats:" + fixtures.own().project().projectId() + ":60",
                     "faultlens:stats:" + fixtures.foreign().project().projectId() + ":60"));
             sockets.close();
+            owner.update("DELETE FROM workspaces WHERE name LIKE ?", CREATED_PREFIX + "%");
             tenants.cleanUp();
         }
     }
@@ -524,6 +565,16 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 .isEmpty();
     }
 
+    /** B's workspace and project rows as the management endpoints could change them. */
+    private List<Map<String, Object>> foreignManagementRows() {
+        ProjectData foreign = fixtures.foreign();
+        return List.of(
+                owner.queryForMap("SELECT name, slug, deleted_at FROM workspaces WHERE id = ?",
+                        foreign.project().workspaceId()),
+                owner.queryForMap("SELECT name, slug, deleted_at FROM projects WHERE id = ?",
+                        foreign.project().projectId()));
+    }
+
     /* ── 2. Full HTTP endpoint matrix ───────────────────────── */
 
     /**
@@ -535,6 +586,7 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         long projectA = fixtures.own().project().projectId();
         long projectB = fixtures.foreign().project().projectId();
         String tokenA = fixtures.ownerA().token();
+        List<Map<String, Object>> foreignRowsBefore = foreignManagementRows();
 
         for (EndpointKey endpoint : discoveredEndpoints()) {
             EndpointSpec spec = ENDPOINTS.get(endpoint);
@@ -591,6 +643,25 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                     assertError(inA, HttpStatus.FORBIDDEN, "ACCESS_DENIED", endpoint + " with header A");
                     assertError(inB, HttpStatus.FORBIDDEN, "ACCESS_DENIED", endpoint + " with header B");
                 }
+                case WORKSPACE_MANAGEMENT -> {
+                    String unknownPath = spec.itemPath().apply(UNKNOWN_DATA);
+                    for (String header : new String[] {null, Long.toString(projectA), Long.toString(projectB)}) {
+                        ResponseEntity<JsonNode> withForeignId = exchangeWithProjectHeader(
+                                header, endpoint.method(), path, tokenA, body);
+                        ResponseEntity<JsonNode> withUnknownId = exchangeWithProjectHeader(
+                                header, endpoint.method(), unknownPath, tokenA, body);
+                        assertThat(withForeignId.getStatusCode()).as("%s with foreign id, header %s", endpoint, header)
+                                .isEqualTo(HttpStatus.NOT_FOUND);
+                        assertThat(withUnknownId.getStatusCode()).as("%s with unknown id, header %s", endpoint, header)
+                                .isEqualTo(HttpStatus.NOT_FOUND);
+                        assertThat(withForeignId.getBody().at("/error/code"))
+                                .as("%s error code matches unknown id, header %s", endpoint, header)
+                                .isEqualTo(withUnknownId.getBody().at("/error/code"));
+                        assertContainsNothingOfForeign(endpoint + " (foreign id)", withForeignId.getBody());
+                    }
+                    // Positive control: with own ids the same path reaches the handler.
+                    spec.listOrStatsCheck().accept(this, null);
+                }
                 case GLOBAL_ADMIN -> {
                     ResponseEntity<JsonNode> inA = exchangeInProject(projectA, endpoint.method(), path, tokenA, body);
                     ResponseEntity<JsonNode> inB = exchangeInProject(projectB, endpoint.method(), path, tokenA, body);
@@ -619,6 +690,11 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 }
             }
         }
+
+        // The management endpoints answered 404 and, more to the point, wrote nothing: B's workspace
+        // and project are as they were (name, slug, deleted_at).
+        assertThat(foreignManagementRows()).as("workspace and project of B after every attempt")
+                .isEqualTo(foreignRowsBefore);
 
         // Cross-tenant query filters & mixed own-parent/foreign-child combinations.
         assertEmptyPage("/api/v1/logs?search=" + fixtures.foreign().marker());
@@ -676,20 +752,20 @@ class TenantIsolationIT extends AbstractIntegrationTest {
 
         // No header, A's header, and B's header must all refuse user/membership administration.
         for (String header : new String[] {null, Long.toString(projectA), Long.toString(projectB)}) {
-            assertError(exchangeWithProjectHeader(header, HttpMethod.GET, "/api/v1/users", tokenA, null),
+            assertError(exchangeWithProjectHeader(header, HttpMethod.GET, "/api/v1/platform/users", tokenA, null),
                     HttpStatus.FORBIDDEN, "ACCESS_DENIED", "GET /api/v1/users header=" + header);
-            assertError(exchangeWithProjectHeader(header, HttpMethod.POST, "/api/v1/users", tokenA,
+            assertError(exchangeWithProjectHeader(header, HttpMethod.POST, "/api/v1/platform/users", tokenA,
                     Map.of("username", "injected-" + UUID.randomUUID().toString().substring(0, 8),
                             "role", "ADMIN", "password", "initial-pass-1")),
                     HttpStatus.FORBIDDEN, "ACCESS_DENIED", "POST /api/v1/users header=" + header);
             for (User target : List.of(fixtures.ownerB(), fixtures.editorB())) {
-                assertError(exchangeWithProjectHeader(header, HttpMethod.PUT, "/api/v1/users/" + target.id() + "/role",
+                assertError(exchangeWithProjectHeader(header, HttpMethod.PUT, "/api/v1/platform/users/" + target.id() + "/role",
                         tokenA, Map.of("role", "VIEWER")),
                         HttpStatus.FORBIDDEN, "ACCESS_DENIED", "PUT role header=" + header);
                 assertError(exchangeWithProjectHeader(header, HttpMethod.POST,
-                        "/api/v1/users/" + target.id() + "/reset-password", tokenA, Map.of("password", "hacked-pass-1")),
+                        "/api/v1/platform/users/" + target.id() + "/reset-password", tokenA, Map.of("password", "hacked-pass-1")),
                         HttpStatus.FORBIDDEN, "ACCESS_DENIED", "POST reset-password header=" + header);
-                assertError(exchangeWithProjectHeader(header, HttpMethod.DELETE, "/api/v1/users/" + target.id(),
+                assertError(exchangeWithProjectHeader(header, HttpMethod.DELETE, "/api/v1/platform/users/" + target.id(),
                         tokenA, null),
                         HttpStatus.FORBIDDEN, "ACCESS_DENIED", "DELETE user header=" + header);
             }
@@ -928,6 +1004,54 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 .as("GET /api/v1/logs/groups/assignees")
                 .containsExactlyInAnyOrder(fixtures.ownerA().username(), fixtures.editorA().username())
                 .doesNotContain(fixtures.ownerB().username(), fixtures.editorB().username());
+    }
+
+    /** A's owner renames A's workspace; a project editor of A may not. */
+    private void assertOwnWorkspaceManagement(JsonNode ignored) {
+        String path = "/api/v1/workspaces/" + fixtures.own().project().workspaceId();
+        String name = "renamed-" + UUID.randomUUID();
+        ResponseEntity<JsonNode> renamed = exchange(HttpMethod.PATCH, path, fixtures.ownerA().token(), Map.of("name", name));
+        assertThat(renamed.getStatusCode()).as("PATCH %s as owner", path).isEqualTo(HttpStatus.OK);
+        assertThat(renamed.getBody().at("/data/name").asText()).isEqualTo(name);
+        assertError(exchange(HttpMethod.PATCH, path, fixtures.editorA().token(), Map.of("name", "nope")),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "PATCH " + path + " as editor");
+    }
+
+    private void assertOwnProjectCreation(JsonNode ignored) {
+        String path = "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/projects";
+        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, path, fixtures.ownerA().token(),
+                Map.of("name", "extra-" + UUID.randomUUID()));
+        assertThat(created.getStatusCode()).as("POST %s as owner", path).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody().at("/data/role").asText()).isEqualTo("ADMIN");
+        assertError(exchange(HttpMethod.POST, path, fixtures.editorA().token(), Map.of("name", "nope")),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "POST " + path + " as editor");
+    }
+
+    private void assertOwnProjectRename(JsonNode ignored) {
+        String path = "/api/v1/projects/" + fixtures.own().project().projectId();
+        String name = "renamed-" + UUID.randomUUID();
+        ResponseEntity<JsonNode> renamed = exchange(HttpMethod.PATCH, path, fixtures.ownerA().token(), Map.of("name", name));
+        assertThat(renamed.getStatusCode()).as("PATCH %s as owner", path).isEqualTo(HttpStatus.OK);
+        assertThat(renamed.getBody().at("/data/name").asText()).isEqualTo(name);
+        assertError(exchange(HttpMethod.PATCH, path, fixtures.editorA().token(), Map.of("name", "nope")),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "PATCH " + path + " as editor");
+    }
+
+    /** Deletes a project of A made for the purpose: A's own project has to stay for the other checks. */
+    private void assertOwnProjectDeletion(JsonNode ignored) {
+        String name = "disposable-" + UUID.randomUUID();
+        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST,
+                "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/projects", fixtures.ownerA().token(),
+                Map.of("name", name));
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String path = "/api/v1/projects/" + created.getBody().at("/data/id").asLong();
+
+        assertError(exchange(HttpMethod.DELETE, path + "?confirm_name=" + name, fixtures.editorA().token(), null),
+                HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "DELETE " + path + " as an editor without access");
+        assertError(exchange(HttpMethod.DELETE, path, fixtures.ownerA().token(), null),
+                HttpStatus.BAD_REQUEST, "CONFIRMATION_MISMATCH", "DELETE " + path + " without the name");
+        assertThat(exchange(HttpMethod.DELETE, path + "?confirm_name=" + name, fixtures.ownerA().token(), null)
+                .getStatusCode()).as("DELETE %s as owner", path).isEqualTo(HttpStatus.NO_CONTENT);
     }
 
     private void assertWorkspacesIsolated(JsonNode body) {

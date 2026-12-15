@@ -9,14 +9,14 @@ export interface SystemSettingsDto {
   aiAvailable: boolean;
 }
 
-export const systemSettingsKey = ["settings", "system"] as const;
+export const platformSettingsKey = ["platform", "settings"] as const;
 
-/** Instance-wide settings (any signed-in user may read them; only ADMIN may change them). */
-export const useSystemSettingsQuery = (enabled = true) =>
+/** Instance-wide settings: the platform administrator reads and changes them (/platform). */
+export const usePlatformSettingsQuery = (enabled = true) =>
   useQuery({
-    queryKey: systemSettingsKey,
+    queryKey: platformSettingsKey,
     queryFn: async () =>
-      (await apiClient.get<{ data: SystemSettingsDto }>(Endpoints.SETTINGS.SYSTEM)).data.data,
+      (await apiClient.get<{ data: SystemSettingsDto }>(Endpoints.PLATFORM.SETTINGS)).data.data,
     staleTime: 5 * 60_000,
     enabled,
   });

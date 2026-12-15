@@ -66,6 +66,7 @@ class ApiContractIT extends AbstractIntegrationTest {
             "last_seen_at", "health", "last_error", "last_error_at", "collector_instance");
     static final Set<String> NOTIFICATION_SETTINGS = Set.of("email_enabled", "slack_enabled", "slack_webhook",
             "webhook_enabled", "webhook_url", "push_enabled", "mobile_enabled", "email", "email_available");
+    static final Set<String> DEFAULT_LANGUAGE = Set.of("language");
     static final Set<String> SYSTEM_SETTINGS = Set.of("log_retention_days", "default_engine", "language", "ai_available");
     static final Set<String> PROFILE = Set.of("username", "email", "role");
     static final Set<String> TOKEN = Set.of("token", "expires_at", "must_change_password");
@@ -155,7 +156,8 @@ class ApiContractIT extends AbstractIntegrationTest {
     @Test
     void settingsAndProfile() {
         assertObject(get("/api/v1/settings/notifications", token), NOTIFICATION_SETTINGS);
-        assertObject(get("/api/v1/settings/system", token), SYSTEM_SETTINGS);
+        assertObject(get("/api/v1/platform/settings", token), SYSTEM_SETTINGS);
+        assertObject(get("/api/v1/settings/language", token), DEFAULT_LANGUAGE);
         assertObject(get("/api/v1/auth/profile", token), PROFILE);
         assertObject(login("admin", ADMIN_PASSWORD), TOKEN);
         // Same username (other ITs share the admin token); a rename is covered by AuthServiceTest.

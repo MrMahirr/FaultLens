@@ -1,0 +1,12 @@
+{
+  "account": {
+    "title": "Hesabım",
+    "subtitle": "Yalnızca sizi ilgilendiren tercihler: görünüm, profil ve bildirimler.",
+    "sections": "Hesap bölümleri",
+    "tabs": {
+      "appearance": "Görünüm",
+      "account": "Hesap",
+      "notifications": "Bildirimler"
+    }
+  }
+}

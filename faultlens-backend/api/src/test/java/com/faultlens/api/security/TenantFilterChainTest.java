@@ -91,7 +91,7 @@ class TenantFilterChainTest {
         for (int i = 0; i < 5; i++) {
             assertThat(get("/sync", "8").body()).startsWith("8 ");
             assertThat(get("/failing", "8").statusCode()).isGreaterThanOrEqualTo(400);
-            assertThat(get("/api/v1/auth/scope", null).body()).isEqualTo("none [ROLE_ADMIN]");
+            assertThat(get("/api/v1/auth/scope", null).body()).isEqualTo("none [ROLE_ADMIN, ROLE_PLATFORM_ADMIN]");
         }
     }
 

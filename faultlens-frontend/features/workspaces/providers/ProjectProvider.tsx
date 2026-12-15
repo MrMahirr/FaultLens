@@ -1,13 +1,16 @@
 "use client";
 
 import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { QueryProvider } from "@/shared/components/providers/QueryProvider";
 import { clearActiveProjectIdIf, setActiveProjectId } from "@/shared/api/client";
 import { ErrorState } from "@/shared/components/feedback/ErrorState";
 import { useWorkspacesQuery } from "../api/useWorkspacesQuery";
+import { useUserId } from "@/features/auth/hooks/useUserId";
 import { setLastUsedProject } from "../hooks/lastProject";
+import { pushRecentProject } from "../lib/recentProjects";
 import { ProjectNotFound } from "../components/ProjectNotFound";
 import type { ProjectRole, Workspace, WorkspaceProject } from "../types/workspace.types";
 
@@ -27,6 +30,8 @@ export interface WorkspacesListContextValue {
 }
 
 const ProjectContext = createContext<ProjectContextValue | null>(null);
+/** The query client above the project's own one: it holds the workspace list. */
+const WorkspaceClientContext = createContext<QueryClient | null>(null);
 const WorkspacesListContext = createContext<WorkspacesListContextValue | null>(null);
 
 export function useProject(): ProjectContextValue {
@@ -45,6 +50,16 @@ export function useWorkspacesListContext(): WorkspacesListContextValue | null {
   return useContext(WorkspacesListContext);
 }
 
+/**
+ * The query client that holds the workspace list. Inside a project that is not the project's own
+ * client (which a project switch throws away), so workspace and project changes made from the
+ * switchers go through this one and refresh the list everybody reads.
+ */
+export function useWorkspaceQueryClient(): QueryClient {
+  const own = useQueryClient();
+  return useContext(WorkspaceClientContext) ?? own;
+}
+
 /* ── Header Synchronization ────────────────────────────────── */
 
 /**
@@ -56,22 +71,25 @@ function ProjectContextSync({
   projectId,
   workspaceSlug,
   projectSlug,
+  userId,
 }: {
   projectId: number;
   workspaceSlug: string;
   projectSlug: string;
+  userId: string | null;
 }) {
   useLayoutEffect(() => {
     const location = { workspaceSlug, projectSlug };
     setActiveProjectId(projectId);
     setLastUsedProject(location);
+    pushRecentProject(userId, location);
 
     return () => {
       clearActiveProjectIdIf(projectId);
       // Toasts of this project carry actions (undo) that must not fire in the next one.
       toast.dismiss();
     };
-  }, [projectId, workspaceSlug, projectSlug]);
+  }, [projectId, workspaceSlug, projectSlug, userId]);
 
   return null;
 }
@@ -93,6 +111,8 @@ export function ProjectProvider({
   renderFallback,
 }: ProjectProviderProps) {
   const t = useTranslations("workspaces");
+  const workspaceClient = useQueryClient();
+  const userId = useUserId();
   const { data: workspaces, isLoading, isError, refetch } = useWorkspacesQuery();
 
   const resolved = useMemo<ProjectContextValue | null>(() => {
@@ -159,15 +179,18 @@ export function ProjectProvider({
 
   return (
     <WorkspacesListContext.Provider value={listValue}>
-      <ProjectContext.Provider value={resolved}>
-        <ProjectContextSync
-          key={resolved.project.id}
-          projectId={resolved.project.id}
-          workspaceSlug={resolved.workspace.slug}
-          projectSlug={resolved.project.slug}
-        />
-        <QueryProvider projectId={resolved.project.id}>{children}</QueryProvider>
-      </ProjectContext.Provider>
+      <WorkspaceClientContext.Provider value={workspaceClient}>
+        <ProjectContext.Provider value={resolved}>
+          <ProjectContextSync
+            key={resolved.project.id}
+            projectId={resolved.project.id}
+            workspaceSlug={resolved.workspace.slug}
+            projectSlug={resolved.project.slug}
+            userId={userId}
+          />
+          <QueryProvider projectId={resolved.project.id}>{children}</QueryProvider>
+        </ProjectContext.Provider>
+      </WorkspaceClientContext.Provider>
     </WorkspacesListContext.Provider>
   );
 }

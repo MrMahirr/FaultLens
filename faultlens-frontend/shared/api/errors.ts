@@ -20,3 +20,20 @@ export function getApiErrorCode(error: unknown): string | undefined {
     ?.error?.code;
   return typeof code === "string" ? code : undefined;
 }
+
+/** The list the backend attaches to some errors (`error.details`, e.g. SOLE_OWNER's workspaces). */
+export function getApiErrorDetails(error: unknown): string[] {
+  const details = (error as { response?: { data?: { error?: { details?: unknown } } } })?.response
+    ?.data?.error?.details;
+  return Array.isArray(details) ? details.filter((d): d is string => typeof d === "string") : [];
+}
+
+/**
+ * The free alternative the backend offers with SLUG_TAKEN (`error.suggestion`, e.g. "acme-2"),
+ * so a form can offer it in one click.
+ */
+export function getApiErrorSuggestion(error: unknown): string | undefined {
+  const suggestion = (error as { response?: { data?: { error?: { suggestion?: unknown } } } })
+    ?.response?.data?.error?.suggestion;
+  return typeof suggestion === "string" && suggestion !== "" ? suggestion : undefined;
+}

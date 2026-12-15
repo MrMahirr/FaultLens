@@ -1,15 +1,5 @@
 {
   "settings": {
-    "title": "Settings",
-    "subtitle": "Your personal preferences and the system configuration.",
-    "sections": "Settings sections",
-    "tabs": {
-      "appearance": "Appearance",
-      "account": "Account",
-      "notifications": "Notifications",
-      "system": "System",
-      "users": "Users"
-    },
     "unsaved": "You have unsaved changes",
     "discard": "Discard",
     "saveChanges": "Save changes",
@@ -166,7 +156,8 @@
         "reset": "Password reset; the user changes it at first sign-in.",
         "resetFailed": "The password could not be reset.",
         "deleted": "User deleted.",
-        "deleteFailed": "The user could not be deleted."
+        "deleteFailed": "The user could not be deleted.",
+        "soleOwner": "This user is the only owner of: {workspaces}. Hand the ownership over before deleting."
       }
     }
   }

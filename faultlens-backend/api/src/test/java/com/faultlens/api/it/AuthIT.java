@@ -147,7 +147,7 @@ class AuthIT extends AbstractIntegrationTest {
     @Test
     void fiveFailedLoginsLockTheUsernameEvenForTheRightPassword() {
         String username = "lock-" + UUID.randomUUID().toString().substring(0, 8);
-        assertThat(exchange(HttpMethod.POST, "/api/v1/users", adminToken(),
+        assertThat(exchange(HttpMethod.POST, "/api/v1/platform/users", adminToken(),
                 Map.of("username", username, "role", "VIEWER", "password", "initial-pass-1"))
                 .getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
@@ -206,7 +206,7 @@ class AuthIT extends AbstractIntegrationTest {
         String userA = sharedName;
         String userB = "takeover-" + UUID.randomUUID().toString().substring(0, 8);
         String admin = adminToken();
-        assertThat(exchange(HttpMethod.POST, "/api/v1/users", admin,
+        assertThat(exchange(HttpMethod.POST, "/api/v1/platform/users", admin,
                 Map.of("username", userA, "role", "VIEWER", "password", "first-pass-1"))
                 .getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String restrictedA = login(userA, "first-pass-1").getBody().at("/data/token").asText();
@@ -218,7 +218,7 @@ class AuthIT extends AbstractIntegrationTest {
                 Map.of("username", userB, "email", "a@example.test"));
         assertThat(renamed.getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        assertThat(exchange(HttpMethod.POST, "/api/v1/users", admin,
+        assertThat(exchange(HttpMethod.POST, "/api/v1/platform/users", admin,
                 Map.of("username", userA, "role", "VIEWER", "password", "second-pass-1"))
                 .getStatusCode()).isEqualTo(HttpStatus.CREATED);
 

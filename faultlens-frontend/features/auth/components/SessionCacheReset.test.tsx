@@ -5,6 +5,7 @@ import { render } from "@/test/rtl";
 import { createTestQueryClient, signInAs } from "@/test/utils";
 import { workspaceKeys } from "@/features/workspaces/api/useWorkspacesQuery";
 import { getLastUsedProject, setLastUsedProject } from "@/features/workspaces/hooks/lastProject";
+import { getRecentProjects, pushRecentProject } from "@/features/workspaces/lib/recentProjects";
 import { useAuthStore } from "../store/auth.store";
 import { SessionCacheReset } from "./SessionCacheReset";
 
@@ -14,6 +15,8 @@ function mount() {
   const client = createTestQueryClient();
   client.setQueryData(workspaceKeys.list("alice"), [{ slug: "acme" }]);
   setLastUsedProject(LOCATION);
+  // Recents are keyed by the account id, which is the username in these fake tokens.
+  pushRecentProject("alice", LOCATION);
   render(
     <QueryClientProvider client={client}>
       <SessionCacheReset />
@@ -25,6 +28,7 @@ function mount() {
 describe("SessionCacheReset", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.clear();
     signInAs("ADMIN", "alice");
   });
 
@@ -35,6 +39,7 @@ describe("SessionCacheReset", () => {
 
     expect(client.getQueryData(workspaceKeys.list("alice"))).toBeUndefined();
     expect(getLastUsedProject()).toBeNull();
+    expect(getRecentProjects("alice")).toEqual([]);
   });
 
   it("drops them when another user signs in without a logout in between", () => {
@@ -53,5 +58,17 @@ describe("SessionCacheReset", () => {
 
     expect(client.getQueryData(workspaceKeys.list("alice"))).toBeDefined();
     expect(getLastUsedProject()).toEqual(LOCATION);
+    expect(getRecentProjects("alice")).toEqual([LOCATION]);
+  });
+
+  it("clears every recent list when the leaving user's token was already gone", () => {
+    mount();
+    pushRecentProject("someone-else", LOCATION);
+    act(() => useAuthStore.setState({ token: null }));
+
+    act(() => useAuthStore.setState({ user: null }));
+
+    expect(getRecentProjects("alice")).toEqual([]);
+    expect(getRecentProjects("someone-else")).toEqual([]);
   });
 });

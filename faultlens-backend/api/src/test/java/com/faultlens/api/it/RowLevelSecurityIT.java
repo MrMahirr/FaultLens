@@ -62,9 +62,11 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
             Map.entry("users", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("notification_settings", "INSERT, SELECT, UPDATE"),
             Map.entry("system_settings", "SELECT, UPDATE"),
-            Map.entry("workspaces", "SELECT, UPDATE(name)"),
+            // Columns, not tables (V34): who may create and rename them, and nothing else.
+            Map.entry("workspaces", "INSERT(name), INSERT(slug), INSERT(type), SELECT, UPDATE(name), UPDATE(slug)"),
             Map.entry("workspace_members", "DELETE, INSERT, SELECT, UPDATE"),
-            Map.entry("projects", "SELECT"),
+            Map.entry("projects", "INSERT(name), INSERT(slug), INSERT(workspace_id), SELECT, UPDATE(deleted_at), "
+                    + "UPDATE(name), UPDATE(slug)"),
             Map.entry("project_members", "DELETE, INSERT, SELECT, UPDATE")));
 
     /** Has a project_id, but no data of the project: it says who may use one, and is read to decide that. */
@@ -369,7 +371,12 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
                 "select count(*) from flyway_schema_history",
                 "update flyway_schema_history set success = false",
                 "update workspaces set deleted_at = now()",
-                "insert into projects (workspace_id, slug, name) values (1, 'mine', 'mine')")) {
+                "update workspaces set allow_host_sources = true",
+                "insert into workspaces (slug, name, type, allow_host_sources) values ('mine', 'mine', 'COMPANY', true)",
+                "update projects set workspace_id = 2",
+                "insert into projects (workspace_id, slug, name, created_at) values (1, 'mine', 'mine', now())",
+                "delete from projects",
+                "delete from workspaces")) {
             assertThatThrownBy(() -> TenantContext.runAsSystem("test", () -> app.execute(sql))).as(sql)
                     .hasStackTraceContaining("ERROR: ")
                     .satisfies(ex -> assertThat(ex).rootCause().hasMessageMatching(
@@ -472,6 +479,8 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
                     tables.merge(rs.getString(1), rs.getString(2), (a, b) -> a + ", " + b);
                 }, APP_ROLE);
 
+        // The order in which PostgreSQL lists column rights is not defined.
+        tables.replaceAll((table, rights) -> Stream.of(rights.split(", ")).sorted().collect(Collectors.joining(", ")));
         assertThat(tables).isEqualTo(RIGHTS);
         assertThat(owner.queryForList("select sequencename from pg_sequences where schemaname = 'public' "
                 + "and has_sequence_privilege(?, format('%I.%I', schemaname, sequencename), 'USAGE, SELECT, UPDATE')",

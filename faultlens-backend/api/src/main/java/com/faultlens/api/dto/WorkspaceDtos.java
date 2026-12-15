@@ -2,14 +2,23 @@ package com.faultlens.api.dto;
 
 import com.faultlens.api.workspace.WorkspaceRole;
 import com.faultlens.api.workspace.WorkspaceType;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
 /**
- * Workspaces and projects accessible to the authenticated caller.
+ * Workspaces and projects accessible to the authenticated caller, and the requests that manage them.
+ *
+ * <p>Slugs are checked by {@code SlugPolicy}, not here, so that a bad one gets a code of its own
+ * ({@code INVALID_SLUG}, {@code RESERVED_SLUG}) and not a generic validation error.
  */
 public final class WorkspaceDtos {
+    public static final int NAME_MAX = 100;
+    private static final String NOT_BLANK = ".*\\S.*";
+
     private WorkspaceDtos() {
     }
 
@@ -22,5 +31,29 @@ public final class WorkspaceDtos {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record WorkspaceResponse(Long id, String slug, String name, WorkspaceType type,
                                     WorkspaceRole role, List<WorkspaceProjectResponse> projects) {
+    }
+
+    /** A new company workspace; the caller becomes its owner. Without a slug one is made from the name. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record CreateWorkspaceRequest(@NotBlank @Size(max = NAME_MAX) String name, @Size(max = 64) String slug) {
+    }
+
+    /** Only the given fields change; at least one is required. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record UpdateWorkspaceRequest(
+            @Size(max = NAME_MAX) @Pattern(regexp = NOT_BLANK, message = "must not be blank") String name,
+            @Size(max = 64) String slug) {
+    }
+
+    /** A new project in a workspace. Without a slug one is made from the name. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record CreateProjectRequest(@NotBlank @Size(max = NAME_MAX) String name, @Size(max = 64) String slug) {
+    }
+
+    /** Only the given fields change; at least one is required. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record UpdateProjectRequest(
+            @Size(max = NAME_MAX) @Pattern(regexp = NOT_BLANK, message = "must not be blank") String name,
+            @Size(max = 64) String slug) {
     }
 }

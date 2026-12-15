@@ -94,6 +94,10 @@ Canlı katalog: **Components** board'u (tema/dil değiştirerek iki temada kontr
 | Canlı         | Yeni satır `inA/inB` alternasyonu ile; Duraklat butonu; `aria-live` yalnızca özet için |
 | Kaydedilmemiş | Alt ortada savebar: Vazgeç / Kaydet (⌘S)                                               |
 
+### Aranabilir değiştirici (combobox + listbox)
+
+`SwitcherPopover` (çalışma alanı / proje değiştirici) deseni: tetikleyicinin `aria-label`'ı yoktur; adı gizli bir ön ek ("Proje:") ile görünen addan oluşur ve kırpılan ad `title` ile tam gösterilir. Odak arama kutusunda kalır (`aria-activedescendant`); ↑ ↓ gezinir, Home/End (kutu boşken ya da Ctrl ile) ilk/son seçeneğe atlar, Esc kökün her yerinden kapatır ve odağı tetikleyiciye döndürür; alttaki eylemler de odağı tetikleyiciye geri verir. Gruplar `role="group"` + `aria-labelledby`, "sonuç yok" metni listbox'ın dışındadır, sonuç sayısı sürekli bağlı bir `role="status"` bölgesinde okunur. Etkin satır dolgunun yanında sol çubukla (`.menu-item[data-active]`) belli olur. Dar ekranda tetikleyici yalnızca simgeyle görünür; ad erişilebilir adda kalır.
+
 ## 8. Hareket
 
 | Süre          | Kullanım                                   |
@@ -145,21 +149,21 @@ Yetkisiz eylem gizlenmez; `aria-disabled` + ipucunda neden. Yönetici bölümler
 
 ## 11. Sayfa haritası → Next.js
 
-| Board          | Route                 | Ana endpoint'ler                                                                           |
-| -------------- | --------------------- | ------------------------------------------------------------------------------------------ |
-| Landing        | `/`                   | —                                                                                          |
-| Login          | `/login`              | `POST /auth/login`                                                                         |
-| ForgotPassword | `/forgot-password`    | _(backend'de yok — tasarım)_                                                               |
-| ChangePassword | `/change-password`    | `PUT /auth/password`                                                                       |
-| Legal          | `/legal/[doc]`        | —                                                                                          |
-| Dashboard      | `/dashboard`          | `GET /logs/stats`, `/logs/groups`, `/alarms/stats`, WS `/ws/logs`                          |
-| Logs           | `/logs`               | `GET /logs`, `/logs/groups`                                                                |
-| LogDetail      | `/logs/groups/[id]`   | `GET /logs/groups/{id}/entries`, `POST /analyses/trigger`                                  |
-| Analyses       | `/analyses`           | `GET /analyses`, `DELETE /analyses/history`                                                |
-| Sources        | `/sources`            | `GET/POST /sources`, `POST /sources/test-config`, `/sources/{id}/test`, enable/disable     |
-| Deployments    | `/deployments`        | `GET/POST /deployments`                                                                    |
-| Alarms         | `/alarms`             | `GET /alarms`, ack/resolve/delete, `/alarms/rules` (+ enable/disable)                      |
-| Settings       | `/settings/[section]` | `/auth/profile`, `/auth/password`, `/settings/notifications`, `/settings/system`, `/users` |
+| Board          | Route                                              | Ana endpoint'ler                                                                                                                                  |
+| -------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing        | `/`                                                | —                                                                                                                                                 |
+| Login          | `/login`                                           | `POST /auth/login`                                                                                                                                |
+| ForgotPassword | `/forgot-password`                                 | _(backend'de yok — tasarım)_                                                                                                                      |
+| ChangePassword | `/change-password`                                 | `PUT /auth/password`                                                                                                                              |
+| Legal          | `/legal/[doc]`                                     | —                                                                                                                                                 |
+| Dashboard      | `/dashboard`                                       | `GET /logs/stats`, `/logs/groups`, `/alarms/stats`, WS `/ws/logs`                                                                                 |
+| Logs           | `/logs`                                            | `GET /logs`, `/logs/groups`                                                                                                                       |
+| LogDetail      | `/logs/groups/[id]`                                | `GET /logs/groups/{id}/entries`, `POST /analyses/trigger`                                                                                         |
+| Analyses       | `/analyses`                                        | `GET /analyses`, `DELETE /analyses/history`                                                                                                       |
+| Sources        | `/sources`                                         | `GET/POST /sources`, `POST /sources/test-config`, `/sources/{id}/test`, enable/disable                                                            |
+| Deployments    | `/deployments`                                     | `GET/POST /deployments`                                                                                                                           |
+| Alarms         | `/alarms`                                          | `GET /alarms`, ack/resolve/delete, `/alarms/rules` (+ enable/disable)                                                                             |
+| Settings       | `/account`, `/w/[workspace]/settings`, `/platform` | `/auth/profile`, `/auth/password`, `/settings/notifications`; `PATCH /workspaces/{id}`, `/projects/{id}`; `/platform/settings`, `/platform/users` |
 
 Uygulama:
 

@@ -53,7 +53,7 @@ class AccountDeletionIT extends AbstractIntegrationTest {
         }
         owner.update("insert into notification_settings (user_id, slack_enabled) values (?, false)", leaving.id());
 
-        assertThat(exchange(HttpMethod.DELETE, "/api/v1/users/" + leaving.id(), adminToken(), null).getStatusCode())
+        assertThat(exchange(HttpMethod.DELETE, "/api/v1/platform/users/" + leaving.id(), adminToken(), null).getStatusCode())
                 .isEqualTo(HttpStatus.NO_CONTENT);
 
         for (String table : List.of("users where id", "workspace_members where user_id", "project_members where user_id",

@@ -13,10 +13,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "projects", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"id", "workspace_id"}),
-        @UniqueConstraint(columnNames = {"workspace_id", "slug"})
-})
+@Table(name = "projects", uniqueConstraints = @UniqueConstraint(columnNames = {"id", "workspace_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -36,4 +33,8 @@ public class Project {
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** Set when the project was deleted; its rows stay until the purge job removes them. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 }

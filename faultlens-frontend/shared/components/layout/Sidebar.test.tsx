@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@/test/rtl";
+import { signInAs } from "@/test/utils";
 import { useUIStore } from "@/shared/store/ui.store";
 import { clearLastUsedProject, setLastUsedProject } from "@/features/workspaces/hooks/lastProject";
 import { Sidebar } from "./Sidebar";
@@ -59,7 +60,7 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("button", { name: "Menüyü kapat" })).not.toBeInTheDocument();
   });
 
-  it("prefixes project links with the active project path while keeping /settings global", () => {
+  it("prefixes project links with the active project path while keeping account and workspace settings global", () => {
     mockViewport(true);
     mockPath = "/w/acme/p/api/logs";
     setLastUsedProject({ workspaceSlug: "acme", projectSlug: "api" });
@@ -79,6 +80,36 @@ describe("Sidebar", () => {
       "href",
       "/w/acme/p/api/sources",
     );
-    expect(screen.getByRole("link", { name: "Ayarlar" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("link", { name: "Çalışma alanı ayarları" })).toHaveAttribute(
+      "href",
+      "/w/acme/settings",
+    );
+    expect(screen.getByRole("link", { name: "Hesabım" })).toHaveAttribute("href", "/account");
+  });
+
+  it("shows the platform link to platform administrators only", () => {
+    mockViewport(true);
+
+    signInAs("VIEWER", "vera");
+    const { unmount } = render(<Sidebar />);
+    expect(screen.queryByRole("link", { name: "Platform" })).not.toBeInTheDocument();
+    unmount();
+
+    signInAs("ADMIN", "alice");
+    render(<Sidebar />);
+    expect(screen.getByRole("link", { name: "Platform" })).toHaveAttribute("href", "/platform");
+  });
+
+  it("marks the page the user is on, outside a project too", () => {
+    mockViewport(true);
+    mockPath = "/w/acme/settings/projects";
+
+    render(<Sidebar />);
+
+    expect(screen.getByRole("link", { name: "Çalışma alanı ayarları" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Hesabım" })).not.toHaveAttribute("aria-current");
   });
 });

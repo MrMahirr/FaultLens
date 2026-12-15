@@ -39,9 +39,11 @@ public interface LogSourceRepository extends Repository<LogSource, Long> {
     /* ── Collector: deliberately without a project ──────────── */
 
     /**
-     * Finds enabled log sources of all projects: an instance collects whatever source it gets the
+     * Finds enabled log sources of all projects that are not deleted: an instance collects whatever source it gets the
      * lease of, and the events carry the project of their source.
      */
+    @Query(value = "select s.* from log_sources s where s.enabled = true and exists "
+            + "(select 1 from projects p where p.id = s.project_id and p.deleted_at is null)", nativeQuery = true)
     List<LogSource> findByEnabledTrue();
 
     /**

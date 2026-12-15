@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
-import { getApiErrorMessage } from "@/shared/api/errors";
+import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage } from "@/shared/api/errors";
 import type { Role } from "@/features/auth/hooks/useCan";
 import type { CreateUserInput } from "../types/user.types";
 import { UserApi } from "./userApi";
+
+/** The one message the mutations build themselves. */
+type SoleOwnerMessage = (key: "soleOwner", values: { workspaces: string }) => string;
 
 export const userKeys = { all: ["users"] as const };
 
@@ -18,15 +21,19 @@ type ToastKey =
   | "reset"
   | "resetFailed"
   | "deleted"
-  | "deleteFailed";
+  | "deleteFailed"
+  | "soleOwner";
 
 function useUserMutation<TVariables>(
   mutationFn: (variables: TVariables) => Promise<unknown>,
   successKey: ToastKey,
   errorKey: ToastKey,
+  /** A message of its own for errors the generic one would say badly. */
+  describe?: (error: unknown, say: SoleOwnerMessage) => string | undefined,
 ) {
   const queryClient = useQueryClient();
   const t = useTranslations("settings.users.toast");
+  const say = t as unknown as SoleOwnerMessage;
   return useMutation({
     mutationFn,
     onSuccess: () => {
@@ -34,7 +41,9 @@ function useUserMutation<TVariables>(
       toast.success(t(successKey));
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, t(errorKey)));
+      const own = describe?.(error, say);
+      if (own) toast.error(own, { duration: 8000 });
+      else toast.error(getApiErrorMessage(error, t(errorKey)));
     },
   });
 }
@@ -57,4 +66,13 @@ export const useResetPasswordMutation = () =>
   );
 
 export const useDeleteUserMutation = () =>
-  useUserMutation((id: number) => UserApi.remove(id), "deleted", "deleteFailed");
+  useUserMutation(
+    (id: number) => UserApi.remove(id),
+    "deleted",
+    "deleteFailed",
+    // Deleting the only owner of a workspace is refused; say which workspaces to hand over.
+    (error, t) =>
+      getApiErrorCode(error) === "SOLE_OWNER"
+        ? t("soleOwner", { workspaces: getApiErrorDetails(error).join(", ") })
+        : undefined,
+  );

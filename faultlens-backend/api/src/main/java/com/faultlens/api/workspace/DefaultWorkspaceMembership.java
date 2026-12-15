@@ -45,6 +45,25 @@ public class DefaultWorkspaceMembership {
         }
     }
 
+    /**
+     * Re-checks in the database that the caller is still a platform administrator, instead of
+     * trusting the role in a token that may be up to its lifetime old, and holds a share lock on
+     * their row until the transaction ends: a demotion or deletion of the caller waits for it, so
+     * the check cannot go stale before the write commits. Must run inside the caller's transaction.
+     */
+    public void requireActingAdmin(long actingAdminId) {
+        String role = jdbc.query("SELECT role FROM users WHERE id = ? FOR SHARE",
+                rs -> rs.next() ? rs.getString(1) : "", actingAdminId);
+        if (!Roles.ADMIN.equals(role)) {
+            throw new AccessDeniedException("The acting user is no longer an admin");
+        }
+    }
+
+    /** Locks one account's row, so deleting it and acting as it (creating a workspace) take turns. */
+    public void lockUser(long userId) {
+        jdbc.query("SELECT id FROM users WHERE id = ? FOR UPDATE", rs -> null, userId);
+    }
+
     @Transactional
     public void remove(long userId, long actingAdminId) {
         lockDefaultWorkspace();

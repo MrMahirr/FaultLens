@@ -133,15 +133,18 @@ describe("apiClient interceptors", () => {
     setItemSpy.mockRestore();
   });
 
-  it("omits X-FaultLens-Project on auth, account, settings, users and workspaces endpoints", async () => {
+  it("omits X-FaultLens-Project on auth, account, settings, platform, workspaces and projects endpoints", async () => {
     setActiveProjectId(42);
     const seen: Record<string, string | null> = {};
     const paths = [
       "/auth/profile",
       "/workspaces",
-      "/users",
+      "/workspaces/10/projects",
+      "/projects/101",
+      "/platform/users",
+      "/platform/settings",
       "/settings/notifications",
-      "/settings/system",
+      "/settings/language",
     ];
     server.use(
       ...paths.map((path) =>

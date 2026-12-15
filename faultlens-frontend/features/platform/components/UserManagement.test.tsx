@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import toast from "react-hot-toast";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { API, ok, server } from "@/test/msw/server";
+import { API, fail, ok, server } from "@/test/msw/server";
 import { renderWithQuery, signInAs } from "@/test/utils";
 import { UserManagement } from "./UserManagement";
 
@@ -30,7 +30,7 @@ beforeEach(() => {
   signInAs("ADMIN", "admin");
   vi.spyOn(toast, "success").mockImplementation(() => "");
   vi.spyOn(toast, "error").mockImplementation(() => "");
-  server.use(http.get(`${API}/users`, () => HttpResponse.json(ok(users))));
+  server.use(http.get(`${API}/platform/users`, () => HttpResponse.json(ok(users))));
 });
 
 describe("UserManagement", () => {
@@ -49,7 +49,7 @@ describe("UserManagement", () => {
   it("changes a role", async () => {
     let body: unknown;
     server.use(
-      http.put(`${API}/users/2/role`, async ({ request }) => {
+      http.put(`${API}/platform/users/2/role`, async ({ request }) => {
         body = await request.json();
         return HttpResponse.json(ok({ ...users[1], role: "EDITOR" }));
       }),
@@ -64,7 +64,7 @@ describe("UserManagement", () => {
   it("creates a user after validating the form", async () => {
     let body: unknown;
     server.use(
-      http.post(`${API}/users`, async ({ request }) => {
+      http.post(`${API}/platform/users`, async ({ request }) => {
         body = await request.json();
         return HttpResponse.json(ok({ ...users[1], id: 3, username: "mehmet" }), { status: 201 });
       }),
@@ -84,6 +84,36 @@ describe("UserManagement", () => {
     await user.click(screen.getByRole("button", { name: /kullanıcı ekle/i }));
     await waitFor(() =>
       expect(body).toEqual({ username: "mehmet", role: "EDITOR", password: "short-enough" }),
+    );
+  });
+
+  it("says which workspaces to hand over when the user is their only owner", async () => {
+    server.use(
+      http.delete(`${API}/platform/users/2`, () =>
+        HttpResponse.json(
+          {
+            success: false,
+            error: {
+              ...fail("SOLE_OWNER", "The user is the only owner of: Acme, Beta").error,
+              details: ["Acme", "Beta"],
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithQuery(<UserManagement />);
+
+    const row = (await screen.findByText("ayse")).closest("tr")!;
+    await user.click(within(row).getByRole("button", { name: "Sil" }));
+    await user.click(await screen.findByRole("button", { name: "Kullanıcıyı sil" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining("tek sahibi: Acme, Beta"),
+        expect.anything(),
+      ),
     );
   });
 });

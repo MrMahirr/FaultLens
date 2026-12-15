@@ -62,14 +62,69 @@ X-FaultLens-Project: 1
   in all its projects, others have the role of their project membership. The user's global role does
   not count here; it only counts on the endpoints without a project.
 - **No project** (a header is ignored): `/api/v1/auth`, `/api/v1/account`, `/api/v1/workspaces`,
-  `/api/v1/invitations`, `/api/v1/platform`, `/api/v1/settings`, `/api/v1/users`, the actuator and
-  the API documentation.
+  `/api/v1/projects`, `/api/v1/invitations`, `/api/v1/platform`, `/api/v1/settings`, the actuator and
+  the API documentation. (`/api/v1/users` is gone: see Platform below.)
 - **API keys** belong to the project they were created in. Requests with a key always work there and
   ignore the header.
 - Lists, counts and bulk deletes cover this project only. An id of another project answers exactly
   like one that does not exist, also inside a request body (merge target, the `source_id` of a key,
   the `source_ids` of an alarm rule: `404 SOURCE_NOT_FOUND`).
 - The default project of an existing installation has the id `1`.
+
+### Workspaces and projects (P11 / 11)
+
+Workspace **OWNER** and **ADMIN** manage a workspace's settings and projects. A project's own role
+(EDITOR, VIEWER) never lets anyone manage it. Transferring ownership and deleting a workspace are
+not part of this API yet (P11 / 23).
+
+| Endpoint | Does | Success |
+|---|---|---|
+| `GET /api/v1/workspaces` | The user's workspaces with the projects they can open | `200` |
+| `POST /api/v1/workspaces` | Platform administrators only (`403` otherwise, until quotas in P11 / 22). Creates a company workspace; the caller becomes its OWNER and it starts with the project `default`. Body: `name`, optional `slug` | `201` |
+| `PATCH /api/v1/workspaces/{id}` | Renames it or changes its slug. Body: `name` and/or `slug` | `200` |
+| `POST /api/v1/workspaces/{id}/projects` | Creates a project. Body: `name`, optional `slug` | `201` |
+| `PATCH /api/v1/projects/{id}` | Renames a project or changes its slug | `200` |
+| `DELETE /api/v1/projects/{id}?confirm_name=<name>` | Deletes a project; the name must be typed back | `204` |
+
+**Slugs** match `^[a-z0-9][a-z0-9-]{2,39}$` and are never one of `api`, `w`, `login`, `register`,
+`platform`, `account`, `invite`. Without a `slug` one is made from the name (`Ödeme Servisi` becomes
+`odeme-servisi`). Workspace slugs are unique among workspaces, project slugs within their workspace
+(a deleted project's slug is free again).
+
+| Answer | Reason |
+|---|---|
+| `400 INVALID_SLUG` / `400 RESERVED_SLUG` | The slug breaks the rule above / is reserved |
+| `400 EMPTY_UPDATE` | A `PATCH` without `name` or `slug` |
+| `400 CONFIRMATION_MISMATCH` | `confirm_name` is not the project's name (compared after trimming, case sensitive) |
+| `409 SLUG_TAKEN` | The slug is in use. `error.suggestion` holds the next free one (`acme-2`) |
+| `409 LAST_PROJECT` | The project is the last live one of its workspace |
+| `403` | A workspace member who can open the project but does not manage it |
+| `404 WORKSPACE_NOT_FOUND` / `404 PROJECT_NOT_FOUND` | Missing **or** not the caller's: the same answer |
+| `422 VALIDATION_FAILED` | A blank or over-long (100) name |
+
+**Deleting a project is a soft delete.** In one transaction the project gets `deleted_at`, its sources
+are disabled, its API keys revoked and its alarm rules disabled; its users' sessions are closed and
+their live logs stop. The project then disappears from `GET /workspaces`, answers `404
+PROJECT_NOT_FOUND` for everyone and cannot be selected with `X-FaultLens-Project`. The rows stay until
+the purge job of P11 / 23 removes them. See ADR 0005.
+
+### Platform (P11 / 11)
+
+The installation's own settings and every user account are for **platform administrators** only: an
+account whose global role is `ADMIN` (the token carries `ROLE_PLATFORM_ADMIN` besides it). Everyone
+else gets `403`. These endpoints take no project.
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/v1/platform/settings`, `PUT /api/v1/platform/settings` | Retention, default engine, default language |
+| `GET/POST /api/v1/platform/users`, `DELETE /api/v1/platform/users/{id}` | List, create, delete accounts |
+| `PUT /api/v1/platform/users/{id}/role`, `POST /api/v1/platform/users/{id}/reset-password` | Change a global role, reset a password |
+
+Deleting an account that is the only OWNER of a workspace answers `409 SOLE_OWNER` with the workspace
+names in `error.details` (an array of strings); hand the workspace over first.
+
+`GET /api/v1/settings/language` (any signed-in user) returns only `{ "language": "tr" }`, the
+installation's default language. The old `/api/v1/users` and `/api/v1/settings/system` are removed.
 
 ---
 

@@ -12,7 +12,9 @@ import { LanguageMenu, ThemeMenu } from "@/shared/components/layout/PreferenceMe
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { useAlarmStatsQuery } from "@/features/alarms/api/useAlarmsQuery";
 import { ProjectSwitcher } from "@/features/workspaces/components/ProjectSwitcher";
+import { WorkspaceSwitcher } from "@/features/workspaces/components/WorkspaceSwitcher";
 import {
+  safeDecodeURIComponent,
   stripProjectPrefix,
   useOptionalProject,
   useProjectPath,
@@ -28,8 +30,12 @@ const SECTION_KEYS = {
   analyses: "analyses",
   deployments: "deployments",
   alarms: "alarms",
-  settings: "settings",
+  account: "account",
+  platform: "platform",
 } as const;
+
+/** `/w/{workspace}/settings…`: no project, so stripProjectPrefix leaves it whole. */
+const WORKSPACE_SETTINGS_RE = /^\/w\/[^/]+\/settings(?:\/|$)/;
 
 /* ── Component ─────────────────────────────────────────────── */
 
@@ -47,12 +53,17 @@ function Topbar() {
   const activeAlarms = activeProject ? (alarmStats?.active ?? 0) : 0;
 
   const { sectionPath } = stripProjectPrefix(pathname);
-  const [, section, ...rest] = sectionPath.split("/");
-  const sectionKey = SECTION_KEYS[section as keyof typeof SECTION_KEYS];
-  const sectionHref = section === "settings" ? "/settings" : projectPath(`/${section}`);
+  const inWorkspaceSettings = WORKSPACE_SETTINGS_RE.test(pathname);
+  const [, section, ...rest] = inWorkspaceSettings
+    ? ["", "workspaceSettings"]
+    : sectionPath.split("/");
+  const sectionKey = inWorkspaceSettings
+    ? "workspaceSettings"
+    : SECTION_KEYS[section as keyof typeof SECTION_KEYS];
+  const sectionHref = projectPath(`/${section}`);
 
   const handleUserMenu = (value: string) => {
-    if (value === "profile") router.push("/settings?tab=account");
+    if (value === "profile") router.push("/account?tab=account");
     if (value === "logout") {
       revokeSession();
       clearLastUsedProject();
@@ -78,6 +89,10 @@ function Topbar() {
           <Menu size={16} aria-hidden="true" />
         </button>
 
+        <WorkspaceSwitcher />
+        <span className="hidden md:inline t4" aria-hidden="true">
+          /
+        </span>
         <ProjectSwitcher />
 
         <nav aria-label={t("breadcrumb")} className="crumbs min-w-0">
@@ -90,7 +105,7 @@ function Topbar() {
                 <Link href={sectionHref}>{tNav(sectionKey)}</Link>
                 <span aria-hidden="true">/</span>
                 <b aria-current="page" className="mono truncate">
-                  {decodeURIComponent(rest.join("/"))}
+                  {safeDecodeURIComponent(rest.join("/"))}
                 </b>
               </>
             ) : (

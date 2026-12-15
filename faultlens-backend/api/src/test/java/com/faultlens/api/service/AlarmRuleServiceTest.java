@@ -52,7 +52,7 @@ class AlarmRuleServiceTest {
             }
             return rule;
         });
-        service = new AlarmRuleService(repository, sources, new AccountNames(users), events);
+        service = new AlarmRuleService(repository, sources, new AccountNames(users), events, projectId -> { });
     }
 
     @Test

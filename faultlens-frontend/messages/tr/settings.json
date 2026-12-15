@@ -1,15 +1,5 @@
 {
   "settings": {
-    "title": "Ayarlar",
-    "subtitle": "Kişisel tercihleriniz ve sistem yapılandırması.",
-    "sections": "Ayar bölümleri",
-    "tabs": {
-      "appearance": "Görünüm",
-      "account": "Hesap",
-      "notifications": "Bildirimler",
-      "system": "Sistem",
-      "users": "Kullanıcılar"
-    },
     "unsaved": "Kaydedilmemiş değişiklikler var",
     "discard": "Vazgeç",
     "saveChanges": "Değişiklikleri Kaydet",
@@ -166,7 +156,8 @@
         "reset": "Şifre sıfırlandı; kullanıcı ilk girişte değiştirecek.",
         "resetFailed": "Şifre sıfırlanamadı.",
         "deleted": "Kullanıcı silindi.",
-        "deleteFailed": "Kullanıcı silinemedi."
+        "deleteFailed": "Kullanıcı silinemedi.",
+        "soleOwner": "Bu kullanıcı şu çalışma alanlarının tek sahibi: {workspaces}. Silmeden önce sahipliği başka birine devredin."
       }
     }
   }

@@ -64,6 +64,13 @@ final class TenantFixture {
         return new User(id, username, jwt.generateToken(id, username, List.of(tokenRole)));
     }
 
+    /** A platform administrator in the database (what the token's ADMIN claim alone does not make). */
+    User platformAdmin() {
+        User user = user("ADMIN");
+        jdbc.update("UPDATE users SET role = 'ADMIN', platform_admin = true WHERE id = ?", user.id());
+        return user;
+    }
+
     User workspaceMember(long workspaceId, String workspaceRole) {
         User user = user("VIEWER");
         joinWorkspace(user, workspaceId, workspaceRole);

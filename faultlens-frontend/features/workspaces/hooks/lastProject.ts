@@ -1,4 +1,4 @@
-import type { ProjectLocation, Workspace } from "../types/workspace.types";
+import type { ProjectLocation, ProjectRole, Workspace } from "../types/workspace.types";
 
 const LAST_PROJECT_KEY = "faultlens:last-project";
 
@@ -46,10 +46,16 @@ export function clearLastUsedProject(): void {
   }
 }
 
-/** Finds the first accessible project across the user's workspaces, if any. */
-export function findFirstAccessibleProject(workspaces: Workspace[]): ProjectLocation | null {
+/**
+ * Finds the first accessible project across the user's workspaces, if any; with `role`, the first
+ * one where the user holds that project role.
+ */
+export function findFirstAccessibleProject(
+  workspaces: Workspace[],
+  role?: ProjectRole,
+): ProjectLocation | null {
   for (const workspace of workspaces) {
-    const first = workspace.projects[0];
+    const first = workspace.projects.find((project) => role === undefined || project.role === role);
     if (first) {
       return { workspaceSlug: workspace.slug, projectSlug: first.slug };
     }
@@ -60,14 +66,29 @@ export function findFirstAccessibleProject(workspaces: Workspace[]): ProjectLoca
 /**
  * Picks the target project for legacy redirects: prefers the tab's last used project when the
  * user still has access to it, otherwise falls back to the first project returned by GET /workspaces.
+ *
+ * With `preferRole` (a page only that role can use, e.g. the API keys of an ADMIN) a project where
+ * the user holds that role wins: the last used one if it qualifies, else the first that does. Only
+ * when there is none does the plain rule apply, so the page still opens somewhere.
  */
-export function resolveRedirectProject(workspaces: Workspace[]): ProjectLocation | null {
+export function resolveRedirectProject(
+  workspaces: Workspace[],
+  options?: { preferRole?: ProjectRole },
+): ProjectLocation | null {
+  const preferRole = options?.preferRole;
   const last = getLastUsedProject();
-  if (last) {
-    const ws = workspaces.find((w) => w.slug === last.workspaceSlug);
-    if (ws?.projects.some((p) => p.slug === last.projectSlug)) {
-      return last;
-    }
+  const lastProject = last
+    ? workspaces
+        .find((w) => w.slug === last.workspaceSlug)
+        ?.projects.find((p) => p.slug === last.projectSlug)
+    : undefined;
+
+  if (last && lastProject && (preferRole === undefined || lastProject.role === preferRole)) {
+    return last;
   }
-  return findFirstAccessibleProject(workspaces);
+  if (preferRole !== undefined) {
+    const preferred = findFirstAccessibleProject(workspaces, preferRole);
+    if (preferred) return preferred;
+  }
+  return last && lastProject ? last : findFirstAccessibleProject(workspaces);
 }

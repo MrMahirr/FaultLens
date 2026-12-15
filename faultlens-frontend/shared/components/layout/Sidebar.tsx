@@ -14,13 +14,17 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Bell,
-  Settings,
+  Building2,
+  UserCog,
+  ServerCog,
   X,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useUIStore } from "@/shared/store/ui.store";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { can, useRole, type Permission } from "@/features/auth/hooks/useCan";
+import { usePlatformAdmin } from "@/features/auth/hooks/usePlatformAdmin";
+import { useActiveWorkspaceSlug } from "@/features/workspaces/hooks/useActiveWorkspaceSlug";
 import {
   stripProjectPrefix,
   useOptionalProject,
@@ -34,7 +38,16 @@ import { DESKTOP_QUERY, useMediaQuery } from "@/shared/hooks/useMediaQuery";
 /* ── Nav model (Instrument: Gözlem · Altyapı · Yanıt) ──────── */
 
 type NavKey =
-  "dashboard" | "logs" | "analyses" | "sources" | "deployments" | "apiKeys" | "alarms" | "settings";
+  | "dashboard"
+  | "logs"
+  | "analyses"
+  | "sources"
+  | "deployments"
+  | "apiKeys"
+  | "alarms"
+  | "workspaceSettings"
+  | "account"
+  | "platform";
 
 interface NavItem {
   key: NavKey;
@@ -79,11 +92,14 @@ const GROUPS: { key: "observe" | "infra" | "respond"; items: NavItem[] }[] = [
   },
 ];
 
-const SETTINGS_ITEM: NavItem = {
-  key: "settings",
-  href: "/settings",
-  icon: <Settings size={16} />,
+/** Not inside a project: workspace settings, personal settings, and (admins) the platform. */
+const ACCOUNT_ITEM: NavItem = { key: "account", href: "/account", icon: <UserCog size={16} /> };
+const PLATFORM_ITEM: NavItem = {
+  key: "platform",
+  href: "/platform",
+  icon: <ServerCog size={16} />,
 };
+const WORKSPACE_SETTINGS_ICON = <Building2 size={16} />;
 
 /* ── Component ─────────────────────────────────────────────── */
 
@@ -104,6 +120,8 @@ function Sidebar() {
   const user = useAuthStore((state) => state.user);
   const role = useRole();
   const inProject = useOptionalProject() !== null;
+  const workspaceSlug = useActiveWorkspaceSlug();
+  const isPlatformAdmin = usePlatformAdmin();
   // Server render assumes desktop: the drawer is closed there anyway, so nothing flashes.
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
   const drawerOpen = !isDesktop && mobileNavOpen;
@@ -129,10 +147,13 @@ function Sidebar() {
     };
   }, [drawerOpen, setMobileNavOpen]);
 
-  const isActive = (item: NavItem) =>
-    item.href === "/dashboard"
+  const isActive = (item: NavItem) => {
+    // Items outside a project are matched against the whole address.
+    if (!item.projectScoped) return pathname === item.href || pathname.startsWith(`${item.href}/`);
+    return item.href === "/dashboard"
       ? sectionPath === "/dashboard"
       : sectionPath === item.href || sectionPath.startsWith(`${item.href}/`);
+  };
 
   const isVisible = (item: NavItem) => !item.requires || (inProject && can(role, item.requires));
 
@@ -228,8 +249,17 @@ function Sidebar() {
           ))}
         </nav>
 
-        {/* Settings + user */}
-        <ul className="flex flex-col gap-0.5 w-full">{renderItem(SETTINGS_ITEM)}</ul>
+        {/* Settings (workspace, personal, platform) + user */}
+        <ul className="flex flex-col gap-0.5 w-full">
+          {workspaceSlug &&
+            renderItem({
+              key: "workspaceSettings",
+              href: `/w/${encodeURIComponent(workspaceSlug)}/settings`,
+              icon: WORKSPACE_SETTINGS_ICON,
+            })}
+          {renderItem(ACCOUNT_ITEM)}
+          {isPlatformAdmin && renderItem(PLATFORM_ITEM)}
+        </ul>
 
         {user && expanded && (
           <div className="mt-2 flex items-center gap-2.5 px-2 py-2 rounded-md border border-border-default bg-bg-secondary">

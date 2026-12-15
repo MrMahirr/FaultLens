@@ -9,6 +9,7 @@ import { ErrorState } from "@/shared/components/feedback/ErrorState";
 import { useWorkspacesQuery } from "../api/useWorkspacesQuery";
 import { resolveRedirectProject } from "../hooks/lastProject";
 import { buildProjectPath } from "../hooks/projectPath";
+import type { ProjectRole } from "../types/workspace.types";
 
 interface LegacyProjectRedirectProps {
   /**
@@ -16,9 +17,11 @@ interface LegacyProjectRedirectProps {
    * project path. Without it the current pathname and query are carried over.
    */
   to?: string;
+  /** Prefer a project where the user holds this role (a page only that role can use). */
+  preferRole?: ProjectRole;
 }
 
-function LegacyProjectRedirectInner({ to }: LegacyProjectRedirectProps) {
+function LegacyProjectRedirectInner({ to, preferRole }: LegacyProjectRedirectProps) {
   const t = useTranslations("workspaces");
   const router = useRouter();
   const pathname = usePathname() ?? "/dashboard";
@@ -26,7 +29,7 @@ function LegacyProjectRedirectInner({ to }: LegacyProjectRedirectProps) {
   const search = searchParams?.toString() ?? "";
   const { data: workspaces, isLoading, isError, refetch } = useWorkspacesQuery();
 
-  const target = workspaces ? resolveRedirectProject(workspaces) : null;
+  const target = workspaces ? resolveRedirectProject(workspaces, { preferRole }) : null;
 
   useEffect(() => {
     if (!target) return;
@@ -61,9 +64,9 @@ function LegacyProjectRedirectInner({ to }: LegacyProjectRedirectProps) {
         <FolderKanban size={20} className="t3" aria-hidden="true" />
         <h1 className="h2 text-text-primary">{t("noProjectsTitle")}</h1>
         <p className="small t2">{t("noProjectsDescription")}</p>
-        <Link href="/settings" className="btn btn-sm mt-3">
+        <Link href="/account" className="btn btn-sm mt-3">
           <Settings size={14} aria-hidden="true" />
-          {t("goToSettings")}
+          {t("goToAccount")}
         </Link>
       </div>
     </main>
@@ -74,12 +77,13 @@ function LegacyProjectRedirectInner({ to }: LegacyProjectRedirectProps) {
  * Redirects legacy unprefixed project addresses (`/dashboard`, `/logs/12`, `/sources`, …)
  * to `/w/{workspace}/p/{project}{path}{?query}` using the tab's last used project or the
  * first accessible project from `GET /api/v1/workspaces`. `to` redirects a moved page
- * (`/settings?tab=apiKeys` → `/api-keys`) instead.
+ * (`/settings?tab=apiKeys` → `/api-keys`) instead, with `preferRole` choosing a project the
+ * user can use it in.
  */
-export function LegacyProjectRedirect({ to }: LegacyProjectRedirectProps) {
+export function LegacyProjectRedirect({ to, preferRole }: LegacyProjectRedirectProps) {
   return (
     <Suspense>
-      <LegacyProjectRedirectInner to={to} />
+      <LegacyProjectRedirectInner to={to} preferRole={preferRole} />
     </Suspense>
   );
 }

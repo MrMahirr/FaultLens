@@ -100,7 +100,8 @@ class TenantFilterTest {
 
     @Test
     void pathsWithoutAProjectKeepTheTokensRoleAndIgnoreTheHeader() throws Exception {
-        for (String path : new String[] {"/api/v1/users", "/api/v1/users/3/role", "/api/v1/settings/system",
+        for (String path : new String[] {"/api/v1/platform/users", "/api/v1/platform/users/3/role", "/api/v1/settings/language",
+                "/api/v1/projects/3", "/api/v1/workspaces/4/projects",
                 "/api/v1/auth/profile", "/api/v1/workspaces", "/api/v1/invitations/x", "/api/v1/account",
                 "/api/v1/platform/quotas", "/actuator/metrics", "/v3/api-docs", "/swagger-ui/index.html", "/ws/logs"}) {
             AtomicReference<TenantScope> scope = new AtomicReference<>();
@@ -121,7 +122,8 @@ class TenantFilterTest {
 
     @Test
     void similarAndUnknownPathsNeedAProject() throws Exception {
-        for (String path : new String[] {"/api/v1/usersettings", "/api/v1/user", "/api/v2/users", "/API/V1/users",
+        for (String path : new String[] {"/api/v1/usersettings", "/api/v1/user", "/api/v2/users", "/API/V1/users", "/api/v1/users",
+                "/api/v1/projectsx",
                 "/api/v1/something-new", "/v1/log", "/"}) {
             MockHttpServletResponse response = new MockHttpServletResponse();
             MockFilterChain chain = new MockFilterChain();

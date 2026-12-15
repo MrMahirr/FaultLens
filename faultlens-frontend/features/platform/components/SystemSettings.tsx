@@ -12,10 +12,11 @@ import { Endpoints } from "@/shared/api/endpoints";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { LOCALES, isLocale } from "@/i18n/config";
 import {
-  systemSettingsKey,
-  useSystemSettingsQuery,
+  platformSettingsKey,
+  usePlatformSettingsQuery,
   type SystemSettingsDto,
-} from "@/features/settings/api/useSystemSettings";
+} from "@/features/platform/api/usePlatformSettings";
+import { defaultLanguageKey } from "@/features/settings/api/useDefaultLanguage";
 
 const RETENTION_DAYS = [7, 15, 30, 90, 120, 0];
 
@@ -70,13 +71,16 @@ function SystemSettingsForm({ initial }: { initial: SystemSettingsDto }) {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const response = await apiClient.put(Endpoints.SETTINGS.SYSTEM, {
+      const response = await apiClient.put(Endpoints.PLATFORM.SETTINGS, {
         logRetentionDays: parseInt(retention, 10),
         defaultEngine: engine,
         language,
       });
       const data = response.data?.data as SystemSettingsDto | undefined;
-      if (data) queryClient.setQueryData(systemSettingsKey, data);
+      if (data) {
+        queryClient.setQueryData(platformSettingsKey, data);
+        queryClient.setQueryData(defaultLanguageKey, { language: data.language });
+      }
       toast.success(t("saved"));
     } catch (err) {
       toast.error(getApiErrorMessage(err, t("saveFailed")));
@@ -195,15 +199,17 @@ function SystemSettingsForm({ initial }: { initial: SystemSettingsDto }) {
 }
 
 export function SystemSettings() {
-  const { data, isError, error, refetch } = useSystemSettingsQuery();
+  const { data, isError, error, refetch } = usePlatformSettingsQuery();
+  const tCommon = useTranslations("common");
 
   if (isError) return <ErrorState error={error as Error} onRetry={() => void refetch()} />;
 
   if (!data) {
     return (
-      <div className="stack" aria-hidden="true">
-        <div className="skel h-12 w-72" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="stack" role="status">
+        <span className="sr">{tCommon("loading")}</span>
+        <div className="skel h-12 w-72" aria-hidden="true" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-hidden="true">
           <div className="skel h-36" />
           <div className="skel h-36" />
         </div>

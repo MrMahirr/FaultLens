@@ -8,7 +8,12 @@ import {
   type ProjectContextValue,
 } from "../providers/ProjectProvider";
 import { getLastUsedProject } from "./lastProject";
-import { buildProjectPath, projectPath, stripProjectPrefix } from "./projectPath";
+import {
+  buildProjectPath,
+  projectPath,
+  safeDecodeURIComponent,
+  stripProjectPrefix,
+} from "./projectPath";
 
 /**
  * Reactive project-path builder for React components.
@@ -40,6 +45,7 @@ export {
   useWorkspacesListContext,
   projectPath,
   buildProjectPath,
+  safeDecodeURIComponent,
   stripProjectPrefix,
   type ProjectContextValue,
 };

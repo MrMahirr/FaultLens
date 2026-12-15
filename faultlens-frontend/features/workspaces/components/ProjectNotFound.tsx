@@ -37,9 +37,9 @@ export function ProjectNotFound({ workspaces = [] }: ProjectNotFoundProps) {
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
           ) : (
-            <Link href="/settings" className="btn btn-sm">
+            <Link href="/account" className="btn btn-sm">
               <Settings size={14} aria-hidden="true" />
-              {t("goToSettings")}
+              {t("goToAccount")}
             </Link>
           )}
         </div>

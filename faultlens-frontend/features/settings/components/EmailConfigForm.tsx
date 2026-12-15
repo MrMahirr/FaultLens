@@ -45,7 +45,7 @@ export function EmailConfigForm({ email, emailAvailable }: EmailStatus) {
             })
           : t.rich("noAddress", {
               link: (chunks) => (
-                <Link href="/settings?tab=account" className="link">
+                <Link href="/account?tab=account" className="link">
                   {chunks}
                 </Link>
               ),

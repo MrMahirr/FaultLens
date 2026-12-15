@@ -1,4 +1,5 @@
 import { MutationObserver, QueryObserver } from "@tanstack/react-query";
+import { CanceledError } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setActiveProjectId } from "@/shared/api/client";
 import { createQueryClient } from "./queryClient";
@@ -84,5 +85,59 @@ describe("createQueryClient", () => {
     const result = await observer.refetch();
 
     expect(result.data).toBe("rows");
+  });
+
+  describe("error callbacks of mutations", () => {
+    it("are not called for the retry cancelled by a project switch (no error toast in the new project)", async () => {
+      vi.useFakeTimers();
+      setActiveProjectId(101);
+      const client = createQueryClient(101);
+      const onError = vi.fn();
+      const observer = new MutationObserver<unknown, Error, void>(client, {
+        mutationFn: flakyWrite(),
+        retry: 1,
+        retryDelay: 1_000,
+        onError,
+      });
+
+      const settled = observer.mutate().catch(() => "rejected");
+      await vi.advanceTimersByTimeAsync(0);
+      setActiveProjectId(202);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(await settled).toBe("rejected");
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it("are called for a real failure", async () => {
+      setActiveProjectId(101);
+      const client = createQueryClient(101);
+      const onError = vi.fn();
+      const observer = new MutationObserver<unknown, Error, void>(client, {
+        mutationFn: async () => {
+          throw new Error("boom");
+        },
+        retry: false,
+        onError,
+      });
+
+      await observer.mutate().catch(() => undefined);
+
+      expect(onError).toHaveBeenCalledTimes(1);
+    });
+
+    it("are skipped for a cancelled request on a client without a project too", async () => {
+      const client = createQueryClient();
+      const onError = vi.fn();
+      const observer = new MutationObserver<unknown, Error, void>(client, {
+        mutationFn: () => Promise.reject(new CanceledError("cancelled")),
+        retry: false,
+        onError,
+      });
+
+      await observer.mutate().catch(() => undefined);
+
+      expect(onError).not.toHaveBeenCalled();
+    });
   });
 });

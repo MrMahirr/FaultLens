@@ -387,7 +387,7 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
     }
 
     private User user(String role, String username) {
-        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/users", adminToken(),
+        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/platform/users", adminToken(),
                 Map.of("username", username, "role", role, "password", INITIAL));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String restricted = login(username, INITIAL).getBody().at("/data/token").asText();

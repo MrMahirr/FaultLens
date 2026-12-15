@@ -197,23 +197,31 @@ class WebSocketIntegrationTest {
 
     @Test
     void sessionWithoutAProjectReceivesOnlyMessagesAddressedToItsUser() throws Exception {
+        // Room for a third session: the one of another user proves that its message was sent at all.
+        LogWebSocketHandler handler = new LogWebSocketHandler(sessions, accessGuard, 3);
         WebSocketSession projectless = openWithoutProject("settings", 1L);
         WebSocketSession inProject = open("project", 1L, PROJECT);
+        WebSocketSession otherUser = openWithoutProject("settings-of-another-user", 2L);
         handler.afterConnectionEstablished(projectless);
         handler.afterConnectionEstablished(inProject);
+        handler.afterConnectionEstablished(otherUser);
 
         handler.sendToProject(PROJECT, "project-log");
         handler.sendToUserInProject(PROJECT, 1L, "assigned");
         handler.sendToUser(1L, "test");
         handler.sendToUser(2L, "someone-elses");
 
+        // Positive controls first: every message was delivered to the session it is meant for, so the
+        // never() checks below prove it was held back from the projectless one and not merely late.
         verify(projectless, timeout(5_000)).sendMessage(new TextMessage("test"));
         verify(inProject, timeout(5_000)).sendMessage(new TextMessage("project-log"));
+        verify(inProject, timeout(5_000)).sendMessage(new TextMessage("assigned"));
         verify(inProject, timeout(5_000)).sendMessage(new TextMessage("test"));
+        verify(otherUser, timeout(5_000)).sendMessage(new TextMessage("someone-elses"));
         verify(projectless, never()).sendMessage(new TextMessage("project-log"));
         verify(projectless, never()).sendMessage(new TextMessage("assigned"));
         verify(projectless, never()).sendMessage(new TextMessage("someone-elses"));
-        assertThat(handler.getActiveConnectionCount()).isEqualTo(2);
+        assertThat(handler.getActiveConnectionCount()).isEqualTo(3);
     }
 
     @Test

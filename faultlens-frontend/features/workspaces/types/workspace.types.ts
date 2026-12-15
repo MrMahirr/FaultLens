@@ -24,3 +24,19 @@ export interface ProjectLocation {
   workspaceSlug: string;
   projectSlug: string;
 }
+
+/** Body of POST /workspaces and POST /workspaces/{id}/projects; without a slug the name makes one. */
+export interface CreateWorkspaceInput {
+  name: string;
+  slug?: string;
+}
+
+export type CreateProjectInput = CreateWorkspaceInput;
+
+/** Body of PATCH /workspaces/{id} and PATCH /projects/{id}: send only what changes. */
+export interface UpdateWorkspaceInput {
+  name?: string;
+  slug?: string;
+}
+
+export type UpdateProjectInput = UpdateWorkspaceInput;

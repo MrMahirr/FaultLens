@@ -7,7 +7,6 @@
     "notFoundTitle": "Bulunamadı veya erişiminiz yok",
     "notFoundDescription": "İstediğiniz çalışma alanı veya proje mevcut değil ya da bu projeye erişim yetkiniz yok.",
     "goToDefaultProject": "Erişilebilir projeye git",
-    "goToSettings": "Ayarlara git",
     "noProjectsTitle": "Erişilebilir proje yok",
     "noProjectsDescription": "Henüz atanmış bir projeniz yok. Çalışma alanı yöneticinizden bir projeye erişim isteyin.",
     "switcherLabel": "Proje değiştir",
@@ -15,7 +14,116 @@
     "switcherSelect": "Proje seçin",
     "switcherError": "Projeler yüklenemedi",
     "switcherRetry": "Yeniden dene",
-    "personal": "Kişisel",
-    "company": "Şirket"
+    "switcherSearch": "Proje ara…",
+    "switcherNoMatch": "Eşleşen sonuç yok",
+    "switcherResults": "{count, plural, =0 {Sonuç yok} other {# sonuç}}",
+    "switcherRecent": "Son kullanılanlar",
+    "newProject": "Yeni proje",
+    "manageProjects": "Projeleri yönet",
+    "workspaceSwitcherLabel": "Çalışma alanı değiştir",
+    "workspaceSearch": "Çalışma alanı ara…",
+    "workspaceResults": "{count, plural, =0 {Sonuç yok} other {# çalışma alanı}}",
+    "workspaceSelect": "Çalışma alanı seçin",
+    "newWorkspace": "Çalışma alanı oluştur",
+    "goToAccount": "Hesap ayarlarına git",
+    "roles": {
+      "OWNER": "Sahip",
+      "ADMIN": "Yönetici",
+      "MEMBER": "Üye"
+    },
+    "toast": {
+      "workspaceCreated": "Çalışma alanı oluşturuldu.",
+      "workspaceSaved": "Çalışma alanı kaydedildi.",
+      "projectCreated": "Proje oluşturuldu.",
+      "projectSaved": "Proje kaydedildi.",
+      "projectDeleted": "Proje silindi."
+    },
+    "form": {
+      "useSuggestion": "{slug} kısa adını kullan",
+      "errors": {
+        "slugTaken": "“{slug}” kısa adı kullanımda. Başka bir tane deneyin.",
+        "generic": "Kaydedilemedi. Tekrar deneyin."
+      },
+      "suggestionAvailable": "Önerilen kısa ad: {slug}"
+    },
+    "createProject": {
+      "title": "Yeni proje",
+      "description": "“{workspace}” çalışma alanında; kaynakları, anahtarları ve logları kendine ait olur.",
+      "name": "Proje adı",
+      "namePlaceholder": "Ödeme servisi",
+      "slug": "Kısa ad (slug)",
+      "slugHint": "Adres: {path}",
+      "submit": "Projeyi oluştur"
+    },
+    "createWorkspace": {
+      "title": "Çalışma alanı oluştur",
+      "description": "Ekibiniz için yeni bir çalışma alanı. Sahibi siz olursunuz ve bir varsayılan proje ile başlar.",
+      "name": "Çalışma alanı adı",
+      "namePlaceholder": "Acme Labs",
+      "slug": "Kısa ad (slug)",
+      "slugHint": "Adres: {path}",
+      "submit": "Çalışma alanını oluştur"
+    },
+    "editProject": {
+      "title": "Projeyi düzenle",
+      "name": "Proje adı",
+      "slug": "Kısa ad (slug)",
+      "slugHint": "Adres: {path}",
+      "save": "Kaydet",
+      "slugChangeWarning": "Kısa ad değişirse bu projenin bütün adresleri değişir; eski bağlantılar açılmaz."
+    },
+    "deleteProject": {
+      "title": "“{name}” projesi silinsin mi?",
+      "consequence": "Proje herkes için erişilemez olur ve listelerden kaldırılır.",
+      "effectGone": "Logları, alarmları ve analizleri artık görünmez.",
+      "effectSources": "Kaynakları devre dışı bırakılır, log toplamayı durdurur.",
+      "effectKeys": "API anahtarları iptal edilir; onlarla gelen istekler reddedilir.",
+      "typeName": "Onaylamak için proje adını yazın: {name}",
+      "confirm": "Projeyi sil",
+      "lastProject": "Bir çalışma alanının son projesi silinemez. Önce başka bir proje oluşturun.",
+      "mismatch": "Yazdığınız ad projenin adıyla aynı değil.",
+      "failed": "Proje silinemedi.",
+      "lastProjectHint": "Silme kapalı: bir çalışma alanının son projesi silinemez.",
+      "typeNameHint": "Silmeyi açmak için projenin adını yazın."
+    },
+    "settings": {
+      "title": "Çalışma alanı ayarları",
+      "subtitle": "{workspace} çalışma alanı ve projeleri.",
+      "sections": "Çalışma alanı bölümleri",
+      "tabs": {
+        "general": "Genel",
+        "projects": "Projeler"
+      },
+      "projectCount": "{count, plural, other {# proje}}",
+      "general": {
+        "title": "Genel",
+        "description": "Çalışma alanının adı ve adresi.",
+        "name": "Çalışma alanı adı",
+        "slug": "Kısa ad (slug)",
+        "slugHint": "Adres: {path}",
+        "save": "Değişiklikleri kaydet",
+        "slugChangeWarning": "Kısa ad değişirse çalışma alanının bütün adresleri değişir; eski bağlantılar açılmaz.",
+        "readOnly": "Çalışma alanı ayarlarını yalnızca sahipler ve yöneticiler değiştirebilir."
+      },
+      "projects": {
+        "title": "Projeler",
+        "create": "Yeni proje",
+        "readOnly": "Projeleri yalnızca çalışma alanı sahipleri ve yöneticileri yönetebilir.",
+        "emptyTitle": "Bu çalışma alanında proje yok",
+        "emptyDescription": "Log kaynaklarınız ve API anahtarlarınız bir projede yaşar. İlk projeyi oluşturun.",
+        "open": "{name} projesini aç",
+        "edit": "{name} projesini düzenle",
+        "delete": "{name} projesini sil",
+        "lastProject": "Çalışma alanının son projesi silinemez.",
+        "lastProjectNote": "Çalışma alanının son projesi silinemez."
+      }
+    },
+    "switcherPrefix": "Proje:",
+    "workspacePrefix": "Çalışma alanı:",
+    "projectRoles": {
+      "ADMIN": "Yönetici",
+      "EDITOR": "Editör",
+      "VIEWER": "İzleyici"
+    }
   }
 }

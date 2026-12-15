@@ -43,6 +43,10 @@ export interface ApiError {
     code: string;
     message: string;
     timestamp: string;
+    /** Only with SLUG_TAKEN: the next free slug. */
+    suggestion?: string;
+    /** Only with SOLE_OWNER: the workspaces the account is the only owner of. */
+    details?: string[];
   };
 }
 

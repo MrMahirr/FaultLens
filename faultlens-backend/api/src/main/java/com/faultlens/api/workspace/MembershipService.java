@@ -49,6 +49,21 @@ public class MembershipService {
              WHERE access.user_id = ?
              ORDER BY p.workspace_id, p.id
             """.formatted(PROJECT_ACCESS);
+    private static final String WORKSPACE_ROLE = """
+            SELECT wm.role
+              FROM workspace_members wm
+              JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
+             WHERE wm.workspace_id = ? AND wm.user_id = ?
+            """;
+    private static final String SOLE_OWNED = """
+            SELECT w.name
+              FROM workspace_members me
+              JOIN workspaces w ON w.id = me.workspace_id AND w.deleted_at IS NULL
+             WHERE me.user_id = ? AND me.role = 'OWNER' AND w.id <> ?
+               AND NOT EXISTS (SELECT 1 FROM workspace_members other
+                                WHERE other.workspace_id = w.id AND other.role = 'OWNER' AND other.user_id <> me.user_id)
+             ORDER BY w.name
+            """;
     private static final RowMapper<ProjectUser> USER = (rs, row) ->
             new ProjectUser(rs.getLong("id"), rs.getString("username"));
 
@@ -102,6 +117,26 @@ public class MembershipService {
                     WorkspaceRole.valueOf(rs.getString("role")),
                     List.copyOf(projectsByWorkspace.getOrDefault(workspaceId, List.of())));
         }, userId);
+    }
+
+    /**
+     * Names of the workspaces whose only owner is this user (the default workspace aside: its
+     * ownership passes to the acting admin when its owner goes). Such a workspace would be left with
+     * nobody who can manage it or delete it.
+     */
+    public List<String> soleOwnedWorkspaces(long userId) {
+        return jdbc.queryForList(SOLE_OWNED, String.class, userId, DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID);
+    }
+
+    /** The user's role in the workspace; empty for strangers and for workspaces that do not exist. */
+    public Optional<WorkspaceRole> workspaceRole(long userId, long workspaceId) {
+        return jdbc.query(WORKSPACE_ROLE, (rs, row) -> WorkspaceRole.valueOf(rs.getString("role")),
+                workspaceId, userId).stream().findFirst();
+    }
+
+    /** One of the user's workspaces as {@link #workspacesOf} lists it; empty if they are not a member. */
+    public Optional<WorkspaceResponse> workspaceOf(long userId, long workspaceId) {
+        return workspacesOf(userId).stream().filter(workspace -> workspace.id() == workspaceId).findFirst();
     }
 
     private Map<UserProject, ProjectAccess> load(Collection<UserProject> wanted) {

@@ -29,7 +29,9 @@ public interface ApiKeyRepository extends Repository<ApiKey, Long> {
     /* ── Authentication: deliberately without a project ─────── */
 
     /** The project of a request with a key is the key's, so it is only known after this lookup. */
-    Optional<ApiKey> findByPrefix(String prefix);
+    @Query("select k from ApiKey k where k.prefix = :prefix and exists "
+            + "(select 1 from Project p where p.id = k.projectId and p.deletedAt is null)")
+    Optional<ApiKey> findByPrefix(@Param("prefix") String prefix);
 
     /**
      * Usage stamp without loading the entity (called from the auth filter, in the scope of the key's

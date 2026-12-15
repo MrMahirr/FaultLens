@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
 class SourceProjectResolverTest {
-    private static final String QUERY = "SELECT workspace_id, project_id FROM log_sources WHERE id = ?";
+    private static final String QUERY = SourceProjectResolver.LOOKUP;
 
     @Test
     void cachesHitsUntilTtlExpires() throws Exception {

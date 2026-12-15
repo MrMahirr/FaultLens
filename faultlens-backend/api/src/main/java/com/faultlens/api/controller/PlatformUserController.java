@@ -26,13 +26,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * User management; every endpoint is ADMIN only.
+ * User management (P11 / 11): accounts exist across workspaces, so only platform admins manage
+ * them. A workspace owner is no platform admin; workspace members have their own endpoints (task 18).
  */
 @RestController
-@RequestMapping("/api/v1/users")
+@RequestMapping("/api/v1/platform/users")
 @RequiredArgsConstructor
-@PreAuthorize(Roles.ADMIN_ONLY)
-public class UserController {
+@PreAuthorize(Roles.PLATFORM_ADMIN_ONLY)
+public class PlatformUserController {
     private final UserService service;
 
     @GetMapping
@@ -42,8 +43,10 @@ public class UserController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<ApiResponse<UserResponse>> create(@Valid @RequestBody CreateUserRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(service.create(request)));
+    public ResponseEntity<ApiResponse<UserResponse>> create(@Valid @RequestBody CreateUserRequest request,
+                                                              Principal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok(service.create(request, CurrentUser.require(principal).id())));
     }
 
     @PutMapping("/{id}/role")
@@ -55,8 +58,10 @@ public class UserController {
 
     @PostMapping("/{id}/reset-password")
     public ResponseEntity<ApiResponse<UserResponse>> resetPassword(@PathVariable Long id,
-                                                                   @Valid @RequestBody ResetPasswordRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(service.resetPassword(id, request.password())));
+                                                                   @Valid @RequestBody ResetPasswordRequest request,
+                                                                   Principal principal) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                service.resetPassword(id, request.password(), CurrentUser.require(principal).id())));
     }
 
     @DeleteMapping("/{id}")

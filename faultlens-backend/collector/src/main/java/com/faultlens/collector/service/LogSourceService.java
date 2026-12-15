@@ -13,6 +13,7 @@ import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.exception.CollectorException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.ProjectLiveness;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.util.List;
@@ -27,6 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class LogSourceService {
+    private final ProjectLiveness projects;
     public static final String CODE_SOURCE_TYPE_MISMATCH = "SOURCE_TYPE_MISMATCH";
 
     private final LogSourceRepository repository;
@@ -45,9 +47,10 @@ public class LogSourceService {
             LogSourceMapper mapper,
             LocalFilePathPolicy localFilePathPolicy,
             SshTargetPolicy sshTargetPolicy,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            ProjectLiveness projects) {
         this(repository, orchestrator, mapper, localFilePathPolicy, sshTargetPolicy,
-                readOnlyTemplate(transactionManager));
+                readOnlyTemplate(transactionManager), projects);
     }
 
     LogSourceService(
@@ -56,7 +59,9 @@ public class LogSourceService {
             LogSourceMapper mapper,
             LocalFilePathPolicy localFilePathPolicy,
             SshTargetPolicy sshTargetPolicy,
-            TransactionOperations readOnlyTransaction) {
+            TransactionOperations readOnlyTransaction,
+            ProjectLiveness projects) {
+        this.projects = projects;
         this.repository = repository;
         this.orchestrator = orchestrator;
         this.mapper = mapper;
@@ -86,6 +91,7 @@ public class LogSourceService {
     public LogSource create(LogSource source) {
         validate(source);
         TenantScope tenant = TenantContext.requireProjectScope();
+        projects.requireLive(tenant.projectId());
         source.setWorkspaceId(tenant.workspaceId());
         source.setProjectId(tenant.projectId());
         LogSource saved = repository.save(source);
@@ -101,6 +107,7 @@ public class LogSourceService {
     @Transactional
     public LogSource update(Long id, LogSourceUpdateRequest request) {
         LogSource existing = get(id);
+        projects.requireLive(TenantContext.requireProjectId());
         // Clients receive secrets masked; restoring is only allowed when target identity is unchanged.
         request.setConfig(SourceConfigSecrets.restoreMasked(
                 request.getType(), request.getConfig(), existing.getType(), existing.getConfig()));
@@ -114,6 +121,7 @@ public class LogSourceService {
     @Transactional
     public LogSource update(Long id, LogSource source) {
         LogSource existing = get(id);
+        projects.requireLive(TenantContext.requireProjectId());
         String restoredConfig = SourceConfigSecrets.restoreMasked(
                 source.getType(), source.getConfig(), existing.getType(), existing.getConfig());
         existing.setName(source.getName());
@@ -172,6 +180,7 @@ public class LogSourceService {
     @Transactional
     public LogSource enable(Long id) {
         LogSource source = get(id);
+        projects.requireLive(TenantContext.requireProjectId());
         source.setEnabled(true);
         LogSource saved = repository.save(source);
         orchestrator.startSource(saved);

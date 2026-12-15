@@ -11,6 +11,7 @@ import com.faultlens.api.security.Actor;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.ProjectLiveness;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.time.Instant;
@@ -40,6 +41,7 @@ public class AlarmRuleService {
     private final LogSourceRepository sources;
     private final AccountNames accountNames;
     private final ApplicationEventPublisher events;
+    private final ProjectLiveness projects;
 
     public List<AlarmRuleResponse> list() {
         List<AlarmRule> rules = repository.findByProjectIdOrderByCreatedAtDesc(TenantContext.requireProjectId());
@@ -61,6 +63,7 @@ public class AlarmRuleService {
         requireSourcesOfProject(request.sourceIds(), rule.getSourceIds());
         apply(rule, request);
         TenantScope tenant = TenantContext.requireProjectScope();
+        projects.requireLive(tenant.projectId());
         rule.setWorkspaceId(tenant.workspaceId());
         rule.setProjectId(tenant.projectId());
         rule.setUpdatedAt(now);
@@ -75,6 +78,7 @@ public class AlarmRuleService {
         AlarmRule rule = find(id);
         requireSourcesOfProject(request.sourceIds(), rule.getSourceIds());
         apply(rule, request);
+        projects.requireLive(rule.getProjectId());
         rule.setUpdatedAt(Instant.now());
         AlarmRuleResponse saved = toResponse(repository.save(rule));
         events.publishEvent(new AlarmRulesChangedEvent(rule.getProjectId()));
@@ -84,6 +88,9 @@ public class AlarmRuleService {
     @Transactional
     public AlarmRuleResponse setEnabled(Long id, boolean enabled) {
         AlarmRule rule = find(id);
+        if (enabled) {
+            projects.requireLive(rule.getProjectId());
+        }
         rule.setEnabled(enabled);
         rule.setUpdatedAt(Instant.now());
         AlarmRuleResponse saved = toResponse(repository.save(rule));

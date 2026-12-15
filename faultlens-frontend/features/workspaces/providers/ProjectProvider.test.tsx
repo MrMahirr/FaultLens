@@ -169,8 +169,13 @@ describe("ProjectProvider", () => {
     expect(await screen.findByText("beta-only-source")).toBeInTheDocument();
     expect(screen.queryByText("alpha-only-source")).not.toBeInTheDocument();
     expect(seenHeaders).toEqual(["101", "201"]);
-    // Only the persisted auth store may exist in localStorage; project selection stays in per-tab memory/sessionStorage.
-    expect(Object.keys(localStorage).filter((k) => k !== "faultlens-auth")).toEqual([]);
+    // Only the persisted auth store and the per-user "recently used" list may exist in
+    // localStorage; the project selection itself stays in per-tab memory/sessionStorage.
+    expect(
+      Object.keys(localStorage).filter(
+        (k) => k !== "faultlens-auth" && !k.startsWith("faultlens:recent-projects:"),
+      ),
+    ).toEqual([]);
   });
 
   it("derives useCan strictly from the project membership role rather than the token role", async () => {
@@ -264,12 +269,13 @@ describe("ProjectProvider (races and failures)", () => {
 
   it("never shows project A's late response after the user switched to project B", async () => {
     registerWorkspaces();
-    let releaseA: () => void = () => {};
+    // Set only when A's request reaches the server: the test must wait for that, not pass early.
+    const late: { releaseA?: () => void } = {};
     server.use(
       http.get(`${API}/sources`, async ({ request }) => {
         if (request.headers.get(PROJECT_HEADER) === "101") {
           await new Promise<void>((resolve) => {
-            releaseA = resolve;
+            late.releaseA = resolve;
           });
           return HttpResponse.json(ok([{ id: 1, name: "alpha-late-source" }]));
         }
@@ -286,12 +292,12 @@ describe("ProjectProvider (races and failures)", () => {
 
     const { rerender } = render(tree("acme", "api"));
     expect(await screen.findByTestId("sources-loading")).toBeInTheDocument();
-    await waitFor(() => expect(releaseA).not.toBe(undefined));
+    await waitFor(() => expect(late.releaseA).toBeDefined());
 
     rerender(tree("beta", "mobile"));
     expect(await screen.findByText("beta-source")).toBeInTheDocument();
 
-    releaseA(); // A answers only now, long after B is on screen
+    late.releaseA?.(); // A answers only now, long after B is on screen
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(screen.queryByText("alpha-late-source")).not.toBeInTheDocument();
@@ -541,15 +547,15 @@ describe("ProjectSwitcher", () => {
       </QueryProvider>,
     );
 
-    const trigger = await screen.findByRole("button", { name: "Proje değiştir" });
+    const trigger = await screen.findByRole("button", { name: /^Proje:/ });
     expect(trigger).toHaveTextContent("API Service");
 
     await user.click(trigger);
 
-    const menu = screen.getByRole("menu", { name: "Proje değiştir" });
-    expect(within(menu).getByText("Acme Corp")).toBeInTheDocument();
-    expect(within(menu).getByText("Beta Labs")).toBeInTheDocument();
-    const mobileOption = within(menu).getByRole("menuitemradio", { name: /Mobile App/ });
+    const list = screen.getByRole("listbox", { name: "Proje değiştir" });
+    expect(within(list).getByText("Acme Corp")).toBeInTheDocument();
+    expect(within(list).getByText("Beta Labs")).toBeInTheDocument();
+    const mobileOption = within(list).getByRole("option", { name: /Mobile App/ });
     await user.click(mobileOption);
 
     // Detail path /logs/12 normalizes to /logs in the destination project.

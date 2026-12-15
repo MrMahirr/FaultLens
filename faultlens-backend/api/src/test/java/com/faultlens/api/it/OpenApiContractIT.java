@@ -63,11 +63,13 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("LogSourceDto", ApiContractIT.SOURCE),
             Map.entry("NotificationSettingsResponse", ApiContractIT.NOTIFICATION_SETTINGS),
             Map.entry("SystemSettingsResponse", ApiContractIT.SYSTEM_SETTINGS),
+            Map.entry("DefaultLanguageResponse", ApiContractIT.DEFAULT_LANGUAGE),
             Map.entry("ProfileResponse", ApiContractIT.PROFILE),
             Map.entry("TokenResponse", ApiContractIT.TOKEN),
             Map.entry("ProfileUpdateResponse", ApiContractIT.PROFILE_UPDATE),
             Map.entry("ErrorEnvelope", ApiContractIT.ERROR_ENVELOPE),
-            Map.entry("ErrorBody", ApiContractIT.ERROR_BODY));
+            // Same as the wire, plus the suggestion that only a SLUG_TAKEN answer carries.
+            Map.entry("ErrorBody", Set.of("code", "message", "timestamp", "suggestion", "details")));
 
     @Test
     void schemasUseTheWireFieldNames() throws IOException {
@@ -148,7 +150,9 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("alarmRuleCreate", "201"),
             Map.entry("apiKeyCreate", "201"),
             Map.entry("sourceCreate", "201"),
-            Map.entry("userCreate", "201"),
+            Map.entry("platformUserCreate", "201"),
+            Map.entry("workspaceCreate", "201"),
+            Map.entry("workspaceCreateProject", "201"),
             Map.entry("logAddGroupComment", "201"),
             Map.entry("ingestJson", "202"),
             Map.entry("alarmDelete", "204"),
@@ -157,7 +161,8 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("authLogout", "204"),
             Map.entry("logDeleteGroupComment", "204"),
             Map.entry("sourceDelete", "204"),
-            Map.entry("userDelete", "204"));
+            Map.entry("platformUserDelete", "204"),
+            Map.entry("projectDelete", "204"));
 
     @Test
     void documentsTheRealSuccessStatus() throws IOException {
@@ -195,7 +200,8 @@ class OpenApiContractIT extends AbstractIntegrationTest {
 
     /** Written out here rather than taken from the production list, like the paths in the base class. */
     private static final List<String> WITHOUT_PROJECT = List.of(
-            "/api/v1/auth/", "/api/v1/users", "/api/v1/settings", "/api/v1/workspaces", "/api/v1/ingest/", "/v1/logs");
+            "/api/v1/auth/", "/api/v1/platform", "/api/v1/settings", "/api/v1/workspaces", "/api/v1/projects",
+            "/api/v1/ingest/", "/v1/logs");
 
     @Test
     void documentsTheProjectHeaderWhereItIsNeededAndOnlyThere() throws IOException {

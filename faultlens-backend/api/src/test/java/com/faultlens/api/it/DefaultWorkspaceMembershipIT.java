@@ -32,7 +32,7 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
     @Test
     void roleChangesKeepDefaultMembershipsInSync() {
         String username = "membership-" + UUID.randomUUID().toString().substring(0, 8);
-        var created = exchange(HttpMethod.POST, "/api/v1/users", adminToken(),
+        var created = exchange(HttpMethod.POST, "/api/v1/platform/users", adminToken(),
                 Map.of("username", username, "role", ProjectRole.VIEWER.name(), "password", "initial-pass-1"));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         long id = created.getBody().at("/data/id").asLong();
@@ -43,7 +43,7 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
                     String.class, DEFAULT_PROJECT_ID, id)).isEqualTo(ProjectRole.VIEWER.name());
             assertThat(jdbc.queryForObject("SELECT platform_admin FROM users WHERE id=?", Boolean.class, id)).isFalse();
 
-            var admin = exchange(HttpMethod.PUT, "/api/v1/users/" + id + "/role", adminToken(),
+            var admin = exchange(HttpMethod.PUT, "/api/v1/platform/users/" + id + "/role", adminToken(),
                     Map.of("role", Roles.ADMIN));
             assertThat(admin.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(jdbc.queryForObject("SELECT role FROM workspace_members WHERE workspace_id=? AND user_id=?",
@@ -52,7 +52,7 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
                     Integer.class, DEFAULT_PROJECT_ID, id)).isZero();
             assertThat(jdbc.queryForObject("SELECT platform_admin FROM users WHERE id=?", Boolean.class, id)).isTrue();
 
-            exchange(HttpMethod.PUT, "/api/v1/users/" + id + "/role", adminToken(),
+            exchange(HttpMethod.PUT, "/api/v1/platform/users/" + id + "/role", adminToken(),
                     Map.of("role", ProjectRole.VIEWER.name()));
             assertThat(jdbc.queryForObject("SELECT role FROM workspace_members WHERE workspace_id=? AND user_id=?",
                     String.class, DEFAULT_WORKSPACE_ID, id)).isEqualTo(WorkspaceRole.MEMBER.name());
@@ -75,7 +75,7 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
             setWorkspaceRole(originalOwnerId, WorkspaceRole.ADMIN);
             setWorkspaceRole(candidateOwnerId, WorkspaceRole.OWNER);
 
-            var deleted = exchange(HttpMethod.DELETE, "/api/v1/users/" + candidateOwnerId,
+            var deleted = exchange(HttpMethod.DELETE, "/api/v1/platform/users/" + candidateOwnerId,
                     adminTokenForUser(actingAdminId), null);
             assertThat(deleted.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
             assertThat(workspaceRole(actingAdminId)).isEqualTo(WorkspaceRole.OWNER.name());
@@ -98,7 +98,7 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
             actingAdminId = createAdmin("role-change-admin-");
             setWorkspaceRole(originalOwnerId, WorkspaceRole.ADMIN);
             setWorkspaceRole(targetOwnerId, WorkspaceRole.OWNER);
-            var response = exchange(HttpMethod.PUT, "/api/v1/users/" + targetOwnerId + "/role",
+            var response = exchange(HttpMethod.PUT, "/api/v1/platform/users/" + targetOwnerId + "/role",
                     adminTokenForUser(actingAdminId), Map.of("role", ProjectRole.EDITOR.name()));
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(jdbc.queryForObject("SELECT role FROM users WHERE id=?", String.class, targetOwnerId))
@@ -221,7 +221,7 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
 
     private long createAdmin(String prefix) {
         String username = prefix + UUID.randomUUID().toString().substring(0, 8);
-        var created = exchange(HttpMethod.POST, "/api/v1/users", adminToken(),
+        var created = exchange(HttpMethod.POST, "/api/v1/platform/users", adminToken(),
                 Map.of("username", username, "role", Roles.ADMIN, "password", "initial-pass-1"));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return created.getBody().at("/data/id").asLong();

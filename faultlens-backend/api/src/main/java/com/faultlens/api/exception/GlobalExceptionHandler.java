@@ -30,6 +30,24 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles a taken slug (409) and offers the next free one.
+     */
+    @ExceptionHandler(com.faultlens.api.workspace.SlugTakenException.class)
+    public ResponseEntity<ErrorEnvelope> handleSlugTaken(com.faultlens.api.workspace.SlugTakenException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage(), ex.getSuggestion()));
+    }
+
+    /**
+     * Handles an account that is the only owner of workspaces (409), listing them.
+     */
+    @ExceptionHandler(com.faultlens.api.workspace.SoleOwnerException.class)
+    public ResponseEntity<ErrorEnvelope> handleSoleOwner(com.faultlens.api.workspace.SoleOwnerException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorEnvelope.withDetails(ex.getErrorCode(), ex.getMessage(), ex.getWorkspaces()));
+    }
+
+    /**
      * Handles conflicts with existing state (409).
      */
     @ExceptionHandler(com.faultlens.common.exception.ConflictException.class)

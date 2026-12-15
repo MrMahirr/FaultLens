@@ -37,6 +37,25 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void onlyTheGlobalAdminRoleMakesAPlatformAdmin() throws Exception {
+        authenticate(jwtService.generateToken(1L, "admin", List.of("ADMIN")));
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
+                .extracting(Object::toString).containsExactlyInAnyOrder("ROLE_ADMIN", "ROLE_PLATFORM_ADMIN");
+
+        for (String role : List.of("EDITOR", "VIEWER")) {
+            SecurityContextHolder.clearContext();
+            authenticate(jwtService.generateToken(2L, "user", List.of(role)));
+            assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
+                    .extracting(Object::toString).containsExactly("ROLE_" + role);
+        }
+    }
+
+    private void authenticate(String token) throws Exception {
+        filter.doFilter(request("GET", "/api/v1/platform/users", token), new MockHttpServletResponse(),
+                new MockFilterChain());
+    }
+
+    @Test
     void legacyUsernameSubjectIsNotAuthenticated() throws Exception {
         assertUnauthenticated(legacyToken());
     }

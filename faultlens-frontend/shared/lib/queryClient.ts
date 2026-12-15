@@ -1,3 +1,4 @@
+import { isCancel } from "axios";
 import { QueryClient } from "@tanstack/react-query";
 import { runInProject } from "@/shared/api/client";
 
@@ -37,6 +38,30 @@ function bindToProject(client: QueryClient, projectId: number): void {
 }
 
 /**
+ * A cancelled request is not a failure: the user moved to another project (see runInProject), or
+ * left the page. Every mutation's `onError` is where an error toast comes from, and showing one
+ * for a cancellation would blame the project the user just opened for a write that belonged to
+ * the one they left. Doing it here keeps every hook free of the check.
+ */
+function ignoreCancellations(client: QueryClient): void {
+  const mutationOptions = client.defaultMutationOptions.bind(client);
+
+  client.defaultMutationOptions = ((options) => {
+    const resolved = mutationOptions(options);
+    const { onError } = resolved;
+    return onError
+      ? {
+          ...resolved,
+          onError: (error: unknown, ...rest: never[]) =>
+            isCancel(error)
+              ? undefined
+              : (onError as (...args: unknown[]) => unknown)(error, ...rest),
+        }
+      : resolved;
+  }) as QueryClient["defaultMutationOptions"];
+}
+
+/**
  * Factory for TanStack Query clients.
  * Each project mounts its own client (keyed by projectId) so switching projects
  * rebuilds the cache from scratch and never exposes data from another project.
@@ -45,6 +70,7 @@ function bindToProject(client: QueryClient, projectId: number): void {
  * - gcTime: 5m
  * - retry: 2
  * - refetchOnWindowFocus: false
+ * - a cancelled mutation never reaches its `onError` (no error toast for it)
  */
 export function createQueryClient(projectId?: number | null): QueryClient {
   const client = new QueryClient({
@@ -60,6 +86,7 @@ export function createQueryClient(projectId?: number | null): QueryClient {
       },
     },
   });
+  ignoreCancellations(client);
   if (projectId != null) {
     bindToProject(client, projectId);
   }

@@ -7,6 +7,8 @@ import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.api.security.Roles;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
+import com.faultlens.api.workspace.MembershipService;
+import com.faultlens.api.workspace.SoleOwnerException;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
@@ -35,14 +37,16 @@ public class UserService {
     private final RefreshTokenStore refreshTokens;
     private final DefaultWorkspaceMembership workspaceMembership;
     private final AccountGroupLocks groupLocks;
+    private final MembershipService memberships;
 
     public List<UserResponse> list() {
         return repository.findAllByOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
     }
 
     @Transactional
-    public UserResponse create(CreateUserRequest request) {
+    public UserResponse create(CreateUserRequest request, long actingUserId) {
         requireValidRole(request.role());
+        workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         String username = request.username().trim();
         if (repository.findByUsername(username).isPresent()) {
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
@@ -85,7 +89,8 @@ public class UserService {
     }
 
     @Transactional
-    public UserResponse resetPassword(Long id, String password) {
+    public UserResponse resetPassword(Long id, String password, long actingUserId) {
+        workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         UserAccount user = find(id);
         user.setPassword(passwordEncoder.encode(password));
         user.setMustChangePassword(true);
@@ -108,6 +113,12 @@ public class UserService {
         }
         if (Roles.ADMIN.equals(user.getRole())) {
             requireAnotherAdmin();
+        }
+        // Whoever acts as this user (creating a workspace) takes turns with the deletion.
+        workspaceMembership.lockUser(user.getId());
+        List<String> soleOwned = memberships.soleOwnedWorkspaces(user.getId());
+        if (!soleOwned.isEmpty()) {
+            throw new SoleOwnerException(soleOwned);
         }
         workspaceMembership.remove(user.getId(), actingUserId);
         groupLocks.lockGroupsOf(user.getId());

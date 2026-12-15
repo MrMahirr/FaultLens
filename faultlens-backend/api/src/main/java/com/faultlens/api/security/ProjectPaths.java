@@ -18,9 +18,10 @@ import org.springframework.web.util.pattern.PathPatternParser;
 public final class ProjectPaths {
     private static final List<String> WITHOUT_PROJECT = List.of(
             // The caller's own account, their workspaces and invitations
-            "/api/v1/auth/**", "/api/v1/account/**", "/api/v1/workspaces/**", "/api/v1/invitations/**",
+            "/api/v1/auth/**", "/api/v1/account/**", "/api/v1/workspaces/**", "/api/v1/projects/**",
+            "/api/v1/invitations/**",
             // The platform: decided by the global role, never by a role in some workspace
-            "/api/v1/platform/**", "/api/v1/settings/**", "/api/v1/users/**",
+            "/api/v1/platform/**", "/api/v1/settings/**",
             "/actuator/**", "/livez", "/readyz",
             "/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html",
             // Handshakes name their project in the query (JwtHandshakeInterceptor)

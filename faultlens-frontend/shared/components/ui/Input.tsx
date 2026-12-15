@@ -61,7 +61,6 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             id={inputId}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : hint ? hintId : undefined}
             className={cn(
               "input",
               icon && iconPosition === "left" && "pl-9",
@@ -72,6 +71,11 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
               className,
             )}
             {...props}
+            aria-describedby={
+              [error && errorId, hint && hintId, props["aria-describedby"]]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
           />
 
           {trailing && (
@@ -91,7 +95,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           </p>
         )}
 
-        {hint && !error && (
+        {hint && (
           <p id={hintId} className="help">
             {hint}
           </p>

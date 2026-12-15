@@ -2,26 +2,39 @@
   "nav": {
     "label": "Sidebar",
     "main": "Main navigation",
-    "groups": { "observe": "Observe", "infra": "Infrastructure", "respond": "Respond" },
+    "groups": {
+      "observe": "Observe",
+      "infra": "Infrastructure",
+      "respond": "Respond"
+    },
     "dashboard": "Overview",
     "logs": "Logs",
     "analyses": "Analyses",
     "sources": "Sources",
     "deployments": "Deployments",
     "alarms": "Alarms",
-    "settings": "Settings",
     "collapse": "Collapse",
     "expand": "Expand",
     "close": "Close menu",
-    "apiKeys": "API keys"
+    "apiKeys": "API keys",
+    "workspaceSettings": "Workspace settings",
+    "account": "My account",
+    "platform": "Platform"
   },
   "shell": {
     "toggleMenu": "Open menu",
     "breadcrumb": "Breadcrumb",
     "language": "Language",
-    "languages": { "tr": "Türkçe", "en": "English" },
+    "languages": {
+      "tr": "Türkçe",
+      "en": "English"
+    },
     "theme": "Theme",
-    "themes": { "system": "System", "dark": "Dark", "light": "Light" },
+    "themes": {
+      "system": "System",
+      "dark": "Dark",
+      "light": "Light"
+    },
     "alarms": "Alarms",
     "activeAlarms": "{count, plural, one {# active alarm} other {# active alarms}}",
     "userMenu": "User menu",

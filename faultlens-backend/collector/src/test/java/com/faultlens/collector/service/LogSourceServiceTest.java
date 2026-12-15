@@ -63,7 +63,7 @@ class LogSourceServiceTest {
                 }
             }
         };
-        service = new LogSourceService(repository, orchestrator, mapper, pathPolicy, sshTargetPolicy, trackingTx);
+        service = new LogSourceService(repository, orchestrator, mapper, pathPolicy, sshTargetPolicy, trackingTx, projectId -> { });
     }
 
     @Test

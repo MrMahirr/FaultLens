@@ -18,6 +18,7 @@ import com.faultlens.api.security.Roles;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
+import com.faultlens.api.workspace.MembershipService;
 import com.faultlens.common.tenant.TenantContext;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,7 @@ class UserServiceTest {
     private RefreshTokenStore refreshTokens;
     private DefaultWorkspaceMembership workspaceMembership;
     private AccountGroupLocks groupLocks;
+    private MembershipService memberships;
 
     @BeforeEach
     void setUp() {
@@ -47,7 +49,8 @@ class UserServiceTest {
         refreshTokens = mock(RefreshTokenStore.class);
         workspaceMembership = mock(DefaultWorkspaceMembership.class);
         groupLocks = mock(AccountGroupLocks.class);
-        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks);
+        memberships = mock(MembershipService.class);
+        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks, memberships);
     }
 
     private static UserAccount user(long id, String username, String role) {
@@ -56,7 +59,7 @@ class UserServiceTest {
 
     @Test
     void createsAccountsThatMustChangeTheirPassword() {
-        var created = service.create(new CreateUserRequest(" ayse ", " ", "VIEWER", "initial-pass"));
+        var created = service.create(new CreateUserRequest(" ayse ", " ", "VIEWER", "initial-pass"), 1L);
 
         assertThat(created.username()).isEqualTo("ayse");
         assertThat(created.email()).isNull();
@@ -69,7 +72,7 @@ class UserServiceTest {
     void rejectsTakenUsernames() {
         when(repository.findByUsername("admin")).thenReturn(Optional.of(user(1, "admin", "ADMIN")));
 
-        assertThatThrownBy(() -> service.create(new CreateUserRequest("admin", null, "EDITOR", "initial-pass")))
+        assertThatThrownBy(() -> service.create(new CreateUserRequest("admin", null, "EDITOR", "initial-pass"), 1L))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -79,7 +82,7 @@ class UserServiceTest {
                 .when(workspaceMembership).addNewUser(9L, "VIEWER");
 
         assertThatThrownBy(() -> service.create(
-                new CreateUserRequest("ayse", null, "VIEWER", "initial-pass")))
+                new CreateUserRequest("ayse", null, "VIEWER", "initial-pass"), 1L))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .isNotInstanceOf(ConflictException.class);
     }
@@ -162,7 +165,7 @@ class UserServiceTest {
         UserAccount stored = user(3, "ali", "EDITOR");
         when(repository.findById(3L)).thenReturn(Optional.of(stored));
 
-        assertThat(service.resetPassword(3L, "temporary-1").mustChangePassword()).isTrue();
+        assertThat(service.resetPassword(3L, "temporary-1", 1L).mustChangePassword()).isTrue();
         assertThat(stored.getPassword()).isEqualTo("hashed:temporary-1");
         verify(refreshTokens).revokeAll(3L);
     }

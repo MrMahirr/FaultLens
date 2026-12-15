@@ -2,10 +2,18 @@ import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
 import { HttpMethod } from "@/shared/api/methods";
 import type { ApiResponse } from "@/shared/types/api.types";
-import type { Workspace } from "../types/workspace.types";
+import type {
+  CreateProjectInput,
+  CreateWorkspaceInput,
+  UpdateProjectInput,
+  UpdateWorkspaceInput,
+  Workspace,
+  WorkspaceProject,
+} from "../types/workspace.types";
 
 /**
- * Workspaces & projects accessible to the authenticated user (user-scoped, no project header).
+ * Workspaces & projects of the authenticated user (user-scoped, no project header). Creating and
+ * changing them takes a workspace OWNER or ADMIN; the API answers 404 to everyone else.
  */
 export const WorkspaceApi = {
   list: async (): Promise<Workspace[]> => {
@@ -14,5 +22,55 @@ export const WorkspaceApi = {
       url: Endpoints.WORKSPACES.LIST,
     });
     return response.data.data;
+  },
+
+  create: async (input: CreateWorkspaceInput): Promise<Workspace> => {
+    const response = await apiClient<ApiResponse<Workspace>>({
+      method: HttpMethod.POST,
+      url: Endpoints.WORKSPACES.LIST,
+      data: input,
+    });
+    return response.data.data;
+  },
+
+  update: async (id: number, input: UpdateWorkspaceInput): Promise<Workspace> => {
+    const response = await apiClient<ApiResponse<Workspace>>({
+      method: HttpMethod.PATCH,
+      url: Endpoints.WORKSPACES.DETAIL(id),
+      data: input,
+    });
+    return response.data.data;
+  },
+
+  createProject: async (
+    workspaceId: number,
+    input: CreateProjectInput,
+  ): Promise<WorkspaceProject> => {
+    const response = await apiClient<ApiResponse<WorkspaceProject>>({
+      method: HttpMethod.POST,
+      url: Endpoints.WORKSPACES.PROJECTS(workspaceId),
+      data: input,
+    });
+    return response.data.data;
+  },
+};
+
+export const ProjectApi = {
+  update: async (id: number, input: UpdateProjectInput): Promise<WorkspaceProject> => {
+    const response = await apiClient<ApiResponse<WorkspaceProject>>({
+      method: HttpMethod.PATCH,
+      url: Endpoints.PROJECTS.DETAIL(id),
+      data: input,
+    });
+    return response.data.data;
+  },
+
+  /** The project's name must be sent back: the API refuses a delete the user did not spell out. */
+  remove: async (id: number, confirmName: string): Promise<void> => {
+    await apiClient({
+      method: HttpMethod.DELETE,
+      url: Endpoints.PROJECTS.DETAIL(id),
+      params: { confirm_name: confirmName },
+    });
   },
 };

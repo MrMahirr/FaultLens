@@ -70,6 +70,9 @@
     "newPasswordMin": "The new password needs at least 8 characters",
     "max128": "At most 128 characters",
     "passwordMismatch": "The passwords do not match",
-    "passwordSame": "The new password must differ from the current one"
+    "passwordSame": "The new password must differ from the current one",
+    "max100": "At most 100 characters",
+    "slugInvalid": "The short name needs 3-40 characters: lowercase letters, digits and hyphens, starting with a letter or digit",
+    "slugReserved": "This short name is reserved for the application"
   }
 }

@@ -132,6 +132,8 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
         User settingsUser = tenants.workspaceMember(tenants.workspace(), "OWNER");
         LiveSocket settings = sockets.connectWithoutProject(settingsUser);
         LiveSocket own = connect(owner, project);
+        // The project's own owner on a page outside any project: access to the project is not enough.
+        LiveSocket ownerOutsideProject = sockets.connectWithoutProject(owner);
         String marker = marker();
         createPatternRule(project, "own-rule", marker);
 
@@ -139,9 +141,14 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
         own.awaitMessage("Alarm: own-rule");
         inApp.sendTest(owner.id(), "other-user-test", "other-user-test");
         own.awaitMessage("other-user-test");
+        // Control: this socket is connected and receives what is addressed to its user, so that what it
+        // does not receive below was held back and not just missed.
+        ownerOutsideProject.awaitMessage("other-user-test");
         inApp.sendTest(settingsUser.id(), "my-test", "my-test");
         settings.awaitMessage("my-test");
 
+        assertThat(ownerOutsideProject.received(marker)).as("log of the project, user has access").isFalse();
+        assertThat(ownerOutsideProject.received("Alarm: own-rule")).as("alarm of the project, user has access").isFalse();
         assertThat(settings.received(marker)).as("log or alarm of a project").isFalse();
         assertThat(settings.received("other-user-test")).as("notification of another user").isFalse();
         assertThat(own.received("my-test")).isFalse();
@@ -169,16 +176,31 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
         LiveSocket stayingSocket = connect(staying, defaultProject());
 
         // A changed role keeps the access, and with it the session.
-        assertThat(exchange(HttpMethod.PUT, "/api/v1/users/" + staying.id() + "/role", adminToken(),
+        assertThat(exchange(HttpMethod.PUT, "/api/v1/platform/users/" + staying.id() + "/role", adminToken(),
                 Map.of("role", "EDITOR")).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(exchange(HttpMethod.DELETE, "/api/v1/users/" + removed.id(), adminToken(), null).getStatusCode())
+        assertThat(exchange(HttpMethod.DELETE, "/api/v1/platform/users/" + removed.id(), adminToken(), null).getStatusCode())
                 .isEqualTo(HttpStatus.NO_CONTENT);
 
         assertThat(removedSocket.closeCode.get(10, TimeUnit.SECONDS)).isEqualTo(ACCESS_LOST);
         inApp.sendTest(staying.id(), "still here", "still here");
         stayingSocket.awaitMessage("still here");
         assertThat(stayingSocket.closeCode).isNotDone();
-        exchange(HttpMethod.DELETE, "/api/v1/users/" + staying.id(), adminToken(), null);
+        exchange(HttpMethod.DELETE, "/api/v1/platform/users/" + staying.id(), adminToken(), null);
+    }
+
+    @Test
+    void aDeletedProjectDisconnectsItsSessionsAndNobodyElses() throws Exception {
+        LiveSocket inDeleted = connect(owner, project);
+        LiveSocket inOther = connect(owner, other);
+        String name = jdbc.queryForObject("SELECT name FROM projects WHERE id = ?", String.class, project.projectId());
+
+        assertThat(exchange(HttpMethod.DELETE, "/api/v1/projects/" + project.projectId() + "?confirm_name=" + name,
+                owner.token(), null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        assertThat(inDeleted.closeCode.get(10, TimeUnit.SECONDS)).isEqualTo(ACCESS_LOST);
+        inApp.sendTest(owner.id(), "still here", "still here");
+        inOther.awaitMessage("still here");
+        assertThat(inOther.closeCode).isNotDone();
     }
 
     @Test
@@ -209,7 +231,7 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
     /** Through the user API, which is what announces membership changes. */
     private User createDefaultProjectViewer() {
         String username = "live-" + UUID.randomUUID().toString().substring(0, 8);
-        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/users", adminToken(),
+        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/platform/users", adminToken(),
                 Map.of("username", username, "role", "VIEWER", "password", "initial-pass-1"));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         long id = created.getBody().at("/data/id").asLong();

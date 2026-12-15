@@ -56,8 +56,13 @@ import type {
   LoginRequest,
   LoginResponse,
 } from "@/features/auth/api/authApi";
-import type { SystemSettingsDto } from "@/features/settings/api/useSystemSettings";
+import type { DefaultLanguageDto } from "@/features/settings/api/useDefaultLanguage";
+import type { SystemSettingsDto } from "@/features/platform/api/usePlatformSettings";
 import type {
+  CreateProjectInput,
+  CreateWorkspaceInput,
+  UpdateProjectInput,
+  UpdateWorkspaceInput,
   Workspace,
   WorkspaceProject,
   WorkspaceRole,
@@ -130,6 +135,11 @@ export type FieldChecks = [
   Expect<SameKeys<SystemSettingsDto, "SystemSettingsResponse">>,
   Expect<SameKeys<Workspace, "WorkspaceResponse">>,
   Expect<SameKeys<WorkspaceProject, "WorkspaceProjectResponse">>,
+  Expect<SameKeys<CreateWorkspaceInput, "CreateWorkspaceRequest">>,
+  Expect<SameKeys<UpdateWorkspaceInput, "UpdateWorkspaceRequest">>,
+  Expect<SameKeys<CreateProjectInput, "CreateProjectRequest">>,
+  Expect<SameKeys<UpdateProjectInput, "UpdateProjectRequest">>,
+  Expect<SameKeys<DefaultLanguageDto, "DefaultLanguageResponse">>,
 ];
 
 /* ── Enum values ───────────────────────────────────────────── */
