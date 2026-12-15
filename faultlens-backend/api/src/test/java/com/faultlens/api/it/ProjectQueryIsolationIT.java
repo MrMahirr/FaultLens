@@ -3,6 +3,7 @@ package com.faultlens.api.it;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.faultlens.api.it.TenantFixture.ProjectData;
 import com.faultlens.api.it.TenantFixture.User;
 import com.faultlens.api.model.Alarm;
 import com.faultlens.api.model.AlarmRule;
@@ -17,10 +18,8 @@ import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,8 +39,6 @@ import tools.jackson.databind.JsonNode;
  */
 class ProjectQueryIsolationIT extends AbstractIntegrationTest {
     private static final long UNKNOWN = 999_999_999_999L;
-    private static final List<String> TABLES = List.of("log_sources", "log_entries", "log_groups", "log_group_comments",
-            "log_group_events", "analyses", "alarms", "alarm_rules", "api_keys", "deployments");
 
     private final JdbcTemplate jdbc = ownerJdbc();
     /** The application's own connections, here only to take part in a transaction of an EntityManager. */
@@ -64,22 +61,17 @@ class ProjectQueryIsolationIT extends AbstractIntegrationTest {
 
     private TenantFixture tenants;
     private User admin;
-    private Data own;
-    private Data foreign;
+    private ProjectData own;
+    private ProjectData foreign;
     private Map<String, String> foreignBefore;
-
-    /** One row per table (and a second entry of another source) in one project. */
-    private record Data(TenantScope project, String marker, long source, long entry, long neighbour, long group,
-                        long comment, long event, long analysis, long alarm, long rule, long key, long deployment) {
-    }
 
     @BeforeEach
     void setUp() {
         tenants = new TenantFixture(jdbc, jwt);
-        own = data(tenants.project(tenants.workspace()));
-        foreign = data(tenants.project(tenants.workspace()));
+        own = tenants.seedProjectData(tenants.project(tenants.workspace()));
+        foreign = tenants.seedProjectData(tenants.project(tenants.workspace()));
         admin = tenants.workspaceMember(own.project().workspaceId(), "OWNER");
-        foreignBefore = rows(foreign);
+        foreignBefore = tenants.snapshotProject(foreign.project());
     }
 
     @AfterEach
@@ -90,7 +82,7 @@ class ProjectQueryIsolationIT extends AbstractIntegrationTest {
     /** Whatever a test did: the other project is complete and unchanged. */
     @AfterEach
     void theOtherProjectIsUntouched() {
-        assertThat(rows(foreign)).isEqualTo(foreignBefore);
+        assertThat(tenants.snapshotProject(foreign.project())).isEqualTo(foreignBefore);
     }
 
     /* ── Reading ────────────────────────────────────────────── */
@@ -114,7 +106,7 @@ class ProjectQueryIsolationIT extends AbstractIntegrationTest {
     void analysesOfALogEntryStayInItsProject() {
         jdbc.update("insert into analyses (workspace_id, project_id, log_group_id, root_cause, analyzed_at) "
                 + "values (?, ?, ?, 'stray', now())", foreign.project().workspaceId(), foreign.project().projectId(), own.group());
-        foreignBefore = rows(foreign);
+        foreignBefore = tenants.snapshotProject(foreign.project());
 
         assertThat(idsOf(data("/api/v1/logs/" + own.entry()).at("/analyses"))).containsExactly(own.analysis());
     }
@@ -379,44 +371,5 @@ class ProjectQueryIsolationIT extends AbstractIntegrationTest {
 
     private String row(String table, long id) {
         return jdbc.queryForObject("select jsonb_pretty(to_jsonb(t)) from " + table + " t where id = ?", String.class, id);
-    }
-
-    /** Every row of the project, column by column. */
-    private Map<String, String> rows(Data data) {
-        Map<String, String> rows = new LinkedHashMap<>();
-        for (String table : TABLES) {
-            rows.put(table, jdbc.queryForObject("select coalesce(jsonb_agg(to_jsonb(t) order by t.id)::text, 'none') from "
-                    + table + " t where project_id = ?", String.class, data.project().projectId()));
-            assertThat(rows.get(table)).as(table).isNotEqualTo("none");
-        }
-        return rows;
-    }
-
-    private Data data(TenantScope project) {
-        String marker = "iso-" + UUID.randomUUID();
-        long source = insert(project, "log_sources", "name, type, config, enabled", "?, 'HTTP', '{}'::jsonb, true", marker);
-        long group = insert(project, "log_groups", "fingerprint, first_message, severity, count, source_id, first_seen_at, last_seen_at",
-                "?, 'boom', 'ERROR', 1, ?, now(), now()", marker, source);
-        long entry = insert(project, "log_entries", "message, severity, source_id, pod_name, group_id, timestamp",
-                "?, 'ERROR', ?, 'pod', ?, now()", marker, source, group);
-        long neighbour = insert(project, "log_entries", "message, severity, timestamp", "?, 'ERROR', now()", marker);
-        long comment = insert(project, "log_group_comments", "group_id, author, body", "?, 'somebody', 'hello'", group);
-        long event = insert(project, "log_group_events", "group_id, type, actor", "?, 'COMMENTED', 'somebody'", group);
-        long analysis = insert(project, "analyses", "log_group_id, source_id, root_cause, engine_type, analyzed_at",
-                "?, ?, 'cause', 'RULE_BASED', now()", group, source);
-        long rule = insert(project, "alarm_rules", "name, type, severity", "?, 'NEW_GROUP', 'ERROR'", marker);
-        long alarm = insert(project, "alarms", "rule_name, severity, status, message, source_id, triggered_at",
-                "?, 'CRITICAL', 'ACTIVE', 'boom', ?, now()", marker, source);
-        long key = insert(project, "api_keys", "name, prefix, secret_hash, scopes", "'key', ?, 'hash', 'logs:ingest'",
-                UUID.randomUUID().toString().substring(0, 8));
-        long deployment = insert(project, "deployments", "service_name, version, deployed_at", "?, '1.0', now()", marker);
-        return new Data(project, marker, source, entry, neighbour, group, comment, event, analysis, alarm, rule, key, deployment);
-    }
-
-    private long insert(TenantScope project, String table, String columns, String values, Object... arguments) {
-        List<Object> all = new ArrayList<>(List.of(project.workspaceId(), project.projectId()));
-        all.addAll(List.of(arguments));
-        return jdbc.queryForObject("insert into " + table + " (workspace_id, project_id, " + columns + ") values (?, ?, "
-                + values + ") returning id", Long.class, all.toArray());
     }
 }

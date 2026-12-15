@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.faultlens.api.security.JwtService;
 import com.faultlens.api.service.AccountGroupLocks;
-import com.faultlens.api.service.UserService;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.util.List;
@@ -15,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -38,7 +38,7 @@ class AccountDeletionIT extends AbstractIntegrationTest {
     @Autowired
     private AccountGroupLocks locks;
     @Autowired
-    private UserService users;
+    private JdbcTemplate app;
     @Autowired
     private TransactionTemplate transaction;
 
@@ -67,21 +67,35 @@ class AccountDeletionIT extends AbstractIntegrationTest {
         }
     }
 
-    /** Anywhere else the database would show none of the groups, and the lock would be skipped. */
+    /** Row locks are released when a transaction ends, so locking outside one would not protect the delete. */
     @Test
-    void theGroupsCanOnlyBeLockedInTheSystemScope() {
-        for (TenantScope scope : new TenantScope[] {null, new TenantScope(1L, DEFAULT_PROJECT, false)}) {
-            assertThatThrownBy(() -> TenantContext.runWithScope(scope,
-                    () -> transaction.executeWithoutResult(status -> locks.lockGroupsOf(1L))))
-                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("system scope");
-        }
+    void lockingGroupsRequiresAnActiveTransaction() {
+        assertThatThrownBy(() -> locks.lockGroupsOf(1L))
+                .isInstanceOf(IllegalTransactionStateException.class);
     }
 
-    /** The scope is fixed once a connection is taken, so a surrounding transaction would be too late. */
+    /** Only the locking query elevates app.system; the rest of the transaction stays in its normal scope. */
     @Test
-    void theDeletionDoesNotJoinATransaction() {
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> users.delete(1L, 2L)))
-                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+    void lockingGroupsRestoresTheScopeImmediatelyWithinTheTransaction() {
+        TenantFixture tenants = new TenantFixture(owner, jwt);
+        try {
+            TenantFixture.User leaving = tenants.user("VIEWER");
+            TenantScope project = tenants.project(tenants.workspace());
+            traces(project, leaving);
+
+            transaction.executeWithoutResult(status -> {
+                assertThat(app.queryForObject("select current_setting('app.system', true)", String.class)).isEmpty();
+                assertThat(app.queryForObject("select count(*) from log_groups", Long.class)).isZero();
+
+                locks.lockGroupsOf(leaving.id());
+
+                assertThat(TenantContext.current()).isNull();
+                assertThat(app.queryForObject("select current_setting('app.system', true)", String.class)).isEmpty();
+                assertThat(app.queryForObject("select count(*) from log_groups", Long.class)).isZero();
+            });
+        } finally {
+            tenants.cleanUp();
+        }
     }
 
     private void traces(TenantScope project, TenantFixture.User user) {

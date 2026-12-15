@@ -2,6 +2,7 @@ package com.faultlens.api.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.faultlens.api.config.TenantAwareDataSource;
 import com.faultlens.common.tenant.TenantContext;
 import com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -10,6 +11,7 @@ import com.tngtech.archunit.core.domain.JavaCodeUnitAccess;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -25,25 +27,30 @@ class SystemScopeTest {
             "CollectorOrchestrator.reconcile", "an instance collects the sources of all projects",
             "ApiKeyService.verify", "the project of a request with a key is the key's, known after the lookup",
             "SourceProjectResolver.resolve", "finds the project of an old message by its source",
-            "UserService.delete", "an account has groups in several projects, all locked before it is deleted");
+            "AccountGroupLocks.lockGroupsOf", "an account has groups in several projects, all locked before it is deleted");
 
     @ArchTest
     static void onlyTheseMethodsUseTheSystemScope(JavaClasses classes) {
-        assertThat(callers(classes, "runAsSystem")).isEqualTo(SYSTEM_SCOPE.keySet());
+        Set<String> callers = new HashSet<>(callers(classes, TenantContext.class, "runAsSystem"));
+        callers.addAll(callers(classes, TenantAwareDataSource.class, "queryAsSystemInTransaction"));
+        assertThat(callers).isEqualTo(SYSTEM_SCOPE.keySet());
     }
 
-    /** runWithScope() takes any scope, also the system's; it only carries a scope on to another thread. */
+    /**
+     * runWithScope() takes any scope, also the system's; only TenantContext.runAs (internal
+     * delegate) and TenantTaskDecorator.decorate (carries a scope to another thread) may call it.
+     */
     @ArchTest
     static void onlyTheTaskDecoratorSetsAnArbitraryScope(JavaClasses classes) {
-        assertThat(callers(classes, "runWithScope")).containsExactly("TenantTaskDecorator.decorate");
+        assertThat(callers(classes, TenantContext.class, "runWithScope"))
+                .containsExactlyInAnyOrder("TenantContext.runAs", "TenantTaskDecorator.decorate");
     }
 
-    /** Calls and method references from outside; ArchUnit counts what a lambda does to its method. */
-    private static Set<String> callers(JavaClasses classes, String method) {
+    /** Every call and method reference, including self-calls; ArchUnit counts what a lambda does to its method. */
+    private static Set<String> callers(JavaClasses classes, Class<?> owner, String method) {
         return classes.stream()
-                .filter(type -> !type.isEquivalentTo(TenantContext.class))
                 .flatMap(SystemScopeTest::codeUnitAccesses)
-                .filter(access -> isTenantContext(access.getTarget(), method))
+                .filter(access -> isTarget(access.getTarget(), owner, method))
                 .map(access -> access.getOriginOwner().getSimpleName() + "." + access.getOrigin().getName())
                 .collect(Collectors.toSet());
     }
@@ -52,7 +59,7 @@ class SystemScopeTest {
         return Stream.concat(type.getMethodCallsFromSelf().stream(), type.getMethodReferencesFromSelf().stream());
     }
 
-    private static boolean isTenantContext(CodeUnitAccessTarget target, String method) {
-        return target.getOwner().isEquivalentTo(TenantContext.class) && target.getName().equals(method);
+    private static boolean isTarget(CodeUnitAccessTarget target, Class<?> owner, String method) {
+        return target.getOwner().isEquivalentTo(owner) && target.getName().equals(method);
     }
 }

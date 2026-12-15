@@ -18,13 +18,13 @@ import com.faultlens.api.security.Roles;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
+import com.faultlens.common.tenant.TenantContext;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.transaction.support.TransactionOperations;
 
 class UserServiceTest {
     private UserAccountRepository repository;
@@ -47,8 +47,7 @@ class UserServiceTest {
         refreshTokens = mock(RefreshTokenStore.class);
         workspaceMembership = mock(DefaultWorkspaceMembership.class);
         groupLocks = mock(AccountGroupLocks.class);
-        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks,
-                TransactionOperations.withoutTransaction());
+        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks);
     }
 
     private static UserAccount user(long id, String username, String role) {
@@ -137,12 +136,25 @@ class UserServiceTest {
     void locksTheGroupsOfAnAccountBeforeDeletingIt() {
         UserAccount stored = user(3, "ali", "EDITOR");
         when(repository.findById(3L)).thenReturn(Optional.of(stored));
+        org.mockito.Mockito.doAnswer(inv -> {
+            assertThat(TenantContext.current()).isNull();
+            return null;
+        }).when(workspaceMembership).remove(3L, 1L);
+        org.mockito.Mockito.doAnswer(inv -> {
+            assertThat(TenantContext.current()).isNull();
+            return null;
+        }).when(repository).delete(stored);
+        org.mockito.Mockito.doAnswer(inv -> {
+            assertThat(TenantContext.current()).isNull();
+            return null;
+        }).when(refreshTokens).revokeAll(3L);
 
         service.delete(3L, 1L);
 
         var inOrder = inOrder(groupLocks, repository);
         inOrder.verify(groupLocks).lockGroupsOf(3L);
         inOrder.verify(repository).delete(stored);
+        verify(refreshTokens).revokeAll(3L);
     }
 
     @Test

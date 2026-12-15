@@ -5,8 +5,11 @@ import com.faultlens.common.tenant.TenantScope;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.List;
 import javax.sql.DataSource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Sets transaction independent PostgreSQL session settings on every pooled checkout. */
 public final class TenantAwareDataSource extends DelegatingDataSource {
@@ -25,6 +28,65 @@ public final class TenantAwareDataSource extends DelegatingDataSource {
     @Override
     public Connection getConnection(String username, String password) throws SQLException {
         return initialize(super.getConnection(username, password));
+    }
+
+    /**
+     * Temporarily enables {@code app.system} on the active transaction's connection for a single
+     * JDBC query, then immediately restores the prior setting so the rest of the transaction stays
+     * in its normal scope. Uses {@code is_local = true} so a rollback always clears the setting
+     * even if the query fails and aborts the PostgreSQL transaction.
+     *
+     * <p>Accepts SQL directly rather than an arbitrary callback so no JPA/Hibernate flush can run
+     * while elevated, and verifies both transaction binding and {@code current_setting} read-back
+     * before executing the query.
+     */
+    public static <T> List<T> queryAsSystemInTransaction(JdbcTemplate jdbc, String reason, String sql,
+                                                         Class<T> elementType, Object... args) {
+        if (jdbc == null) {
+            throw new IllegalArgumentException("JdbcTemplate must not be null");
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("System scope reason must not be blank");
+        }
+        if (sql == null || sql.isBlank()) {
+            throw new IllegalArgumentException("System scope SQL must not be blank");
+        }
+        if (elementType == null) {
+            throw new IllegalArgumentException("System scope elementType must not be null");
+        }
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("System transaction scope requires an active transaction");
+        }
+        DataSource dataSource = jdbc.getDataSource();
+        if (dataSource == null || !TransactionSynchronizationManager.hasResource(dataSource)) {
+            throw new IllegalStateException("JdbcTemplate DataSource is not bound to the active transaction");
+        }
+        String previous = jdbc.queryForObject("SELECT current_setting('app.system', true)", String.class);
+        jdbc.queryForObject("SELECT set_config('app.system', 'on', true)", String.class);
+        String effective = jdbc.queryForObject("SELECT current_setting('app.system', true)", String.class);
+        if (!"on".equals(effective)) {
+            throw new IllegalStateException(
+                    "System transaction scope did not take effect on JdbcTemplate connection (app.system="
+                            + effective + ")");
+        }
+        Throwable failure = null;
+        try {
+            return jdbc.queryForList(sql, elementType, args);
+        } catch (Throwable ex) {
+            failure = ex;
+            throw ex;
+        } finally {
+            String restore = previous == null ? "" : previous;
+            if (failure == null) {
+                jdbc.queryForObject("SELECT set_config('app.system', ?, true)", String.class, restore);
+            } else {
+                try {
+                    jdbc.queryForObject("SELECT set_config('app.system', ?, true)", String.class, restore);
+                } catch (Throwable ignored) {
+                    // Transaction is already aborted; is_local=true resets app.system on rollback.
+                }
+            }
+        }
     }
 
     private Connection initialize(Connection connection) throws SQLException {

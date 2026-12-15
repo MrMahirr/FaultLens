@@ -1,7 +1,6 @@
 package com.faultlens.api.service;
 
-import com.faultlens.common.tenant.TenantContext;
-import com.faultlens.common.tenant.TenantScope;
+import com.faultlens.api.config.TenantAwareDataSource;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -16,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Deliberately without a project (P11 / 7): deleting an account is an operation of the platform and
  * reaches the account's groups in all projects. That is why it is not in a repository of project data.
- * The caller has to be in the system scope before its transaction starts: in any other one the
- * database shows no such group, and the lock would be skipped without a word.
+ * Only this query enables {@code app.system} on the current transaction's connection and immediately
+ * restores the prior setting so the rest of the deletion stays in normal scope.
  */
 @Component
 @RequiredArgsConstructor
@@ -35,10 +34,8 @@ public class AccountGroupLocks {
     /** Held until the end of the caller's transaction, which must delete the account. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lockGroupsOf(long userId) {
-        TenantScope scope = TenantContext.current();
-        if (scope == null || !scope.system()) {
-            throw new IllegalStateException("The groups of an account can only be locked in the system scope");
-        }
-        jdbc.query(LOCK, rs -> { }, userId, userId);
+        TenantAwareDataSource.queryAsSystemInTransaction(jdbc,
+                "deleting an account locks its groups in all projects",
+                LOCK, Long.class, userId, userId);
     }
 }

@@ -1,9 +1,8 @@
 package com.faultlens.api.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
-import static org.awaitility.Awaitility.await;
 
+import com.faultlens.api.it.LiveSocketClient.LiveSocket;
 import com.faultlens.api.it.TenantFixture.User;
 import com.faultlens.api.security.JwtService;
 import com.faultlens.api.service.InAppNotificationService;
@@ -11,20 +10,10 @@ import com.faultlens.collector.kafka.LogEventProducer;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.tenant.TenantScope;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.WebSocket;
-import java.net.http.WebSocketHandshakeException;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,7 +34,6 @@ import tools.jackson.databind.JsonNode;
  * within seconds here is the announcement on Redis.
  */
 class RealtimeIsolationIT extends AbstractIntegrationTest {
-    private static final Duration TIMEOUT = Duration.ofSeconds(60);
     private static final int ACCESS_LOST = 4403;
 
     @Autowired
@@ -58,8 +46,7 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
     @Autowired
     private ScheduledTaskHolder scheduledTasks;
 
-    private final HttpClient http = HttpClient.newHttpClient();
-    private final List<LiveSocket> sockets = new ArrayList<>();
+    private LiveSocketClient sockets;
     private TenantFixture tenants;
     private TenantScope project;
     private TenantScope other;
@@ -67,6 +54,7 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        sockets = new LiveSocketClient(port, inApp);
         tenants = new TenantFixture(jdbc, jwt);
         long workspace = tenants.workspace();
         project = tenants.project(workspace);
@@ -76,8 +64,7 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        sockets.forEach(LiveSocket::abort);
-        http.close();
+        sockets.close();
         tenants.cleanUp();
     }
 
@@ -227,67 +214,11 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
                 .message(message).rawLine(message).timestamp(Instant.now()).build())).get(10, TimeUnit.SECONDS);
     }
 
-    private CompletableFuture<WebSocket> handshake(User user, String query, WebSocket.Listener listener) {
-        return http.newWebSocketBuilder()
-                .header("Origin", "http://localhost:3000")
-                .subprotocols("bearer", user.token())
-                .buildAsync(URI.create("ws://localhost:" + port + "/ws/logs" + query), listener);
-    }
-
     private int handshakeStatus(User user, String query) {
-        Throwable refused = catchThrowable(() -> handshake(user, query, new LiveSocket()).get(10, TimeUnit.SECONDS));
-        assertThat(refused).as("handshake with '%s'", query).isNotNull()
-                .hasCauseInstanceOf(WebSocketHandshakeException.class);
-        return ((WebSocketHandshakeException) refused.getCause()).getResponse().statusCode();
+        return sockets.handshakeStatus(user, query);
     }
 
-    /** Connects and waits until the server delivers to the session: the handshake ends a little earlier. */
     private LiveSocket connect(User user, TenantScope target) throws Exception {
-        LiveSocket socket = new LiveSocket();
-        socket.client = handshake(user, "?project=" + target.projectId(), socket).get(10, TimeUnit.SECONDS);
-        sockets.add(socket);
-        String ready = "ready-" + UUID.randomUUID();
-        await().atMost(Duration.ofSeconds(10)).until(() -> {
-            inApp.sendTest(user.id(), ready, ready);
-            return socket.received(ready);
-        });
-        return socket;
-    }
-
-    /** A dashboard: collects the messages and the close code. */
-    private static final class LiveSocket implements WebSocket.Listener {
-        private final Queue<String> messages = new ConcurrentLinkedQueue<>();
-        private final CompletableFuture<Integer> closeCode = new CompletableFuture<>();
-        private final StringBuilder partial = new StringBuilder();
-        private WebSocket client;
-
-        @Override
-        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-            partial.append(data);
-            if (last) {
-                messages.add(partial.toString());
-                partial.setLength(0);
-            }
-            webSocket.request(1);
-            return null;
-        }
-
-        @Override
-        public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-            closeCode.complete(statusCode);
-            return null;
-        }
-
-        boolean received(String text) {
-            return messages.stream().anyMatch(message -> message.contains(text));
-        }
-
-        void awaitMessage(String text) {
-            await().atMost(TIMEOUT).until(() -> received(text));
-        }
-
-        void abort() {
-            client.abort();
-        }
+        return sockets.connect(user, target);
     }
 }
