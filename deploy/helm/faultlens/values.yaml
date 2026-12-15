@@ -26,10 +26,13 @@ backend:
     AI_ENABLED: "false"
     TRACING_EXPORT_ENABLED: "false"
     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
-  # Existing Secret with DB_USER, DB_PASS, optional DB_OWNER_USER / DB_OWNER_PASS (set both or neither),
-  # JWT_SECRET and optionally SMTP_*, OPENAI_API_KEY,
-  # ADMIN_INITIAL_PASSWORD. For example:
-  #   kubectl create secret generic faultlens --from-literal=DB_USER=... --from-literal=DB_PASS=... \
+  # Existing Secret with DB_USER / DB_PASS (the restricted role faultlens_app), DB_OWNER_USER /
+  # DB_OWNER_PASS (the schema owner: migrations, partitions, retention), JWT_SECRET and optionally
+  # SMTP_*, OPENAI_API_KEY, ADMIN_INITIAL_PASSWORD. The role must exist first, see deploy/APP_ROLE.md;
+  # the backend does not start with the owner as DB_USER. For example:
+  #   kubectl create secret generic faultlens \
+  #     --from-literal=DB_USER=faultlens_app --from-literal=DB_PASS=... \
+  #     --from-literal=DB_OWNER_USER=... --from-literal=DB_OWNER_PASS=... \
   #     --from-literal=JWT_SECRET="$(openssl rand -base64 48)"
   existingSecret: faultlens
   # Actuator port: Prometheus scrapes it inside the cluster; the Ingress never routes it.

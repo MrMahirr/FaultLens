@@ -188,7 +188,7 @@ function DeploymentsView() {
         />
         {data && (
           <span className="xs t3 mono sm:ml-auto self-center" aria-live="polite">
-            {t("resultCount", { count: data.totalElements })}
+            {t("resultCount", { count: data.totalElements ?? deployments.length })}
           </span>
         )}
       </div>

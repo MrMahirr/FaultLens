@@ -23,8 +23,14 @@ final class LogEntriesPartitionIndex {
 
     static void build(Connection connection, String parent, String columns, Function<String, String> indexName)
             throws Exception {
+        build(connection, parent, null, columns, indexName);
+    }
+
+    static void build(Connection connection, String parent, String method, String columns,
+                      Function<String, String> indexName) throws Exception {
+        String definition = definition(method, columns);
         try (Statement statement = connection.createStatement()) {
-            statement.execute("CREATE INDEX IF NOT EXISTS " + parent + " ON ONLY log_entries " + columns);
+            statement.execute("CREATE INDEX IF NOT EXISTS " + parent + " ON ONLY log_entries " + definition);
             for (String partition : partitions(statement)) {
                 try {
                     if (!partitionExists(statement, partition) || hasValidAttachedIndex(statement, partition, parent)) {
@@ -36,7 +42,7 @@ final class LogEntriesPartitionIndex {
                         statement.execute("DROP INDEX CONCURRENTLY IF EXISTS " + index);
                     }
                     if (!Boolean.TRUE.equals(valid)) {
-                        statement.execute("CREATE INDEX CONCURRENTLY IF NOT EXISTS " + index + " ON " + partition + " " + columns);
+                        statement.execute("CREATE INDEX CONCURRENTLY IF NOT EXISTS " + index + " ON " + partition + " " + definition);
                     }
                     if (!attached(statement, index, parent)) {
                         statement.execute("ALTER INDEX " + parent + " ATTACH PARTITION " + index);
@@ -50,6 +56,10 @@ final class LogEntriesPartitionIndex {
             }
             statement.execute("ANALYZE log_entries");
         }
+    }
+
+    static String definition(String method, String columns) {
+        return method == null || method.isBlank() ? columns : "USING " + method + " " + columns;
     }
 
     private static List<String> partitions(Statement statement) throws Exception {

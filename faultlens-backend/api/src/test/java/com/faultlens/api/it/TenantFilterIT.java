@@ -33,8 +33,7 @@ import tools.jackson.databind.node.ObjectNode;
 class TenantFilterIT extends AbstractIntegrationTest {
     private static final String HEADER = "X-FaultLens-Project";
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private JwtService jwt;
     @Autowired

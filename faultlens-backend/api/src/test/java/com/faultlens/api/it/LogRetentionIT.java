@@ -8,6 +8,7 @@ import com.faultlens.api.model.AlarmStatus;
 import com.faultlens.api.service.LogRetentionJob;
 import com.faultlens.api.service.SystemSettingsService;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.processor.model.LogEntry;
 import com.faultlens.processor.model.LogGroup;
 import jakarta.persistence.EntityManager;
@@ -71,7 +72,7 @@ class LogRetentionIT extends AbstractIntegrationTest {
     }
 
     private <T> T store(T row) {
-        transaction.executeWithoutResult(status -> entityManager.persist(row));
+        TenantContext.runAs(1L, 1L, () -> transaction.executeWithoutResult(status -> entityManager.persist(row)));
         return row;
     }
 

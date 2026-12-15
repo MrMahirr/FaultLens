@@ -5,12 +5,17 @@ services:
       POSTGRES_DB: faultlens
       POSTGRES_USER: faultlens
       POSTGRES_PASSWORD: faultlens
+      # Password of faultlens_app, the restricted role of the backend (deploy/APP_ROLE.md).
+      FAULTLENS_APP_PASSWORD: faultlens
     ports:
       - "5433:5432"
     volumes:
       # Postgres 18 keeps data under /var/lib/postgresql/<major>/docker; mount the parent.
       # New volume name: a Postgres 16 data directory cannot be opened by 18 (see deploy/POSTGRES_UPGRADE.md).
       - postgres18_data:/var/lib/postgresql
+      # Creates faultlens_app in a new volume. Existing volume: run it once by hand, see
+      # deploy/APP_ROLE.md. "z": readable for the container with SELinux, ignored elsewhere.
+      - ./deploy/postgres/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro,z
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U faultlens"]
       interval: 10s
@@ -79,10 +84,11 @@ services:
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_NAME=faultlens
-      - DB_USER=faultlens
+      - DB_USER=faultlens_app
       - DB_PASS=faultlens
-      - DB_OWNER_USER=${DB_OWNER_USER:-}
-      - DB_OWNER_PASS=${DB_OWNER_PASS:-}
+      # Schema owner: migrations, log partitions, retention.
+      - DB_OWNER_USER=faultlens
+      - DB_OWNER_PASS=faultlens
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - KAFKA_SERVERS=kafka:29092

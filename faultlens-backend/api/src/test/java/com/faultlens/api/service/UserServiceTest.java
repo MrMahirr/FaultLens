@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.support.TransactionOperations;
 
 class UserServiceTest {
     private UserAccountRepository repository;
@@ -46,7 +47,8 @@ class UserServiceTest {
         refreshTokens = mock(RefreshTokenStore.class);
         workspaceMembership = mock(DefaultWorkspaceMembership.class);
         groupLocks = mock(AccountGroupLocks.class);
-        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks);
+        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks,
+                TransactionOperations.withoutTransaction());
     }
 
     private static UserAccount user(long id, String username, String role) {

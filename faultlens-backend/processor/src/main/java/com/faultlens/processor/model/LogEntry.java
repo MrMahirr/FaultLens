@@ -22,8 +22,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+// The view of the current project: the application has no rights on log_entries itself (V32). The
+// indexes are those of the table.
 @Table(
-        name = "log_entries",
+        name = "log_entries_scoped",
         indexes = {
                 @Index(name = "idx_log_entries_timestamp", columnList = "timestamp DESC"),
                 @Index(name = "idx_log_entries_severity", columnList = "severity"),

@@ -128,7 +128,7 @@ class LogSourceServiceTest {
             return null;
         });
 
-        verify(orchestrator).stopSource(1L);
+        verify(orchestrator).stopSource(source);
         verify(repository).deleteByIdAndProjectId(1L, 6L);
     }
 
@@ -174,7 +174,7 @@ class LogSourceServiceTest {
         LogSource result = inProject(() -> service.disable(1L));
 
         assertThat(result.isEnabled()).isFalse();
-        verify(orchestrator).stopSource(1L);
+        verify(orchestrator).stopSource(source);
     }
 
     @Test

@@ -78,7 +78,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
         if (key.sourceId() != null) {
             request.setAttribute(SOURCE_ATTRIBUTE, key.sourceId());
         }
-        apiKeys.recordUse(key.id(), request.getRemoteAddr());
+        apiKeys.recordUse(key, request.getRemoteAddr());
         // A key belongs to one project; the project header is for users and is not read here.
         ProjectScopedChain.proceed(
                 new UsernamePasswordAuthenticationToken(PRINCIPAL_PREFIX + key.name(), null, authorities),

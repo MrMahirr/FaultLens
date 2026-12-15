@@ -60,7 +60,7 @@ public class LogSourceService {
         // Clients receive secrets masked; a mask sent back means "keep the stored value".
         request.setConfig(SourceConfigSecrets.restoreMasked(request.getConfig(), existing.getConfig()));
         mapper.updateEntity(existing, request);
-        return saveAndRestart(id, existing);
+        return saveAndRestart(existing);
     }
 
     /**
@@ -72,7 +72,7 @@ public class LogSourceService {
         existing.setType(source.getType());
         existing.setConfig(SourceConfigSecrets.restoreMasked(source.getConfig(), existing.getConfig()));
         existing.setEnabled(source.isEnabled());
-        return saveAndRestart(id, existing);
+        return saveAndRestart(existing);
     }
 
     /**
@@ -80,8 +80,7 @@ public class LogSourceService {
      * project must not stop the collection there.
      */
     public void delete(Long id) {
-        get(id);
-        orchestrator.stopSource(id);
+        orchestrator.stopSource(get(id));
         repository.deleteByIdAndProjectId(id, TenantContext.requireProjectId());
     }
 
@@ -135,7 +134,7 @@ public class LogSourceService {
     public LogSource disable(Long id) {
         LogSource source = get(id);
         source.setEnabled(false);
-        orchestrator.stopSource(id);
+        orchestrator.stopSource(source);
         return repository.save(source);
     }
 
@@ -157,10 +156,10 @@ public class LogSourceService {
         return orchestrator.testSource(tempSource);
     }
 
-    private LogSource saveAndRestart(Long id, LogSource source) {
+    private LogSource saveAndRestart(LogSource source) {
         validate(source);
         LogSource saved = repository.save(source);
-        orchestrator.stopSource(id);
+        orchestrator.stopSource(saved);
         if (saved.isEnabled()) {
             orchestrator.startSource(saved);
         }

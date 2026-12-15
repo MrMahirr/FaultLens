@@ -22,11 +22,18 @@ Backend projesi, SOLID prensiplerine ve Separation of Concerns (Sorumlulukların
 
 ### Database credentials
 
-`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASS` configure the application database
-connection. `DB_OWNER_USER` and `DB_OWNER_PASS` optionally configure the schema-owner connection
-used by Flyway and log partition/retention maintenance; when unset, they use `DB_USER` and `DB_PASS`.
-The equivalent application properties are `faultlens.datasource.maintenance.username` and
-`faultlens.datasource.maintenance.password`.
+`DB_HOST`, `DB_PORT` and `DB_NAME` name the database. `DB_USER` and `DB_PASS` are the restricted role
+`faultlens_app`, which only sees the rows of the current project. `DB_OWNER_USER` and `DB_OWNER_PASS`
+are the schema owner, used by Flyway and log partition/retention maintenance (application properties
+`faultlens.datasource.maintenance.username` and `.password`). The backend does not start when
+`DB_USER` could bypass the separation of the projects. How to create the role, and the upgrade of an
+existing installation: [deploy/APP_ROLE.md](../deploy/APP_ROLE.md).
+
+For a local run against the development compose file:
+
+```bash
+export DB_OWNER_USER=faultlens DB_OWNER_PASS=faultlens   # DB_USER / DB_PASS default to the role of the compose file
+```
 
 ### 1. Veritabanı ve Kafka
 Projenin ana dizinindeki `docker-compose.yml` ile PostgreSQL ve Kafka'yı ayağa kaldırdığınızdan emin olun.

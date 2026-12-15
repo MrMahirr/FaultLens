@@ -33,8 +33,7 @@ class AuthIT extends AbstractIntegrationTest {
 
     @Autowired
     private JwtService jwtService;
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
 
     @Test
     void loginWithWrongPasswordIsRejected() {

@@ -19,8 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class MembershipServiceIT extends AbstractIntegrationTest {
     @Autowired
     private MembershipService memberships;
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private JwtService jwt;
 

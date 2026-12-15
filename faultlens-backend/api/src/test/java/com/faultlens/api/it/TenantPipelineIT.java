@@ -38,8 +38,7 @@ class TenantPipelineIT extends AbstractIntegrationTest {
 
     @Autowired
     private LogEventProducer producer;
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private Environment environment;
     @Autowired

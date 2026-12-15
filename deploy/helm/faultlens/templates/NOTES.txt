@@ -1,0 +1,13 @@
+FaultLens {{ include "faultlens.tag" . }} is installed as release {{ .Release.Name }}.
+
+The Secret "{{ .Values.backend.existingSecret }}" needs two database users:
+  DB_USER / DB_PASS               the restricted role faultlens_app
+  DB_OWNER_USER / DB_OWNER_PASS   the schema owner (migrations, log partitions, retention)
+The backend does not start when DB_USER could bypass the separation of the projects. Creating the
+role, and every message at startup: deploy/APP_ROLE.md in the repository.
+
+Upgrade from a version before V32: not a rolling one. Before "helm upgrade", stop all old pods:
+  kubectl -n {{ .Release.Namespace }} scale deployment {{ .Release.Name }}-backend --replicas=0
+  kubectl -n {{ .Release.Namespace }} wait --for=delete pod --timeout=180s \
+    -l app.kubernetes.io/name=faultlens-backend,app.kubernetes.io/instance={{ .Release.Name }}
+"helm upgrade" sets the replicas again.

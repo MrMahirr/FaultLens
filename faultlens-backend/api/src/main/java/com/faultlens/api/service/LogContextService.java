@@ -68,7 +68,7 @@ public class LogContextService {
     @SuppressWarnings("unchecked")
     private List<LogEntry> side(LogEntry anchor, boolean older, int limit, Duration window) {
         // Entries without a source would match those of every project: the source alone is no scope.
-        StringBuilder sql = new StringBuilder("SELECT * FROM log_entries WHERE project_id = :project");
+        StringBuilder sql = new StringBuilder("SELECT * FROM log_entries_scoped WHERE project_id = :project");
         sql.append(anchor.getSourceId() == null ? " AND source_id IS NULL" : " AND source_id = :source");
         sql.append(anchor.getPodName() == null ? " AND pod_name IS NULL" : " AND pod_name = :pod");
         if (older) {

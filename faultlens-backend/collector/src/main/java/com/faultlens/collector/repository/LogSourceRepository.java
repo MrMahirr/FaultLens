@@ -48,8 +48,10 @@ public interface LogSourceRepository extends Repository<LogSource, Long> {
      * Writes only last_seen_at, and never moves it backwards. Unlike save(entity) this cannot
      * overwrite a concurrent edit of the source's name, config or enabled flag.
      *
-     * <p>No project, like the two health updates below: the collector writes the state of sources it
-     * runs itself, by the id it read from the source list. No id of a request gets here unchecked.
+     * <p>No project in the statement, like in the two health updates below: the collector writes the
+     * state of sources it runs itself, by the id it read from the source list. No id of a request gets
+     * here unchecked. The caller sets the scope of the source's project; in any other one the database
+     * finds no row.
      */
     @Modifying
     @Transactional

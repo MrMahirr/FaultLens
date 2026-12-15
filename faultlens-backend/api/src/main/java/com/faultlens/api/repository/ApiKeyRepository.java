@@ -32,7 +32,7 @@ public interface ApiKeyRepository extends Repository<ApiKey, Long> {
     Optional<ApiKey> findByPrefix(String prefix);
 
     /**
-     * Usage stamp without loading the entity (called from the auth filter, before the request has a
+     * Usage stamp without loading the entity (called from the auth filter, in the scope of the key's
      * project). The id is the one of the key that was just verified, never one of the request.
      */
     @Transactional

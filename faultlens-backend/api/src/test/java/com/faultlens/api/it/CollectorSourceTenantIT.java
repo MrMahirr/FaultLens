@@ -27,8 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /** Verifies Hibernate reads database supplied tenant ids before a new source is streamed. */
 class CollectorSourceTenantIT extends AbstractIntegrationTest {
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private Environment environment;
 

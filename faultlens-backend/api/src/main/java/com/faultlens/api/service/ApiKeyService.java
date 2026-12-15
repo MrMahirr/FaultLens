@@ -109,11 +109,16 @@ public class ApiKeyService {
         lastUsageWrite.remove(id);
     }
 
-    /** Verifies a presented token; empty for unknown, malformed, revoked or expired keys. */
+    /**
+     * Verifies a presented token; empty for unknown, malformed, revoked or expired keys. Outside the
+     * class-level transaction, because the scope has to be set before a connection is taken.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Optional<VerifiedKey> verify(String token) {
         Instant now = Instant.now();
         return ApiKeyTokens.prefixOf(token)
-                .flatMap(repository::findByPrefix)
+                .flatMap(prefix -> TenantContext.runAsSystem("the project of an API key is only known after its lookup",
+                        () -> repository.findByPrefix(prefix)))
                 .filter(key -> key.isActive(now))
                 .filter(key -> ApiKeyTokens.matches(token, key.getSecretHash()))
                 .map(key -> new VerifiedKey(key.getId(), key.getName(), storedScopes(key.getScopes()), key.getSourceId(),
@@ -122,11 +127,12 @@ public class ApiKeyService {
 
     /**
      * Records use; throttled so a busy CI does not turn every request into a write. Runs outside
-     * the class-level read-only transaction: the update commits on its own, and a failure is only
-     * logged (it must never fail the request).
+     * the class-level read-only transaction: the update commits on its own, in the project of the
+     * key, and a failure is only logged (it must never fail the request).
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void recordUse(Long id, String ip) {
+    public void recordUse(VerifiedKey key, String ip) {
+        Long id = key.id();
         Instant now = Instant.now();
         Instant previous = lastUsageWrite.get(id);
         if (previous != null && previous.plus(USAGE_WRITE_INTERVAL).isAfter(now)) {
@@ -134,7 +140,8 @@ public class ApiKeyService {
         }
         lastUsageWrite.put(id, now);
         try {
-            repository.markUsed(id, now, ip);
+            TenantContext.runAs(key.tenant().workspaceId(), key.tenant().projectId(),
+                    () -> repository.markUsed(id, now, ip));
         } catch (RuntimeException ex) {
             log.warn("Could not record API key use", ex);
         }

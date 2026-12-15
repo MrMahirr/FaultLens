@@ -26,8 +26,7 @@ class GroupingConcurrencyIT extends AbstractIntegrationTest {
     @Autowired
     private LogProcessorService processor;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
 
     @Test
     void parallelBatchesWithOverlappingGroupsNeitherDeadlockNorLoseEntries() throws Exception {

@@ -1462,58 +1462,63 @@ export interface components {
     };
     PagedResponseAlarmDto: {
       content?: components["schemas"]["AlarmDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     PagedResponseAnalysisResultDto: {
       content?: components["schemas"]["AnalysisResultDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     PagedResponseDeploymentDto: {
       content?: components["schemas"]["DeploymentDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     PagedResponseLogEntryDto: {
       content?: components["schemas"]["LogEntryDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     PagedResponseLogGroupDto: {
       content?: components["schemas"]["LogGroupDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     ProfileResponse: {
       email?: string;

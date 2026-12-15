@@ -70,7 +70,7 @@ class IngestServiceTest {
         assertThat(event.getMessage()).isEqualTo("Payment failed\njava.lang.X: y\n\tat a.B.c(B.java:1)");
         assertThat(event.getTimestamp()).isNotNull();
         assertThat(event.getSource()).isEqualTo("orders-http");
-        verify(orchestrator).recordPushed(5L);
+        verify(orchestrator).recordPushed(http);
     }
 
     @Test

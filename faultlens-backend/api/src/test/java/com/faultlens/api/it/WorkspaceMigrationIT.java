@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Map;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
@@ -161,9 +162,14 @@ class WorkspaceMigrationIT extends AbstractIntegrationTest {
     }
 
     static void migrate(String database, String target) {
+        migrate(database, target, POSTGRES.getUsername(), POSTGRES.getPassword());
+    }
+
+    static void migrate(String database, String target, String user, String password) {
         FluentConfiguration configuration = Flyway.configure()
-                .dataSource(databaseUrl(database), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .dataSource(databaseUrl(database), user, password)
                 .locations("classpath:db/migration")
+                .placeholders(Map.of("app_role", APP_ROLE))
                 .target(target);
         configuration.getConfigurationExtension(PostgreSQLConfigurationExtension.class).setTransactionalLock(false);
         configuration.load().migrate();

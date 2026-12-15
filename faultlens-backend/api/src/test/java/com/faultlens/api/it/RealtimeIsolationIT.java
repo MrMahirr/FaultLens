@@ -52,8 +52,7 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
     private LogEventProducer producer;
     @Autowired
     private InAppNotificationService inApp;
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private JwtService jwt;
     @Autowired

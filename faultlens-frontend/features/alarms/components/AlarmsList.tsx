@@ -46,6 +46,7 @@ export function AlarmsList() {
   const canDelete = useCan("delete");
 
   const alarms = data?.content ?? [];
+  const totalPages = data?.totalPages ?? 0;
   const isMutating =
     acknowledgeMutation.isPending || resolveMutation.isPending || deleteMutation.isPending;
 
@@ -215,11 +216,11 @@ export function AlarmsList() {
         onRowClick={(row) => setSelectedAlarm(row)}
       />
 
-      {data && data.totalPages > 1 && (
+      {data && totalPages > 1 && (
         <div className="flex justify-center">
           <Pagination
             currentPage={data.page + 1}
-            totalPages={data.totalPages}
+            totalPages={totalPages}
             onPageChange={(page) => setFilters((current) => ({ ...current, page: page - 1 }))}
           />
         </div>

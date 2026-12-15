@@ -34,8 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * alarm to the Slack call, with the real recipients query; only the HTTP call is replaced.
  */
 class AlarmNotifierIT extends AbstractIntegrationTest {
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private JwtService jwt;
     @Autowired

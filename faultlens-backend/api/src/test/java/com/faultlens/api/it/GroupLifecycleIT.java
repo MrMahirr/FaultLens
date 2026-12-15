@@ -30,8 +30,7 @@ class GroupLifecycleIT extends AbstractIntegrationTest {
     @Autowired
     private LogProcessorService processor;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     private ProjectSource source;
 
     @Test

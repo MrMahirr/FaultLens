@@ -34,6 +34,9 @@
     "empty": "No logs match these filters",
     "emptyHint": "Widen the time range or clear the filters.",
     "resultCount": "{count, plural, one {# log} other {# logs}}",
+    "resultRange": "Showing {from}–{to}",
+    "resultRangeMore": "Showing {from}–{to} · more available",
+    "pageEmpty": "No results on page {page}",
     "columns": {
       "time": "Time",
       "severity": "Severity",

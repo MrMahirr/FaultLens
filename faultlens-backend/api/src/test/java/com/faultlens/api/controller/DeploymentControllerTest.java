@@ -43,7 +43,7 @@ class DeploymentControllerTest {
         dto.setEnvironment("production");
         dto.setDeployedAt(Instant.now());
 
-        PagedResponse<DeploymentDto> response = new PagedResponse<>(List.of(dto), 0, 1, 1L, 1);
+        PagedResponse<DeploymentDto> response = new PagedResponse<>(List.of(dto), 0, 1, 1L, 1, false);
         when(service.list(any(), any(), anyInt(), anyInt())).thenReturn(response);
 
         mockMvc.perform(get("/api/v1/deployments")

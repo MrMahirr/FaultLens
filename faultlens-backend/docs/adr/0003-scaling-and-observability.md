@@ -34,7 +34,7 @@ The fingerprint is built from the normalized message: numbers, ids, IPs, UUIDs, 
 
 ### Search
 
-- `pg_trgm` GIN indexes on `lower(message)` and `lower(raw_line)` match the predicate the API builds. The migration runs ANALYZE, because without expression statistics the planner chose the wrong plan.
+- `pg_trgm` GIN indexes on `lower(message)` and `lower(raw_line)` match the predicate the API builds. The migration runs ANALYZE, because without expression statistics the planner chose the wrong plan. (Replaced by project-scoped `btree_gin` + `pg_trgm` indexes in V33; see ADR 0005.)
 - The list endpoint is always time-bounded: the last 24 h unless the caller passes `from`/`to`. The UI offers 1 h / 24 h / 7 d / 30 d / all.
 - Cost: GIN maintenance lowers ingest from about 2100 to about 1700 events/s.
 

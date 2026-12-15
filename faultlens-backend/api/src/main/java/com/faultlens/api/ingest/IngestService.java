@@ -96,7 +96,7 @@ public class IngestService {
             throw unavailable(sourceId, format, records.size(), ex);
         }
 
-        orchestrator.recordPushed(sourceId);
+        orchestrator.recordPushed(source);
         Metrics.counter("faultlens.ingest.records", "source", sourceId.toString(), "format", format,
                 "result", "accepted").increment(records.size());
         return records.size();

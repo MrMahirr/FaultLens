@@ -13,6 +13,7 @@ import com.faultlens.api.repository.ApiKeyRepository;
 import com.faultlens.api.security.JwtService;
 import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
+import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
@@ -21,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,8 +43,10 @@ class ProjectQueryIsolationIT extends AbstractIntegrationTest {
     private static final List<String> TABLES = List.of("log_sources", "log_entries", "log_groups", "log_group_comments",
             "log_group_events", "analyses", "alarms", "alarm_rules", "api_keys", "deployments");
 
+    private final JdbcTemplate jdbc = ownerJdbc();
+    /** The application's own connections, here only to take part in a transaction of an EntityManager. */
     @Autowired
-    private JdbcTemplate jdbc;
+    private JdbcTemplate appJdbc;
     @Autowired
     private JwtService jwt;
     @Autowired
@@ -278,7 +280,8 @@ class ProjectQueryIsolationIT extends AbstractIntegrationTest {
 
     /**
      * Changes that go through an entity carry the project in the UPDATE itself, not only in the
-     * check before: a row that is in another project by then is not written.
+     * check before: a row that is in another project by then is not written. In the system scope, so
+     * that the row level security of the database does not answer for the statement.
      */
     @Test
     void updatesOfEntitiesNameTheProject() {
@@ -289,17 +292,20 @@ class ProjectQueryIsolationIT extends AbstractIntegrationTest {
     }
 
     private <T> void updateAfterMove(Class<T> entity, String table, long id, Consumer<T> change) {
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+        assertThatThrownBy(() -> TenantContext.runAsSystem("test", () -> transaction.executeWithoutResult(status -> {
             T row = entityManager.find(entity, id);
-            jdbc.update("update " + table + " set workspace_id = ?, project_id = ? where id = ?",
+            appJdbc.update("update " + table + " set workspace_id = ?, project_id = ? where id = ?",
                     foreign.project().workspaceId(), foreign.project().projectId(), id);
             change.accept(row);
             entityManager.flush();
-        })).as(table).hasRootCauseInstanceOf(org.hibernate.StaleStateException.class);
+        }))).as(table).hasRootCauseInstanceOf(org.hibernate.StaleStateException.class);
         assertThat(row(table, id)).as("rolled back").contains("\"project_id\": " + own.project().projectId());
     }
 
-    /** save() finds the row by id alone, so an entity built by hand could reach one of another project. */
+    /**
+     * save() finds the row by id alone, so an entity built by hand could reach one of another project.
+     * In the system scope, where only the guard is left; in a project the database hides the row.
+     */
     @Test
     void anEntityOfThisProjectCannotBeSavedOverARowOfAnother() {
         Long workspace = own.project().workspaceId();
@@ -317,8 +323,8 @@ class ProjectQueryIsolationIT extends AbstractIntegrationTest {
                 .projectId(foreign.project().projectId()).message("hijack").build()));
     }
 
-    private static void isRefused(ThrowingCallable save) {
-        assertThatThrownBy(save).hasStackTraceContaining("it cannot be moved");
+    private static void isRefused(Runnable save) {
+        assertThatThrownBy(() -> TenantContext.runAsSystem("test", save)).hasStackTraceContaining("it cannot be moved");
     }
 
     /* ── Helpers ────────────────────────────────────────────── */

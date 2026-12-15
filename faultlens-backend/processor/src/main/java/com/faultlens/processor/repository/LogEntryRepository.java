@@ -36,7 +36,7 @@ public interface LogEntryRepository extends Repository<LogEntry, Long>, LogEntry
     /**
      * Counts entries by severity since a timestamp.
      */
-    @Query(value = "SELECT severity, COUNT(*) as count FROM log_entries "
+    @Query(value = "SELECT severity, COUNT(*) as count FROM log_entries_scoped "
             + "WHERE project_id = :projectId AND timestamp > :since GROUP BY severity", nativeQuery = true)
     List<Object[]> countBySeverityGroupSince(@Param("projectId") Long projectId, @Param("since") Instant since);
 }

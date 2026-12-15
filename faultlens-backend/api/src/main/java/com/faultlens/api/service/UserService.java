@@ -10,13 +10,16 @@ import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.TenantContext;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * User management for admins.
@@ -35,6 +38,7 @@ public class UserService {
     private final RefreshTokenStore refreshTokens;
     private final DefaultWorkspaceMembership workspaceMembership;
     private final AccountGroupLocks groupLocks;
+    private final TransactionOperations transaction;
 
     public List<UserResponse> list() {
         return repository.findAllByOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
@@ -94,8 +98,18 @@ public class UserService {
         return toResponse(saved);
     }
 
-    @Transactional
+    /**
+     * Deletes an account in the system scope: its groups are in several projects and must all be
+     * locked first ({@link AccountGroupLocks}). The scope is fixed once a connection is taken, so it
+     * starts before the transaction, which is why this method must not be called inside one.
+     */
+    @Transactional(propagation = Propagation.NEVER)
     public void delete(Long id, long actingUserId) {
+        TenantContext.runAsSystem("deleting an account locks its groups in all projects",
+                () -> transaction.executeWithoutResult(status -> deleteAccount(id, actingUserId)));
+    }
+
+    private void deleteAccount(Long id, long actingUserId) {
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         UserAccount user = find(id);
         if (user.getId().equals(actingUserId)) {

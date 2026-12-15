@@ -44,7 +44,7 @@ class AlarmControllerTest {
                 .id(1L).ruleName("rule").severity("CRITICAL").status(AlarmStatus.ACTIVE)
                 .sourceId(3L).triggeredAt(Instant.parse("2026-11-03T10:00:00Z")).build();
         when(service.list(eq(AlarmStatus.ACTIVE), eq("CRITICAL"), anyInt(), anyInt()))
-                .thenReturn(new PagedResponse<>(List.of(alarm), 0, 20, 1L, 1));
+                .thenReturn(new PagedResponse<>(List.of(alarm), 0, 20, 1L, 1, false));
 
         mockMvc.perform(get("/api/v1/alarms").param("status", "ACTIVE").param("severity", "CRITICAL"))
                 .andExpect(status().isOk())

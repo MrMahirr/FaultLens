@@ -41,7 +41,7 @@ class ApiContractIT extends AbstractIntegrationTest {
     static final Set<String> ENVELOPE = Set.of("success", "data", "message", "timestamp");
     static final Set<String> ERROR_ENVELOPE = Set.of("success", "error");
     static final Set<String> ERROR_BODY = Set.of("code", "message", "timestamp");
-    static final Set<String> PAGE = Set.of("content", "page", "size", "total_elements", "total_pages");
+    static final Set<String> PAGE = Set.of("content", "page", "size", "total_elements", "total_pages", "has_next");
 
     static final Set<String> ALARM = Set.of("id", "rule_id", "rule_name", "source_id", "severity", "status",
             "message", "triggered_at", "resolved_at", "alarm_rule_id");

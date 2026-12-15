@@ -22,7 +22,7 @@ Projeyi lokal ortamınızda çalıştırmak için aşağıdaki adımları izleye
 ```bash
 docker compose up -d
 ```
-Bu komut PostgreSQL 18, Apache Kafka 4 (KRaft — Zookeeper yok), Redis 8 ve Kafka UI'ı (http://localhost:8090) başlatır; backend ve frontend imajlarını da derleyip çalıştırır. Postgres 16'dan gelen eski bir yerel veritabanınız varsa: [deploy/POSTGRES_UPGRADE.md](./deploy/POSTGRES_UPGRADE.md).
+Bu komut PostgreSQL 18, Apache Kafka 4 (KRaft — Zookeeper yok), Redis 8 ve Kafka UI'ı (http://localhost:8090) başlatır; backend ve frontend imajlarını da derleyip çalıştırır. Postgres 16'dan gelen eski bir yerel veritabanınız varsa: [deploy/POSTGRES_UPGRADE.md](./deploy/POSTGRES_UPGRADE.md). Postgres 18 volume'ünüz `faultlens_app` rolünden önce oluşturulduysa backend başlamaz; rolü bir kez oluşturun: [deploy/APP_ROLE.md](./deploy/APP_ROLE.md).
 
 ### 2. Backend'i Başlatma
 Detaylı bilgi için [Backend README](./faultlens-backend/README.md) dosyasına göz atın.

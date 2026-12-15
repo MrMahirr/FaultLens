@@ -150,7 +150,7 @@ function LogGroupsView() {
         action={
           data && (
             <span className="xs t3 mono" aria-live="polite">
-              {t("resultCount", { count: data.totalElements })}
+              {t("resultCount", { count: data.totalElements ?? groups.length })}
             </span>
           )
         }

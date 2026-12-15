@@ -24,8 +24,7 @@ import com.faultlens.api.service.UserService;
 
 /** Exercises default workspace membership updates through the existing user API. */
 class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
 
     @Autowired
     private UserService userService;

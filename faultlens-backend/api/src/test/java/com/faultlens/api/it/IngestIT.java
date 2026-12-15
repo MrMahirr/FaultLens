@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -37,8 +36,7 @@ import tools.jackson.databind.JsonNode;
 class IngestIT extends AbstractIntegrationTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
 
     private record Ingest(long sourceId, String token) {
     }

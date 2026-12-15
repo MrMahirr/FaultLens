@@ -44,7 +44,7 @@ import org.springframework.data.repository.query.parser.PartTree;
 class ProjectRepositoryArchitectureTest {
     /** Project data that is read through a repository (comments and events are plain SQL). */
     private static final List<String> TABLES = List.of("alarm_rules", "alarms", "analyses", "api_keys", "deployments",
-            "log_entries", "log_groups", "log_sources");
+            "log_entries_scoped", "log_groups", "log_sources");
 
     /** Methods without a project on purpose, each with its reason. Full signatures, so an overload is not excused as well. */
     private static final Map<String, String> WITHOUT_PROJECT = Map.ofEntries(

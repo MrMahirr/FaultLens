@@ -40,6 +40,7 @@ public class DeploymentService {
                 .size(result.getSize())
                 .totalElements(result.getTotalElements())
                 .totalPages(result.getTotalPages())
+                .hasNext(result.hasNext())
                 .build();
     }
 

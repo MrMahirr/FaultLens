@@ -91,7 +91,7 @@ class CollectorOrchestratorTest {
         orchestrator.startSource(source);
         
         // Stop source
-        orchestrator.stopSource(1L);
+        orchestrator.stopSource(source);
 
         verify(mockAdapter).stopStreaming("1");
     }
@@ -149,7 +149,7 @@ class CollectorOrchestratorTest {
         orchestrator.startSource(source);
         source.setType(LogSourceType.DOCKER);
 
-        orchestrator.stopSource(1L);
+        orchestrator.stopSource(source);
 
         verify(mockAdapter).stopStreaming("1");
         assertThat(orchestrator.isStreaming(1L)).isFalse();
@@ -192,10 +192,11 @@ class CollectorOrchestratorTest {
             throw new IllegalStateException("gave up");
         }).when(mockAdapter).startStreaming(any(), any());
 
-        orchestrator.startSource(enabledSource(1L));
+        LogSource source = enabledSource(1L);
+        orchestrator.startSource(source);
 
-        verify(health, timeout(1000)).error(1L, "connection refused");
-        verify(health, timeout(1000)).error(eq(1L), any(IllegalStateException.class));
+        verify(health, timeout(1000)).error(source, "connection refused");
+        verify(health, timeout(1000)).error(eq(source), any(IllegalStateException.class));
     }
 
     // ── lastSeenAt is batched (P06): no write per log line, no whole-entity save ──
@@ -254,6 +255,8 @@ class CollectorOrchestratorTest {
     private static LogSource enabledSource(Long id) {
         LogSource source = new LogSource();
         source.setId(id);
+        source.setWorkspaceId(4L);
+        source.setProjectId(6L);
         source.setEnabled(true);
         source.setType(LogSourceType.SSH);
         return source;

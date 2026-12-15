@@ -28,6 +28,9 @@ import tools.jackson.databind.ObjectMapper;
 class ApiKeyAuthFilterTest {
     private static final String TOKEN = ApiKeyTokens.generate().token();
 
+    private static final VerifiedKey KEY = new VerifiedKey(7L, "ci", EnumSet.of(ApiKeyScope.DEPLOYMENTS_WRITE), null,
+            new TenantScope(3L, 8L, false));
+
     private final ApiKeyService service = mock(ApiKeyService.class);
     private final ApiKeyRateLimiter rateLimiter = mock(ApiKeyRateLimiter.class);
     private final ApiKeyAuthFilter filter = new ApiKeyAuthFilter(service, rateLimiter, new ObjectMapper());
@@ -35,9 +38,7 @@ class ApiKeyAuthFilterTest {
     @BeforeEach
     void allowByDefault() {
         when(rateLimiter.tryAcquire(any())).thenReturn(true);
-        when(service.verify(TOKEN)).thenReturn(Optional.of(
-                new VerifiedKey(7L, "ci", EnumSet.of(ApiKeyScope.DEPLOYMENTS_WRITE), null,
-                        new TenantScope(3L, 8L, false))));
+        when(service.verify(TOKEN)).thenReturn(Optional.of(KEY));
     }
 
     @AfterEach
@@ -69,7 +70,7 @@ class ApiKeyAuthFilterTest {
         assertThat(auth.getName()).isEqualTo("api-key:ci");
         assertThat(auth.getAuthorities()).extracting(GrantedAuthority::getAuthority)
                 .containsExactly("SCOPE_deployments:write");
-        verify(service).recordUse(7L, "127.0.0.1");
+        verify(service).recordUse(KEY, "127.0.0.1");
     }
 
     @Test

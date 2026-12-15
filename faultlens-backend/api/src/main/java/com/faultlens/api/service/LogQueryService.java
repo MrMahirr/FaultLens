@@ -29,6 +29,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -53,14 +54,23 @@ public class LogQueryService {
      * Lists logs with optional filters. Always bounded in time: without {@code from}/{@code to}
      * only the last 24 hours are searched (pass an explicit, even very old, {@code from} for more),
      * so a search or count never walks the whole table by accident.
+     *
+     * <p>When {@code search} is non-blank, exact totals are skipped (slice semantics: fetch
+     * {@code size + 1} rows and set {@code has_next}) so frequent substring matches do not pay for
+     * counting every matching row.
      */
     public PagedResponse<LogEntryDto> list(Severity severity, Long sourceId, Instant from, Instant to, String search, int page, int size) {
         if (from == null && to == null) {
             from = Instant.now().minus(DEFAULT_WINDOW);
         }
-        Page<LogEntry> result = entryRepository.search(TenantContext.requireProjectId(),
-                filter(severity, sourceId, from, to, search),
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "timestamp")));
+        long projectId = TenantContext.requireProjectId();
+        Specification<LogEntry> spec = filter(severity, sourceId, from, to, search);
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "timestamp"));
+        if (search != null && !search.isBlank()) {
+            Slice<LogEntry> result = entryRepository.searchSlice(projectId, spec, pageable);
+            return slice(result.map(mapper::toLogEntryDto));
+        }
+        Page<LogEntry> result = entryRepository.search(projectId, spec, pageable);
         return page(result.map(mapper::toLogEntryDto));
     }
 
@@ -174,6 +184,18 @@ public class LogQueryService {
                 .size(page.getSize())
                 .totalElements(page.getTotalElements())
                 .totalPages(page.getTotalPages())
+                .hasNext(page.hasNext())
+                .build();
+    }
+
+    private <T> PagedResponse<T> slice(Slice<T> slice) {
+        return PagedResponse.<T>builder()
+                .content(slice.getContent())
+                .page(slice.getNumber())
+                .size(slice.getSize())
+                .totalElements(null)
+                .totalPages(null)
+                .hasNext(slice.hasNext())
                 .build();
     }
 }

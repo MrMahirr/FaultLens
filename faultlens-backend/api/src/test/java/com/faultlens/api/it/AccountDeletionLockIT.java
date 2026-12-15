@@ -18,21 +18,24 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Deleting an account clears its id from its groups. It has to lock them by fingerprint, as a log
- * batch does, or the two can deadlock and the batch or the deletion fails (P11 / 7).
+ * batch does, or the two can deadlock and the batch or the deletion fails (P11 / 7). The application's
+ * role only sees the groups of all projects in the system scope (P11 / 8): without it nothing would be
+ * locked, and this test fails.
  */
 class AccountDeletionLockIT extends AbstractIntegrationTest {
     @Autowired
     private UserService users;
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private JwtService jwt;
-    @Autowired
-    private TransactionTemplate transaction;
+    /** The "batch": on the tests' own connection, as the deletion is what is tested here. */
+    private final TransactionTemplate transaction =
+            new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource()));
 
     private final ExecutorService deletion = Executors.newSingleThreadExecutor();
     private TenantFixture tenants;

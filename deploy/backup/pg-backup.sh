@@ -3,7 +3,10 @@
 # docker-compose.prod.yml. Custom-format dumps (pg_restore-able, compressed) are written to
 # /backups and kept for BACKUP_KEEP_DAYS days.
 #
-# Restore (into an empty database):
+# PGUSER is the schema owner: the application's role faultlens_app may not read everything.
+#
+# Restore (into an empty database; create the role faultlens_app first, the dump only contains its
+# rights: deploy/APP_ROLE.md):
 #   pg_restore -h <host> -U <user> -d faultlens --no-owner /backups/faultlens-YYYYmmdd-HHMMSS.dump
 set -eu
 

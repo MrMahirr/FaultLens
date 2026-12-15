@@ -13,10 +13,13 @@ services:
       - DB_HOST=${DB_HOST}
       - DB_PORT=${DB_PORT:-5432}
       - DB_NAME=${DB_NAME:-faultlens}
+      # DB_USER is the restricted role faultlens_app, DB_OWNER_USER the schema owner for migrations,
+      # partitions and retention. The backend does not start with the owner as DB_USER: deploy/APP_ROLE.md.
       - DB_USER=${DB_USER}
       - DB_PASS=${DB_PASS}
       - DB_OWNER_USER=${DB_OWNER_USER:-}
       - DB_OWNER_PASS=${DB_OWNER_PASS:-}
+      - DB_ALLOW_LOCK_BYPASS=${DB_ALLOW_LOCK_BYPASS:-false}
       # Redis connection should point to managed Redis
       - REDIS_HOST=${REDIS_HOST}
       - REDIS_PORT=${REDIS_PORT:-6379}
@@ -76,8 +79,9 @@ services:
       - PGHOST=${DB_HOST}
       - PGPORT=${DB_PORT:-5432}
       - PGDATABASE=${DB_NAME:-faultlens}
-      - PGUSER=${DB_USER}
-      - PGPASSWORD=${DB_PASS}
+      # The schema owner: faultlens_app may not read everything, so pg_dump would fail with it.
+      - PGUSER=${DB_OWNER_USER:-${DB_USER}}
+      - PGPASSWORD=${DB_OWNER_PASS:-${DB_PASS}}
       - BACKUP_HOUR=${BACKUP_HOUR:-02}
       - BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-14}
     volumes:

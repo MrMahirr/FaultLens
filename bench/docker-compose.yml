@@ -10,11 +10,14 @@ services:
       POSTGRES_DB: faultlens
       POSTGRES_USER: faultlens
       POSTGRES_PASSWORD: faultlens
+      FAULTLENS_APP_PASSWORD: faultlens
     command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=32MB", "-c", "max_wal_size=4GB"]
     ports:
       - "5544:5432"
     volumes:
       - bench_pg:/var/lib/postgresql
+      # The restricted role of the backend (deploy/APP_ROLE.md); "z" is for SELinux.
+      - ../deploy/postgres/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro,z
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U faultlens"]
       interval: 5s
@@ -68,10 +71,10 @@ services:
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_NAME=faultlens
-      - DB_USER=faultlens
+      - DB_USER=faultlens_app
       - DB_PASS=faultlens
-      - DB_OWNER_USER=${DB_OWNER_USER:-}
-      - DB_OWNER_PASS=${DB_OWNER_PASS:-}
+      - DB_OWNER_USER=faultlens
+      - DB_OWNER_PASS=faultlens
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - KAFKA_SERVERS=kafka:29092
@@ -106,10 +109,10 @@ services:
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_NAME=faultlens
-      - DB_USER=faultlens
+      - DB_USER=faultlens_app
       - DB_PASS=faultlens
-      - DB_OWNER_USER=${DB_OWNER_USER:-}
-      - DB_OWNER_PASS=${DB_OWNER_PASS:-}
+      - DB_OWNER_USER=faultlens
+      - DB_OWNER_PASS=faultlens
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - KAFKA_SERVERS=kafka:29092

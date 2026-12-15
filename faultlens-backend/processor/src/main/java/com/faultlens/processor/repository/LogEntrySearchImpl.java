@@ -4,6 +4,7 @@ import com.faultlens.processor.model.LogEntry;
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.support.SimpleJpaRepository;
 
@@ -17,7 +18,15 @@ class LogEntrySearchImpl implements LogEntrySearch {
 
     @Override
     public Page<LogEntry> search(long projectId, Specification<LogEntry> filter, Pageable pageable) {
-        Specification<LogEntry> inProject = (root, query, cb) -> cb.equal(root.get("projectId"), projectId);
-        return entries.findAll(inProject.and(filter), pageable);
+        return entries.findAll(inProject(projectId).and(filter), pageable);
+    }
+
+    @Override
+    public Slice<LogEntry> searchSlice(long projectId, Specification<LogEntry> filter, Pageable pageable) {
+        return entries.findBy(inProject(projectId).and(filter), query -> query.slice(pageable));
+    }
+
+    private static Specification<LogEntry> inProject(long projectId) {
+        return (root, query, cb) -> cb.equal(root.get("projectId"), projectId);
     }
 }

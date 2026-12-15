@@ -34,6 +34,9 @@
     "empty": "Bu filtrelere uygun log yok",
     "emptyHint": "Zaman aralığını genişletin ya da filtreleri temizleyin.",
     "resultCount": "{count, plural, one {# log} other {# log}}",
+    "resultRange": "{from}–{to} arası gösteriliyor",
+    "resultRangeMore": "{from}–{to} arası · daha fazla sonuç var",
+    "pageEmpty": "{page}. sayfada sonuç yok",
     "columns": {
       "time": "Zaman",
       "severity": "Seviye",

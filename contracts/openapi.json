@@ -4465,6 +4465,9 @@
               "$ref" : "#/components/schemas/AlarmDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4474,11 +4477,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -4492,6 +4495,9 @@
               "$ref" : "#/components/schemas/AnalysisResultDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4501,11 +4507,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -4519,6 +4525,9 @@
               "$ref" : "#/components/schemas/DeploymentDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4528,11 +4537,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -4546,6 +4555,9 @@
               "$ref" : "#/components/schemas/LogEntryDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4555,11 +4567,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -4573,6 +4585,9 @@
               "$ref" : "#/components/schemas/LogGroupDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4582,11 +4597,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }

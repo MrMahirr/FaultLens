@@ -75,8 +75,8 @@ class PipelineIT extends AbstractIntegrationTest {
 
         // 2. analyzer: rule-based NPE analysis for this group
         Analysis analysis = await().atMost(PIPELINE_TIMEOUT).until(
-                () -> analysisRepository.findFirstByProjectIdAndLogGroupIdOrderByAnalyzedAtDesc(
-                        source.scope().projectId(), group.getId()).orElse(null),
+                () -> inSourceScope(source, () -> analysisRepository.findFirstByProjectIdAndLogGroupIdOrderByAnalyzedAtDesc(
+                        source.scope().projectId(), group.getId()).orElse(null)),
                 found -> found != null);
         assertThat(analysis.getEngineType()).isEqualTo("RULE_BASED");
         assertThat(analysis.getLogEntryId()).isEqualTo(entry.getId());

@@ -6,6 +6,7 @@ import com.faultlens.collector.kafka.LogEventProducer;
 import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.dto.LogEventDto;
+import com.faultlens.common.tenant.TenantContext;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.EnumMap;
@@ -45,7 +46,7 @@ public class CollectorOrchestrator {
     /** Sources stopped on purpose; their task ending is not an error. */
     private final Set<Long> stopping = ConcurrentHashMap.newKeySet();
     /** Latest delivery time per source not yet written; one UPDATE per source per flush. */
-    private final Map<Long, Instant> pendingLastSeen = new ConcurrentHashMap<>();
+    private final Map<Long, LastSeen> pendingLastSeen = new ConcurrentHashMap<>();
     private final Map<Long, MultilineAggregator> aggregators = new ConcurrentHashMap<>();
     private final ExecutorService executorService = Executors.newCachedThreadPool(runnable -> {
         Thread thread = new Thread(runnable);
@@ -68,19 +69,28 @@ public class CollectorOrchestrator {
      * Records logs pushed to an HTTP source (P10 / 1.2): marks it connected and updates its
      * last-seen time (written by {@link #flushLastSeen()}, like collected sources).
      */
-    public void recordPushed(Long sourceId) {
-        if (sourceId == null) {
-            return;
-        }
-        health.connected(sourceId);
-        pendingLastSeen.merge(sourceId, Instant.now(), (a, b) -> a.isAfter(b) ? a : b);
+    public void recordPushed(LogSource source) {
+        health.connected(source);
+        seen(source, Instant.now());
     }
 
     /**
      * A started source with the adapter that runs it. Kept in memory, so stopping needs no lookup of
      * the source: it may be deleted by now, or edited to another type (and so another adapter).
      */
-    private record RunningTask(LogSourceAdapter adapter, Future<?> future) {
+    private record RunningTask(LogSource source, LogSourceAdapter adapter, Future<?> future) {
+    }
+
+    /** Latest delivery of a source, with the project its row is updated in. */
+    private record LastSeen(Instant at, Long workspaceId, Long projectId) {
+        static LastSeen latest(LastSeen a, LastSeen b) {
+            return a.at().isAfter(b.at()) ? a : b;
+        }
+    }
+
+    private void seen(LogSource source, Instant at) {
+        pendingLastSeen.merge(source.getId(), new LastSeen(at, source.getWorkspaceId(), source.getProjectId()),
+                LastSeen::latest);
     }
 
     private static boolean isPushed(LogSource source) {
@@ -101,7 +111,8 @@ public class CollectorOrchestrator {
     public void reconcile() {
         List<LogSource> enabled;
         try {
-            enabled = repository.findByEnabledTrue(); // of all projects, see the repository
+            enabled = TenantContext.runAsSystem("the collector runs the sources of all projects",
+                    repository::findByEnabledTrue);
         } catch (RuntimeException ex) {
             log.warn("Collector reconcile skipped: could not load sources", ex);
             return;
@@ -148,13 +159,14 @@ public class CollectorOrchestrator {
     }
 
     /** Stops a source everywhere (it was disabled or deleted). */
-    public void stopSource(Long sourceId) {
+    public void stopSource(LogSource source) {
+        Long sourceId = source.getId();
         if (sourceId == null) {
             return;
         }
         stopLocal(sourceId);
         leases.revoke(sourceId);
-        health.idle(sourceId);
+        health.idle(source);
     }
 
     private void startLocal(LogSource source) {
@@ -166,7 +178,7 @@ public class CollectorOrchestrator {
         LogSourceAdapter adapter = adapters.get(source.getType());
         if (adapter == null) {
             log.warn("No adapter registered for source type {}", source.getType());
-            health.error(source.getId(), "Bu kaynak tipi için adaptör yok: " + source.getType());
+            health.error(source, "Bu kaynak tipi için adaptör yok: " + source.getType());
             return;
         }
         Long sourceId = source.getId();
@@ -182,20 +194,20 @@ public class CollectorOrchestrator {
             Instant now = Instant.now();
             // In memory for the adapter (resume point on retry); persisted by flushLastSeen().
             source.setLastSeenAt(now);
-            pendingLastSeen.merge(sourceId, now, (a, b) -> a.isAfter(b) ? a : b);
+            seen(source, now);
             producer.send(event);
         });
         SourceSink sink = new SourceSink() {
             @Override
             public void accept(LogEventDto event) {
-                health.connected(sourceId);
+                health.connected(source);
                 aggregator.accept(event);
             }
 
             @Override
             public void error(String message) {
                 if (!stopping.contains(sourceId)) {
-                    health.error(sourceId, message);
+                    health.error(source, message);
                 }
             }
 
@@ -203,27 +215,27 @@ public class CollectorOrchestrator {
             public void error(Throwable error) {
                 // A stop interrupts the adapter: that is not a failure of the source.
                 if (!stopping.contains(sourceId) && !(error instanceof InterruptedException)) {
-                    health.error(sourceId, error);
+                    health.error(source, error);
                 }
             }
         };
         aggregators.put(sourceId, aggregator);
         stopping.remove(sourceId);
-        health.connected(sourceId);
+        health.connected(source);
         Future<?> future = executorService.submit(() -> {
             try {
                 adapter.startStreaming(source, sink);
             } catch (RuntimeException ex) {
                 if (!stopping.contains(sourceId)) {
                     log.warn("Collector for source {} failed", sourceId, ex);
-                    health.error(sourceId, ex);
+                    health.error(source, ex);
                 }
             } finally {
                 aggregator.flush();
                 aggregators.remove(sourceId, aggregator);
             }
         });
-        runningTasks.put(sourceId, new RunningTask(adapter, future));
+        runningTasks.put(sourceId, new RunningTask(source, adapter, future));
     }
 
     private void stopLocal(Long sourceId) {
@@ -276,15 +288,16 @@ public class CollectorOrchestrator {
     @Scheduled(fixedDelayString = "${faultlens.collector.last-seen-flush-ms:10000}")
     public void flushLastSeen() {
         for (Long sourceId : List.copyOf(pendingLastSeen.keySet())) {
-            Instant seenAt = pendingLastSeen.remove(sourceId);
-            if (seenAt == null) {
+            LastSeen seen = pendingLastSeen.remove(sourceId);
+            if (seen == null) {
                 continue;
             }
             try {
-                repository.touchLastSeenAt(sourceId, seenAt);
+                TenantContext.runAs(seen.workspaceId(), seen.projectId(),
+                        () -> repository.touchLastSeenAt(sourceId, seen.at()));
             } catch (RuntimeException ex) {
                 // keep it for the next flush unless something newer arrived meanwhile
-                pendingLastSeen.merge(sourceId, seenAt, (a, b) -> a.isAfter(b) ? a : b);
+                pendingLastSeen.merge(sourceId, seen, LastSeen::latest);
                 log.warn("Could not persist lastSeenAt for source {}", sourceId, ex);
             }
         }
@@ -296,11 +309,11 @@ public class CollectorOrchestrator {
      */
     @PreDestroy
     public void shutdown() {
-        List<Long> sourceIds = List.copyOf(runningTasks.keySet());
-        for (Long sourceId : sourceIds) {
-            stopLocal(sourceId);
-            leases.release(sourceId);
-            health.idle(sourceId);
+        List<LogSource> sources = runningTasks.values().stream().map(RunningTask::source).toList();
+        for (LogSource source : sources) {
+            stopLocal(source.getId());
+            leases.release(source.getId());
+            health.idle(source);
         }
         executorService.shutdownNow();
         flushLastSeen();

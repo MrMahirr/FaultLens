@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
+import { ErrorState } from "@/shared/components/feedback/ErrorState";
 import { LogsNav } from "@/features/logs/components/LogsNav";
 import { Pagination } from "@/shared/components/ui/Pagination";
 import { LogTable } from "@/features/logs/components/LogTable";
@@ -29,7 +30,7 @@ function matches(log: LogEntryDto, filters: LogFilters): boolean {
 function LogsView() {
   const t = useTranslations("logs");
   const { filters, searchInput, updateFilter, resetFilters, liveMode, toggleLiveMode } = useLogs();
-  const { data, isLoading } = useLogsQuery(filters);
+  const { data, isLoading, isError, error, refetch } = useLogsQuery(filters);
   const [selectedLog, setSelectedLog] = useState<LogEntryDto | null>(null);
 
   // Rows received over the WebSocket while live mode is on; merged on top of page 1.
@@ -79,15 +80,33 @@ function LogsView() {
 
   const closeDetail = useCallback(() => setSelectedLog(null), []);
 
+  const resultSummary = useMemo(() => {
+    if (!data) return null;
+    if (data.totalElements != null) {
+      return t("resultCount", { count: data.totalElements });
+    }
+    const pageIndex = data.page ?? 0;
+    const count = data.content.length;
+    if (count === 0) {
+      return pageIndex > 0
+        ? t("pageEmpty", { page: pageIndex + 1 })
+        : t("resultCount", { count: 0 });
+    }
+    const pageSize = data.size || count;
+    const from = pageIndex * pageSize + 1;
+    const to = pageIndex * pageSize + count;
+    return data.hasNext ? t("resultRangeMore", { from, to }) : t("resultRange", { from, to });
+  }, [data, t]);
+
   return (
     <>
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
         action={
-          data && (
+          resultSummary && (
             <span className="xs t3 mono" aria-live="polite">
-              {t("resultCount", { count: data.totalElements ?? rows.length })}
+              {resultSummary}
             </span>
           )
         }
@@ -116,24 +135,39 @@ function LogsView() {
         </p>
       )}
 
-      <LogTable
-        data={rows}
-        loading={isLoading}
-        onRowClick={setSelectedLog}
-        selectedId={selectedLog?.id}
-        freshIds={freshIds}
-        emptyHint={t("emptyHint")}
-      />
-
-      {data && data.totalPages > 1 && (
-        <div className="flex justify-center">
-          <Pagination
-            currentPage={(data.page ?? 0) + 1}
-            totalPages={data.totalPages}
-            onPageChange={(page) => updateFilter("page", page - 1)}
-          />
-        </div>
+      {isError ? (
+        <ErrorState error={error as Error} onRetry={() => void refetch()} />
+      ) : (
+        <LogTable
+          data={rows}
+          loading={isLoading}
+          onRowClick={setSelectedLog}
+          selectedId={selectedLog?.id}
+          freshIds={freshIds}
+          emptyHint={t("emptyHint")}
+        />
       )}
+
+      {data &&
+        (data.totalPages != null
+          ? data.totalPages > 1 && (
+              <div className="flex justify-center">
+                <Pagination
+                  currentPage={(data.page ?? 0) + 1}
+                  totalPages={data.totalPages}
+                  onPageChange={(page) => updateFilter("page", page - 1)}
+                />
+              </div>
+            )
+          : ((data.page ?? 0) > 0 || data.hasNext) && (
+              <div className="flex justify-center">
+                <Pagination
+                  currentPage={(data.page ?? 0) + 1}
+                  hasNext={data.hasNext}
+                  onPageChange={(page) => updateFilter("page", page - 1)}
+                />
+              </div>
+            ))}
 
       <AnimatePresence>
         {selectedLog && (

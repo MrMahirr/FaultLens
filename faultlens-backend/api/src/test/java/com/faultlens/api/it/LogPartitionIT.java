@@ -17,8 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** P08: daily partitions of log_entries (V19) and their retention. */
 class LogPartitionIT extends AbstractIntegrationTest {
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private LogPartitionMaintenance partitions;
     @Autowired

@@ -35,8 +35,7 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
     @Autowired
     private LogProcessorService processor;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private JwtService jwt;
     private ProjectSource source;

@@ -20,7 +20,8 @@ spring:
       enabled: true
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:faultlens}
-    username: ${DB_USER:faultlens}
+    # The restricted role of the application, not the schema owner (deploy/APP_ROLE.md).
+    username: ${DB_USER:faultlens_app}
     password: ${DB_PASS:faultlens}
     hikari:
       maximum-pool-size: 10
@@ -43,6 +44,9 @@ spring:
       # Session-level migration lock: the default transactional lock keeps a transaction open,
       # and CREATE INDEX CONCURRENTLY (V18) waits for it forever.
       transactional-lock: false
+    placeholders:
+      # The role V32 and later migrations give rights to: created by deploy/postgres/01-app-role.sh.
+      app_role: faultlens_app
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
     consumer:
@@ -120,6 +124,11 @@ management:
 
 faultlens:
   datasource:
+    # true: start although DB_USER can bypass the project separation in the database (superuser,
+    # BYPASSRLS, schema owner or too many rights). Only for a short time; the role faultlens_app has
+    # to exist all the same, because V32 gives it its rights (deploy/APP_ROLE.md).
+    allow-lock-bypass: ${DB_ALLOW_LOCK_BYPASS:false}
+    # Schema owner: migrations, partitions and retention.
     maintenance:
       username: ${DB_OWNER_USER:}
       password: ${DB_OWNER_PASS:}
