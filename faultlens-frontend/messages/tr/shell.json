@@ -12,7 +12,8 @@
     "settings": "Ayarlar",
     "collapse": "Daralt",
     "expand": "Genişlet",
-    "close": "Menüyü kapat"
+    "close": "Menüyü kapat",
+    "apiKeys": "API anahtarları"
   },
   "shell": {
     "toggleMenu": "Menüyü aç",

@@ -1,0 +1,88 @@
+import { MutationObserver, QueryObserver } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setActiveProjectId } from "@/shared/api/client";
+import { createQueryClient } from "./queryClient";
+
+/** A mutation that fails once, then succeeds on its retry. */
+function flakyWrite() {
+  let calls = 0;
+  const write = vi.fn(async () => {
+    calls += 1;
+    if (calls === 1) throw new Error("network");
+    return "saved";
+  });
+  return write;
+}
+
+describe("createQueryClient", () => {
+  afterEach(() => {
+    setActiveProjectId(null);
+    vi.useRealTimers();
+  });
+
+  it("cancels the retry of a project's mutation once the user moved to another project", async () => {
+    vi.useFakeTimers();
+    setActiveProjectId(101);
+    const client = createQueryClient(101);
+    const write = flakyWrite();
+    const observer = new MutationObserver(client, {
+      mutationFn: write,
+      retry: 1,
+      retryDelay: 1_000,
+    });
+
+    const settled = observer.mutate().then(
+      () => "resolved",
+      (error: { code?: string }) => error.code,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(write).toHaveBeenCalledTimes(1); // the first attempt went out for project 101
+
+    setActiveProjectId(202); // the user switches while the retry waits
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(await settled).toBe("ERR_CANCELED");
+    expect(write).toHaveBeenCalledTimes(1); // the retry never reached the network
+  });
+
+  it("retries normally while the project is still active", async () => {
+    vi.useFakeTimers();
+    setActiveProjectId(101);
+    const client = createQueryClient(101);
+    const write = flakyWrite();
+    const observer = new MutationObserver(client, {
+      mutationFn: write,
+      retry: 1,
+      retryDelay: 1_000,
+    });
+
+    const settled = observer.mutate();
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    await expect(settled).resolves.toBe("saved");
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not fetch a project's query for another project", async () => {
+    setActiveProjectId(202);
+    const client = createQueryClient(101);
+    const queryFn = vi.fn(async () => "rows");
+    const observer = new QueryObserver(client, { queryKey: ["sources"], queryFn, retry: false });
+
+    const result = await observer.refetch();
+
+    expect(result.isError).toBe(true);
+    expect(queryFn).not.toHaveBeenCalled();
+  });
+
+  it("leaves a client without a project (account pages) unbound", async () => {
+    setActiveProjectId(null);
+    const client = createQueryClient();
+    const queryFn = vi.fn(async () => "rows");
+    const observer = new QueryObserver(client, { queryKey: ["users"], queryFn, retry: false });
+
+    const result = await observer.refetch();
+
+    expect(result.data).toBe("rows");
+  });
+});

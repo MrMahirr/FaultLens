@@ -69,10 +69,13 @@ public class SessionAccessGuard {
      * closed: closing can wait for a slow client, and none may receive anything meanwhile.
      */
     private List<WebSocketSession> withdraw(Collection<WebSocketSession> candidates) {
-        Set<UserProject> owners = candidates.stream().map(ProjectSessions::ownerOf)
+        // Sessions without a project have no project access to lose.
+        List<WebSocketSession> inProjects = candidates.stream()
+                .filter(session -> ProjectSessions.ownerOf(session).isPresent()).toList();
+        Set<UserProject> owners = inProjects.stream().map(ProjectSessions::ownerOf)
                 .flatMap(Optional::stream).collect(Collectors.toSet());
         Set<UserProject> allowed = memberships.withAccess(owners);
-        List<WebSocketSession> revoked = candidates.stream()
+        List<WebSocketSession> revoked = inProjects.stream()
                 .filter(session -> ProjectSessions.ownerOf(session).filter(allowed::contains).isEmpty())
                 .toList();
         revoked.forEach(sessions::remove);

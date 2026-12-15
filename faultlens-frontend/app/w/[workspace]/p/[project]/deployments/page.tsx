@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { Plus, Rocket, Terminal, ExternalLink, Copy, Search, KeyRound } from "lucide-react";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -28,7 +29,7 @@ import { Endpoints } from "@/shared/api/endpoints";
 /**
  * Example CI step shown on the page. Mirrors what the API accepts: snake_case fields,
  * `deployed_at` is required; FAULTLENS_API_KEY is an API key with the deployments:write
- * scope (Settings → API keys), not a user token.
+ * scope (sidebar → API keys), not a user token.
  */
 const CI_WEBHOOK_EXAMPLE = `curl -X POST ${Endpoints.DEPLOYMENTS.CREATE} \\
   -H "Content-Type: application/json" \\
@@ -57,9 +58,10 @@ function DeploymentsView() {
   const t = useTranslations("deployments");
   const tCommon = useTranslations("common");
   const dates = useDateFormat();
+  const projectPath = useProjectPath();
   const createDeployment = useCreateDeploymentMutation();
   const canEdit = useCan("edit");
-  const isAdmin = useCan("manageUsers");
+  const canManageKeys = useCan("manageApiKeys");
   const username = useAuthStore((state) => state.user?.username);
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState(EMPTY_FORM);
@@ -146,8 +148,8 @@ function DeploymentsView() {
             {t("ci.title")}
           </h2>
           <div className="row gap-1">
-            {isAdmin && (
-              <Link href="/settings?tab=apiKeys" className="btn btn-ghost btn-sm">
+            {canManageKeys && (
+              <Link href={projectPath("/api-keys")} className="btn btn-ghost btn-sm">
                 <KeyRound size={13} aria-hidden="true" />
                 {t("ci.createKey")}
               </Link>
@@ -243,7 +245,9 @@ function DeploymentsView() {
                       <Badge variant="outline">{t(`env.${deployment.environment}`)}</Badge>
                     </div>
                     <Link
-                      href={`/logs?from=${encodeURIComponent(deployment.deployedAt)}&range=all`}
+                      href={projectPath(
+                        `/logs?from=${encodeURIComponent(deployment.deployedAt)}&range=all`,
+                      )}
                       className="btn btn-sm"
                     >
                       <ExternalLink size={13} aria-hidden="true" />

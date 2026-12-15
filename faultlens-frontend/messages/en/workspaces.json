@@ -1,0 +1,21 @@
+{
+  "workspaces": {
+    "loading": "Loading project…",
+    "redirecting": "Redirecting to project…",
+    "loadErrorTitle": "Couldn't load workspaces",
+    "loadErrorDescription": "We couldn't fetch your workspaces. Try again.",
+    "notFoundTitle": "Not found or you have no access",
+    "notFoundDescription": "The workspace or project you requested does not exist, or you do not have access to it.",
+    "goToDefaultProject": "Go to an accessible project",
+    "goToSettings": "Go to settings",
+    "noProjectsTitle": "No accessible projects",
+    "noProjectsDescription": "You don't have access to any project yet. Ask your workspace administrator to grant you project access.",
+    "switcherLabel": "Switch project",
+    "switcherEmpty": "No projects",
+    "switcherSelect": "Select project",
+    "switcherError": "Couldn't load projects",
+    "switcherRetry": "Retry",
+    "personal": "Personal",
+    "company": "Company"
+  }
+}

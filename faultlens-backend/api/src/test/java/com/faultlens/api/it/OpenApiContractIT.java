@@ -195,7 +195,7 @@ class OpenApiContractIT extends AbstractIntegrationTest {
 
     /** Written out here rather than taken from the production list, like the paths in the base class. */
     private static final List<String> WITHOUT_PROJECT = List.of(
-            "/api/v1/auth/", "/api/v1/users", "/api/v1/settings", "/api/v1/ingest/", "/v1/logs");
+            "/api/v1/auth/", "/api/v1/users", "/api/v1/settings", "/api/v1/workspaces", "/api/v1/ingest/", "/v1/logs");
 
     @Test
     void documentsTheProjectHeaderWhereItIsNeededAndOnlyThere() throws IOException {

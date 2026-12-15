@@ -104,7 +104,7 @@
       "intro": "Bu kaynak toplanmaz; uygulamanız logları FaultLens’e gönderir. Bunun için bu kaynağa bağlı, logs:ingest kapsamlı bir API anahtarı gerekir.",
       "createKey": "Ingest anahtarı oluştur",
       "creating": "Anahtar oluşturuluyor…",
-      "adminRequired": "Anahtarı bir yönetici oluşturmalı: Ayarlar → API anahtarları → logs:ingest kapsamı ve bu kaynak.",
+      "adminRequired": "Anahtarı bir yönetici oluşturmalı: Kenar çubuğu → API anahtarları → logs:ingest kapsamı ve bu kaynak.",
       "keyCreated": "Anahtar bu kaynağa bağlandı. Şimdi kopyalayın; bir daha gösterilmez.",
       "jsonTitle": "JSON (curl)",
       "otelTitle": "OpenTelemetry Collector",

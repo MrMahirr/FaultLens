@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import toast from "react-hot-toast";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { API, ok, server } from "@/test/msw/server";
+import { API, fail, ok, server } from "@/test/msw/server";
 import { renderWithQuery, signInAs } from "@/test/utils";
-import { ApiKeySettings } from "./ApiKeySettings";
+import { ApiKeysView } from "./ApiKeysView";
 
 const TOKEN = "flk_Ab12Cd34_0123456789abcdefghijABCDEFGHIJkl";
 
@@ -44,7 +44,7 @@ beforeEach(() => {
   );
 });
 
-describe("ApiKeySettings", () => {
+describe("ApiKeysView", () => {
   it("creates a key with the chosen scopes and shows the token exactly once", async () => {
     let body: unknown;
     server.use(
@@ -55,7 +55,7 @@ describe("ApiKeySettings", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithQuery(<ApiKeySettings />);
+    renderWithQuery(<ApiKeysView />);
 
     await user.click(await screen.findByRole("button", { name: "Yeni anahtar" }));
     const form = screen.getByRole("dialog", { name: "Yeni API anahtarı" });
@@ -85,7 +85,7 @@ describe("ApiKeySettings", () => {
     const create = vi.fn();
     server.use(http.post(`${API}/api-keys`, create));
     const user = userEvent.setup();
-    renderWithQuery(<ApiKeySettings />);
+    renderWithQuery(<ApiKeysView />);
 
     await user.click(await screen.findByRole("button", { name: "Yeni anahtar" }));
     const form = screen.getByRole("dialog");
@@ -106,7 +106,7 @@ describe("ApiKeySettings", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithQuery(<ApiKeySettings />);
+    renderWithQuery(<ApiKeysView />);
 
     await user.click(await screen.findByRole("button", { name: "Yeni anahtar" }));
     const form = screen.getByRole("dialog");
@@ -143,7 +143,7 @@ describe("ApiKeySettings", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithQuery(<ApiKeySettings />);
+    renderWithQuery(<ApiKeysView />);
 
     const row = (await screen.findByText("github-actions")).closest("tr")!;
     await user.click(within(row).getByRole("button", { name: "İptal et" }));
@@ -154,5 +154,36 @@ describe("ApiKeySettings", () => {
 
     await waitFor(() => expect(revoked).toBe(1));
     expect(await screen.findByText("İptal edildi")).toBeInTheDocument();
+  });
+
+  it("shows a load failure as an error with a retry, never as an empty list", async () => {
+    let failing = true;
+    server.use(
+      http.get(`${API}/api-keys`, () =>
+        failing
+          ? HttpResponse.json(fail("PROJECT_REQUIRED", "Project required"), { status: 400 })
+          : HttpResponse.json(ok([stored])),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithQuery(<ApiKeysView />);
+
+    expect(await screen.findByText("API anahtarları yüklenemedi")).toBeInTheDocument();
+    expect(screen.queryByText("Henüz API anahtarı yok.")).not.toBeInTheDocument();
+
+    failing = false;
+    await user.click(screen.getByRole("button", { name: "Tekrar dene" }));
+    expect(await screen.findByText("github-actions")).toBeInTheDocument();
+  });
+
+  it("tells non-admins they cannot manage keys, without asking the API", async () => {
+    signInAs("EDITOR", "ed");
+    const list = vi.fn();
+    server.use(http.get(`${API}/api-keys`, list));
+    renderWithQuery(<ApiKeysView />);
+
+    expect(await screen.findByText("Bu sayfaya erişim yetkiniz yok")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yeni anahtar" })).not.toBeInTheDocument();
+    expect(list).not.toHaveBeenCalled();
   });
 });

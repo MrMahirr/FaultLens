@@ -67,6 +67,18 @@ class WebSocketHandshakeTest {
     }
 
     @Test
+    void connectsWithoutAProjectForTheUsersOwnNotifications() throws Exception {
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
+
+        WebSocketSession session = connectTo(ALLOWED_ORIGIN, "", "bearer", token);
+        try {
+            assertThat(session.isOpen()).isTrue();
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
     void rejectsHandshakeWithoutToken() {
         assertThatThrownBy(() -> connect(ALLOWED_ORIGIN)).isInstanceOf(ExecutionException.class);
     }
@@ -86,13 +98,17 @@ class WebSocketHandshakeTest {
     }
 
     private WebSocketSession connect(String origin, String... protocols) throws Exception {
+        return connectTo(origin, "?project=7", protocols);
+    }
+
+    private WebSocketSession connectTo(String origin, String query, String... protocols) throws Exception {
         WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
         headers.setOrigin(origin);
         if (protocols.length > 0) {
             headers.setSecWebSocketProtocol(List.of(protocols));
         }
         return new StandardWebSocketClient()
-                .execute(new TextWebSocketHandler(), headers, URI.create("ws://localhost:" + port + "/ws/logs?project=7"))
+                .execute(new TextWebSocketHandler(), headers, URI.create("ws://localhost:" + port + "/ws/logs" + query))
                 .get(5, TimeUnit.SECONDS);
     }
 

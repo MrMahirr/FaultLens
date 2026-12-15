@@ -9,8 +9,10 @@ import trDashboard from "./tr/dashboard.json";
 import trSources from "./tr/sources.json";
 import trDeployments from "./tr/deployments.json";
 import trSettings from "./tr/settings.json";
+import trApiKeys from "./tr/apiKeys.json";
 import trAuth from "./tr/auth.json";
 import trLanding from "./tr/landing.json";
+import trWorkspaces from "./tr/workspaces.json";
 
 import enCommon from "./en/common.json";
 import enShell from "./en/shell.json";
@@ -21,8 +23,10 @@ import enDashboard from "./en/dashboard.json";
 import enSources from "./en/sources.json";
 import enDeployments from "./en/deployments.json";
 import enSettings from "./en/settings.json";
+import enApiKeys from "./en/apiKeys.json";
 import enAuth from "./en/auth.json";
 import enLanding from "./en/landing.json";
+import enWorkspaces from "./en/workspaces.json";
 
 /**
  * UI messages per locale, one JSON file per area (messages/<locale>/<area>.json); each file
@@ -39,8 +43,10 @@ const tr = {
   ...trSources,
   ...trDeployments,
   ...trSettings,
+  ...trApiKeys,
   ...trAuth,
   ...trLanding,
+  ...trWorkspaces,
 };
 const en = {
   ...enCommon,
@@ -52,8 +58,10 @@ const en = {
   ...enSources,
   ...enDeployments,
   ...enSettings,
+  ...enApiKeys,
   ...enAuth,
   ...enLanding,
+  ...enWorkspaces,
 };
 
 export type Messages = typeof tr;

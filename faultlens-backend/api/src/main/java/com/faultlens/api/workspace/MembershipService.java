@@ -2,7 +2,11 @@ package com.faultlens.api.workspace;
 
 import static com.faultlens.api.workspace.ProjectAccessSql.PROJECT_ACCESS;
 
+import com.faultlens.api.dto.WorkspaceDtos.WorkspaceProjectResponse;
+import com.faultlens.api.dto.WorkspaceDtos.WorkspaceResponse;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +35,20 @@ public class MembershipService {
               FROM %s access JOIN users u ON u.id = access.user_id
              WHERE access.project_id = ?
             """.formatted(PROJECT_ACCESS);
+    private static final String USER_WORKSPACES = """
+            SELECT w.id, w.slug, w.name, w.type, wm.role
+              FROM workspace_members wm
+              JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
+             WHERE wm.user_id = ?
+             ORDER BY w.id
+            """;
+    private static final String USER_PROJECTS = """
+            SELECT p.id, p.workspace_id, p.slug, p.name, access.role
+              FROM projects p
+              JOIN %s access ON access.project_id = p.id
+             WHERE access.user_id = ?
+             ORDER BY p.workspace_id, p.id
+            """.formatted(PROJECT_ACCESS);
     private static final RowMapper<ProjectUser> USER = (rs, row) ->
             new ProjectUser(rs.getLong("id"), rs.getString("username"));
 
@@ -55,6 +73,35 @@ public class MembershipService {
     /** The user with this name, if they have access to the project. */
     public Optional<ProjectUser> user(long projectId, String username) {
         return jdbc.query(USERS + " AND u.username = ?", USER, projectId, username).stream().findFirst();
+    }
+
+    /**
+     * Workspaces the user belongs to and the projects they may open in each (P11 / 10).
+     * Workspace OWNER/ADMIN see every project with effective role {@code ADMIN}; workspace MEMBER
+     * sees only their assigned projects with their project role. Deleted workspaces are excluded.
+     */
+    public List<WorkspaceResponse> workspacesOf(long userId) {
+        Map<Long, List<WorkspaceProjectResponse>> projectsByWorkspace = new LinkedHashMap<>();
+        jdbc.query(USER_PROJECTS, rs -> {
+            long workspaceId = rs.getLong("workspace_id");
+            projectsByWorkspace.computeIfAbsent(workspaceId, ignored -> new ArrayList<>())
+                    .add(new WorkspaceProjectResponse(
+                            rs.getLong("id"),
+                            rs.getString("slug"),
+                            rs.getString("name"),
+                            rs.getString("role")));
+        }, userId);
+
+        return jdbc.query(USER_WORKSPACES, (rs, row) -> {
+            long workspaceId = rs.getLong("id");
+            return new WorkspaceResponse(
+                    workspaceId,
+                    rs.getString("slug"),
+                    rs.getString("name"),
+                    WorkspaceType.valueOf(rs.getString("type")),
+                    WorkspaceRole.valueOf(rs.getString("role")),
+                    List.copyOf(projectsByWorkspace.getOrDefault(workspaceId, List.of())));
+        }, userId);
     }
 
     private Map<UserProject, ProjectAccess> load(Collection<UserProject> wanted) {

@@ -175,14 +175,59 @@ class WebSocketIntegrationTest {
     }
 
     @Test
-    void sessionWithoutAProjectIsRefused() throws Exception {
+    void sessionWithoutAUserIsRefused() throws Exception {
         WebSocketSession session = mock(WebSocketSession.class);
-        when(session.getId()).thenReturn("no-project");
+        when(session.getId()).thenReturn("no-user");
         when(session.isOpen()).thenReturn(true);
 
         handler.afterConnectionEstablished(session);
 
-        verify(session).close(CloseStatus.POLICY_VIOLATION.withReason("Project required"));
+        verify(session).close(CloseStatus.POLICY_VIOLATION.withReason("User required"));
+        assertThat(handler.getActiveConnectionCount()).isZero();
+    }
+
+    /** What a handshake without a project leaves on the session. */
+    private static WebSocketSession openWithoutProject(String id, long userId) {
+        WebSocketSession session = mock(WebSocketSession.class);
+        when(session.getId()).thenReturn(id);
+        when(session.isOpen()).thenReturn(true);
+        when(session.getAttributes()).thenReturn(new HashMap<>(Map.of(JwtHandshakeInterceptor.ATTR_USER_ID, userId)));
+        return session;
+    }
+
+    @Test
+    void sessionWithoutAProjectReceivesOnlyMessagesAddressedToItsUser() throws Exception {
+        WebSocketSession projectless = openWithoutProject("settings", 1L);
+        WebSocketSession inProject = open("project", 1L, PROJECT);
+        handler.afterConnectionEstablished(projectless);
+        handler.afterConnectionEstablished(inProject);
+
+        handler.sendToProject(PROJECT, "project-log");
+        handler.sendToUserInProject(PROJECT, 1L, "assigned");
+        handler.sendToUser(1L, "test");
+        handler.sendToUser(2L, "someone-elses");
+
+        verify(projectless, timeout(5_000)).sendMessage(new TextMessage("test"));
+        verify(inProject, timeout(5_000)).sendMessage(new TextMessage("project-log"));
+        verify(inProject, timeout(5_000)).sendMessage(new TextMessage("test"));
+        verify(projectless, never()).sendMessage(new TextMessage("project-log"));
+        verify(projectless, never()).sendMessage(new TextMessage("assigned"));
+        verify(projectless, never()).sendMessage(new TextMessage("someone-elses"));
+        assertThat(handler.getActiveConnectionCount()).isEqualTo(2);
+    }
+
+    @Test
+    void accessChecksNeverCloseASessionWithoutAProject() throws Exception {
+        when(memberships.withAccess(anyCollection())).thenReturn(Set.of());
+        WebSocketSession projectless = openWithoutProject("settings", 1L);
+        handler.afterConnectionEstablished(projectless);
+
+        accessGuard.recheckUser(1L);
+        accessGuard.recheckAll();
+
+        verify(projectless, never()).close(any(CloseStatus.class));
+        assertThat(handler.getActiveConnectionCount()).isEqualTo(1);
+        handler.afterConnectionClosed(projectless, CloseStatus.NORMAL);
         assertThat(handler.getActiveConnectionCount()).isZero();
     }
 

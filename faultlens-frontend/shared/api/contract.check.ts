@@ -57,6 +57,12 @@ import type {
   LoginResponse,
 } from "@/features/auth/api/authApi";
 import type { SystemSettingsDto } from "@/features/settings/api/useSystemSettings";
+import type {
+  Workspace,
+  WorkspaceProject,
+  WorkspaceRole,
+  WorkspaceType,
+} from "@/features/workspaces/types/workspace.types";
 
 /* ── Helpers ───────────────────────────────────────────────── */
 
@@ -114,13 +120,15 @@ export type FieldChecks = [
   Expect<SameKeys<ApiKey, "ApiKeyResponse">>,
   Expect<SameKeys<CreateApiKeyInput, "CreateApiKeyRequest">>,
   Expect<SameKeys<CreatedApiKey, "CreatedApiKeyResponse">>,
-  // Users, auth, settings
+  // Users, auth, settings, workspaces
   Expect<SameKeys<ManagedUser, "UserResponse">>,
   Expect<SameKeys<CreateUserInput, "CreateUserRequest">>,
   Expect<SameKeys<LoginRequest, "LoginRequest">>,
   Expect<SameKeys<LoginResponse, "TokenResponse">>,
   Expect<SameKeys<ChangePasswordRequest, "ChangePasswordRequest">>,
   Expect<SameKeys<SystemSettingsDto, "SystemSettingsResponse">>,
+  Expect<SameKeys<Workspace, "WorkspaceResponse">>,
+  Expect<SameKeys<WorkspaceProject, "WorkspaceProjectResponse">>,
 ];
 
 /* ── Enum values ───────────────────────────────────────────── */
@@ -134,6 +142,8 @@ export type EnumChecks = [
   Expect<SameValues<`${LogGroupEventType}`, ApiField<"LogGroupEventDto", "type">>>,
   Expect<SameValues<`${AlarmRuleType}`, ApiField<"AlarmRuleResponse", "type">>>,
   Expect<SameValues<`${AlarmChannel}`, Item<ApiField<"AlarmRuleResponse", "channels">>>>,
+  Expect<SameValues<WorkspaceType, ApiField<"WorkspaceResponse", "type">>>,
+  Expect<SameValues<WorkspaceRole, ApiField<"WorkspaceResponse", "role">>>,
 ];
 
 /**

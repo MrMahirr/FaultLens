@@ -12,7 +12,8 @@
     "settings": "Settings",
     "collapse": "Collapse",
     "expand": "Expand",
-    "close": "Close menu"
+    "close": "Close menu",
+    "apiKeys": "API keys"
   },
   "shell": {
     "toggleMenu": "Open menu",

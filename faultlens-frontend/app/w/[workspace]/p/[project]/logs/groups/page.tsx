@@ -15,6 +15,7 @@ import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { useUrlState } from "@/shared/hooks/useUrlState";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { useLogGroupsQuery } from "@/features/logs/api/useLogQuery";
 import { LogsNav } from "@/features/logs/components/LogsNav";
 import { GroupStatusBadge } from "@/features/logs/components/GroupStatusBadge";
@@ -44,6 +45,7 @@ function LogGroupsView() {
   const t = useTranslations("logs.groups");
   const dates = useDateFormat();
   const router = useRouter();
+  const projectPath = useProjectPath();
   const canEdit = useCan("edit");
   const { params, update } = useUrlState();
   const tab = parseTab(params.get("status"));
@@ -68,7 +70,7 @@ function LogGroupsView() {
         header: t("columns.message"),
         cell: ({ row }) => (
           <Link
-            href={`/logs/groups/${row.original.id}`}
+            href={projectPath(`/logs/groups/${row.original.id}`)}
             className="block min-w-[16rem] max-w-[40rem] truncate mono small text-text-primary hover:underline"
             title={row.original.firstMessage}
             onClick={(e) => e.stopPropagation()}
@@ -139,7 +141,7 @@ function LogGroupsView() {
           ]
         : []),
     ],
-    [t, dates, canEdit],
+    [t, dates, canEdit, projectPath],
   );
 
   return (
@@ -199,7 +201,7 @@ function LogGroupsView() {
               columns={columns}
               loading={isLoading}
               enableSorting={false}
-              onRowClick={(group) => router.push(`/logs/groups/${group.id}`)}
+              onRowClick={(group) => router.push(projectPath(`/logs/groups/${group.id}`))}
             />
           </div>
         )}

@@ -10,6 +10,7 @@ import { RouteLoading } from "@/shared/components/route/RouteLoading";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import {
   useLogGroupEventsQuery,
   useLogGroupQuery,
@@ -43,6 +44,7 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
   const tGroups = useTranslations("logs.groups");
   const dates = useDateFormat();
   const router = useRouter();
+  const projectPath = useProjectPath();
   const canEdit = useCan("edit");
   const { id } = use(params);
   const groupId = parseInt(id, 10);
@@ -63,7 +65,7 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
       <div className="card">
         <EmptyState icon={<FileQuestion size={18} />} title={t("notFound")} />
         <div className="flex justify-center pb-8">
-          <Link href="/logs/groups" className="btn btn-sm">
+          <Link href={projectPath("/logs/groups")} className="btn btn-sm">
             <ArrowLeft size={14} aria-hidden="true" />
             {t("back")}
           </Link>
@@ -101,7 +103,7 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
 
   return (
     <div className="stack gap-5 max-w-5xl">
-      <Link href="/logs/groups" className="btn btn-ghost btn-sm w-fit -ml-2">
+      <Link href={projectPath("/logs/groups")} className="btn btn-ghost btn-sm w-fit -ml-2">
         <ArrowLeft size={14} aria-hidden="true" />
         {t("back")}
       </Link>
@@ -149,7 +151,10 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
             <h2 id="group-recent" className="h3">
               {t("recent")}
             </h2>
-            <Link href={`/logs?group=${group.id}&range=all`} className="btn btn-ghost btn-sm">
+            <Link
+              href={projectPath(`/logs?group=${group.id}&range=all`)}
+              className="btn btn-ghost btn-sm"
+            >
               <ExternalLink size={13} aria-hidden="true" />
               {t("viewAll")}
             </Link>
@@ -157,7 +162,7 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
           <LogTable
             data={entries?.content ?? []}
             loading={entriesLoading}
-            onRowClick={(log) => router.push(`/logs/${log.id}`)}
+            onRowClick={(log) => router.push(projectPath(`/logs/${log.id}`))}
           />
         </section>
 

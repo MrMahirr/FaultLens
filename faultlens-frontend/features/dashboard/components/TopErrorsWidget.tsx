@@ -7,10 +7,12 @@ import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { useLogGroupsQuery } from "@/features/logs/api/useLogQuery";
 import { GroupStatus } from "@/features/logs/types/log.types";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 
 function TopErrorsWidget() {
   const t = useTranslations("dashboard.topErrors");
   const dates = useDateFormat();
+  const projectPath = useProjectPath();
   const { data: logGroupsPage, isLoading } = useLogGroupsQuery({
     statuses: [GroupStatus.UNRESOLVED],
     size: 5,
@@ -42,7 +44,7 @@ function TopErrorsWidget() {
           {topGroups.map((group, index) => (
             <li key={group.id} className={`in d${index + 1}`}>
               <Link
-                href={`/logs?group=${group.id}`}
+                href={projectPath(`/logs?group=${group.id}`)}
                 className="grid grid-cols-[auto_1fr_auto] items-start gap-3 px-4 py-2.5 border-b border-border-default last:border-b-0 hover:bg-bg-glass transition-colors"
               >
                 <SeverityBadge severity={group.severity} />

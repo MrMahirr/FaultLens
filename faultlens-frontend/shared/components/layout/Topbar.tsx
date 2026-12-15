@@ -11,6 +11,13 @@ import { LocaleSync } from "@/shared/components/layout/LocaleSync";
 import { LanguageMenu, ThemeMenu } from "@/shared/components/layout/PreferenceMenus";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { useAlarmStatsQuery } from "@/features/alarms/api/useAlarmsQuery";
+import { ProjectSwitcher } from "@/features/workspaces/components/ProjectSwitcher";
+import {
+  stripProjectPrefix,
+  useOptionalProject,
+  useProjectPath,
+} from "@/features/workspaces/hooks/useProject";
+import { clearLastUsedProject } from "@/features/workspaces/hooks/lastProject";
 
 /* ── Breadcrumb ────────────────────────────────────────────── */
 
@@ -34,16 +41,21 @@ function Topbar() {
   const mobileNavOpen = useUIStore((state) => state.mobileNavOpen);
   const setMobileNavOpen = useUIStore((state) => state.setMobileNavOpen);
   const user = useAuthStore((state) => state.user);
-  const { data: alarmStats } = useAlarmStatsQuery();
-  const activeAlarms = alarmStats?.active ?? 0;
+  const activeProject = useOptionalProject();
+  const projectPath = useProjectPath();
+  const { data: alarmStats } = useAlarmStatsQuery({ enabled: activeProject !== null });
+  const activeAlarms = activeProject ? (alarmStats?.active ?? 0) : 0;
 
-  const [, section, ...rest] = pathname.split("/");
+  const { sectionPath } = stripProjectPrefix(pathname);
+  const [, section, ...rest] = sectionPath.split("/");
   const sectionKey = SECTION_KEYS[section as keyof typeof SECTION_KEYS];
+  const sectionHref = section === "settings" ? "/settings" : projectPath(`/${section}`);
 
   const handleUserMenu = (value: string) => {
     if (value === "profile") router.push("/settings?tab=account");
     if (value === "logout") {
       revokeSession();
+      clearLastUsedProject();
       useAuthStore.getState().logout();
       // Full reload: drops in-memory query caches and sockets of the signed-out user.
       window.location.assign("/login");
@@ -66,25 +78,30 @@ function Topbar() {
           <Menu size={16} aria-hidden="true" />
         </button>
 
-        <nav aria-label={t("breadcrumb")} className="crumbs">
-          <span className="hidden sm:inline">FaultLens</span>
+        <ProjectSwitcher />
+
+        <nav aria-label={t("breadcrumb")} className="crumbs min-w-0">
           <span className="hidden sm:inline" aria-hidden="true">
             /
           </span>
           {sectionKey ? (
             rest.length > 0 ? (
               <>
-                <Link href={`/${section}`}>{tNav(sectionKey)}</Link>
+                <Link href={sectionHref}>{tNav(sectionKey)}</Link>
                 <span aria-hidden="true">/</span>
-                <b aria-current="page" className="mono">
+                <b aria-current="page" className="mono truncate">
                   {decodeURIComponent(rest.join("/"))}
                 </b>
               </>
             ) : (
-              <b aria-current="page">{tNav(sectionKey)}</b>
+              <b aria-current="page" className="truncate">
+                {tNav(sectionKey)}
+              </b>
             )
           ) : (
-            <b aria-current="page">{section}</b>
+            <b aria-current="page" className="truncate">
+              {section}
+            </b>
           )}
         </nav>
       </div>
@@ -95,7 +112,7 @@ function Topbar() {
 
         {/* Alarms */}
         <Link
-          href="/alarms"
+          href={projectPath("/alarms")}
           className="btn btn-ghost btn-sm btn-icon relative"
           aria-label={activeAlarms > 0 ? t("activeAlarms", { count: activeAlarms }) : t("alarms")}
         >

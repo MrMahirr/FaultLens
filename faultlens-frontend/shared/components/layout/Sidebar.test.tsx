@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@/test/rtl";
 import { useUIStore } from "@/shared/store/ui.store";
+import { clearLastUsedProject, setLastUsedProject } from "@/features/workspaces/hooks/lastProject";
 import { Sidebar } from "./Sidebar";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/logs" }));
+let mockPath = "/logs";
+vi.mock("next/navigation", () => ({ usePathname: () => mockPath }));
 
 /** jsdom has no matchMedia; `desktop` decides whether the lg query matches. */
 function mockViewport(desktop: boolean) {
@@ -17,6 +19,8 @@ function mockViewport(desktop: boolean) {
 
 describe("Sidebar", () => {
   beforeEach(() => {
+    mockPath = "/logs";
+    clearLastUsedProject();
     useUIStore.setState({ sidebarOpen: true, mobileNavOpen: false });
   });
 
@@ -53,5 +57,28 @@ describe("Sidebar", () => {
     expect(container.querySelector("aside")).not.toHaveAttribute("inert");
     expect(screen.getByRole("button", { name: "Daralt" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Menüyü kapat" })).not.toBeInTheDocument();
+  });
+
+  it("prefixes project links with the active project path while keeping /settings global", () => {
+    mockViewport(true);
+    mockPath = "/w/acme/p/api/logs";
+    setLastUsedProject({ workspaceSlug: "acme", projectSlug: "api" });
+
+    render(<Sidebar />);
+
+    expect(screen.getByRole("link", { name: "Genel bakış" })).toHaveAttribute(
+      "href",
+      "/w/acme/p/api/dashboard",
+    );
+    expect(screen.getByRole("link", { name: "Loglar" })).toHaveAttribute(
+      "href",
+      "/w/acme/p/api/logs",
+    );
+    expect(screen.getByRole("link", { name: "Loglar" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Kaynaklar" })).toHaveAttribute(
+      "href",
+      "/w/acme/p/api/sources",
+    );
+    expect(screen.getByRole("link", { name: "Ayarlar" })).toHaveAttribute("href", "/settings");
   });
 });

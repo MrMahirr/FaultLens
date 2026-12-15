@@ -89,15 +89,22 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
             return;
         }
 
-        Optional<UserProject> owner = ProjectSessions.ownerOf(session);
-        if (owner.isEmpty()) {
-            log.warn("Rejecting session {} without a user and project", session.getId());
-            session.close(CloseStatus.POLICY_VIOLATION.withReason("Project required"));
+        if (ProjectSessions.userOf(session).isEmpty()) {
+            log.warn("Rejecting session {} without a user", session.getId());
+            session.close(CloseStatus.POLICY_VIOLATION.withReason("User required"));
             return;
         }
 
         // Decorate session to handle slow consumers and enable concurrent/async writes safely
         WebSocketSession decoratedSession = new ConcurrentWebSocketSessionDecorator(session, 5000, 1024 * 1024);
+        Optional<UserProject> owner = ProjectSessions.ownerOf(session);
+        if (owner.isEmpty()) {
+            // No project (settings pages): nothing to check, and only the user's own messages arrive.
+            sessions.addWithoutProject(decoratedSession);
+            log.info("WebSocket connection established without a project: {}. Active sessions: {}",
+                    session.getId(), sessions.size());
+            return;
+        }
         sessions.add(owner.get().projectId(), decoratedSession);
         log.info("WebSocket connection established: {}. Active sessions: {}", session.getId(), sessions.size());
         recheckAccess(decoratedSession);
@@ -141,7 +148,7 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
                 .filter(owner -> owner.projectId() == projectId).isPresent()).toList(), payload);
     }
 
-    /** Sends a pre-serialized payload to one user's sessions, whichever project they show. */
+    /** Sends a pre-serialized payload to one user's sessions, whichever project they show (or none). */
     public void sendToUser(long userId, String payload) {
         send(() -> sessions.ofUser(userId), payload);
     }

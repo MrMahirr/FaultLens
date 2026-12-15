@@ -127,6 +127,27 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void socketWithoutProjectReceivesOnlyItsUsersNotifications() throws Exception {
+        // A user's own channel for pages outside any project.
+        User settingsUser = tenants.workspaceMember(tenants.workspace(), "OWNER");
+        LiveSocket settings = sockets.connectWithoutProject(settingsUser);
+        LiveSocket own = connect(owner, project);
+        String marker = marker();
+        createPatternRule(project, "own-rule", marker);
+
+        sendError(createSource(project), marker);
+        own.awaitMessage("Alarm: own-rule");
+        inApp.sendTest(owner.id(), "other-user-test", "other-user-test");
+        own.awaitMessage("other-user-test");
+        inApp.sendTest(settingsUser.id(), "my-test", "my-test");
+        settings.awaitMessage("my-test");
+
+        assertThat(settings.received(marker)).as("log or alarm of a project").isFalse();
+        assertThat(settings.received("other-user-test")).as("notification of another user").isFalse();
+        assertThat(own.received("my-test")).isFalse();
+    }
+
+    @Test
     void handshakeWithoutAccessIsRefused() {
         User member = tenants.projectMember(project, "VIEWER");
         TenantScope foreign = tenants.project(tenants.workspace());
@@ -135,7 +156,8 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
         assertThat(handshakeStatus(member, "?project=" + foreign.projectId())).isEqualTo(403);
         assertThat(handshakeStatus(member, "?project=" + Long.MAX_VALUE)).isEqualTo(403);
         assertThat(handshakeStatus(tenants.user("ADMIN"), "?project=" + project.projectId())).isEqualTo(403);
-        assertThat(handshakeStatus(member, "")).isEqualTo(400);
+        assertThat(handshakeStatus(member, "?other=1")).isEqualTo(400);
+        assertThat(handshakeStatus(member, "?project=")).isEqualTo(400);
         assertThat(handshakeStatus(member, "?project=abc")).isEqualTo(400);
     }
 

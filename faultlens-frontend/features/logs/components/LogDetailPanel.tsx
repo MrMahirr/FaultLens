@@ -8,6 +8,7 @@ import { X, ExternalLink } from "lucide-react";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import type { LogEntryDto } from "@/features/logs/types/log.types";
 import { useLogDetailQuery } from "@/features/logs/api/useLogQuery";
 import { StackTrace } from "./StackTrace";
@@ -31,6 +32,7 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
   const t = useTranslations("logs.detail");
   const [tab, setTab] = useState<"details" | "context">("details");
   const dates = useDateFormat();
+  const projectPath = useProjectPath();
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const { data: detailData, isLoading } = useLogDetailQuery(log?.id ?? 0);
@@ -98,7 +100,7 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
           </div>
           <div className="row gap-1">
             <Link
-              href={`/logs/${log.id}`}
+              href={projectPath(`/logs/${log.id}`)}
               className="btn btn-ghost btn-sm btn-icon"
               aria-label={t("openPage")}
               title={t("openPage")}

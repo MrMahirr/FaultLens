@@ -1,0 +1,21 @@
+{
+  "workspaces": {
+    "loading": "Proje yükleniyor…",
+    "redirecting": "Projeye yönlendiriliyor…",
+    "loadErrorTitle": "Çalışma alanları yüklenemedi",
+    "loadErrorDescription": "Çalışma alanı listeniz alınamadı. Tekrar deneyin.",
+    "notFoundTitle": "Bulunamadı veya erişiminiz yok",
+    "notFoundDescription": "İstediğiniz çalışma alanı veya proje mevcut değil ya da bu projeye erişim yetkiniz yok.",
+    "goToDefaultProject": "Erişilebilir projeye git",
+    "goToSettings": "Ayarlara git",
+    "noProjectsTitle": "Erişilebilir proje yok",
+    "noProjectsDescription": "Henüz atanmış bir projeniz yok. Çalışma alanı yöneticinizden bir projeye erişim isteyin.",
+    "switcherLabel": "Proje değiştir",
+    "switcherEmpty": "Proje yok",
+    "switcherSelect": "Proje seçin",
+    "switcherError": "Projeler yüklenemedi",
+    "switcherRetry": "Yeniden dene",
+    "personal": "Kişisel",
+    "company": "Şirket"
+  }
+}

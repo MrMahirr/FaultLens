@@ -175,6 +175,11 @@ class TenantIsolationIT extends AbstractIntegrationTest {
             return new EndpointSpec(EndpointKind.SELF_ACCOUNT, null, f -> path, body, expectedStatus, null, null);
         }
 
+        static EndpointSpec selfAccount(String path, Function<Fixtures, Object> body, HttpStatus expectedStatus,
+                                        BiConsumer<TenantIsolationIT, JsonNode> check) {
+            return new EndpointSpec(EndpointKind.SELF_ACCOUNT, null, f -> path, body, expectedStatus, null, check);
+        }
+
         static EndpointSpec publicAuth(String path, Function<Fixtures, Object> body, HttpStatus expectedStatus) {
             return new EndpointSpec(EndpointKind.PUBLIC_AUTH, null, f -> path, body, expectedStatus, null, null);
         }
@@ -392,6 +397,8 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 f -> Map.of("webhook_url", "http://127.0.0.1/blocked"), HttpStatus.BAD_REQUEST));
         put(table, HttpMethod.POST, "/api/v1/settings/notifications/test/push", EndpointSpec.selfAccount(
                 "/api/v1/settings/notifications/test/push", f -> null, HttpStatus.OK));
+        put(table, HttpMethod.GET, "/api/v1/workspaces", EndpointSpec.selfAccount(
+                "/api/v1/workspaces", f -> null, HttpStatus.OK, TenantIsolationIT::assertWorkspacesIsolated));
 
         // Public auth lifecycle
         put(table, HttpMethod.POST, "/api/v1/auth/login", EndpointSpec.publicAuth(
@@ -600,6 +607,9 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                     ResponseEntity<JsonNode> response = exchangeInProject(projectB, endpoint.method(), path, tokenA, body);
                     assertThat(response.getStatusCode()).as("%s", endpoint).isEqualTo(spec.expectedStatusInOwnProject());
                     assertContainsNothingOfForeign(endpoint.toString(), response.getBody());
+                    if (spec.listOrStatsCheck() != null) {
+                        spec.listOrStatsCheck().accept(this, response.getBody());
+                    }
                 }
                 case PUBLIC_AUTH -> {
                     ResponseEntity<JsonNode> response = exchangeWithProjectHeader(
@@ -918,6 +928,20 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 .as("GET /api/v1/logs/groups/assignees")
                 .containsExactlyInAnyOrder(fixtures.ownerA().username(), fixtures.editorA().username())
                 .doesNotContain(fixtures.ownerB().username(), fixtures.editorB().username());
+    }
+
+    private void assertWorkspacesIsolated(JsonNode body) {
+        List<Long> workspaceIds = extractIds(body.at("/data"));
+        assertThat(workspaceIds)
+                .as("GET /api/v1/workspaces workspace ids for ownerA")
+                .containsExactly(fixtures.own().project().workspaceId())
+                .doesNotContain(fixtures.foreign().project().workspaceId());
+        List<Long> projectIds = new ArrayList<>();
+        body.at("/data").forEach(ws -> projectIds.addAll(extractIds(ws.at("/projects"))));
+        assertThat(projectIds)
+                .as("GET /api/v1/workspaces project ids for ownerA")
+                .containsExactly(fixtures.own().project().projectId())
+                .doesNotContain(fixtures.foreign().project().projectId());
     }
 
     private void assertGroupEntriesIsolated(JsonNode foreignGroupResponse) {

@@ -836,6 +836,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/workspaces": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["workspaceList"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/logs": {
     parameters: {
       query?: never;
@@ -1063,6 +1079,13 @@ export interface components {
     };
     ApiResponseListUserResponse: {
       data?: components["schemas"]["UserResponse"][];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseListWorkspaceResponse: {
+      data?: components["schemas"]["WorkspaceResponse"][];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1586,6 +1609,24 @@ export interface components {
     };
     WebhookTestRequest: {
       webhook_url?: string;
+    };
+    WorkspaceProjectResponse: {
+      /** Format: int64 */
+      id?: number;
+      name?: string;
+      role?: string;
+      slug?: string;
+    };
+    WorkspaceResponse: {
+      /** Format: int64 */
+      id?: number;
+      name?: string;
+      projects?: components["schemas"]["WorkspaceProjectResponse"][];
+      /** @enum {string} */
+      role?: "OWNER" | "ADMIN" | "MEMBER";
+      slug?: string;
+      /** @enum {string} */
+      type?: "COMPANY" | "PERSONAL";
     };
   };
   responses: never;
@@ -3867,6 +3908,35 @@ export interface operations {
         };
         content: {
           "*/*": components["schemas"]["ApiResponseUserResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseListWorkspaceResponse"];
         };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */

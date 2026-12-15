@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTimeZone, getTranslations } from "next-intl/server";
 import { QueryProvider } from "@/shared/components/providers/QueryProvider";
+import { SessionCacheReset } from "@/features/auth/components/SessionCacheReset";
 import { ThemeProvider } from "@/shared/components/providers/ThemeProvider";
 import { AppToaster } from "@/shared/components/feedback/AppToaster";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/shared/lib/theme";
@@ -61,6 +62,7 @@ export default async function RootLayout({
       <body className="min-h-screen bg-bg-primary text-text-primary font-body antialiased">
         <NextIntlClientProvider locale={locale} messages={messages} timeZone={timeZone}>
           <QueryProvider>
+            <SessionCacheReset />
             <ThemeProvider>
               {children}
               <AppToaster />

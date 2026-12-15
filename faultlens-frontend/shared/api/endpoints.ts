@@ -19,6 +19,11 @@ export const Endpoints = {
     CHANGE_PASSWORD: `${BASE}/auth/password`,
   },
 
+  // ── Workspaces ────────────────────────────────────────────
+  WORKSPACES: {
+    LIST: `${BASE}/workspaces`,
+  },
+
   // ── Logs ──────────────────────────────────────────────────
   LOGS: {
     LIST: `${BASE}/logs`,

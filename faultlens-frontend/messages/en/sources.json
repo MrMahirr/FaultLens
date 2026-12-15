@@ -104,7 +104,7 @@
       "intro": "This source is not collected; your application sends its logs to FaultLens. That needs an API key with the logs:ingest scope, bound to this source.",
       "createKey": "Create ingest key",
       "creating": "Creating key…",
-      "adminRequired": "An admin has to create the key: Settings → API keys → logs:ingest scope and this source.",
+      "adminRequired": "An admin has to create the key: Sidebar → API keys → logs:ingest scope and this source.",
       "keyCreated": "The key is bound to this source. Copy it now; it is never shown again.",
       "jsonTitle": "JSON (curl)",
       "otelTitle": "OpenTelemetry Collector",

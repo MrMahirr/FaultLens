@@ -49,4 +49,17 @@ describe("proxy session check", () => {
       "http://localhost:3000/dashboard",
     );
   });
+
+  it("protects /w/[workspace]/p/[project] paths and redirects bare project roots to /dashboard", () => {
+    const unauth = proxy(request("/w/acme/p/api/logs"));
+    expect(unauth.status).toBe(307);
+    expect(unauth.headers.get("location")).toBe("http://localhost:3000/login");
+
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    expect(proxy(request("/w/acme/p/api/logs", session)).headers.get("location")).toBeNull();
+
+    const bare = proxy(request("/w/acme/p/api", session));
+    expect(bare.status).toBe(307);
+    expect(bare.headers.get("location")).toBe("http://localhost:3000/w/acme/p/api/dashboard");
+  });
 });

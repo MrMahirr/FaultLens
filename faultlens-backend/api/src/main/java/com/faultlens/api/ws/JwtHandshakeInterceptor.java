@@ -20,7 +20,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Authenticates WebSocket handshakes with a JWT and checks the user's access to the project in
- * {@code ?project={id}}; the session belongs to that project for its whole life.
+ * {@code ?project={id}}; the session belongs to that project for its whole life. A handshake without
+ * any query is a project-less session: it receives only messages addressed to the user, never a
+ * project's logs or alarms.
  *
  * <p>Browsers cannot set an {@code Authorization} header on a WebSocket request, so the client
  * sends the token as a sub-protocol: {@code new WebSocket(url, ["bearer", token])}. This keeps
@@ -74,17 +76,19 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
-        OptionalLong projectId = requestedProject(request);
-        if (projectId.isEmpty()) {
-            response.setStatusCode(HttpStatus.BAD_REQUEST);
-            return false;
+        if (hasQuery(request)) {
+            OptionalLong projectId = requestedProject(request);
+            if (projectId.isEmpty()) {
+                response.setStatusCode(HttpStatus.BAD_REQUEST);
+                return false;
+            }
+            if (memberships.access(currentUser.get().id(), projectId.getAsLong()).isEmpty()) {
+                log.debug("WebSocket handshake rejected for {}: no access to the project", claims.getSubject());
+                response.setStatusCode(HttpStatus.FORBIDDEN);
+                return false;
+            }
+            attributes.put(ATTR_PROJECT_ID, projectId.getAsLong());
         }
-        if (memberships.access(currentUser.get().id(), projectId.getAsLong()).isEmpty()) {
-            log.debug("WebSocket handshake rejected for {}: no access to the project", claims.getSubject());
-            response.setStatusCode(HttpStatus.FORBIDDEN);
-            return false;
-        }
-        attributes.put(ATTR_PROJECT_ID, projectId.getAsLong());
         attributes.put(ATTR_USER_ID, currentUser.get().id());
         attributes.put(ATTR_USERNAME, currentUser.get().username());
         if (claims.getExpiration() != null) {
@@ -100,6 +104,12 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
             WebSocketHandler wsHandler,
             Exception exception) {
         // No-op
+    }
+
+    /** Without any query the session shows no project (settings pages) and gets only the user's own messages. */
+    private static boolean hasQuery(ServerHttpRequest request) {
+        String query = request.getURI().getRawQuery();
+        return query != null && !query.isEmpty();
     }
 
     /** The project to show; empty unless the query names exactly one valid id. */

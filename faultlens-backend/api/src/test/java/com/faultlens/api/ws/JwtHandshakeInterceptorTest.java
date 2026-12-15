@@ -51,8 +51,21 @@ class JwtHandshakeInterceptorTest {
     }
 
     @Test
+    void acceptsAHandshakeWithoutQueryAsAProjectlessSession() {
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
+        Map<String, Object> attributes = new HashMap<>();
+
+        boolean allowed = interceptor.beforeHandshake(request("bearer, " + token, null),
+                new ServletServerHttpResponse(new MockHttpServletResponse()), mock(WebSocketHandler.class), attributes);
+
+        assertThat(allowed).isTrue();
+        assertThat(attributes).containsEntry(JwtHandshakeInterceptor.ATTR_USER_ID, 1L)
+                .doesNotContainKey(JwtHandshakeInterceptor.ATTR_PROJECT_ID);
+    }
+
+    @Test
     void rejectsAMissingOrInvalidProject() {
-        for (String query : new String[] {null, "project=", "project=abc", "project=0", "project=-7", "project=%2B7",
+        for (String query : new String[] {"project=", "project=abc", "project=0", "project=-7", "project=%2B7",
                 "project=99999999999999999999", "project=7&project=8", "Project=7"}) {
             assertRejectedWithToken(query, HttpStatus.BAD_REQUEST);
         }

@@ -40,8 +40,17 @@ final class LiveSocketClient implements AutoCloseable {
 
     /** Connects and waits until the server delivers to the session: the handshake ends slightly earlier. */
     LiveSocket connect(User user, TenantScope target) throws Exception {
+        return open(user, "?project=" + target.projectId());
+    }
+
+    /** The same for a session that shows no project (settings pages). */
+    LiveSocket connectWithoutProject(User user) throws Exception {
+        return open(user, "");
+    }
+
+    private LiveSocket open(User user, String query) throws Exception {
         LiveSocket socket = new LiveSocket();
-        socket.client = handshake(user, "?project=" + target.projectId(), socket).get(10, TimeUnit.SECONDS);
+        socket.client = handshake(user, query, socket).get(10, TimeUnit.SECONDS);
         sockets.add(socket);
         String ready = "ready-" + UUID.randomUUID();
         await().atMost(Duration.ofSeconds(10)).until(() -> {

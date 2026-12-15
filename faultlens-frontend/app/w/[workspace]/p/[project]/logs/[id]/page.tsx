@@ -9,6 +9,7 @@ import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
 import { RouteLoading } from "@/shared/components/route/RouteLoading";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { useLogDetailQuery } from "@/features/logs/api/useLogQuery";
 import { StackTrace } from "@/features/logs/components/StackTrace";
 import { LogAnalyses } from "@/features/logs/components/LogAnalyses";
@@ -18,6 +19,7 @@ export default function LogDetailPage({ params }: { params: Promise<{ id: string
   const t = useTranslations("logs.detail");
   const dates = useDateFormat();
   const router = useRouter();
+  const projectPath = useProjectPath();
   const { id } = use(params);
   const logId = parseInt(id, 10);
   const { data: detailData, isLoading, error } = useLogDetailQuery(logId);
@@ -31,7 +33,7 @@ export default function LogDetailPage({ params }: { params: Promise<{ id: string
       <div className="card">
         <EmptyState icon={<FileQuestion size={18} />} title={t("notFound")} />
         <div className="flex justify-center pb-8">
-          <Link href="/logs" className="btn btn-sm">
+          <Link href={projectPath("/logs")} className="btn btn-sm">
             <ArrowLeft size={14} aria-hidden="true" />
             {t("back")}
           </Link>
@@ -50,7 +52,7 @@ export default function LogDetailPage({ params }: { params: Promise<{ id: string
 
   return (
     <div className="stack gap-5 max-w-4xl">
-      <Link href="/logs" className="btn btn-ghost btn-sm w-fit -ml-2">
+      <Link href={projectPath("/logs")} className="btn btn-ghost btn-sm w-fit -ml-2">
         <ArrowLeft size={14} aria-hidden="true" />
         {t("back")}
       </Link>
@@ -90,7 +92,7 @@ export default function LogDetailPage({ params }: { params: Promise<{ id: string
 
       <section className="field">
         <h2 className="eyebrow">{t("tabs.context")}</h2>
-        <LogContext log={log} onSelect={(entry) => router.push(`/logs/${entry.id}`)} />
+        <LogContext log={log} onSelect={(entry) => router.push(projectPath(`/logs/${entry.id}`))} />
       </section>
 
       <section className="field">

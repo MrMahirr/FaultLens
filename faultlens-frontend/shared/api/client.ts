@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { CanceledError } from "axios";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { snakeToCamel, camelToSnake } from "@/shared/lib/caseTransform";
 import { isAuthEndpoint, refreshSession } from "@/shared/api/session";
@@ -10,11 +10,73 @@ declare module "axios" {
   }
 }
 
+export const PROJECT_HEADER = "X-FaultLens-Project";
+
+/**
+ * Paths that are user- or platform-scoped and must never carry X-FaultLens-Project.
+ * Mirrors the backend's ProjectPaths.WITHOUT_PROJECT.
+ */
+const PROJECTLESS_PREFIXES = [
+  "/api/v1/auth",
+  "/api/v1/account",
+  "/api/v1/workspaces",
+  "/api/v1/invitations",
+  "/api/v1/platform",
+  "/api/v1/settings",
+  "/api/v1/users",
+] as const;
+
+/**
+ * Active project id kept strictly in per-tab module memory — never written to localStorage so
+ * two browser tabs on different projects never overwrite each other's header.
+ */
+let activeProjectId: number | null = null;
+
+export function setActiveProjectId(projectId: number | null): void {
+  activeProjectId = projectId;
+}
+
+export function getActiveProjectId(): number | null {
+  return activeProjectId;
+}
+
+export function clearActiveProjectIdIf(projectId: number): void {
+  if (activeProjectId === projectId) {
+    activeProjectId = null;
+  }
+}
+
+/**
+ * Runs `call` only while `projectId` is still the active project; otherwise the call is cancelled
+ * without touching the network. A query or mutation belongs to the project it was created in, so a
+ * retry or a late callback (undo) of project A must never go out with project B's header.
+ */
+export function runInProject<T>(projectId: number, call: () => Promise<T>): Promise<T> {
+  if (activeProjectId !== projectId) {
+    return Promise.reject(new CanceledError("The project changed before the request was sent"));
+  }
+  return call();
+}
+
+export function isProjectlessEndpoint(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const { pathname } = new URL(url, "http://localhost");
+    return PROJECTLESS_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Axios API client instance.
- * - Request interceptor: her isteğe Bearer token ekler
- * - Response interceptor: 401'de oturumu yeniler (refresh cookie) ve isteği bir kez tekrarlar;
- *   yenilenemezse logout ve /login'e redirect
+ * - Request interceptor: attaches Bearer token, per-tab X-FaultLens-Project header on
+ *   project-scoped endpoints (never overwriting one already set), and converts request bodies to
+ *   snake_case.
+ * - Response interceptor: converts response bodies to camelCase; on 401 refreshes the session
+ *   once and replays the request, otherwise logs out and redirects to /login.
  */
 export const apiClient = axios.create({
   headers: { "Content-Type": "application/json" },
@@ -24,14 +86,22 @@ export const apiClient = axios.create({
 });
 
 // ── Request Interceptor ─────────────────────────────────────
-// 1. Bearer token ekleme
-// 2. Request body camelCase → snake_case dönüşümü
 apiClient.interceptors.request.use(
   (config) => {
     const token = useAuthStore.getState().token;
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    // A header that is already set stays: it was bound when the request was created, and a
+    // replay after a token refresh must still belong to that project even if the user moved on.
+    if (
+      activeProjectId !== null &&
+      !config.headers.has(PROJECT_HEADER) &&
+      !isProjectlessEndpoint(config.url)
+    ) {
+      config.headers.set(PROJECT_HEADER, String(activeProjectId));
     }
 
     // camelCase → snake_case (backend @JsonNaming SnakeCaseStrategy bekliyor)
@@ -45,8 +115,6 @@ apiClient.interceptors.request.use(
 );
 
 // ── Response Interceptor ────────────────────────────────────
-// 1. Response data snake_case → camelCase dönüşümü
-// 2. 401 durumunda logout ve redirect
 apiClient.interceptors.response.use(
   (response) => {
     // snake_case → camelCase (backend @JsonNaming SnakeCaseStrategy döndürüyor)
@@ -81,6 +149,7 @@ apiClient.interceptors.response.use(
         }
       }
 
+      setActiveProjectId(null);
       useAuthStore.getState().logout();
       if (typeof window !== "undefined") {
         window.location.href = "/login";

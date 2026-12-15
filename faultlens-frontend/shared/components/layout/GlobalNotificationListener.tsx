@@ -8,6 +8,7 @@ import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useWebSocket } from "@/shared/hooks/useWebSocket";
 import { Endpoints } from "@/shared/api/endpoints";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { useOptionalProject, useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { useUIStore } from "@/shared/store/ui.store";
 
 /** In-app alarm broadcast sent over /ws/logs (InAppNotificationService). */
@@ -50,6 +51,9 @@ export function GlobalNotificationListener() {
   const tGroups = useTranslations("logs.groups");
   const mounted = useIsClient();
   const token = useAuthStore((state) => state.token);
+  const activeProject = useOptionalProject();
+  const projectId = activeProject?.project.id ?? null;
+  const projectPath = useProjectPath();
 
   /** "A log group was assigned to you" (P10 / 2.2), sent only to the assignee's sessions. */
   const showAssigned = (data: AlarmSocketMessage) => {
@@ -71,7 +75,7 @@ export function GlobalNotificationListener() {
             )}
             {data.group_id && (
               <Link
-                href={`/logs/groups/${data.group_id}`}
+                href={projectPath(`/logs/groups/${data.group_id}`)}
                 className="btn btn-sm mt-2"
                 onClick={() => toast.dismiss(item.id)}
               >
@@ -132,9 +136,12 @@ export function GlobalNotificationListener() {
     );
   };
 
+  // Outside a project (settings) the socket is the user's own channel: the server delivers only
+  // notifications addressed to this user there, never a project's logs or alarms.
   useWebSocket({
     url: Endpoints.WS.LOGS,
     token,
+    projectId: projectId ?? undefined,
     onMessage: handleMessage,
     enabled: mounted && !!token,
   });
