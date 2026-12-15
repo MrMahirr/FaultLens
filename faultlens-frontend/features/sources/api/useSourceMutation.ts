@@ -3,15 +3,20 @@ import toast from "react-hot-toast";
 import { useTranslations } from "next-intl";
 import { SourceApi } from "./sourceApi";
 import { sourceKeys } from "./useSourceQuery";
-import type { LogSourceDto } from "@/features/sources/types/source.types";
+import type { ConnectionTestResponse, LogSourceDto } from "@/features/sources/types/source.types";
 import { getApiErrorMessage } from "@/shared/api/errors";
 
 export const useTestConnectionMutation = () => {
   const t = useTranslations("sources.toast");
-  return useMutation({
-    mutationFn: async (id: number) => {
+  return useMutation<
+    ConnectionTestResponse,
+    Error,
+    { id: number; override?: Partial<LogSourceDto> }
+  >({
+    gcTime: 0,
+    mutationFn: async ({ id, override }) => {
       try {
-        return await SourceApi.testConnection(id);
+        return await SourceApi.testConnection(id, override);
       } catch (error) {
         throw new Error(getApiErrorMessage(error, t("connectFailed")));
       }
@@ -22,7 +27,20 @@ export const useTestConnectionMutation = () => {
 export const useCreateSourceMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (data: Partial<LogSourceDto>) => SourceApi.createSource(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
+    },
+  });
+};
+
+export const useUpdateSourceMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: ({ id, data }: { id: number; data: Partial<LogSourceDto> }) =>
+      SourceApi.updateSource(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
     },
@@ -31,8 +49,9 @@ export const useCreateSourceMutation = () => {
 
 export const useTestConfigMutation = () => {
   const t = useTranslations("sources.toast");
-  return useMutation({
-    mutationFn: async (data: Partial<LogSourceDto>) => {
+  return useMutation<ConnectionTestResponse, Error, Partial<LogSourceDto>>({
+    gcTime: 0,
+    mutationFn: async (data) => {
       try {
         return await SourceApi.testConfig(data);
       } catch (error) {

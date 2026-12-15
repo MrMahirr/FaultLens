@@ -24,4 +24,12 @@ public interface LogSourceAdapter {
      * Tests whether the source can be reached.
      */
     boolean testConnection(LogSource source);
+
+    /**
+     * Tests whether the source can be reached and returns optional diagnostic details
+     * (such as an SSH server's host key fingerprint and key type).
+     */
+    default ConnectionTestResult testConnectionDetailed(LogSource source) {
+        return ConnectionTestResult.of(testConnection(source));
+    }
 }

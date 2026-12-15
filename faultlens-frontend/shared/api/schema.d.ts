@@ -1223,6 +1223,10 @@ export interface components {
     };
     ConnectionTestResponse: {
       connected?: boolean;
+      error_code?: string;
+      error_message?: string;
+      host_key_fingerprint?: string;
+      host_key_type?: string;
     };
     CreateApiKeyRequest: {
       /** Format: int32 */
@@ -3697,7 +3701,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["LogSourceUpdateRequest"];
+      };
+    };
     responses: {
       /** @description OK */
       200: {

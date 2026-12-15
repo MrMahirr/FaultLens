@@ -2629,6 +2629,15 @@
         }, {
           "$ref" : "#/components/parameters/Project"
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LogSourceUpdateRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -3897,6 +3906,18 @@
         "properties" : {
           "connected" : {
             "type" : "boolean"
+          },
+          "error_code" : {
+            "type" : "string"
+          },
+          "error_message" : {
+            "type" : "string"
+          },
+          "host_key_fingerprint" : {
+            "type" : "string"
+          },
+          "host_key_type" : {
+            "type" : "string"
           }
         }
       },

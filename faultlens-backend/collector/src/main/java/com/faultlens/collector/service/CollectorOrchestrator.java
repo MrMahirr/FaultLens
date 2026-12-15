@@ -1,7 +1,9 @@
 package com.faultlens.collector.service;
 
+import com.faultlens.collector.adapter.ConnectionTestResult;
 import com.faultlens.collector.adapter.LogSourceAdapter;
 import com.faultlens.collector.adapter.SourceSink;
+import com.faultlens.collector.adapter.SshAdapter;
 import com.faultlens.collector.kafka.LogEventProducer;
 import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
@@ -45,6 +47,8 @@ public class CollectorOrchestrator {
     private final Map<Long, RunningTask> runningTasks = new ConcurrentHashMap<>();
     /** Sources stopped on purpose; their task ending is not an error. */
     private final Set<Long> stopping = ConcurrentHashMap.newKeySet();
+    /** Sources halted on a non-retryable adapter error (e.g. HOST_KEY_MISMATCH, SSH_AUTH_FAILED). */
+    private final Set<Long> haltedSources = ConcurrentHashMap.newKeySet();
     /** Latest delivery time per source not yet written; one UPDATE per source per flush. */
     private final Map<Long, LastSeen> pendingLastSeen = new ConcurrentHashMap<>();
     private final Map<Long, MultilineAggregator> aggregators = new ConcurrentHashMap<>();
@@ -121,12 +125,17 @@ public class CollectorOrchestrator {
         for (Long running : List.copyOf(runningTasks.keySet())) {
             if (!enabledIds.contains(running)) {
                 stopLocal(running);
+                haltedSources.remove(running);
                 leases.release(running);
             }
         }
+        haltedSources.retainAll(enabledIds);
         for (LogSource source : enabled) {
             if (isPushed(source)) {
                 continue; // HTTP sources push their logs; nothing to collect or lease
+            }
+            if (isHalted(source)) {
+                continue; // halted on a non-retryable error; resume only after update/re-test
             }
             if (!isStreaming(source.getId()) && leases.tryAcquire(source.getId())) {
                 startLocal(source);
@@ -154,8 +163,22 @@ public class CollectorOrchestrator {
         if (source.getId() == null || !source.isEnabled() || isPushed(source)) {
             return;
         }
+        haltedSources.remove(source.getId());
         leases.takeOver(source.getId());
         startLocal(source);
+    }
+
+    /**
+     * Resumes a previously halted enabled source after a successful manual connection test.
+     */
+    public void resumeIfHalted(LogSource source) {
+        if (source == null || source.getId() == null || !source.isEnabled() || isPushed(source)) {
+            return;
+        }
+        boolean wasHalted = haltedSources.remove(source.getId()) || isPersistedTerminalError(source);
+        if (wasHalted && !isStreaming(source.getId())) {
+            startSource(source);
+        }
     }
 
     /** Stops a source everywhere (it was disabled or deleted). */
@@ -164,9 +187,19 @@ public class CollectorOrchestrator {
         if (sourceId == null) {
             return;
         }
+        haltedSources.remove(sourceId);
         stopLocal(sourceId);
         leases.revoke(sourceId);
         health.idle(source);
+    }
+
+    private boolean isHalted(LogSource source) {
+        return haltedSources.contains(source.getId()) || isPersistedTerminalError(source);
+    }
+
+    private static boolean isPersistedTerminalError(LogSource source) {
+        return SourceHealthReporter.ERROR.equals(source.getStatus())
+                && SshAdapter.isNonRetryableError(source.getLastError());
     }
 
     private void startLocal(LogSource source) {
@@ -207,6 +240,9 @@ public class CollectorOrchestrator {
             @Override
             public void error(String message) {
                 if (!stopping.contains(sourceId)) {
+                    if (SshAdapter.isNonRetryableError(message)) {
+                        haltedSources.add(sourceId);
+                    }
                     health.error(source, message);
                 }
             }
@@ -233,6 +269,9 @@ public class CollectorOrchestrator {
             } finally {
                 aggregator.flush();
                 aggregators.remove(sourceId, aggregator);
+                if (haltedSources.contains(sourceId)) {
+                    leases.release(sourceId);
+                }
             }
         });
         runningTasks.put(sourceId, new RunningTask(source, adapter, future));
@@ -270,6 +309,21 @@ public class CollectorOrchestrator {
         }
         LogSourceAdapter adapter = adapters.get(source.getType());
         return adapter != null && adapter.testConnection(source);
+    }
+
+    /**
+     * Tests a source through its adapter and returns diagnostic metadata (e.g. SSH host key).
+     */
+    public ConnectionTestResult testSourceDetailed(LogSource source) {
+        if (isPushed(source)) {
+            return ConnectionTestResult.of(true);
+        }
+        LogSourceAdapter adapter = adapters.get(source.getType());
+        if (adapter == null) {
+            return ConnectionTestResult.of(false);
+        }
+        ConnectionTestResult detailed = adapter.testConnectionDetailed(source);
+        return detailed != null ? detailed : ConnectionTestResult.of(adapter.testConnection(source));
     }
 
     /**

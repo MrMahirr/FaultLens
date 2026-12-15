@@ -14,7 +14,7 @@ interface SourceDetailModalProps {
 }
 
 /** Secrets are never shown again once saved (Instrument security patterns). */
-const SECRET_KEYS = /pass|secret|token|key/i;
+const SECRET_KEYS = /pass|secret|token|privatekey|apikey|credential/i;
 
 export function SourceDetailModal({ isOpen, onClose, source }: SourceDetailModalProps) {
   const t = useTranslations("sources");

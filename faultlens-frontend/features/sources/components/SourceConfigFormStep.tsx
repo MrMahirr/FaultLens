@@ -5,39 +5,75 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Input } from "@/shared/components/ui/Input";
 import { Button } from "@/shared/components/ui/Button";
 import { LogSourceType } from "@/shared/types/common.types";
+import type { SshAuthMethod, SshReadMode } from "../types/source.types";
+import { SshConfigFields } from "./SshConfigFields";
 
 interface SourceConfigFormStepProps {
+  isEditing?: boolean;
   selectedType: LogSourceType | null;
   name: string;
   setName: (v: string) => void;
   host: string;
   setHost: (v: string) => void;
+  port: string;
+  setPort: (v: string) => void;
   namespace: string;
   setNamespace: (v: string) => void;
   username: string;
   setUsername: (v: string) => void;
+  authMethod: SshAuthMethod;
+  setAuthMethod: (v: SshAuthMethod) => void;
   password: string;
   setPassword: (v: string) => void;
+  privateKey: string;
+  setPrivateKey: (v: string) => void;
+  passphrase: string;
+  setPassphrase: (v: string) => void;
+  hasStoredPassword: boolean;
+  hasStoredPrivateKey: boolean;
+  hasStoredPassphrase: boolean;
+  readMode: SshReadMode;
+  setReadMode: (v: SshReadMode) => void;
   logFilePath: string;
   setLogFilePath: (v: string) => void;
+  containerId: string;
+  setContainerId: (v: string) => void;
+  isValid: boolean;
   onBack: () => void;
   onNext: () => void;
 }
 
 export function SourceConfigFormStep({
+  isEditing = false,
   selectedType,
   name,
   setName,
   host,
   setHost,
+  port,
+  setPort,
   namespace,
   setNamespace,
   username,
   setUsername,
+  authMethod,
+  setAuthMethod,
   password,
   setPassword,
+  privateKey,
+  setPrivateKey,
+  passphrase,
+  setPassphrase,
+  hasStoredPassword,
+  hasStoredPrivateKey,
+  hasStoredPassphrase,
+  readMode,
+  setReadMode,
   logFilePath,
   setLogFilePath,
+  containerId,
+  setContainerId,
+  isValid,
   onBack,
   onNext,
 }: SourceConfigFormStepProps) {
@@ -48,7 +84,7 @@ export function SourceConfigFormStep({
       className="stack gap-4 swA"
       onSubmit={(e) => {
         e.preventDefault();
-        if (name) onNext();
+        if (isValid) onNext();
       }}
     >
       <Input
@@ -71,37 +107,31 @@ export function SourceConfigFormStep({
       )}
 
       {selectedType === LogSourceType.SSH && (
-        <>
-          <Input
-            label={t("host")}
-            placeholder="127.0.0.1:22"
-            value={host}
-            onChange={(e) => setHost(e.target.value)}
-            className="mono"
-          />
-          <Input
-            label={t("username")}
-            placeholder="root"
-            autoComplete="off"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-          <Input
-            label={t("password")}
-            type="password"
-            autoComplete="new-password"
-            hint={t("passwordHint")}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <Input
-            label={t("logFilePath")}
-            placeholder="/var/log/syslog"
-            value={logFilePath}
-            onChange={(e) => setLogFilePath(e.target.value)}
-            className="mono"
-          />
-        </>
+        <SshConfigFields
+          host={host}
+          setHost={setHost}
+          port={port}
+          setPort={setPort}
+          username={username}
+          setUsername={setUsername}
+          authMethod={authMethod}
+          setAuthMethod={setAuthMethod}
+          password={password}
+          setPassword={setPassword}
+          privateKey={privateKey}
+          setPrivateKey={setPrivateKey}
+          passphrase={passphrase}
+          setPassphrase={setPassphrase}
+          hasStoredPassword={hasStoredPassword}
+          hasStoredPrivateKey={hasStoredPrivateKey}
+          hasStoredPassphrase={hasStoredPassphrase}
+          readMode={readMode}
+          setReadMode={setReadMode}
+          logFilePath={logFilePath}
+          setLogFilePath={setLogFilePath}
+          containerId={containerId}
+          setContainerId={setContainerId}
+        />
       )}
 
       {selectedType === LogSourceType.DOCKER && (
@@ -134,19 +164,21 @@ export function SourceConfigFormStep({
       )}
 
       <div className="flex gap-2 pt-2">
-        <Button
-          variant="secondary"
-          icon={<ArrowLeft size={14} aria-hidden="true" />}
-          onClick={onBack}
-        >
-          {t("back")}
-        </Button>
+        {!isEditing && (
+          <Button
+            variant="secondary"
+            icon={<ArrowLeft size={14} aria-hidden="true" />}
+            onClick={onBack}
+          >
+            {t("back")}
+          </Button>
+        )}
         <Button
           type="submit"
           variant="primary"
           icon={<ArrowRight size={14} aria-hidden="true" />}
           iconPosition="right"
-          disabled={!name}
+          disabled={!isValid}
           fullWidth
         >
           {t("next")}

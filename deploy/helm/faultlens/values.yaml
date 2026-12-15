@@ -24,6 +24,7 @@ backend:
     APP_URL: https://faultlens.example.com
     REFRESH_COOKIE_SECURE: "true"
     AI_ENABLED: "false"
+    SSH_ALLOW_PRIVATE_TARGETS: "false"
     TRACING_EXPORT_ENABLED: "false"
     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
   # Existing Secret with DB_USER / DB_PASS (the restricted role faultlens_app), DB_OWNER_USER /
