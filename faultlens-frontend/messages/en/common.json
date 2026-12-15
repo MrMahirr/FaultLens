@@ -63,6 +63,7 @@
     "patternInvalid": "Invalid regular expression",
     "number": "Enter a valid number",
     "usernameRequired": "Username is required",
+    "identifierRequired": "Username or e-mail is required",
     "emailInvalid": "Invalid email",
     "passwordMin": "The password needs at least 8 characters",
     "passwordMin6": "The password needs at least 6 characters",

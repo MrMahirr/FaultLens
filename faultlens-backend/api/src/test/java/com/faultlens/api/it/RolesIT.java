@@ -3,6 +3,7 @@ package com.faultlens.api.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class RolesIT extends AbstractIntegrationTest {
 
     /** Creates a user through the admin API and completes its first-login password change. */
     private String tokenFor(String role) {
-        String username = role.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8);
+        String username = role.toLowerCase(Locale.ROOT) + "-" + UUID.randomUUID().toString().substring(0, 8);
         ResponseEntity<JsonNode> created = exchange(HttpMethod.POST, "/api/v1/platform/users", adminToken(),
                 Map.of("username", username, "role", role, "password", INITIAL));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);

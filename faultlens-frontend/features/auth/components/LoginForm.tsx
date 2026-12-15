@@ -16,7 +16,7 @@ import { useLoginMutation } from "@/features/auth/api/useAuthMutation";
 /* ── Validation Schema (messages are "validation" keys) ────── */
 
 const loginSchema = z.object({
-  username: z.string().min(1, "usernameRequired"),
+  username: z.string().trim().min(1, "identifierRequired"),
   password: z.string().min(6, "passwordMin6"),
 });
 

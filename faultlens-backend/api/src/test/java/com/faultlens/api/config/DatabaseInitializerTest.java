@@ -93,6 +93,21 @@ class DatabaseInitializerTest {
     }
 
     @Test
+    void leavesPasswordlessAdminUntouched() {
+        UserAccount admin = admin(null);
+        when(repository.findByUsername("admin")).thenReturn(Optional.of(admin));
+
+        DatabaseInitializer initializer = new DatabaseInitializer(
+                repository, bcrypt, mock(DefaultWorkspaceMembership.class), "Env-Provided-Pass-1");
+        assertThat(initializer.usesKnownDefaultPassword(admin)).isFalse();
+        initializer.run();
+
+        assertThat(admin.getPassword()).isNull();
+        assertThat(admin.isMustChangePassword()).isFalse();
+        verify(repository, never()).save(any());
+    }
+
+    @Test
     void rejectsWeakOrDefaultEnvPassword() {
         when(repository.findByUsername("admin")).thenReturn(Optional.empty());
 

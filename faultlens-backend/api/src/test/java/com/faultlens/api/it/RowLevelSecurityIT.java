@@ -60,6 +60,8 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
             Map.entry(VIEW, "DELETE, INSERT, SELECT"),
             // Platform tables, without a policy: needed to find out which project somebody may use.
             Map.entry("users", "DELETE, INSERT, SELECT, UPDATE"),
+            Map.entry("user_identities", "DELETE, INSERT, SELECT, UPDATE"),
+            Map.entry("auth_tokens", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("notification_settings", "INSERT, SELECT, UPDATE"),
             Map.entry("system_settings", "SELECT, UPDATE"),
             // Columns, not tables (V34): who may create and rename them, and nothing else.

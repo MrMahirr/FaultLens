@@ -63,6 +63,7 @@
     "patternInvalid": "Geçersiz düzenli ifade",
     "number": "Geçerli bir sayı girin",
     "usernameRequired": "Kullanıcı adı gereklidir",
+    "identifierRequired": "Kullanıcı adı veya e-posta gereklidir",
     "emailInvalid": "Geçersiz e-posta",
     "passwordMin": "Şifre en az 8 karakter olmalı",
     "passwordMin6": "Şifre en az 6 karakter olmalıdır",

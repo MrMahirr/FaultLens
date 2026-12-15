@@ -20,7 +20,7 @@ function jwt(sub: string, username: string, roles: string[]) {
 
 async function submit(username: string, password: string) {
   const user = userEvent.setup();
-  if (username) await user.type(screen.getByLabelText("Kullanıcı Adı"), username);
+  if (username) await user.type(screen.getByLabelText("Kullanıcı adı veya e-posta"), username);
   if (password) await user.type(screen.getByLabelText("Şifre"), password);
   await user.click(screen.getByRole("button", { name: /giriş yap/i }));
 }
@@ -34,11 +34,38 @@ describe("LoginForm", () => {
   it("validates the fields before calling the API", async () => {
     renderWithQuery(<LoginForm />);
 
+    expect(screen.getByLabelText("Kullanıcı adı veya e-posta")).toHaveAttribute(
+      "autocomplete",
+      "username",
+    );
+
     await submit("", "123");
 
-    expect(await screen.findByText("Kullanıcı adı gereklidir")).toBeInTheDocument();
+    expect(await screen.findByText("Kullanıcı adı veya e-posta gereklidir")).toBeInTheDocument();
     expect(screen.getByText("Şifre en az 6 karakter olmalıdır")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("submits an e-mail address in the username field", async () => {
+    let sentBody: unknown;
+    server.use(
+      http.post(`${API}/auth/login`, async ({ request }) => {
+        sentBody = await request.json();
+        return HttpResponse.json(
+          ok({
+            token: jwt("42", "mahir", ["ROLE_ADMIN"]),
+            expires_at: "2026-11-05T10:00:00Z",
+            must_change_password: false,
+          }),
+        );
+      }),
+    );
+    renderWithQuery(<LoginForm />);
+
+    await submit("mahir@example.com", "secret-pass");
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+    expect(sentBody).toEqual({ username: "mahir@example.com", password: "secret-pass" });
   });
 
   it("logs in, stores the session from the token and opens the dashboard", async () => {

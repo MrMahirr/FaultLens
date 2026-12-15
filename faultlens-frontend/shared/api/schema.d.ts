@@ -1687,6 +1687,7 @@ export interface components {
       webhook_url?: string;
     };
     UpdateProfileRequest: {
+      /** Format: email */
       email?: string;
       username: string;
     };

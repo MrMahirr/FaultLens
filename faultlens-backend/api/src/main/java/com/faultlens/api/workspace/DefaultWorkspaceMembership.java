@@ -76,7 +76,6 @@ public class DefaultWorkspaceMembership {
 
     private void applyRole(long userId, String role, Long actingAdminId) {
         boolean admin = Roles.ADMIN.equals(role);
-        jdbc.update("UPDATE users SET platform_admin = ? WHERE id = ?", admin, userId);
         if (admin) {
             Boolean hasOwner = jdbc.queryForObject(
                     "SELECT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id = ? AND role = ?)",
@@ -100,6 +99,32 @@ public class DefaultWorkspaceMembership {
                     + "ON CONFLICT (project_id, user_id) DO UPDATE SET role = EXCLUDED.role",
                     DEFAULT_PROJECT_ID, userId, projectRole.name());
         }
+        syncAccountManagement(userId, admin);
+    }
+
+    /**
+     * Single source of truth mirroring V35's {@code managed_by_workspace_id} rule: platform
+     * administrators and owners of any live workspace have {@code managed_by_workspace_id = NULL};
+     * all other accounts are managed by the default workspace (preserving an existing workspace if
+     * already set). Must run after membership updates so ownership transfers are reflected.
+     */
+    private void syncAccountManagement(long userId, boolean admin) {
+        jdbc.update("""
+                UPDATE users
+                   SET platform_admin = ?,
+                       managed_by_workspace_id = CASE
+                           WHEN ? THEN NULL
+                           WHEN EXISTS (
+                               SELECT 1
+                                 FROM workspace_members wm
+                                 JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
+                                WHERE wm.user_id = users.id
+                                  AND wm.role = ?
+                           ) THEN NULL
+                           ELSE COALESCE(managed_by_workspace_id, ?)
+                       END
+                 WHERE id = ?
+                """, admin, admin, WorkspaceRole.OWNER.name(), DEFAULT_WORKSPACE_ID, userId);
     }
 
     private void lockDefaultWorkspace() {

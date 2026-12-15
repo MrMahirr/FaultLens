@@ -35,4 +35,17 @@ public class UserAccount {
     /** When true the user may only change their password until they do so. */
     @Builder.Default
     private boolean mustChangePassword = false;
+
+    @Column(name = "activated_at")
+    private Instant activatedAt;
+
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
+    @Column(name = "locale", nullable = false)
+    @Builder.Default
+    private String locale = "tr";
+
+    @Column(name = "managed_by_workspace_id")
+    private Long managedByWorkspaceId;
 }

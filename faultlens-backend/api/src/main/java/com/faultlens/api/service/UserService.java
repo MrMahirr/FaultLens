@@ -1,5 +1,7 @@
 package com.faultlens.api.service;
 
+import com.faultlens.api.account.UserAccountConflicts;
+import com.faultlens.api.account.UsernamePolicy;
 import com.faultlens.api.dto.UserDtos.CreateUserRequest;
 import com.faultlens.api.dto.UserDtos.UserResponse;
 import com.faultlens.api.model.UserAccount;
@@ -47,24 +49,38 @@ public class UserService {
     public UserResponse create(CreateUserRequest request, long actingUserId) {
         requireValidRole(request.role());
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
-        String username = request.username().trim();
-        if (repository.findByUsername(username).isPresent()) {
+        String username = UsernamePolicy.normalizeAndValidate(request.username());
+        String email = blankToNull(request.email());
+        if (repository.findByUsernameIgnoreCase(username).isPresent()
+                || repository.findByEmailIgnoreCase(username).isPresent()) {
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
         }
+        if (email != null && (repository.findByEmailIgnoreCase(email).isPresent()
+                || repository.findByUsernameIgnoreCase(email).isPresent())) {
+            throw new ConflictException("Email is already in use", "EMAIL_TAKEN");
+        }
+        boolean admin = Roles.ADMIN.equals(request.role());
+        Instant now = Instant.now();
         UserAccount user = UserAccount.builder()
                 .username(username)
-                .email(blankToNull(request.email()))
+                .email(email)
                 .role(request.role())
-                .platformAdmin(Roles.ADMIN.equals(request.role()))
+                .platformAdmin(admin)
                 .password(passwordEncoder.encode(request.password()))
                 .mustChangePassword(true)
-                .createdAt(Instant.now())
+                .createdAt(now)
+                .activatedAt(now)
+                .managedByWorkspaceId(admin ? null : DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID)
                 .build();
         UserAccount saved;
         try {
             saved = repository.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
-            throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
+            ConflictException conflict = UserAccountConflicts.toConflict(ex).orElse(null);
+            if (conflict != null) {
+                throw conflict;
+            }
+            throw ex;
         }
         workspaceMembership.addNewUser(saved.getId(), saved.getRole());
         return toResponse(saved);
@@ -82,8 +98,7 @@ public class UserService {
             requireAnotherAdmin();
         }
         user.setRole(role);
-        user.setPlatformAdmin(Roles.ADMIN.equals(role));
-        UserAccount saved = repository.save(user);
+        UserAccount saved = repository.saveAndFlush(user);
         workspaceMembership.updateRole(saved.getId(), role, actingUserId);
         return toResponse(saved);
     }

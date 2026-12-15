@@ -69,13 +69,15 @@ public class DatabaseInitializer implements CommandLineRunner {
                 },
                 () -> {
                     log.info("No '{}' account found; creating it.", ADMIN_USERNAME);
+                    Instant now = Instant.now();
                     UserAccount created = userAccountRepository.save(UserAccount.builder()
                             .username(ADMIN_USERNAME)
                             .password(passwordEncoder.encode(resolveInitialPassword()))
                             .role("ADMIN")
                             .platformAdmin(true)
                             .mustChangePassword(true)
-                            .createdAt(Instant.now())
+                            .createdAt(now)
+                            .activatedAt(now)
                             .build());
                     workspaceMembership.addNewUser(created.getId(), created.getRole());
                 });
@@ -83,7 +85,10 @@ public class DatabaseInitializer implements CommandLineRunner {
 
     boolean usesKnownDefaultPassword(UserAccount admin) {
         String hash = admin.getPassword();
-        if (hash == null || V6_SEED_HASH.equals(hash)) {
+        if (hash == null || hash.isBlank()) {
+            return false;
+        }
+        if (V6_SEED_HASH.equals(hash)) {
             return true;
         }
         return KNOWN_DEFAULT_PASSWORDS.stream().anyMatch(candidate -> passwordEncoder.matches(candidate, hash));

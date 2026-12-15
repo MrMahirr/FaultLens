@@ -42,6 +42,8 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT role FROM project_members WHERE project_id=? AND user_id=?",
                     String.class, DEFAULT_PROJECT_ID, id)).isEqualTo(ProjectRole.VIEWER.name());
             assertThat(jdbc.queryForObject("SELECT platform_admin FROM users WHERE id=?", Boolean.class, id)).isFalse();
+            assertThat(jdbc.queryForObject("SELECT managed_by_workspace_id FROM users WHERE id=?", Long.class, id))
+                    .isEqualTo(DEFAULT_WORKSPACE_ID);
 
             var admin = exchange(HttpMethod.PUT, "/api/v1/platform/users/" + id + "/role", adminToken(),
                     Map.of("role", Roles.ADMIN));
@@ -51,6 +53,8 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM project_members WHERE project_id=? AND user_id=?",
                     Integer.class, DEFAULT_PROJECT_ID, id)).isZero();
             assertThat(jdbc.queryForObject("SELECT platform_admin FROM users WHERE id=?", Boolean.class, id)).isTrue();
+            assertThat(jdbc.queryForObject("SELECT managed_by_workspace_id FROM users WHERE id=?", Long.class, id))
+                    .isNull();
 
             exchange(HttpMethod.PUT, "/api/v1/platform/users/" + id + "/role", adminToken(),
                     Map.of("role", ProjectRole.VIEWER.name()));
@@ -59,6 +63,8 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT role FROM project_members WHERE project_id=? AND user_id=?",
                     String.class, DEFAULT_PROJECT_ID, id)).isEqualTo(ProjectRole.VIEWER.name());
             assertThat(jdbc.queryForObject("SELECT platform_admin FROM users WHERE id=?", Boolean.class, id)).isFalse();
+            assertThat(jdbc.queryForObject("SELECT managed_by_workspace_id FROM users WHERE id=?", Long.class, id))
+                    .isEqualTo(DEFAULT_WORKSPACE_ID);
         } finally {
             jdbc.update("DELETE FROM users WHERE id=?", id);
         }
@@ -103,6 +109,8 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(jdbc.queryForObject("SELECT role FROM users WHERE id=?", String.class, targetOwnerId))
                     .isEqualTo(ProjectRole.EDITOR.name());
+            assertThat(jdbc.queryForObject("SELECT managed_by_workspace_id FROM users WHERE id=?", Long.class, targetOwnerId))
+                    .isEqualTo(DEFAULT_WORKSPACE_ID);
             assertThat(workspaceRole(actingAdminId)).isEqualTo(WorkspaceRole.OWNER.name());
             assertExactlyOneOwner(actingAdminId);
         } finally {
@@ -110,6 +118,39 @@ class DefaultWorkspaceMembershipIT extends AbstractIntegrationTest {
             jdbc.update("DELETE FROM project_members WHERE user_id IN (?, ?)", targetOwnerId, actingAdminId);
             jdbc.update("DELETE FROM workspace_members WHERE user_id IN (?, ?)", targetOwnerId, actingAdminId);
             jdbc.update("DELETE FROM users WHERE id IN (?, ?)", targetOwnerId, actingAdminId);
+        }
+    }
+
+    @Test
+    void demotingAdminWhoOwnsAnotherWorkspaceLeavesManagedByWorkspaceNull() {
+        long ownerAdminId = 0;
+        Long extraWorkspaceId = null;
+        try {
+            ownerAdminId = createAdmin("ws-owner-demote-");
+            String slug = "demote-" + UUID.randomUUID().toString().substring(0, 8);
+            extraWorkspaceId = jdbc.queryForObject(
+                    "INSERT INTO workspaces (slug, name, type) VALUES (?, ?, 'COMPANY') RETURNING id",
+                    Long.class, slug, "Demote Test Workspace");
+            jdbc.update("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?)",
+                    extraWorkspaceId, ownerAdminId, WorkspaceRole.OWNER.name());
+
+            var demoted = exchange(HttpMethod.PUT, "/api/v1/platform/users/" + ownerAdminId + "/role", adminToken(),
+                    Map.of("role", ProjectRole.EDITOR.name()));
+            assertThat(demoted.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(jdbc.queryForObject("SELECT platform_admin FROM users WHERE id=?", Boolean.class, ownerAdminId))
+                    .isFalse();
+            assertThat(jdbc.queryForObject("SELECT managed_by_workspace_id FROM users WHERE id=?", Long.class, ownerAdminId))
+                    .isNull();
+        } finally {
+            if (extraWorkspaceId != null) {
+                jdbc.update("DELETE FROM workspace_members WHERE workspace_id = ?", extraWorkspaceId);
+                jdbc.update("DELETE FROM workspaces WHERE id = ?", extraWorkspaceId);
+            }
+            if (ownerAdminId != 0) {
+                jdbc.update("DELETE FROM project_members WHERE user_id = ?", ownerAdminId);
+                jdbc.update("DELETE FROM workspace_members WHERE user_id = ?", ownerAdminId);
+                jdbc.update("DELETE FROM users WHERE id = ?", ownerAdminId);
+            }
         }
     }
 

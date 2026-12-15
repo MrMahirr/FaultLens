@@ -43,7 +43,9 @@ class UserServiceTest {
         when(repository.save(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> {
             UserAccount user = inv.getArgument(0);
-            user.setId(9L);
+            if (user.getId() == null) {
+                user.setId(9L);
+            }
             return user;
         });
         refreshTokens = mock(RefreshTokenStore.class);
@@ -59,9 +61,9 @@ class UserServiceTest {
 
     @Test
     void createsAccountsThatMustChangeTheirPassword() {
-        var created = service.create(new CreateUserRequest(" ayse ", " ", "VIEWER", "initial-pass"), 1L);
+        var created = service.create(new CreateUserRequest(" Ayse.Dev ", " ", "VIEWER", "initial-pass"), 1L);
 
-        assertThat(created.username()).isEqualTo("ayse");
+        assertThat(created.username()).isEqualTo("ayse.dev");
         assertThat(created.email()).isNull();
         assertThat(created.role()).isEqualTo("VIEWER");
         assertThat(created.mustChangePassword()).isTrue();
@@ -69,11 +71,68 @@ class UserServiceTest {
     }
 
     @Test
+    void rejectsInvalidUsernamesAndCrossColumnCollisionsOnCreate() {
+        assertThatThrownBy(() -> service.create(
+                new CreateUserRequest("alice@corp.com", null, "VIEWER", "initial-pass"), 1L))
+                .isInstanceOf(FaultLensException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "INVALID_USERNAME");
+
+        when(repository.findByUsernameIgnoreCase("alice@corp.com"))
+                .thenReturn(Optional.of(user(2, "alice@corp.com", "VIEWER")));
+        assertThatThrownBy(() -> service.create(
+                new CreateUserRequest("mallory", "alice@corp.com", "VIEWER", "initial-pass"), 1L))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "EMAIL_TAKEN");
+
+        when(repository.findByEmailIgnoreCase("legacy-email"))
+                .thenReturn(Optional.of(user(3, "other", "VIEWER")));
+        assertThatThrownBy(() -> service.create(
+                new CreateUserRequest("legacy-email", null, "VIEWER", "initial-pass"), 1L))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "USERNAME_TAKEN");
+    }
+
+    @Test
+    void classifiesCreateConstraintViolationsByIndexNameOnly() {
+        when(repository.saveAndFlush(any(UserAccount.class))).thenThrow(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"idx_users_username_lower\" "
+                        + "Detail: Key (lower(username))=(myemail) already exists."));
+        assertThatThrownBy(() -> service.create(
+                new CreateUserRequest("myemail", null, "VIEWER", "initial-pass"), 1L))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "USERNAME_TAKEN");
+
+        when(repository.saveAndFlush(any(UserAccount.class))).thenThrow(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"idx_users_email_lower\""));
+        assertThatThrownBy(() -> service.create(
+                new CreateUserRequest("other", "a@example.com", "VIEWER", "initial-pass"), 1L))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "EMAIL_TAKEN");
+
+        when(repository.saveAndFlush(any(UserAccount.class))).thenThrow(new DataIntegrityViolationException(
+                "new row for relation \"users\" violates check constraint \"users_email_not_blank\""));
+        assertThatThrownBy(() -> service.create(
+                new CreateUserRequest("third", "b@example.com", "VIEWER", "initial-pass"), 1L))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .isNotInstanceOf(ConflictException.class);
+    }
+
+    @Test
     void rejectsTakenUsernames() {
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(user(1, "admin", "ADMIN")));
+        when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user(1, "admin", "ADMIN")));
 
         assertThatThrownBy(() -> service.create(new CreateUserRequest("admin", null, "EDITOR", "initial-pass"), 1L))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void rejectsTakenEmails() {
+        when(repository.findByEmailIgnoreCase("taken@example.com")).thenReturn(Optional.of(user(2, "bob", "VIEWER")));
+
+        assertThatThrownBy(() -> service.create(
+                new CreateUserRequest("ayse", "taken@example.com", "VIEWER", "initial-pass"), 1L))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "EMAIL_TAKEN");
     }
 
     @Test

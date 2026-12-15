@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -383,7 +384,7 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
 
     /** Creates a user through the admin API and completes its first-login password change. */
     private User user(String role) {
-        return user(role, "collab-" + role.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8));
+        return user(role, "collab-" + role.toLowerCase(Locale.ROOT) + "-" + UUID.randomUUID().toString().substring(0, 8));
     }
 
     private User user(String role, String username) {

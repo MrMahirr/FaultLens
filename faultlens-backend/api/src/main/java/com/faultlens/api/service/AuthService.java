@@ -1,5 +1,8 @@
 package com.faultlens.api.service;
 
+import com.faultlens.api.account.IdentifierResolver;
+import com.faultlens.api.account.UserAccountConflicts;
+import com.faultlens.api.account.UsernamePolicy;
 import com.faultlens.api.dto.AuthDtos.ChangePasswordRequest;
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
 import com.faultlens.api.dto.AuthDtos.ProfileResponse;
@@ -15,6 +18,7 @@ import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -33,7 +37,16 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AuthService {
+    /**
+     * Valid BCrypt cost-10 hash used when an identifier matches no account or a passwordless
+     * (external-provider-only) account, so password verification work runs regardless and timing
+     * does not distinguish unknown accounts from wrong passwords. Never accepted as a match.
+     */
+    static final String DUMMY_PASSWORD_HASH =
+            "$2a$10$7EqJtq98hPqEX7fNZaFWoOHi6M9tN/w.0d5V0pD2X5p3V9M5mJ2uG";
+
     private final UserAccountRepository userRepository;
+    private final IdentifierResolver identifierResolver;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenStore refreshTokens;
@@ -44,20 +57,25 @@ public class AuthService {
     }
 
     /**
-     * Authenticates a user. After too many failures the username is locked for a while, whether
-     * or not the next password is right.
+     * Authenticates a user by username or e-mail. After too many failures the resolved account
+     * (or unknown identifier) is locked for a while, whether or not the next password is right.
      */
     public AuthSession login(LoginRequest request) {
-        String username = request.username();
-        if (loginLimiter.isLocked(username)) {
+        String identifier = request.username();
+        UserAccount user = identifierResolver.resolve(identifier).orElse(null);
+        Long accountId = user == null ? null : user.getId();
+        if (loginLimiter.isLocked(accountId, identifier)) {
             throw new LoginLockedException(loginLimiter.lockDuration());
         }
-        UserAccount user = userRepository.findByUsername(username).orElse(null);
-        if (user == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
-            loginLimiter.recordFailure(username);
+        String storedHash = user == null ? null : user.getPassword();
+        boolean hasPassword = storedHash != null && !storedHash.isBlank();
+        boolean passwordMatches = passwordEncoder.matches(
+                request.password(), hasPassword ? storedHash : DUMMY_PASSWORD_HASH);
+        if (!hasPassword || !passwordMatches) {
+            loginLimiter.recordFailure(accountId, identifier);
             throw new BadCredentialsException("Invalid username or password");
         }
-        loginLimiter.reset(username);
+        loginLimiter.reset(accountId, identifier);
         return sessionFor(user);
     }
 
@@ -91,18 +109,34 @@ public class AuthService {
     @Transactional
     public ProfileUpdateResponse updateProfile(long userId, UpdateProfileRequest request) {
         UserAccount user = findUserById(userId);
-        String newUsername = request.username().trim();
-        if (!newUsername.equals(user.getUsername()) && userRepository.findByUsername(newUsername).isPresent()) {
+        String rawUsername = request.username().trim();
+        // Existing legacy usernames may not match A5; keep them untouched when unchanged, but enforce
+        // A5 + lower-case normalization on any rename.
+        String newUsername = rawUsername.equals(user.getUsername())
+                ? user.getUsername()
+                : UsernamePolicy.normalizeAndValidate(rawUsername);
+        String newEmail = blankToNull(request.email());
+        if (!newUsername.equalsIgnoreCase(user.getUsername())
+                && (isOtherUser(userRepository.findByUsernameIgnoreCase(newUsername), userId)
+                        || isOtherUser(userRepository.findByEmailIgnoreCase(newUsername), userId))) {
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
         }
+        if (newEmail != null && (user.getEmail() == null || !newEmail.equalsIgnoreCase(user.getEmail()))
+                && (isOtherUser(userRepository.findByEmailIgnoreCase(newEmail), userId)
+                        || isOtherUser(userRepository.findByUsernameIgnoreCase(newEmail), userId))) {
+            throw new ConflictException("Email is already in use", "EMAIL_TAKEN");
+        }
         user.setUsername(newUsername);
-        user.setEmail(request.email());
+        user.setEmail(newEmail);
         UserAccount saved;
         try {
             saved = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
-            // taken concurrently between the check and the insert (unique constraint)
-            throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
+            ConflictException conflict = UserAccountConflicts.toConflict(ex).orElse(null);
+            if (conflict != null) {
+                throw conflict;
+            }
+            throw ex;
         }
         TokenResponse token = accessTokenFor(saved);
         return new ProfileUpdateResponse(saved.getUsername(), saved.getEmail(), saved.getRole(),
@@ -119,7 +153,7 @@ public class AuthService {
     @Transactional
     public AuthSession changePassword(long userId, ChangePasswordRequest request) {
         UserAccount user = findUserById(userId);
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+        if (user.getPassword() == null || !passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
             throw new FaultLensException("Current password is incorrect", "INVALID_CURRENT_PASSWORD");
         }
         if (request.newPassword().equals(request.currentPassword())) {
@@ -132,6 +166,14 @@ public class AuthService {
             refreshTokens.revokeAll(saved.getId());
         }
         return sessionFor(saved);
+    }
+
+    private static boolean isOtherUser(Optional<UserAccount> match, long userId) {
+        return match.isPresent() && !Long.valueOf(userId).equals(match.get().getId());
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private UserAccount findUserById(long userId) {

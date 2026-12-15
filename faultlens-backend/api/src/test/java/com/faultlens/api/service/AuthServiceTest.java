@@ -2,12 +2,15 @@ package com.faultlens.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.api.account.IdentifierResolver;
 import com.faultlens.api.dto.AuthDtos.ChangePasswordRequest;
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
 import com.faultlens.api.dto.AuthDtos.UpdateProfileRequest;
@@ -34,14 +37,16 @@ class AuthServiceTest {
     private final LoginAttemptLimiter loginLimiter = mock(LoginAttemptLimiter.class);
 
     private AuthService authService(UserAccountRepository repository, PasswordEncoder encoder, JwtService jwt) {
-        return new AuthService(repository, encoder, jwt, refreshTokens, loginLimiter);
+        return new AuthService(repository, new IdentifierResolver(repository), encoder, jwt, refreshTokens, loginLimiter);
     }
 
     @Test
     void lockedUsernamesAreRejectedBeforeThePasswordIsChecked() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
-        when(loginLimiter.isLocked("admin")).thenReturn(true);
+        when(loginLimiter.isLocked(4L, "admin")).thenReturn(true);
         when(loginLimiter.lockDuration()).thenReturn(Duration.ofMinutes(15));
 
         assertThatThrownBy(() -> authService(repository, encoder, new JwtService(SECRET, 60_000))
@@ -54,7 +59,7 @@ class AuthServiceTest {
     void failuresAreCountedAndSuccessResetsTheCounterAndIssuesARefreshToken() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(user));
+        when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.matches("right", "hash")).thenReturn(true);
         when(refreshTokens.issue(4L)).thenReturn(Optional.of("refresh-1"));
@@ -64,11 +69,41 @@ class AuthServiceTest {
                 .isInstanceOf(BadCredentialsException.class);
         assertThatThrownBy(() -> service.login(new LoginRequest("ghost", "wrong")))
                 .isInstanceOf(BadCredentialsException.class);
-        verify(loginLimiter).recordFailure("admin");
-        verify(loginLimiter).recordFailure("ghost");
+        verify(loginLimiter).recordFailure(4L, "admin");
+        verify(loginLimiter).recordFailure(null, "ghost");
+        verify(encoder).matches(eq("wrong"), argThat(hash -> hash != null && hash.startsWith("$2a$")));
 
         assertThat(service.login(new LoginRequest("admin", "right")).refreshToken()).isEqualTo("refresh-1");
-        verify(loginLimiter).reset("admin");
+        verify(loginLimiter).reset(4L, "admin");
+    }
+
+    @Test
+    void authenticatesByEmailAndRejectsPasswordlessAccountsThroughBcryptPath() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount withPassword = UserAccount.builder().id(4L).username("admin")
+                .email("admin@faultlens.com").password(bcrypt.encode("secret-1")).role("ADMIN").build();
+        UserAccount passwordless = UserAccount.builder().id(5L).username("google-user")
+                .email("google@example.com").password(null).role("VIEWER").build();
+        when(repository.findByEmailIgnoreCase("ADMIN@FAULTLENS.COM")).thenReturn(Optional.of(withPassword));
+        when(repository.findByEmailIgnoreCase("google@example.com")).thenReturn(Optional.of(passwordless));
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        when(encoder.matches(eq("secret-1"), eq(withPassword.getPassword()))).thenReturn(true);
+        when(encoder.matches(eq("anything"), eq(AuthService.DUMMY_PASSWORD_HASH))).thenReturn(true);
+        JwtService jwt = new JwtService(SECRET, 60_000);
+        AuthService service = authService(repository, encoder, jwt);
+
+        var ok = service.login(new LoginRequest("ADMIN@FAULTLENS.COM", "secret-1")).token();
+        assertThat(jwt.parse(ok.token()).getSubject()).isEqualTo("4");
+
+        // Even if the dummy hash matched, a passwordless account is still rejected with the same error.
+        assertThatThrownBy(() -> service.login(new LoginRequest("google@example.com", "anything")))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Invalid username or password");
+        verify(encoder).matches("anything", AuthService.DUMMY_PASSWORD_HASH);
+        verify(loginLimiter).recordFailure(5L, "google@example.com");
+
+        // Real BCryptPasswordEncoder accepts the dummy hash cleanly (valid cost-10 BCrypt format).
+        assertThat(new BCryptPasswordEncoder().matches("not-a-real-password", AuthService.DUMMY_PASSWORD_HASH)).isFalse();
     }
 
     @Test
@@ -99,7 +134,7 @@ class AuthServiceTest {
                 .password("hash")
                 .role("ADMIN")
                 .build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(user));
+        when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret", "hash")).thenReturn(true);
 
         AuthService service = authService(repository, passwordEncoder, jwtService);
@@ -121,7 +156,7 @@ class AuthServiceTest {
                 .password("hash")
                 .role("ADMIN")
                 .build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(user));
+        when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "hash")).thenReturn(false);
 
         AuthService service = authService(repository, passwordEncoder, jwtService);
@@ -138,7 +173,7 @@ class AuthServiceTest {
     void seededAdminBackdoorNoLongerWorks() {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         UserAccount admin = UserAccount.builder().username("admin").password(V6_SEED_HASH).role("ADMIN").build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(admin));
         AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
 
         assertThatThrownBy(() -> service.login(new LoginRequest("admin", "admin123")))
@@ -152,7 +187,7 @@ class AuthServiceTest {
         UserAccount admin = UserAccount.builder().id(4L)
                 .username("admin").password(bcrypt.encode("Initial-Pass-1")).role("ADMIN")
                 .mustChangePassword(true).build();
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(admin));
         AuthService service = authService(repository, bcrypt, jwtService);
 
         var response = service.login(new LoginRequest("admin", "Initial-Pass-1")).token();
@@ -215,7 +250,7 @@ class AuthServiceTest {
         JwtService jwtService = new JwtService(SECRET, 60_000);
         UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
-        when(repository.findByUsername("mahir")).thenReturn(Optional.empty());
+        when(repository.findByUsernameIgnoreCase("mahir")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
         AuthService service = authService(repository, mock(PasswordEncoder.class), jwtService);
 
@@ -233,7 +268,7 @@ class AuthServiceTest {
         UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
         UserAccount other = UserAccount.builder().username("ops").password("hash").role("ADMIN").build();
-        when(repository.findByUsername("ops")).thenReturn(Optional.of(other));
+        when(repository.findByUsernameIgnoreCase("ops")).thenReturn(Optional.of(other));
         AuthService service = authService(repository, mock(PasswordEncoder.class), new JwtService(SECRET, 60_000));
 
         assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("ops", null)))
@@ -246,7 +281,7 @@ class AuthServiceTest {
         UserAccountRepository repository = mock(UserAccountRepository.class);
         UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
         when(repository.findById(4L)).thenReturn(Optional.of(user));
-        when(repository.findByUsername("ops")).thenReturn(Optional.empty());
+        when(repository.findByUsernameIgnoreCase("ops")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(UserAccount.class)))
                 .thenThrow(new DataIntegrityViolationException("users_username_key"));
         AuthService service = authService(repository, mock(PasswordEncoder.class), new JwtService(SECRET, 60_000));
@@ -268,5 +303,86 @@ class AuthServiceTest {
 
         assertThat(jwtService.parse(response.token()).getSubject()).isEqualTo("4");
         assertThat(response.email()).isEqualTo("new@example.com");
+    }
+
+    @Test
+    void renameNormalizesToLowerCaseAndRejectsInvalidNewUsernames() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        JwtService jwtService = new JwtService(SECRET, 60_000);
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        when(repository.findById(4L)).thenReturn(Optional.of(user));
+        when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+        AuthService service = authService(repository, mock(PasswordEncoder.class), jwtService);
+
+        var response = service.updateProfile(4L, new UpdateProfileRequest("  Mahir.Dev ", null));
+        assertThat(response.username()).isEqualTo("mahir.dev");
+
+        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("alice@corp.com", null)))
+                .isInstanceOf(FaultLensException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "INVALID_USERNAME");
+    }
+
+    @Test
+    void legacyInvalidUsernameMayBeKeptOnProfileUpdateButCannotChangeToAnotherInvalidOne() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        JwtService jwtService = new JwtService(SECRET, 60_000);
+        UserAccount legacy = UserAccount.builder().id(7L).username("alice@corp.com").password("hash").role("VIEWER").build();
+        when(repository.findById(7L)).thenReturn(Optional.of(legacy));
+        when(repository.findByUsernameIgnoreCase("alice@corp.com")).thenReturn(Optional.of(legacy));
+        when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+        AuthService service = authService(repository, mock(PasswordEncoder.class), jwtService);
+
+        // Keeping the legacy username (even setting own username as own email) is permitted and not rewritten.
+        var kept = service.updateProfile(7L, new UpdateProfileRequest("alice@corp.com", "alice@corp.com"));
+        assertThat(kept.username()).isEqualTo("alice@corp.com");
+        assertThat(kept.email()).isEqualTo("alice@corp.com");
+
+        // Changing to another invalid username is rejected.
+        assertThatThrownBy(() -> service.updateProfile(7L, new UpdateProfileRequest("other@corp.com", "alice@corp.com")))
+                .isInstanceOf(FaultLensException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "INVALID_USERNAME");
+    }
+
+    @Test
+    void profileUpdateRejectsCrossColumnEmailAndUsernameCollisions() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount caller = UserAccount.builder().id(4L).username("bob").password("hash").role("VIEWER").build();
+        UserAccount alice = UserAccount.builder().id(5L).username("alice@corp.com").email("legacy-name")
+                .password("hash").role("VIEWER").build();
+        when(repository.findById(4L)).thenReturn(Optional.of(caller));
+        when(repository.findByUsernameIgnoreCase("alice@corp.com")).thenReturn(Optional.of(alice));
+        when(repository.findByEmailIgnoreCase("legacy-name")).thenReturn(Optional.of(alice));
+        AuthService service = authService(repository, mock(PasswordEncoder.class), new JwtService(SECRET, 60_000));
+
+        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("bob", "alice@corp.com")))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "EMAIL_TAKEN");
+
+        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("legacy-name", null)))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "USERNAME_TAKEN");
+    }
+
+    @Test
+    void profileUpdateClassifiesConstraintViolationsByIndexNameOnly() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN").build();
+        when(repository.findById(4L)).thenReturn(Optional.of(user));
+        AuthService service = authService(repository, mock(PasswordEncoder.class), new JwtService(SECRET, 60_000));
+
+        // Message mentions "email" inside the username value, but the violated index is idx_users_username_lower.
+        when(repository.saveAndFlush(any(UserAccount.class))).thenThrow(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"idx_users_username_lower\" "
+                        + "Detail: Key (lower(username))=(email_user) already exists."));
+        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("email_user", null)))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "USERNAME_TAKEN");
+
+        // Unrelated check constraint mentioning "email" is not disguised as EMAIL_TAKEN or USERNAME_TAKEN.
+        when(repository.saveAndFlush(any(UserAccount.class))).thenThrow(new DataIntegrityViolationException(
+                "new row for relation \"users\" violates check constraint \"users_email_not_blank\""));
+        assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("admin", "a@example.com")))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .isNotInstanceOf(ConflictException.class);
     }
 }

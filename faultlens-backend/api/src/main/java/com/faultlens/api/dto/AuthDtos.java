@@ -2,6 +2,7 @@ package com.faultlens.api.dto;
 
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -34,7 +35,9 @@ public final class AuthDtos {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record UpdateProfileRequest(@NotBlank String username, String email) {
+    public record UpdateProfileRequest(
+            @NotBlank @Size(max = 100) String username,
+            @Email @Size(max = 255) String email) {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

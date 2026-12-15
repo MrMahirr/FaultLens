@@ -147,6 +147,7 @@ installation's default language. The old `/api/v1/users` and `/api/v1/settings/s
     "password": "<password>"
   }
   ```
+  `username` accepts either a username or an e-mail address (case-insensitive; identifiers containing `@` resolve by e-mail first, then fall back to username).
 - **Response (`200 OK`):**
   ```json
   {
@@ -160,7 +161,7 @@ installation's default language. The old `/api/v1/users` and `/api/v1/settings/s
     "timestamp": "2026-05-25T15:30:00.000Z"
   }
   ```
-- **Error Codes:** `401 AUTH_FAILED` (invalid user/pass).
+- **Error Codes:** `401 AUTH_FAILED` (invalid identifier/password, unknown account, or passwordless external-identity account — same response and BCrypt verification work), `429 LOGIN_LOCKED` with `Retry-After` (after 5 failed attempts on the same resolved account across username/e-mail, or on the same unknown identifier).
 - **Password change required:** when `must_change_password` is `true`, the token only allows
   `PUT /auth/password`, `GET /auth/profile` and `POST /auth/refresh`. Every other endpoint answers
   `403` with error code `PASSWORD_CHANGE_REQUIRED`, and the WebSocket handshake is refused (`403`).
