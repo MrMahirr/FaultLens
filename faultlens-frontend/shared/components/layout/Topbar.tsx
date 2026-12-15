@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -32,7 +33,10 @@ const SECTION_KEYS = {
   alarms: "alarms",
   account: "account",
   platform: "platform",
+  "api-keys": "apiKeys",
 } as const;
+
+type Crumb = { label: string; href?: string; mono?: boolean };
 
 /** `/w/{workspace}/settings…`: no project, so stripProjectPrefix leaves it whole. */
 const WORKSPACE_SETTINGS_RE = /^\/w\/[^/]+\/settings(?:\/|$)/;
@@ -42,6 +46,7 @@ const WORKSPACE_SETTINGS_RE = /^\/w\/[^/]+\/settings(?:\/|$)/;
 function Topbar() {
   const t = useTranslations("shell");
   const tNav = useTranslations("nav");
+  const tLogs = useTranslations("logs");
   const pathname = usePathname() ?? "/dashboard";
   const router = useRouter();
   const mobileNavOpen = useUIStore((state) => state.mobileNavOpen);
@@ -61,6 +66,20 @@ function Topbar() {
     ? "workspaceSettings"
     : SECTION_KEYS[section as keyof typeof SECTION_KEYS];
   const sectionHref = projectPath(`/${section}`);
+
+  /** Segments under the section: known ones are translated, ids stay raw (`#3` for groups). */
+  const trail: Crumb[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    const segment = safeDecodeURIComponent(rest[i]);
+    if (section === "logs" && i === 0 && segment === "groups") {
+      trail.push({ label: tLogs("nav.groups"), href: projectPath("/logs/groups") });
+    } else if (section === "logs" && rest[0] === "groups" && i === 1 && /^\d+$/.test(segment)) {
+      trail.push({ label: `#${segment}`, mono: true });
+    } else {
+      trail.push({ label: rest.slice(i).map(safeDecodeURIComponent).join("/"), mono: true });
+      break;
+    }
+  }
 
   const handleUserMenu = (value: string) => {
     if (value === "profile") router.push("/account?tab=account");
@@ -100,13 +119,21 @@ function Topbar() {
             /
           </span>
           {sectionKey ? (
-            rest.length > 0 ? (
+            trail.length > 0 ? (
               <>
                 <Link href={sectionHref}>{tNav(sectionKey)}</Link>
-                <span aria-hidden="true">/</span>
-                <b aria-current="page" className="mono truncate">
-                  {safeDecodeURIComponent(rest.join("/"))}
-                </b>
+                {trail.map((crumb, i) => (
+                  <Fragment key={i}>
+                    <span aria-hidden="true">/</span>
+                    {i === trail.length - 1 ? (
+                      <b aria-current="page" className={crumb.mono ? "mono truncate" : "truncate"}>
+                        {crumb.label}
+                      </b>
+                    ) : (
+                      <Link href={crumb.href ?? sectionHref}>{crumb.label}</Link>
+                    )}
+                  </Fragment>
+                ))}
               </>
             ) : (
               <b aria-current="page" className="truncate">

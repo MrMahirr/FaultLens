@@ -42,6 +42,20 @@ describe("Topbar breadcrumb", () => {
     expect(screen.getByRole("navigation", { name: "Konum" })).toHaveTextContent(label);
   });
 
+  it.each([
+    ["/w/acme/p/api/logs/groups", "Loglar/Hata grupları"],
+    ["/w/acme/p/api/logs/groups/3", "Loglar/Hata grupları/#3"],
+    ["/w/acme/p/api/api-keys", "API anahtarları"],
+    ["/w/acme/p/api/sources/7", "Kaynaklar/7"],
+  ])("never leaks raw segments on %s", (path, label) => {
+    mockPath = path;
+    renderWithQuery(<Topbar />);
+
+    const nav = screen.getByRole("navigation", { name: "Konum" });
+    expect(nav.textContent?.replace(/\s/g, "")).toContain(label.replace(/\s/g, ""));
+    expect(nav).not.toHaveTextContent("groups");
+  });
+
   it("survives an address with a stray percent sign instead of crashing the page", () => {
     // /logs/%E0%A4%A is not valid percent-encoding: decodeURIComponent throws on it.
     mockPath = "/w/acme/p/api/logs/%E0%A4%A";

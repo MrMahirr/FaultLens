@@ -17,8 +17,9 @@ function toDate(value: DateInput): Date | null {
  */
 export function useDateFormat() {
   const format = useFormatter();
-  // Re-renders relative times once a minute.
-  const now = useNow({ updateInterval: 60_000 });
+  // Only a re-render trigger (once a minute): its value is the time of the last tick, so using
+  // it as the reference made anything newer than that tick read as "in N seconds".
+  const tick = useNow({ updateInterval: 60_000 });
 
   return useMemo(() => {
     const guard = (value: DateInput, fn: (d: Date) => string) => {
@@ -39,8 +40,15 @@ export function useDateFormat() {
           format.dateTime(d, { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
         ),
       /** "3 dakika önce" / "3 minutes ago" */
-      relative: (value: DateInput) => guard(value, (d) => format.relativeTime(d, now)),
+      relative: (value: DateInput) =>
+        guard(value, (d) => {
+          const now = new Date();
+          // Client/server clock skew must not produce a future time: clamp to "now".
+          return format.relativeTime(d.getTime() > now.getTime() ? now : d, now);
+        }),
       number: (value: number) => format.number(value),
     };
-  }, [format, now]);
+    // `tick` renews the helper identity so memoised consumers re-render each minute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [format, tick]);
 }
