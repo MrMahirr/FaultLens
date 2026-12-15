@@ -131,6 +131,10 @@ services:
   docker-proxy:
     image: tecnativa/docker-socket-proxy:v0.4.1
     restart: unless-stopped
+    # On SELinux hosts the confined container may not open docker.sock (503 from the proxy).
+    # Lift the label only here instead of relabelling the host socket with :z; the proxy stays read-only.
+    security_opt:
+      - label=disable
     environment:
       CONTAINERS: 1
       POST: 0
