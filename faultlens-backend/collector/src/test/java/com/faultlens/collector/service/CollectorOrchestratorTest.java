@@ -252,6 +252,32 @@ class CollectorOrchestratorTest {
         verify(repository, times(2)).touchLastSeenAt(eq(2L), any(Instant.class));
     }
 
+    @Test
+    void reconcileSkipsHaltedSshSourcesUntilUpdatedOrRetested() {
+        doAnswer(inv -> {
+            com.faultlens.collector.adapter.SourceSink sink = inv.getArgument(1);
+            sink.error("HOST_KEY_MISMATCH: server host key does not match the confirmed fingerprint");
+            return null;
+        }).when(mockAdapter).startStreaming(any(), any());
+
+        LogSource source = enabledSource(9L);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+
+        orchestrator.startSource(source);
+        verify(mockAdapter, timeout(1000).times(1)).startStreaming(eq(source), any());
+        verify(leases, timeout(1000)).release(9L);
+
+        // Subsequent reconcile must not restart a halted source.
+        orchestrator.reconcile();
+        verify(mockAdapter, after(150).times(1)).startStreaming(eq(source), any());
+
+        // Successful manual re-test resumes collection.
+        adapterBlocksUntilStopped();
+        orchestrator.resumeIfHalted(source);
+        verify(mockAdapter, timeout(1000).times(2)).startStreaming(eq(source), any());
+        orchestrator.shutdown();
+    }
+
     private static LogSource enabledSource(Long id) {
         LogSource source = new LogSource();
         source.setId(id);

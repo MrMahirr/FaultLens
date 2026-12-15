@@ -256,19 +256,29 @@ All source endpoints require **ADMIN** or **USER** authentication.
 - **Response (`204 No Content`):** Empty body.
 
 ### E. Test Source Connection
-- **Method:** `POST`
-- **Path:** `/api/v1/sources/{id}/test`
+- **Methods & Paths:**
+  - `POST /api/v1/sources/{id}/test` (optional `LogSourceUpdateRequest` body to test edits while restoring stored masked secrets)
+  - `POST /api/v1/sources/test-config` (`LogSourceCreateRequest` body)
 - **Response (`200 OK`):**
   ```json
   {
     "success": true,
     "data": {
-      "connected": true
+      "connected": true,
+      "host_key_fingerprint": "SHA256:...",
+      "host_key_type": "ssh-ed25519"
     },
     "message": "OK",
     "timestamp": "2026-05-25T15:42:00.000Z"
   }
   ```
+- **SSH sources:**
+  - Config accepts `host`, optional `port` (default `22`), `username`, `privateKey` (PEM/OpenSSH key content, ed25519/RSA/ECDSA) + optional `passphrase` or `password`, `hostKeyFingerprint` (OpenSSH `SHA256:<base64>`, required on create/update), and `mode` (`file` with safe absolute `logFilePath`, or `docker` with `containerId` matching `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`). `privateKeyPath` is rejected (`400`).
+  - Testing an SSH config without `hostKeyFingerprint` probes the server host key without authenticating and returns `connected: false`, `error_code: "HOST_KEY_UNVERIFIED"`, `host_key_fingerprint`, and `host_key_type`. On mismatch, returns `connected: false`, `error_code: "HOST_KEY_MISMATCH"`, and the server's actual fingerprint/key type.
+  - `privateKey`, `passphrase`, and `password` are masked as `••••••••` in API responses; sending `••••••••` back on update or `POST /{id}/test` preserves the stored secret **only** when `type`, `host`, `port`, `username`, and `hostKeyFingerprint` are unchanged (otherwise `400 SSH_CREDENTIALS_REQUIRED`).
+  - Private/internal target addresses (loopback, link-local including `169.254.169.254`, RFC 1918, CGNAT `100.64.0.0/10`, IPv6 ULA `fc00::/7`, multicast, unspecified, and names resolving to them) are rejected by default (`400 SSH_TARGET_NOT_ALLOWED`; set `SSH_ALLOW_PRIVATE_TARGETS=true` to allow private networks).
+  - `POST /api/v1/sources/test-config` and `POST /api/v1/sources/{id}/test` are rate-limited per user and project (`429 RATE_LIMITED` with `Retry-After`).
+  - **TODO (P11 task 21):** SSH private keys, passphrases, and passwords in `log_sources.config` are currently stored unencrypted at rest in PostgreSQL (masked on API responses); encryption at rest is planned for P11 task 21.
 
 ---
 

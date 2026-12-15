@@ -12,7 +12,9 @@ import com.faultlens.common.dto.ApiResponse;
 import java.util.List;
 import jakarta.validation.Valid;
 import com.faultlens.api.security.Roles;
+import com.faultlens.api.security.SourceTestRateLimiter;
 import com.faultlens.api.dto.ConnectionTestResponse;
+import java.security.Principal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
@@ -34,6 +36,7 @@ public class SourceController {
     private final LogSourceService service;
     private final ApiDtoMapper mapper;
     private final CollectorOrchestrator orchestrator;
+    private final SourceTestRateLimiter testRateLimiter;
 
     /**
      * Lists sources.
@@ -76,12 +79,20 @@ public class SourceController {
     }
 
     /**
-     * Tests source connectivity for an existing source.
+     * Tests source connectivity for an existing source. Optionally accepts an edited config body
+     * to test changes (preserving stored masked secrets) before saving.
      */
     @PreAuthorize(Roles.CAN_EDIT)
     @PostMapping("/{id}/test")
-    public ResponseEntity<ApiResponse<ConnectionTestResponse>> test(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(new ConnectionTestResponse(service.testConnection(id))));
+    public ResponseEntity<ApiResponse<ConnectionTestResponse>> test(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) LogSourceUpdateRequest override,
+            Principal principal) {
+        testRateLimiter.checkLimit(principal);
+        var result = override == null
+                ? service.testConnectionDetailed(id)
+                : service.testConnectionDetailed(id, override);
+        return ResponseEntity.ok(ApiResponse.ok(ConnectionTestResponse.from(result)));
     }
 
     /**
@@ -89,8 +100,11 @@ public class SourceController {
      */
     @PreAuthorize(Roles.CAN_EDIT)
     @PostMapping("/test-config")
-    public ResponseEntity<ApiResponse<ConnectionTestResponse>> testConfig(@Valid @RequestBody LogSourceCreateRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(new ConnectionTestResponse(service.testConnection(request))));
+    public ResponseEntity<ApiResponse<ConnectionTestResponse>> testConfig(
+            @Valid @RequestBody LogSourceCreateRequest request,
+            Principal principal) {
+        testRateLimiter.checkLimit(principal);
+        return ResponseEntity.ok(ApiResponse.ok(ConnectionTestResponse.from(service.testConnectionDetailed(request))));
     }
 
     /**

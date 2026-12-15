@@ -48,7 +48,7 @@ import type {
   CreatedApiKey,
 } from "@/features/apiKeys/types/apiKey.types";
 import type { DeploymentDto } from "@/features/deployments/types/deployment.types";
-import type { LogSourceDto } from "@/features/sources/types/source.types";
+import type { ConnectionTestResponse, LogSourceDto } from "@/features/sources/types/source.types";
 import type { CreateUserInput, ManagedUser } from "@/features/users/types/user.types";
 import type { Role } from "@/features/auth/hooks/useCan";
 import type {
@@ -116,6 +116,7 @@ export type FieldChecks = [
   Expect<SameKeys<AnalysisResultDto, "AnalysisResultDto">>,
   Expect<SameKeys<DeploymentDto, "DeploymentDto">>,
   Expect<SameKeys<LogSourceDto, "LogSourceDto">>,
+  Expect<SameKeys<ConnectionTestResponse, "ConnectionTestResponse">>,
   // API keys
   Expect<SameKeys<ApiKey, "ApiKeyResponse">>,
   Expect<SameKeys<CreateApiKeyInput, "CreateApiKeyRequest">>,

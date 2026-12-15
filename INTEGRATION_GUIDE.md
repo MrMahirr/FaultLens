@@ -47,12 +47,29 @@ Eğer uygulamanız bir Docker Container içerisinde çalışıyorsa hiçbir dosy
 4. **Docker Host (Opsiyonel)** alanını eğer uygulamanız aynı bilgisayardaysa **boş bırakın** (Sistem yerel Docker servisine otomatik bağlanır). Eğer uzak bir sunucudaki Docker ise API adresini yazın (Örn: `tcp://192.168.1.100:2375`).
 
 ### Yöntem C: SSH (Uzak Sunucu Üzerinden)
-Uygulamanız uzak bir sunucuda (VDS/VPS) çalışıyorsa kullanılır.
+Uygulamanız yalnızca SSH ile erişilebilen uzak bir sunucuda (VDS/VPS, bare-metal) çalışıyorsa kullanılır. Hem uzak **log dosyalarını** (`mode=file`) hem de uzak sunucudaki **Docker container loglarını** (`mode=docker`) doğrudan izleyebilirsiniz.
 
-**Nasıl Yapılır?**
-1. Uzak sunucuda logların bir dosyaya (Örn: `/var/log/nginx/error.log`) yazılmasını sağlayın.
-2. FaultLens arayüzünden **SSH** kaynak türünü seçin.
-3. Sunucu IP, Port, Kullanıcı Adı, Şifre ve uzak sunucudaki log dosyasının yolunu girin.
+**1. Kimlik doğrulama (Özel anahtar önerilir)**
+- **Özel anahtar (Private Key):** PEM veya OpenSSH formatında `ed25519`, `RSA` veya `ECDSA` özel anahtar içeriğini doğrudan arayüze yapıştırın; anahtar parola ile korunuyorsa opsiyonel **Anahtar parolası (passphrase)** alanını doldurun. Sunucu içi dosya yolları (`privateKeyPath`) güvenlik nedeniyle kabul edilmez.
+- **Parola:** Alternatif olarak kullanıcı adı + parola ile de bağlanabilirsiniz.
+- Özel anahtar, anahtar parolası ve parola API yanıtlarında her zaman maskelenir (`••••••••`); kaynağı düzenlerken bu alanları boş bırakırsanız kayıtlı değer korunur.
+
+**2. Okuma modu seçimi**
+- **Log dosyası (`mode=file`):** Mutlak dosya yolu girin (ör. `/var/log/nginx/*.log` veya `/var/log/myapp.log`). Yalnızca `[A-Za-z0-9._/*-]` karakterlerine izin verilir, `..` kabul edilmez ve `*` joker karakteri desteklenir.
+- **Docker container (`mode=docker`):** İzlenecek container'ın ID'sini veya adını girin (ör. `f5d04ee310af` veya `orders-api`).
+  - **Yetki gereksinimi:** SSH kullanıcısının uzak sunucuda `docker logs` komutunu çalıştırabilmesi gerekir (genellikle kullanıcıyı `docker` grubuna ekleyerek: `sudo usermod -aG docker <kullanici>` ve oturumu yenileyerek). Kullanıcıya Docker grubu vermek istemiyorsanız, alternatif olarak `mode=file` ile root olarak container'ın JSON log dosyasını (ör. `/var/lib/docker/containers/<id>/<id>-json.log`) izleyebilirsiniz.
+
+**3. Sunucu anahtar parmak izini doğrulama (Host Key TOFU)**
+FaultLens, ortadaki adam (MITM) saldırılarını önlemek için doğrulanmamış SSH sunucularına bağlanmaz:
+1. Arayüzde **Kaynaklar > Yeni kaynak > SSH** adımlarını doldurup **Bağlantıyı test et** butonuna basın.
+2. İlk test yalnızca sunucunun SSH anahtar parmak izini (`SHA256:...`) ve anahtar türünü (`ssh-ed25519` vb.) sorgular; bu aşamada kimlik bilgisi gönderilmez ve hiçbir komut çalıştırılmaz.
+3. Sunucunuzda aşağıdaki komutu çalıştırarak gösterilen parmak izini doğrulayın:
+   ```bash
+   ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+   ```
+   *(Sunucunuz farklı bir anahtar türü sunuyorsa ilgili `.pub` dosyasını, ör. `ssh_host_rsa_key.pub` veya `ssh_host_ecdsa_key.pub` kullanın.)*
+4. Parmak izi eşleşiyorsa **"Bu parmak izini doğruladım"** onay kutusunu işaretleyin, **"Doğrula ve girişi test et"** ile kimlik doğrulamayı tamamlayın ve **Kaydet**'e basın.
+5. Sunucu anahtarı daha sonra değişirse bağlantı `HOST_KEY_MISMATCH` hatasıyla durdurulur; yeni anahtar bekleniyorsa kaynağı düzenleyip yeni parmak izini açıkça onaylamanız gerekir. Önceden kaydedilmiş parmak izi olmayan eski SSH kaynakları da doğrulanana kadar hata durumunda bekler.
 
 ### Yöntem D: Kubernetes (K8s Cluster Üzerinden)
 Uygulamanız bir Kubernetes cluster'ı (örneğin Minikube, EKS, GKE, AKS) üzerinde pod olarak çalışıyorsa, Kubernetes API'si üzerinden loglar otomatik olarak okunabilir.

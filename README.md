@@ -5,7 +5,7 @@ FaultLens, yapay zeka destekli, modern ve yüksek performanslı bir log analizi 
 ## 🚀 Temel Özellikler
 - **Gerçek Zamanlı Log Akışı (Live Tail):** Logları anlık olarak süzülmüş ve formatlanmış bir şekilde izleyin.
 - **Yapay Zeka ile Kök Neden Analizi:** Anlaşılmaz stacktrace'leri ve hataları saniyeler içinde analiz edin, çözüm önerileri alın.
-- **Çoklu Kaynak Desteği:** Docker, Kubernetes, SSH ve Local File üzerinden kolayca log toplayın.
+- **Çoklu Kaynak Desteği:** Docker, Kubernetes, SSH (özel anahtar + doğrulanmış host key parmak izi ile uzak dosya veya Docker container logları), Local File ve HTTP / OTLP üzerinden kolayca log toplayın.
 - **Gelişmiş Filtreleme ve Arama:** Milyonlarca satır log içerisinde saniyeler içinde arama yapın.
 - **Modern Arayüz:** Kullanıcı dostu, animasyonlu ve "dark mode" destekli harika tasarım.
 

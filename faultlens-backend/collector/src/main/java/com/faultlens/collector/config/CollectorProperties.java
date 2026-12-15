@@ -42,5 +42,8 @@ public class CollectorProperties {
     public static class Ssh {
         private int connectTimeoutMs = 5000;
         private long retryIntervalSeconds = 10;
+        private long maxRetryIntervalSeconds = 300;
+        /** When false (default), SSH sources may only connect to public addresses (SSRF guard). */
+        private boolean allowPrivateTargets = false;
     }
 }

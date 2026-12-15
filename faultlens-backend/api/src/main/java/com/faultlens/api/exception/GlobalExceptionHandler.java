@@ -48,6 +48,17 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles per-user/project rate limits such as source connection test throttling (429 + Retry-After).
+     */
+    @ExceptionHandler(com.faultlens.api.security.RateLimitExceededException.class)
+    public ResponseEntity<ErrorEnvelope> handleRateLimitExceeded(
+            com.faultlens.api.security.RateLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", Long.toString(ex.getRetryAfterSeconds()))
+                .body(ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage()));
+    }
+
+    /**
      * Handles refused log pushes (P10 / 1.2) with their own status; 503 carries Retry-After.
      */
     @ExceptionHandler(com.faultlens.api.ingest.IngestRejectedException.class)

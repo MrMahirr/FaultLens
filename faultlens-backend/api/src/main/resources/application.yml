@@ -157,6 +157,12 @@ faultlens:
     ssh:
       connect-timeout-ms: 5000
       retry-interval-seconds: 10
+      max-retry-interval-seconds: 300
+      # SSH sources may only connect to public addresses by default (SSRF guard).
+      # Set true for local development or on-prem private networks.
+      allow-private-targets: ${SSH_ALLOW_PRIVATE_TARGETS:false}
+  sources:
+    test-rate-limit-per-minute: ${SOURCE_TEST_RATE_LIMIT_PER_MINUTE:20}
   analyzer:
     ai:
       enabled: ${AI_ENABLED:false}
