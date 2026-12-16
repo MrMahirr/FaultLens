@@ -1,18 +1,18 @@
 package com.faultlens.api.mail;
 
 /**
- * Port for outbound account lifecycle e-mails (P11 / 13).
+ * Port for outbound account lifecycle e-mails (P11 / 13–14).
  *
- * <p>Task 13 ships a logging implementation ({@link LoggingAccountMailer}); Task 14 replaces it
- * with an SMTP + Thymeleaf template implementation without changing registration or verification
- * callers.
- *
- * <p>TODO(task 14): the SMTP implementation MUST send asynchronously, off the request path (queue
- * or executor, after commit). Registration answers {@code 202} identically for a new, a pending and
- * an already registered address; a synchronous SMTP call would make the response time reveal which
- * of those happened. See ADR 0005 (timing).
+ * <p>Implementations MUST dispatch asynchronously after transaction commit so HTTP response timing
+ * never depends on SMTP availability or reveals whether an e-mail was sent.
  */
 public interface AccountMailer {
+    /**
+     * True when outbound SMTP delivery is configured ({@code SMTP_HOST} non-blank and a mail
+     * sender is available). When false, self-registration and password reset are disabled.
+     */
+    boolean isConfigured();
+
     /**
      * Sends an e-mail verification link (carrying {@code #token=<token>} in the fragment) to a
      * newly registered or unverified account.
@@ -24,6 +24,34 @@ public interface AccountMailer {
      * with their e-mail, without disclosing account existence in the HTTP response.
      */
     void sendAlreadyRegistered(String email, String username, String locale);
+
+    /**
+     * Sends a single-use password reset link (carrying {@code #token=<token>} in the fragment) to
+     * an eligible activated account.
+     */
+    void sendPasswordReset(String email, String username, String token, String locale);
+
+    /**
+     * Notifies the account owner that their password was changed and existing sessions were revoked.
+     */
+    void sendPasswordChanged(String email, String username, String locale);
+
+    /**
+     * Sends an e-mail confirmation link (carrying {@code #token=<token>} in the fragment) to an
+     * already-activated account whose e-mail address is not yet verified.
+     */
+    void sendEmailConfirmation(String email, String username, String token, String locale);
+
+    /**
+     * Notifies the previous e-mail address of an account that its e-mail address was changed.
+     * {@code maskedNewEmail} is already masked (or {@code null} when the address was removed).
+     */
+    void sendEmailChanged(String oldEmail, String username, String maskedNewEmail, String locale);
+
+    /**
+     * Sends a workspace invitation link (carrying {@code #token=<token>} in the fragment).
+     */
+    void sendInvitation(String email, String workspaceName, String inviterUsername, String token, String locale);
 
     /** Masks an e-mail address for safe operational logging (never exposes full local/domain). */
     static String maskEmail(String email) {

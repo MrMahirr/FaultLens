@@ -136,7 +136,15 @@ function LoginForm() {
         {t("submit")}
       </Button>
 
-      <p className="xs t3 text-center">{t("forgot")}</p>
+      <p className="xs t3 text-center">
+        {authConfig?.passwordResetEnabled ? (
+          <Link href="/forgot-password" className="link">
+            {t("forgotLink")}
+          </Link>
+        ) : (
+          t("forgot")
+        )}
+      </p>
 
       {authConfig?.registrationEnabled && (
         <p className="xs t3 text-center pt-2 border-t border-[var(--line)]">

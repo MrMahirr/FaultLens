@@ -73,13 +73,13 @@ describe("UserManagement", () => {
     renderWithQuery(<UserManagement />);
     await screen.findByText("ayse");
 
-    await user.type(screen.getByLabelText("Kullanıcı Adı"), "mehmet");
-    await user.type(screen.getByLabelText("Geçici Şifre"), "short");
+    await user.type(screen.getByLabelText("Kullanıcı adı"), "mehmet");
+    await user.type(screen.getByLabelText("Geçici şifre"), "short");
     await user.click(screen.getByRole("button", { name: /kullanıcı ekle/i }));
     expect(await screen.findByText("Şifre en az 8 karakter olmalı")).toBeInTheDocument();
     expect(body).toBeUndefined();
 
-    await user.type(screen.getByLabelText("Geçici Şifre"), "-enough");
+    await user.type(screen.getByLabelText("Geçici şifre"), "-enough");
     await user.selectOptions(screen.getByLabelText("Rol"), "EDITOR");
     await user.click(screen.getByRole("button", { name: /kullanıcı ekle/i }));
     await waitFor(() =>

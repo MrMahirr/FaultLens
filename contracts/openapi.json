@@ -807,6 +807,110 @@
         "tags" : [ "account-controller" ]
       }
     },
+    "/api/v1/auth/email/confirm" : {
+      "post" : {
+        "operationId" : "accountConfirmEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseConfirmEmailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/verification" : {
+      "post" : {
+        "operationId" : "accountRequestEmailVerification",
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseEmailConfirmationAcceptedResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/forgot-password" : {
+      "post" : {
+        "operationId" : "accountForgotPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseForgotPasswordAcceptedResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
     "/api/v1/auth/login" : {
       "post" : {
         "operationId" : "authLogin",
@@ -1073,6 +1177,44 @@
               }
             },
             "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/reset-password" : {
+      "post" : {
+        "operationId" : "accountResetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmPasswordResetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseResetPasswordResponse"
+                }
+              }
+            },
+            "description" : "OK"
           },
           "default" : {
             "content" : {
@@ -3726,6 +3868,24 @@
           }
         }
       },
+      "ApiResponseConfirmEmailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ConfirmEmailResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseConnectionTestResponse" : {
         "type" : "object",
         "properties" : {
@@ -3785,6 +3945,42 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/DeploymentDto"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseEmailConfirmationAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/EmailConfirmationAcceptedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseForgotPasswordAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ForgotPasswordAcceptedResponse"
           },
           "message" : {
             "type" : "string"
@@ -4262,6 +4458,24 @@
           }
         }
       },
+      "ApiResponseResetPasswordResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ResetPasswordResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseString" : {
         "type" : "object",
         "properties" : {
@@ -4394,6 +4608,9 @@
           "google_enabled" : {
             "type" : "boolean"
           },
+          "password_reset_enabled" : {
+            "type" : "boolean"
+          },
           "registration_enabled" : {
             "type" : "boolean"
           }
@@ -4432,6 +4649,41 @@
           }
         },
         "required" : [ "body" ]
+      },
+      "ConfirmEmailRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "token" ]
+      },
+      "ConfirmEmailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ConfirmPasswordResetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "new_password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "new_password", "token" ]
       },
       "ConnectionTestResponse" : {
         "type" : "object",
@@ -4594,6 +4846,14 @@
         },
         "required" : [ "deployed_at", "service_name" ]
       },
+      "EmailConfirmationAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
       "ErrorBody" : {
         "type" : "object",
         "properties" : {
@@ -4628,6 +4888,26 @@
             "type" : "boolean"
           }
         }
+      },
+      "ForgotPasswordAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ForgotPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email" ]
       },
       "GroupStatusUpdateRequest" : {
         "type" : "object",
@@ -5215,6 +5495,9 @@
           "email" : {
             "type" : "string"
           },
+          "email_verified" : {
+            "type" : "boolean"
+          },
           "role" : {
             "type" : "string"
           },
@@ -5228,6 +5511,9 @@
         "properties" : {
           "email" : {
             "type" : "string"
+          },
+          "email_verified" : {
+            "type" : "boolean"
           },
           "expires_at" : {
             "type" : "string",
@@ -5309,6 +5595,14 @@
         },
         "required" : [ "password" ]
       },
+      "ResetPasswordResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
       "SlackTestRequest" : {
         "type" : "object",
         "properties" : {
@@ -5383,6 +5677,11 @@
       "UpdateProfileRequest" : {
         "type" : "object",
         "properties" : {
+          "current_password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
           "email" : {
             "type" : "string",
             "format" : "email",
@@ -5490,11 +5789,13 @@
         "properties" : {
           "password" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 256,
+            "minLength" : 0
           },
           "token" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 256,
+            "minLength" : 0
           }
         },
         "required" : [ "password", "token" ]

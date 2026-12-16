@@ -63,13 +63,18 @@ describe("proxy session check", () => {
     expect(bare.headers.get("location")).toBe("http://localhost:3000/w/acme/p/api/dashboard");
   });
 
-  it("keeps /register and /verify-email public and redirects signed-in users off /register", () => {
+  it("keeps /register, /verify-email, /confirm-email, /forgot-password and /reset-password public and redirects signed-in users off /register", () => {
     expect(proxy(request("/register")).headers.get("location")).toBeNull();
     expect(proxy(request("/verify-email")).headers.get("location")).toBeNull();
+    expect(proxy(request("/confirm-email")).headers.get("location")).toBeNull();
+    expect(proxy(request("/forgot-password")).headers.get("location")).toBeNull();
+    expect(proxy(request("/reset-password")).headers.get("location")).toBeNull();
 
     const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
     expect(proxy(request("/register", session)).headers.get("location")).toBe(
       "http://localhost:3000/dashboard",
     );
+    expect(proxy(request("/confirm-email", session)).headers.get("location")).toBeNull();
+    expect(proxy(request("/reset-password", session)).headers.get("location")).toBeNull();
   });
 });

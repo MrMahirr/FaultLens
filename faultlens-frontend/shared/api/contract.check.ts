@@ -54,11 +54,15 @@ import type { Role } from "@/features/auth/hooks/useCan";
 import type {
   AuthConfigResponse,
   ChangePasswordRequest,
+  ForgotPasswordAcceptedResponse,
+  ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
   RegisterRequest,
   RegistrationAcceptedResponse,
   ResendVerificationRequest,
+  ResetPasswordRequest,
+  ResetPasswordResponse,
   VerifyEmailRequest,
 } from "@/features/auth/api/authApi";
 import type { DefaultLanguageDto } from "@/features/settings/api/useDefaultLanguage";
@@ -142,6 +146,10 @@ export type FieldChecks = [
   Expect<SameKeys<RegistrationAcceptedResponse, "RegistrationAcceptedResponse">>,
   Expect<SameKeys<VerifyEmailRequest, "VerifyEmailRequest">>,
   Expect<SameKeys<ResendVerificationRequest, "ResendVerificationRequest">>,
+  Expect<SameKeys<ForgotPasswordRequest, "ForgotPasswordRequest">>,
+  Expect<SameKeys<ForgotPasswordAcceptedResponse, "ForgotPasswordAcceptedResponse">>,
+  Expect<SameKeys<ResetPasswordRequest, "ConfirmPasswordResetRequest">>,
+  Expect<SameKeys<ResetPasswordResponse, "ResetPasswordResponse">>,
   Expect<SameKeys<SystemSettingsDto, "SystemSettingsResponse">>,
   Expect<SameKeys<Workspace, "WorkspaceResponse">>,
   Expect<SameKeys<WorkspaceProject, "WorkspaceProjectResponse">>,

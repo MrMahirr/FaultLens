@@ -69,6 +69,10 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("ProfileUpdateResponse", ApiContractIT.PROFILE_UPDATE),
             Map.entry("AuthConfigResponse", ApiContractIT.AUTH_CONFIG),
             Map.entry("RegistrationAcceptedResponse", ApiContractIT.REGISTRATION_ACCEPTED),
+            Map.entry("EmailConfirmationAcceptedResponse", ApiContractIT.EMAIL_CONFIRMATION_ACCEPTED),
+            Map.entry("ConfirmEmailResponse", ApiContractIT.CONFIRM_EMAIL),
+            Map.entry("ForgotPasswordAcceptedResponse", ApiContractIT.FORGOT_PASSWORD_ACCEPTED),
+            Map.entry("ResetPasswordResponse", ApiContractIT.RESET_PASSWORD),
             Map.entry("ErrorEnvelope", ApiContractIT.ERROR_ENVELOPE),
             // Same as the wire, plus the suggestion that only a SLUG_TAKEN answer carries.
             Map.entry("ErrorBody", Set.of("code", "message", "timestamp", "suggestion", "details")));
@@ -159,6 +163,8 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("ingestJson", "202"),
             Map.entry("accountRegister", "202"),
             Map.entry("accountResendVerification", "202"),
+            Map.entry("accountRequestEmailVerification", "202"),
+            Map.entry("accountForgotPassword", "202"),
             Map.entry("alarmDelete", "204"),
             Map.entry("alarmRuleDelete", "204"),
             Map.entry("apiKeyRevoke", "204"),

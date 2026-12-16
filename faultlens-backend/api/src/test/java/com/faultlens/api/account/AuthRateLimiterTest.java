@@ -56,6 +56,8 @@ class AuthRateLimiterTest {
         AuthRateLimiter limiter = new AuthRateLimiter(redis, props, new IdentityHasher("test-pepper"));
 
         assertThatCode(() -> limiter.checkRegisterIp("203.0.113.5")).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.checkForgotPasswordIp("203.0.113.5")).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.checkResetPasswordIp("203.0.113.5")).doesNotThrowAnyException();
         assertThatCode(() -> limiter.checkMailForEmail("alice@example.test")).doesNotThrowAnyException();
     }
 }

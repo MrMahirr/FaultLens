@@ -22,7 +22,7 @@ Projeyi lokal ortamınızda çalıştırmak için aşağıdaki adımları izleye
 ```bash
 docker compose up -d
 ```
-Bu komut PostgreSQL 18, Apache Kafka 4 (KRaft — Zookeeper yok), Redis 8 ve Kafka UI'ı (http://localhost:8090) başlatır; backend ve frontend imajlarını da derleyip çalıştırır. Postgres 16'dan gelen eski bir yerel veritabanınız varsa: [deploy/POSTGRES_UPGRADE.md](./deploy/POSTGRES_UPGRADE.md). Postgres 18 volume'ünüz `faultlens_app` rolünden önce oluşturulduysa backend başlamaz; rolü bir kez oluşturun: [deploy/APP_ROLE.md](./deploy/APP_ROLE.md).
+Bu komut PostgreSQL 18, Apache Kafka 4 (KRaft — Zookeeper yok), Redis 8, Kafka UI (http://localhost:8090) ve yerel e-posta yakalayıcı Mailpit'i (http://127.0.0.1:8025) başlatır; backend ve frontend imajlarını da derleyip çalıştırır. Geliştirme compose dosyasında backend varsayılan olarak Mailpit'e bağlanır ve kayıt/şifre sıfırlama akışı yerel olarak çalışır (`REGISTRATION_ENABLED=true`, `SMTP_HOST=mailpit`). Postgres 16'dan gelen eski bir yerel veritabanınız varsa: [deploy/POSTGRES_UPGRADE.md](./deploy/POSTGRES_UPGRADE.md). Postgres 18 volume'ünüz `faultlens_app` rolünden önce oluşturulduysa backend başlamaz; rolü bir kez oluşturun: [deploy/APP_ROLE.md](./deploy/APP_ROLE.md).
 
 ### 2. Backend'i Başlatma
 Detaylı bilgi için [Backend README](./faultlens-backend/README.md) dosyasına göz atın.
@@ -51,6 +51,7 @@ Uygulama başarıyla başlatıldığında **http://localhost:3000** adresinden a
 | Redis | `localhost:6379` | |
 | Kafka | `localhost:9092` | container içinden `kafka:29092` |
 | Kafka UI | `http://localhost:8090` | |
+| Mailpit (UI / SMTP) | `http://127.0.0.1:8025` / `127.0.0.1:1025` | yalnızca `127.0.0.1`; geliştirme e-postaları (kayıt, doğrulama, şifre sıfırlama) |
 
 Nginx örneği (`deploy/nginx.conf`) aynı portlara yönlendirir: `/api/v1` ve `/ws` → 3500, geri kalan → 3000. Üretim compose dosyasında (`docker-compose.prod.yml`) backend ve frontend yalnızca `127.0.0.1` üzerinde yayınlanır; tek halka açık giriş Nginx'tir. `REGISTRATION_ENABLED=true` iken `TRUSTED_PROXIES` değerini sabitlenmiş Docker köprü ağ geçidine (`docker-compose.prod.yml` ağı `172.30.0.0/24`, geçit `172.30.0.1`; üretim compose dosyasında boş/atanmamış değer `172.30.0.1/32` olur, hiçbir proxy'ye güvenmemek için `none` yazın; doğrudan host kurulumda `127.0.0.1/32,::1/128`) ayarlayın; güvenilen proxy yoksa başlangıçta uyarı loglanır ve `X-Forwarded-For` yok sayılır. Üretim compose ağı `faultlens-prod-net` adıyla ayrıdır (geliştirme `faultlens_default` ağından bağımsız): bu değişiklikten sonraki ilk dağıtımda her zamanki `docker compose -f docker-compose.prod.yml up -d` yeterlidir; konteynerler yeni ağda yeniden oluşturulur, veri birimleri değişmez ve `TRUSTED_PROXIES` `172.30.0.1/32` kalır. Redis'te tutulan e-posta/kullanıcı adı özetleri için `FAULTLENS_IDENTITY_PEPPER` tanımlayın (boşsa `JWT_SECRET`'tan türetilir).
 

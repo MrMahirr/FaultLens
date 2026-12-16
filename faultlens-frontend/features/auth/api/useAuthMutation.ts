@@ -3,10 +3,13 @@ import { useTranslations } from "next-intl";
 import {
   AuthApi,
   type ChangePasswordRequest,
+  type ConfirmEmailRequest,
+  type ForgotPasswordRequest,
   type LoginRequest,
   type LoginResponse,
   type RegisterRequest,
   type ResendVerificationRequest,
+  type ResetPasswordRequest,
   type VerifyEmailRequest,
 } from "./authApi";
 import { useAuthStore } from "@/features/auth/store/auth.store";
@@ -74,6 +77,30 @@ export const useVerifyEmailMutation = () => {
 export const useResendVerificationMutation = () => {
   return useMutation({
     mutationFn: (data: ResendVerificationRequest) => AuthApi.resendVerification(data),
+  });
+};
+
+export const useRequestEmailVerificationMutation = () => {
+  return useMutation({
+    mutationFn: () => AuthApi.requestEmailVerification(),
+  });
+};
+
+export const useConfirmEmailMutation = () => {
+  return useMutation({
+    mutationFn: (data: ConfirmEmailRequest) => AuthApi.confirmEmail(data),
+  });
+};
+
+export const useForgotPasswordMutation = () => {
+  return useMutation({
+    mutationFn: (data: ForgotPasswordRequest) => AuthApi.forgotPassword(data),
+  });
+};
+
+export const useResetPasswordMutation = () => {
+  return useMutation({
+    mutationFn: (data: ResetPasswordRequest) => AuthApi.resetPassword(data),
   });
 };
 

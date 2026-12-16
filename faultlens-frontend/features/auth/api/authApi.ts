@@ -23,6 +23,7 @@ export interface ChangePasswordRequest {
 export interface AuthConfigResponse {
   registrationEnabled: boolean;
   googleEnabled: boolean;
+  passwordResetEnabled: boolean;
 }
 
 export interface RegisterRequest {
@@ -44,8 +45,59 @@ export interface VerifyEmailRequest {
   password: string;
 }
 
+export interface EmailConfirmationAcceptedResponse {
+  status: string;
+}
+
+export interface ConfirmEmailRequest {
+  token: string;
+}
+
+export interface ConfirmEmailResponse {
+  status: string;
+}
+
+export interface ProfileResponse {
+  username: string;
+  email: string | null;
+  role: string;
+  emailVerified: boolean;
+}
+
+export interface UpdateProfileRequest {
+  username: string;
+  email?: string;
+  currentPassword?: string;
+}
+
+export interface ProfileUpdateResponse {
+  username: string;
+  email: string | null;
+  role: string;
+  emailVerified: boolean;
+  token: string;
+  expiresAt: string;
+}
+
 export interface ResendVerificationRequest {
   email: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ForgotPasswordAcceptedResponse {
+  status: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface ResetPasswordResponse {
+  status: string;
 }
 
 export const AuthApi = {
@@ -81,6 +133,41 @@ export const AuthApi = {
     const response = await apiClient({
       method: HttpMethod.POST,
       url: Endpoints.AUTH.RESEND_VERIFICATION,
+      data,
+    });
+    return response.data.data;
+  },
+
+  requestEmailVerification: async (): Promise<EmailConfirmationAcceptedResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.REQUEST_EMAIL_VERIFICATION,
+    });
+    return response.data.data;
+  },
+
+  confirmEmail: async (data: ConfirmEmailRequest): Promise<ConfirmEmailResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.CONFIRM_EMAIL,
+      data,
+    });
+    return response.data.data;
+  },
+
+  forgotPassword: async (data: ForgotPasswordRequest): Promise<ForgotPasswordAcceptedResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.FORGOT_PASSWORD,
+      data,
+    });
+    return response.data.data;
+  },
+
+  resetPassword: async (data: ResetPasswordRequest): Promise<ResetPasswordResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.RESET_PASSWORD,
       data,
     });
     return response.data.data;

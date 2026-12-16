@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -77,22 +78,27 @@ class RegistrationIT extends AbstractIntegrationTest {
     private final List<Long> createdWorkspaces = new ArrayList<>();
 
     private boolean originalRegistrationEnabled;
+    private boolean originalPasswordResetEnabled;
     private List<String> originalTrustedProxies;
 
     @BeforeEach
     void setUp() {
         originalRegistrationEnabled = authProperties.isRegistrationEnabled();
+        originalPasswordResetEnabled = authProperties.isPasswordResetEnabled();
         originalTrustedProxies = List.copyOf(authProperties.getTrustedProxies());
         authProperties.setRegistrationEnabled(true);
+        authProperties.setPasswordResetEnabled(true);
         authProperties.setTrustedProxies(List.of());
         clearRedisAuthState();
         reset(mailer);
+        doReturn(true).when(mailer).isConfigured();
         reset(workspaceProvisioner);
     }
 
     @AfterEach
     void cleanUp() {
         authProperties.setRegistrationEnabled(originalRegistrationEnabled);
+        authProperties.setPasswordResetEnabled(originalPasswordResetEnabled);
         authProperties.setTrustedProxies(originalTrustedProxies);
         clearRedisAuthState();
         reset(mailer);
@@ -113,6 +119,7 @@ class RegistrationIT extends AbstractIntegrationTest {
         assertThat(config.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(config.getBody().at("/data/registration_enabled").asBoolean()).isTrue();
         assertThat(config.getBody().at("/data/google_enabled").asBoolean()).isFalse();
+        assertThat(config.getBody().at("/data/password_reset_enabled").asBoolean()).isTrue();
 
         ResponseEntity<JsonNode> registered = postRegister(username, email, "Strong-Pass-1!",
                 "COMPANY", "Acme " + suffix, "en", null);
@@ -1016,6 +1023,44 @@ class RegistrationIT extends AbstractIntegrationTest {
         } finally {
             logger.detachAppender(appender);
         }
+    }
+
+    @Test
+    void unconfiguredSmtpDisablesRegistrationAndPasswordResetEvenWhenFlagIsTrue() {
+        authProperties.setRegistrationEnabled(true);
+        authProperties.setPasswordResetEnabled(true);
+        // Reset spy so real SmtpAccountMailer.isConfigured() runs (spring.mail.host is empty in base IT).
+        reset(mailer);
+
+        ResponseEntity<JsonNode> config = get("/api/v1/auth/config", null);
+        assertThat(config.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(config.getBody().at("/data/registration_enabled").asBoolean()).isFalse();
+        assertThat(config.getBody().at("/data/password_reset_enabled").asBoolean()).isFalse();
+
+        ResponseEntity<JsonNode> reg = postRegister(
+                "nosmtp-" + shortId(), "nosmtp@example.test", "Strong-Pass-1!",
+                "PERSONAL", "Space", "tr", null);
+        assertThat(reg.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(reg.getBody().at("/error/code").asText()).isEqualTo("REGISTRATION_DISABLED");
+
+        ResponseEntity<JsonNode> resend = exchange(HttpMethod.POST, "/api/v1/auth/resend-verification", null,
+                Map.of("email", "nosmtp@example.test"));
+        assertThat(resend.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(resend.getBody().at("/error/code").asText()).isEqualTo("REGISTRATION_DISABLED");
+
+        ResponseEntity<JsonNode> verify = postVerify("some-token", "Strong-Pass-1!");
+        assertThat(verify.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(verify.getBody().at("/error/code").asText()).isEqualTo("REGISTRATION_DISABLED");
+
+        ResponseEntity<JsonNode> forgot = exchange(HttpMethod.POST, "/api/v1/auth/forgot-password", null,
+                Map.of("email", "nosmtp@example.test"));
+        assertThat(forgot.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(forgot.getBody().at("/error/code").asText()).isEqualTo("PASSWORD_RESET_DISABLED");
+
+        ResponseEntity<JsonNode> resetResp = exchange(HttpMethod.POST, "/api/v1/auth/reset-password", null,
+                Map.of("token", "some-token", "new_password", "Strong-Pass-2!"));
+        assertThat(resetResp.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(resetResp.getBody().at("/error/code").asText()).isEqualTo("PASSWORD_RESET_DISABLED");
     }
 
     private ResponseEntity<JsonNode> postRegister(

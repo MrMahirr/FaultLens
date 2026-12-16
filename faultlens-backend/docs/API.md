@@ -130,7 +130,7 @@ installation's default language. The old `/api/v1/users` and `/api/v1/settings/s
 
 ## 1. Authentication Endpoints (`/api/v1/auth`)
 
-`/login`, `/refresh`, `/config`, `/register`, `/verify-email` and `/resend-verification` are public; `/profile` and `/password` require a bearer token.
+`/login`, `/refresh`, `/config`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password` and `/email/confirm` are public; `/profile`, `/password` and `/email/verification` require a bearer token.
 
 > **Initial admin account.** On first start the backend creates `admin` with the password from
 > `ADMIN_INITIAL_PASSWORD`, or generates one and prints it **once** in the backend log. An admin
@@ -189,16 +189,37 @@ installation's default language. The old `/api/v1/users` and `/api/v1/settings/s
 - **Headers:** `Authorization: Bearer <JWT_TOKEN>`
 - **Request Body:** `{ "current_password": "...", "new_password": "..." }` (`new_password`: 8-128 characters, must differ from the current one)
 - **Response (`200 OK`):** a fresh token (same shape as login) with `must_change_password: false`. Clients should replace their stored token.
-- **Error Codes:** `400 INVALID_CURRENT_PASSWORD`, `400 PASSWORD_REUSED`, `422 VALIDATION_FAILED`. A wrong current password is deliberately **not** `401`, so clients do not treat it as a logged-out session.
+- **Error Codes:** `400 INVALID_CURRENT_PASSWORD` (counts toward the same account lockout as sign-in: `429 LOGIN_LOCKED` once locked), `400 PASSWORD_REUSED`, `422 VALIDATION_FAILED`, `503 SERVICE_UNAVAILABLE`. A wrong current password is deliberately **not** `401`, so clients do not treat it as a logged-out session.
+- **Side effects (P11 / 14):** every open `PASSWORD_RESET` token of the user is burned and all other refresh tokens are revoked **fail-closed**: if Redis cannot revoke them the change rolls back and the answer is `503 SERVICE_UNAVAILABLE`. An admin password reset (`POST /platform/users/{id}/reset-password`) burns open reset tokens too and revokes sessions fail-closed the same way. Revocation bumps a per-user session epoch in Redis that refresh tokens carry, so a `/auth/refresh` racing a password change cannot leave a live session behind.
 
-### D. Registration (P11 / 13)
+### C2. Profile e-mail change (P11 / 14)
+- **Method / Path:** `PUT /api/v1/auth/profile` `{ username, email?, current_password? }` (`current_password`: max 256).
+- **E-mail addresses are ASCII-only and stored trimmed and lower-cased** (`EmailPolicy`, used by register, resend, forgot-password, profile update and admin user creation): any non-ASCII character answers `400 INVALID_EMAIL` (so `victim@gmaİl.com` can never pass for `victim@gmail.com`). A case-only edit is the same address: no password, stays verified, stored normalized. V38 normalizes existing ASCII addresses.
+- **Changing the e-mail address requires `current_password`.** Missing: `400 CURRENT_PASSWORD_REQUIRED`; wrong: `400 INVALID_CURRENT_PASSWORD` and the attempt counts toward the sign-in lockout (`429 LOGIN_LOCKED` once locked). The password is not needed when the e-mail is unchanged.
+- On a successful change: `email_verified_at` is reset (`email_verified: false` in the response), every open `PASSWORD_RESET` and `EMAIL_CONFIRM` token of the user is burned, and an asynchronous notice goes to the **old** address ("your e-mail was changed to `n***@e***.com`; if this wasn't you contact your administrator"). `GET /auth/profile` also returns `email_verified`.
 
-All four endpoints answer `403 REGISTRATION_DISABLED` while `REGISTRATION_ENABLED=false`.
+### D. Registration (P11 / 13–14)
 
-- `GET /api/v1/auth/config` -> `{ "registration_enabled": bool, "google_enabled": bool }`.
+`POST /register`, `/verify-email`, and `/resend-verification` answer `403 REGISTRATION_DISABLED` while `REGISTRATION_ENABLED=false` **or** `SMTP_HOST` is empty.
+
+- `GET /api/v1/auth/config` -> `{ "registration_enabled": bool, "google_enabled": bool, "password_reset_enabled": bool }`. `registration_enabled` needs `REGISTRATION_ENABLED=true` **and** `SMTP_HOST`; `password_reset_enabled` needs `PASSWORD_RESET_ENABLED=true` **and** `SMTP_HOST`. A startup `WARN` is logged when `SMTP_HOST` is empty, and (outside the `dev`/`local`/`test` profiles) when `APP_URL` is unset or points to localhost while SMTP is configured (links in mails would be unusable).
 - `POST /api/v1/auth/register` `{ username, email, password, account_type: PERSONAL|COMPANY, workspace_name?, locale?: tr|en }` -> **always `202`** `{ "status": "VERIFICATION_SENT" }`, whether the e-mail is new, belongs to a pending account (that account is deleted and replaced) or to an activated account (that address gets an "already registered" mail instead). A taken or reserved username is `409 USERNAME_TAKEN`; `400 PASSWORD_TOO_SHORT|PASSWORD_TOO_LONG` (8 characters, 72 UTF-8 bytes), `400 INVALID_USERNAME|RESERVED_USERNAME`. `429 RATE_LIMITED` + `Retry-After`: 10 registrations/hour per client IP (IPv6 per /64) and 3 mails/hour + 10/day per e-mail address.
 - `POST /api/v1/auth/verify-email` `{ token, password }` (the password chosen at registration) -> `200` token response + refresh cookie; creates the workspace (`OWNER`) and the `Genel` project in one transaction. `400 TOKEN_EXPIRED | INVALID_TOKEN | ALREADY_VERIFIED`; `400 VERIFICATION_FAILED` for a wrong password (the token is kept; **5 wrong passwords burn that token**, the answer is then `INVALID_TOKEN` and a new link is needed). This limiter is keyed by the token, never shared with the sign-in lockout.
 - `POST /api/v1/auth/resend-verification` `{ email }` -> always `202`, same body for unknown, activated and pending addresses.
+
+### E. Password Reset (P11 / 14)
+
+Both endpoints answer `403 PASSWORD_RESET_DISABLED` unless `PASSWORD_RESET_ENABLED=true` **and** `SMTP_HOST` is set (dev compose defaults the flag to `true`, prod compose and `application.yml` to `false`). All account lifecycle e-mails are dispatched asynchronously after transaction commit on a bounded executor (overflow drops + increments `faultlens.mail.dropped`, never blocking the request).
+
+- `POST /api/v1/auth/forgot-password` `{ email }` -> **always `202`** `{ "status": "RESET_EMAIL_SENT" }`. Rate limits: 10 requests/hour per client IP (IPv6 per `/64`) and the shared 3/hour + 10/day per-address mail cap (HMAC-keyed in Redis). Only activated, **e-mail-verified** (`email_verified_at IS NOT NULL`), password-bearing accounts NOT managed by a company workspace receive a single-use `PASSWORD_RESET` token (30-minute TTL, carried in `#token=...`). Unknown, unverified, passwordless (Google-only) and company-managed accounts receive no e-mail (company admins reset managed staff passwords). Existing accounts (including the seeded `admin@faultlens.com`) have no verified address until they confirm it (section F). The request does the same read-only lookup on every branch and commits nothing; for an eligible account an event carrying only the user id is published after commit and the **asynchronous worker** issues the token (invalidating older ones) and sends the mail, so response time does not distinguish the branches.
+- `POST /api/v1/auth/reset-password` `{ token (max 256), new_password (max 256) }` -> `200` `{ "status": "PASSWORD_RESET" }`. Does **not** sign the user in (clears any existing refresh cookie; callers redirect to `/login`). Enforces `PasswordPolicy` (8 characters, max 72 UTF-8 bytes), re-checks eligibility (including a verified e-mail), consumes the token atomically, updates the password, burns the user's other open reset tokens, revokes **all** refresh tokens **fail-closed** (Redis failure rolls the change back: `503 SERVICE_UNAVAILABLE`, password unchanged, link still valid), clears login lockout and queues an asynchronous "password changed" notification (other devices are signed out; access tokens may stay valid for up to 15 minutes). `400 TOKEN_EXPIRED | INVALID_TOKEN | PASSWORD_TOO_SHORT | PASSWORD_TOO_LONG`; up to 5 failed attempts per token burn the link (`INVALID_TOKEN`; the burn is committed outside the rolled-back transaction), plus 30 attempts/hour per client IP (`429 RATE_LIMITED`).
+
+### F. E-mail confirmation of activated accounts (P11 / 14)
+
+Lets an already-activated account prove ownership of its address (a prerequisite of self-service reset). Uses its own token type `EMAIL_CONFIRM` (V37, 24 h, single use) so it can never be confused with the sign-up `EMAIL_VERIFY` token, which activates an account and provisions a workspace.
+
+- `POST /api/v1/auth/email/verification` (bearer token, no body) -> `202` `{ "status": "CONFIRMATION_SENT" }`; mails a link `APP_URL/confirm-email#token=...` to the **current** address, asynchronously. `403 EMAIL_VERIFICATION_DISABLED` (no SMTP), `400 ALREADY_VERIFIED | EMAIL_REQUIRED`, `429 RATE_LIMITED` (10/hour per client IP, shared 3/hour + 10/day per address).
+- `POST /api/v1/auth/email/confirm` `{ token (max 256) }` -> `200` `{ "status": "EMAIL_CONFIRMED" }`. Works signed in or not and **never signs anyone in**; sets `email_verified_at`. `400 TOKEN_EXPIRED | INVALID_TOKEN | ALREADY_VERIFIED`. The link is bound to the address it was mailed to (keyed hash in `auth_tokens.bound_hash`, V38): if the account's address is no longer that one the answer is `INVALID_TOKEN`. Changing the e-mail also burns open confirmation tokens, and `PUT /auth/profile` takes a row lock so a stale snapshot cannot write an older address back.
 
 **Lifetime.** A pending account lives exactly `created_at + 48h`; resends do not extend it and the new token expires at `min(issue + 24h, created_at + 48h)`. Past that instant the account is treated as non-existent everywhere (and deleted on touch); the hourly cleanup job is only garbage collection. The username reservation made on the "already registered" path ends at the same instant, so the moment a name frees up does not tell the two paths apart.
 

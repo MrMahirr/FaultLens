@@ -39,7 +39,7 @@ describe("NotificationSettings (SMTP + webhook)", () => {
 
     expect(await screen.findByText("ops@example.com")).toBeInTheDocument();
     expect(screen.queryByText(/Service ID/)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Test E-postası Gönder" }));
+    await user.click(screen.getByRole("button", { name: "Test e-postası gönder" }));
     await waitFor(() => expect(tested).toBe(1));
   });
 
@@ -69,7 +69,7 @@ describe("NotificationSettings (SMTP + webhook)", () => {
     renderWithQuery(<NotificationSettings />);
 
     await user.type(await screen.findByLabelText("Webhook URL"), "https://hooks.example.com/x");
-    await user.click(screen.getByRole("button", { name: "Değişiklikleri Kaydet" }));
+    await user.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
 
     await waitFor(() =>
       expect(body).toEqual({

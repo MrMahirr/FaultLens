@@ -1,5 +1,11 @@
 spring:
-  # Alarm e-mails (P07). SMTP_HOST empty -> the e-mail channel is off (Slack/in-app still work).
+  # Thymeleaf is used exclusively for outbound account e-mail templates (MailTemplates),
+  # never for Spring MVC views (this is a pure REST API).
+  thymeleaf:
+    enabled: false
+    check-template-location: false
+  # Alarm and account lifecycle e-mails (P07 / P11). SMTP_HOST empty -> e-mail channel,
+  # self-registration and password reset are disabled.
   mail:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:587}
@@ -146,6 +152,8 @@ faultlens:
     login-lock-duration: PT15M
     # Public self-registration switch (P11 / 13). Keep false until P11 / 23 sign-off.
     registration-enabled: ${REGISTRATION_ENABLED:false}
+    # Self-service password reset switch (P11 / 14). Requires SMTP_HOST as well.
+    password-reset-enabled: ${PASSWORD_RESET_ENABLED:false}
     # Non-empty enables Google sign-in button in /auth/config (wired in P11 / 15).
     google-client-id: ${GOOGLE_CLIENT_ID:}
     # Comma-separated proxy IPs/CIDRs whose X-Forwarded-For header is trusted (e.g. 172.30.0.1/32, the pinned
@@ -157,6 +165,10 @@ faultlens:
     mail-rate-limit-per-day-per-email: ${AUTH_MAIL_RATE_LIMIT_PER_EMAIL_DAY:10}
     verify-max-attempts-per-token: ${AUTH_VERIFY_MAX_ATTEMPTS:5}
     verify-rate-limit-per-hour-per-ip: ${AUTH_VERIFY_RATE_LIMIT_PER_IP:30}
+    forgot-rate-limit-per-hour-per-ip: ${AUTH_FORGOT_RATE_LIMIT_PER_IP:10}
+    reset-rate-limit-per-hour-per-ip: ${AUTH_RESET_RATE_LIMIT_PER_IP:30}
+    reset-max-attempts-per-token: ${AUTH_RESET_MAX_ATTEMPTS:5}
+    email-confirm-rate-limit-per-hour-per-ip: ${AUTH_EMAIL_CONFIRM_RATE_LIMIT_PER_IP:10}
     # Secret pepper for the HMAC pseudonyms of e-mails/usernames in Redis; blank = derived from JWT_SECRET.
     identity-pepper: ${FAULTLENS_IDENTITY_PEPPER:}
     unverified-account-ttl: ${AUTH_UNVERIFIED_ACCOUNT_TTL:PT48H}

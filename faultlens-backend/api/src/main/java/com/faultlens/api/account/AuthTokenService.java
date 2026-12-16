@@ -32,6 +32,7 @@ public class AuthTokenService {
 
     public enum TokenType {
         EMAIL_VERIFY(Duration.ofHours(24)),
+        EMAIL_CONFIRM(Duration.ofHours(24)),
         PASSWORD_RESET(Duration.ofMinutes(30));
 
         private final Duration ttl;
@@ -90,6 +91,16 @@ public class AuthTokenService {
      */
     @Transactional
     public String issue(long userId, TokenType type, Instant notAfter) {
+        return issue(userId, type, notAfter, null);
+    }
+
+    /**
+     * As {@link #issue(long, TokenType, Instant)} and additionally binds the token to
+     * {@code boundHash} (a keyed hash of the address it is mailed to) so it only works while the
+     * account still has that address; see {@link #boundHash}.
+     */
+    @Transactional
+    public String issue(long userId, TokenType type, Instant notAfter, String boundHash) {
         jdbc.query("SELECT id FROM users WHERE id = ? FOR UPDATE", (rs, row) -> rs.getLong("id"), userId);
         Instant now = Instant.now(clock);
         jdbc.update(
@@ -106,8 +117,9 @@ public class AuthTokenService {
         }
 
         jdbc.update(
-                "INSERT INTO auth_tokens (user_id, type, token_hash, expires_at) VALUES (?, ?, ?, ?)",
-                userId, type.name(), tokenHash, Timestamp.from(expiresAt));
+                "INSERT INTO auth_tokens (user_id, type, token_hash, expires_at, bound_hash) "
+                        + "VALUES (?, ?, ?, ?, ?)",
+                userId, type.name(), tokenHash, Timestamp.from(expiresAt), boundHash);
         return rawToken;
     }
 
@@ -165,6 +177,18 @@ public class AuthTokenService {
         return rows.isEmpty() ? OptionalInt.empty() : OptionalInt.of(rows.getFirst());
     }
 
+    /** The binding stored with {@code token} (see {@link #issue(long, TokenType, Instant, String)}), if any. */
+    @Transactional(readOnly = true)
+    public Optional<String> boundHash(String token, TokenType type) {
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
+        List<String> rows = jdbc.query(
+                "SELECT bound_hash FROM auth_tokens WHERE token_hash = ? AND type = ?",
+                (rs, row) -> rs.getString(1), hash(token.trim()), type.name());
+        return rows.isEmpty() ? Optional.empty() : Optional.ofNullable(rows.getFirst());
+    }
+
     /** Burns {@code token} (marks it used) so a new link is required. Idempotent. */
     @Transactional
     public void burn(String token, TokenType type) {
@@ -173,6 +197,23 @@ public class AuthTokenService {
         }
         jdbc.update("UPDATE auth_tokens SET used_at = ? WHERE token_hash = ? AND type = ? AND used_at IS NULL",
                 Timestamp.from(Instant.now(clock)), hash(token.trim()), type.name());
+    }
+
+    /**
+     * Burns every currently open (unused) token of the given {@code types} belonging to
+     * {@code userId} (used on password change, admin password reset, and e-mail change).
+     */
+    @Transactional
+    public void burnOpenTokens(long userId, TokenType... types) {
+        if (types == null || types.length == 0) {
+            return;
+        }
+        Timestamp nowTs = Timestamp.from(Instant.now(clock));
+        for (TokenType type : types) {
+            jdbc.update(
+                    "UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND type = ? AND used_at IS NULL",
+                    nowTs, userId, type.name());
+        }
     }
 
     /**

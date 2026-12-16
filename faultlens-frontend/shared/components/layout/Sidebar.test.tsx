@@ -1,6 +1,9 @@
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@/test/rtl";
-import { signInAs } from "@/test/utils";
+import { act, fireEvent, screen } from "@/test/rtl";
+import { renderWithQuery, signInAs } from "@/test/utils";
+import { API, ok, server } from "@/test/msw/server";
+import { WORKSPACES_WIRE } from "@/features/workspaces/components/workspaceFixtures";
 import { useUIStore } from "@/shared/store/ui.store";
 import { clearLastUsedProject, setLastUsedProject } from "@/features/workspaces/hooks/lastProject";
 import { Sidebar } from "./Sidebar";
@@ -23,11 +26,12 @@ describe("Sidebar", () => {
     mockPath = "/logs";
     clearLastUsedProject();
     useUIStore.setState({ sidebarOpen: true, mobileNavOpen: false });
+    server.use(http.get(`${API}/workspaces`, () => HttpResponse.json(ok(WORKSPACES_WIRE))));
   });
 
   it("is an inert, off-screen drawer on phones until opened", () => {
     mockViewport(false);
-    const { container } = render(<Sidebar />);
+    const { container } = renderWithQuery(<Sidebar />);
     const aside = container.querySelector("aside")!;
     expect(aside).toHaveAttribute("inert");
     expect(aside.className).toContain("-translate-x-full");
@@ -41,7 +45,7 @@ describe("Sidebar", () => {
 
   it("closes the drawer with Escape and with its close button", () => {
     mockViewport(false);
-    render(<Sidebar />);
+    renderWithQuery(<Sidebar />);
 
     act(() => useUIStore.getState().setMobileNavOpen(true));
     fireEvent.keyDown(document, { key: "Escape" });
@@ -54,7 +58,7 @@ describe("Sidebar", () => {
 
   it("stays a focusable rail with the width toggle on desktop", () => {
     mockViewport(true);
-    const { container } = render(<Sidebar />);
+    const { container } = renderWithQuery(<Sidebar />);
     expect(container.querySelector("aside")).not.toHaveAttribute("inert");
     expect(screen.getByRole("button", { name: "Daralt" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Menüyü kapat" })).not.toBeInTheDocument();
@@ -65,7 +69,7 @@ describe("Sidebar", () => {
     mockPath = "/w/acme/p/api/logs";
     setLastUsedProject({ workspaceSlug: "acme", projectSlug: "api" });
 
-    render(<Sidebar />);
+    renderWithQuery(<Sidebar />);
 
     expect(screen.getByRole("link", { name: "Genel bakış" })).toHaveAttribute(
       "href",
@@ -91,12 +95,12 @@ describe("Sidebar", () => {
     mockViewport(true);
 
     signInAs("VIEWER", "vera");
-    const { unmount } = render(<Sidebar />);
+    const { unmount } = renderWithQuery(<Sidebar />);
     expect(screen.queryByRole("link", { name: "Platform" })).not.toBeInTheDocument();
     unmount();
 
     signInAs("ADMIN", "alice");
-    render(<Sidebar />);
+    renderWithQuery(<Sidebar />);
     expect(screen.getByRole("link", { name: "Platform" })).toHaveAttribute("href", "/platform");
   });
 
@@ -104,12 +108,36 @@ describe("Sidebar", () => {
     mockViewport(true);
     mockPath = "/w/acme/settings/projects";
 
-    render(<Sidebar />);
+    renderWithQuery(<Sidebar />);
 
     expect(screen.getByRole("link", { name: "Çalışma alanı ayarları" })).toHaveAttribute(
       "aria-current",
       "page",
     );
     expect(screen.getByRole("link", { name: "Hesabım" })).not.toHaveAttribute("aria-current");
+  });
+
+  describe("role badge", () => {
+    it("names a workspace owner by the workspace role, not the raw ADMIN enum", async () => {
+      mockViewport(true);
+      mockPath = "/w/acme/settings";
+      signInAs("ADMIN", "alice");
+
+      renderWithQuery(<Sidebar />);
+
+      expect(await screen.findByText("Sahip")).toBeInTheDocument();
+      expect(screen.queryByText("ADMIN")).not.toBeInTheDocument();
+    });
+
+    it("translates the project role for everyone else", async () => {
+      mockViewport(true);
+      mockPath = "/w/beta/settings";
+      signInAs("VIEWER", "vera");
+
+      renderWithQuery(<Sidebar />);
+
+      expect(await screen.findByText("İzleyici")).toBeInTheDocument();
+      expect(screen.queryByText("VIEWER")).not.toBeInTheDocument();
+    });
   });
 });

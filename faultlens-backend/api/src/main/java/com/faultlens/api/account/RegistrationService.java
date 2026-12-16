@@ -83,7 +83,11 @@ public class RegistrationService {
     private final TransactionTemplate transaction;
 
     public AuthConfigResponse config() {
-        return new AuthConfigResponse(properties.isRegistrationEnabled(), properties.isGoogleEnabled());
+        boolean mailConfigured = mailer.isConfigured();
+        return new AuthConfigResponse(
+                properties.isRegistrationEnabled() && mailConfigured,
+                properties.isGoogleEnabled(),
+                properties.isPasswordResetEnabled() && mailConfigured);
     }
 
     public RegistrationAcceptedResponse register(RegisterRequest request, String clientIp) {
@@ -447,7 +451,7 @@ public class RegistrationService {
     }
 
     private void requireRegistrationEnabled() {
-        if (!properties.isRegistrationEnabled()) {
+        if (!properties.isRegistrationEnabled() || !mailer.isConfigured()) {
             throw new ForbiddenException("Registration is currently disabled", "REGISTRATION_DISABLED");
         }
     }
@@ -481,7 +485,7 @@ public class RegistrationService {
     }
 
     private static String normalizeEmail(String raw) {
-        return raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        return EmailPolicy.normalizeRequired(raw);
     }
 
     private static String normalizeWorkspaceName(WorkspaceType accountType, String rawName, String username) {

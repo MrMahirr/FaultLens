@@ -25,7 +25,7 @@ public final class AuthDtos {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record ProfileResponse(String username, String email, String role) {
+    public record ProfileResponse(String username, String email, String role, boolean emailVerified) {
     }
 
     /**
@@ -33,13 +33,23 @@ public final class AuthDtos {
      * after a rename the old token no longer identifies the user.
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record ProfileUpdateResponse(String username, String email, String role, String token, Instant expiresAt) {
+    public record ProfileUpdateResponse(
+            String username,
+            String email,
+            String role,
+            boolean emailVerified,
+            String token,
+            Instant expiresAt) {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record UpdateProfileRequest(
             @NotBlank @Size(max = 100) String username,
-            @Email @Size(max = 255) String email) {
+            @Email @Size(max = 255) String email,
+            @Size(max = 256) String currentPassword) {
+        public UpdateProfileRequest(String username, String email) {
+            this(username, email, null);
+        }
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -49,7 +59,10 @@ public final class AuthDtos {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record AuthConfigResponse(boolean registrationEnabled, boolean googleEnabled) {
+    public record AuthConfigResponse(
+            boolean registrationEnabled,
+            boolean googleEnabled,
+            boolean passwordResetEnabled) {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -69,10 +82,49 @@ public final class AuthDtos {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record VerifyEmailRequest(@NotBlank String token, @NotBlank String password) {
+    public record VerifyEmailRequest(
+            @NotBlank @Size(max = 256) String token,
+            @NotBlank @Size(max = 256) String password) {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record ResendVerificationRequest(@NotBlank @Email @Size(max = 255) String email) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record EmailConfirmationAcceptedResponse(String status) {
+        public static final EmailConfirmationAcceptedResponse ACCEPTED =
+                new EmailConfirmationAcceptedResponse("CONFIRMATION_SENT");
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ConfirmEmailRequest(@NotBlank @Size(max = 256) String token) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ConfirmEmailResponse(String status) {
+        public static final ConfirmEmailResponse CONFIRMED =
+                new ConfirmEmailResponse("EMAIL_CONFIRMED");
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ForgotPasswordRequest(@NotBlank @Email @Size(max = 255) String email) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ForgotPasswordAcceptedResponse(String status) {
+        public static final ForgotPasswordAcceptedResponse ACCEPTED =
+                new ForgotPasswordAcceptedResponse("RESET_EMAIL_SENT");
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ConfirmPasswordResetRequest(
+            @NotBlank @Size(max = 256) String token,
+            @NotBlank @Size(max = 256) String newPassword) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ResetPasswordResponse(String status) {
+        public static final ResetPasswordResponse RESET = new ResetPasswordResponse("PASSWORD_RESET");
     }
 }

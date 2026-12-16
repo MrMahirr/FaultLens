@@ -1,17 +1,28 @@
 package com.faultlens.api.controller;
 
 import com.faultlens.api.account.ClientIpResolver;
+import com.faultlens.api.account.EmailConfirmationService;
+import com.faultlens.api.account.PasswordResetService;
 import com.faultlens.api.account.RegistrationService;
 import com.faultlens.api.dto.AuthDtos.AuthConfigResponse;
+import com.faultlens.api.dto.AuthDtos.ConfirmEmailRequest;
+import com.faultlens.api.dto.AuthDtos.ConfirmEmailResponse;
+import com.faultlens.api.dto.AuthDtos.ConfirmPasswordResetRequest;
+import com.faultlens.api.dto.AuthDtos.EmailConfirmationAcceptedResponse;
+import com.faultlens.api.dto.AuthDtos.ForgotPasswordAcceptedResponse;
+import com.faultlens.api.dto.AuthDtos.ForgotPasswordRequest;
 import com.faultlens.api.dto.AuthDtos.RegisterRequest;
 import com.faultlens.api.dto.AuthDtos.RegistrationAcceptedResponse;
 import com.faultlens.api.dto.AuthDtos.ResendVerificationRequest;
+import com.faultlens.api.dto.AuthDtos.ResetPasswordResponse;
 import com.faultlens.api.dto.AuthDtos.TokenResponse;
 import com.faultlens.api.dto.AuthDtos.VerifyEmailRequest;
+import com.faultlens.api.security.CurrentUser;
 import com.faultlens.api.service.AuthService.AuthSession;
 import com.faultlens.common.dto.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.security.Principal;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -26,28 +37,34 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Public account registration and e-mail verification endpoints (P11 / 13).
+ * Account registration, e-mail verification/confirmation, and password reset endpoints (P11 / 13–14).
  */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AccountController {
     private final RegistrationService registrationService;
+    private final PasswordResetService passwordResetService;
+    private final EmailConfirmationService emailConfirmationService;
     private final ClientIpResolver clientIpResolver;
     private final boolean secureCookie;
     private final Duration refreshTtl;
 
     public AccountController(
             RegistrationService registrationService,
+            PasswordResetService passwordResetService,
+            EmailConfirmationService emailConfirmationService,
             ClientIpResolver clientIpResolver,
             @Value("${faultlens.auth.refresh-cookie-secure:true}") boolean secureCookie,
             @Value("${faultlens.auth.refresh-ttl:P7D}") Duration refreshTtl) {
         this.registrationService = registrationService;
+        this.passwordResetService = passwordResetService;
+        this.emailConfirmationService = emailConfirmationService;
         this.clientIpResolver = clientIpResolver;
         this.secureCookie = secureCookie;
         this.refreshTtl = refreshTtl;
     }
 
-    /** Public authentication capabilities so the UI can show/hide registration and Google sign-in. */
+    /** Public authentication capabilities so the UI can show/hide registration and password reset. */
     @GetMapping("/config")
     public ResponseEntity<ApiResponse<AuthConfigResponse>> config() {
         return ResponseEntity.ok(ApiResponse.ok(registrationService.config()));
@@ -96,6 +113,63 @@ public class AccountController {
         String clientIp = clientIpResolver.resolve(httpRequest);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(ApiResponse.ok(registrationService.resendVerification(request, clientIp)));
+    }
+
+    /**
+     * Requests an e-mail confirmation link for the authenticated activated account's current
+     * e-mail address. Uses {@code EMAIL_CONFIRM} tokens, separate from sign-up verification.
+     */
+    @PostMapping("/email/verification")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ResponseEntity<ApiResponse<EmailConfirmationAcceptedResponse>> requestEmailVerification(
+            Principal principal,
+            HttpServletRequest httpRequest) {
+        long userId = CurrentUser.require(principal).id();
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(ApiResponse.ok(emailConfirmationService.requestConfirmation(userId, clientIp)));
+    }
+
+    /**
+     * Confirms an activated account's e-mail address with a single-use {@code EMAIL_CONFIRM}
+     * token. Works whether authenticated or not and never signs anyone in.
+     */
+    @PostMapping("/email/confirm")
+    public ResponseEntity<ApiResponse<ConfirmEmailResponse>> confirmEmail(
+            @Valid @RequestBody ConfirmEmailRequest request,
+            HttpServletRequest httpRequest) {
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        return ResponseEntity.ok(ApiResponse.ok(emailConfirmationService.confirmEmail(request, clientIp)));
+    }
+
+    /**
+     * Requests a password reset link for an eligible account. Always answers 202 with the same
+     * body regardless of whether the address exists, is unverified, is passwordless, or is
+     * company-managed.
+     */
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public ResponseEntity<ApiResponse<ForgotPasswordAcceptedResponse>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request,
+            HttpServletRequest httpRequest) {
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(ApiResponse.ok(passwordResetService.forgotPassword(request, clientIp)));
+    }
+
+    /**
+     * Resets an account's password using a single-use reset token, revokes all existing sessions,
+     * clears login lockout, and clears any existing refresh cookie. Does not sign the user in.
+     */
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<ResetPasswordResponse>> resetPassword(
+            @Valid @RequestBody ConfirmPasswordResetRequest request,
+            HttpServletRequest httpRequest) {
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        ResetPasswordResponse body = passwordResetService.resetPassword(request, clientIp);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
+                .body(ApiResponse.ok(body));
     }
 
     private String cookie(String value, Duration maxAge) {

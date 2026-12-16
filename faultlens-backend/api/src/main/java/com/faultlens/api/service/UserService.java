@@ -1,5 +1,8 @@
 package com.faultlens.api.service;
 
+import com.faultlens.api.account.AuthTokenService;
+import com.faultlens.api.account.AuthTokenService.TokenType;
+import com.faultlens.api.account.EmailPolicy;
 import com.faultlens.api.account.PasswordPolicy;
 import com.faultlens.api.account.UserAccountConflicts;
 import com.faultlens.api.account.UsernamePolicy;
@@ -41,6 +44,7 @@ public class UserService {
     private final DefaultWorkspaceMembership workspaceMembership;
     private final AccountGroupLocks groupLocks;
     private final MembershipService memberships;
+    private final AuthTokenService tokenService;
 
     public List<UserResponse> list() {
         return repository.findAllByOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
@@ -52,7 +56,7 @@ public class UserService {
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         String username = UsernamePolicy.normalizeAndValidate(request.username());
         PasswordPolicy.validate(request.password());
-        String email = blankToNull(request.email());
+        String email = EmailPolicy.normalize(request.email());
         if (repository.findByUsernameIgnoreCase(username).isPresent()
                 || repository.findByEmailIgnoreCase(username).isPresent()) {
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
@@ -113,7 +117,8 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(password));
         user.setMustChangePassword(true);
         UserAccount saved = repository.save(user);
-        refreshTokens.revokeAll(saved.getId());
+        tokenService.burnOpenTokens(saved.getId(), TokenType.PASSWORD_RESET);
+        refreshTokens.revokeAllStrict(saved.getId());
         return toResponse(saved);
     }
 
@@ -159,10 +164,6 @@ public class UserService {
     private UserAccount find(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found", "USER_NOT_FOUND"));
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
     }
 
     static UserResponse toResponse(UserAccount user) {

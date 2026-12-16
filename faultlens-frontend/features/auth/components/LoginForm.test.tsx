@@ -31,7 +31,9 @@ describe("LoginForm", () => {
     useAuthStore.setState({ token: null, user: null });
     server.use(
       http.get(`${API}/auth/config`, () =>
-        HttpResponse.json(ok({ registration_enabled: false, google_enabled: false })),
+        HttpResponse.json(
+          ok({ registration_enabled: false, google_enabled: false, password_reset_enabled: false }),
+        ),
       ),
     );
   });
@@ -152,12 +154,16 @@ describe("LoginForm", () => {
 
     server.use(
       http.get(`${API}/auth/config`, () =>
-        HttpResponse.json(ok({ registration_enabled: true, google_enabled: false })),
+        HttpResponse.json(
+          ok({ registration_enabled: true, google_enabled: false, password_reset_enabled: true }),
+        ),
       ),
     );
     renderWithQuery(<LoginForm />);
     const link = await screen.findByRole("link", { name: "Kayıt ol" });
     expect(link).toHaveAttribute("href", "/register");
+    const forgotLink = await screen.findByRole("link", { name: "Şifremi unuttum" });
+    expect(forgotLink).toHaveAttribute("href", "/forgot-password");
   });
 
   it("shows a neutral hint with a resend link after a failed sign-in (no unverified oracle)", async () => {

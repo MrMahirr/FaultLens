@@ -2,7 +2,15 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 /** Reachable without a session; "/" is the public landing page. */
-const publicPaths = ["/", "/login", "/register", "/verify-email"];
+const publicPaths = [
+  "/",
+  "/login",
+  "/register",
+  "/verify-email",
+  "/confirm-email",
+  "/forgot-password",
+  "/reset-password",
+];
 
 /** Bare project root (`/w/{workspace}/p/{project}`) lands on its overview. */
 const PROJECT_ROOT_RE = /^\/w\/([^/]+)\/p\/([^/]+)\/?$/;

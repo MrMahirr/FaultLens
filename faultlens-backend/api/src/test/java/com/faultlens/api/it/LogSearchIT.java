@@ -138,17 +138,28 @@ class LogSearchIT extends AbstractIntegrationTest {
     /** As the application runs it: through the view, with its role (P11 / 8). */
     @Test
     void substringSearchUsesTheTrigramIndexes() {
+        // A fixed day in the past, in a partition made here (kept: the used indexes are read back
+        // from the catalog after the plan's transaction is rolled back, and an empty partition is
+        // harmless to the other tests): the
+        // plan must not depend on the wall clock, which decides whether "the last day" reaches
+        // log_entries_default or a partition made after V33. 2001 is far from anything a test or
+        // the maintenance job stores, so no row of that day sits in the default partition.
+        ownerJdbc().queryForObject("select faultlens_ensure_log_partitions(date '2001-02-03', date '2001-02-03')",
+                Integer.class);
         String plan = planAsApplication("""
                 insert into log_entries (workspace_id, project_id, severity, message, raw_line, timestamp)
-                select 1, 1, 'INFO', md5(i::text), md5(i::text) || ' raw', now() from generate_series(1, 20000) i;
+                select 1, 1, 'INFO', md5(i::text), md5(i::text) || ' raw', timestamptz '2001-02-03 12:00:00+00'
+                  from generate_series(1, 20000) i;
                 -- What autovacuum does later: until then new entries wait in an unsorted list of the index.
                 select gin_clean_pending_list(c.oid) from pg_class c join pg_am a on a.oid = c.relam
                  where a.amname = 'gin' and c.relkind = 'i'
                 """, """
-                select * from log_entries_scoped where project_id = 1 and timestamp >= now() - interval '1 day'
+                select * from log_entries_scoped where project_id = 1 and timestamp >= timestamptz '2001-02-03 00:00:00+00'
+                   and timestamp < timestamptz '2001-02-04 00:00:00+00'
                    and (lower(message) like '%zqxw-term%' or lower(raw_line) like '%zqxw-term%')
                 """);
         assertThat(plan).doesNotContain("Seq Scan");
+        assertThat(plan).contains("log_entries_20010203").doesNotContain("log_entries_default");
         // Project-scoped GIN trigram indexes (V33). The index NAME depends on how the day's
         // partition came to exist (the V33 migration names them *_project_message_trgm_idx, the
         // maintenance function that creates a partition after V33 lets PostgreSQL name them, and
@@ -168,5 +179,16 @@ class LogSearchIT extends AbstractIntegrationTest {
                 .contains("USING gin").contains("gin_trgm_ops").contains("project_id"));
         assertThat(definitions).anyMatch(def -> def.contains("lower(message)"));
         assertThat(definitions).anyMatch(def -> def.contains("lower(raw_line)"));
+    }
+
+    /** Rows outside the pre-created days (very old, far future) land in the default partition. */
+    @Test
+    void theDefaultPartitionCarriesTheTrigramIndexesToo() {
+        List<String> indexes = ownerJdbc().queryForList("""
+                select pg_get_indexdef(x.indexrelid) from pg_index x
+                 where x.indrelid = 'log_entries_default'::regclass and x.indisvalid
+                """, String.class);
+        assertThat(indexes).anyMatch(def -> def.contains("gin_trgm_ops") && def.contains("lower(message)"));
+        assertThat(indexes).anyMatch(def -> def.contains("gin_trgm_ops") && def.contains("lower(raw_line)"));
     }
 }

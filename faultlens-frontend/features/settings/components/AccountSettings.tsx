@@ -5,11 +5,13 @@ import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { Save, Shield } from "lucide-react";
 import { Input } from "@/shared/components/ui/Input";
+import { PasswordInput } from "@/shared/components/ui/PasswordInput";
 import { Button } from "@/shared/components/ui/Button";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
-import { getApiErrorMessage } from "@/shared/api/errors";
+import { getApiErrorCode, getApiErrorMessage } from "@/shared/api/errors";
+import { EmailVerificationStatus } from "./EmailVerificationStatus";
 
 export function AccountSettings() {
   const t = useTranslations("settings.account");
@@ -19,6 +21,9 @@ export function AccountSettings() {
   // Profile state
   const [username, setUsername] = useState(user?.username || "");
   const [email, setEmail] = useState(user?.email || "");
+  const [savedEmail, setSavedEmail] = useState(user?.email || "");
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [profileCurrentPassword, setProfileCurrentPassword] = useState("");
   const [isProfileLoading, setIsProfileLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -39,6 +44,8 @@ export function AccountSettings() {
         if (active && profile) {
           setUsername(profile.username);
           setEmail(profile.email || "");
+          setSavedEmail(profile.email || "");
+          setEmailVerified(Boolean(profile.emailVerified));
           updateUser({ username: profile.username, email: profile.email });
         }
       })
@@ -53,10 +60,23 @@ export function AccountSettings() {
     };
   }, [updateUser]);
 
+  const emailChanged = email.trim().toLowerCase() !== savedEmail.trim().toLowerCase();
+
   const handleSaveProfile = async () => {
+    if (emailChanged && !profileCurrentPassword) {
+      toast.error(t("emailChangePasswordRequired"));
+      return;
+    }
     setIsSaving(true);
     try {
-      const response = await apiClient.put(Endpoints.AUTH.PROFILE, { username, email });
+      const payload: { username: string; email: string; currentPassword?: string } = {
+        username,
+        email,
+      };
+      if (emailChanged) {
+        payload.currentPassword = profileCurrentPassword;
+      }
+      const response = await apiClient.put(Endpoints.AUTH.PROFILE, payload);
       const profile = response.data?.data;
       const { user: currentUser, login } = useAuthStore.getState();
       if (profile?.token && currentUser) {
@@ -65,9 +85,22 @@ export function AccountSettings() {
       } else if (profile) {
         updateUser({ username: profile.username, email: profile.email });
       }
+      if (profile) {
+        setSavedEmail(profile.email || "");
+        setEmail(profile.email || "");
+        setEmailVerified(Boolean(profile.emailVerified));
+      }
+      setProfileCurrentPassword("");
       toast.success(t("profileSaved"));
     } catch (err) {
-      toast.error(getApiErrorMessage(err, t("profileFailed")));
+      const code = getApiErrorCode(err);
+      if (code === "LOGIN_LOCKED") {
+        toast.error(t("emailChangeLocked"));
+      } else if (code === "CURRENT_PASSWORD_REQUIRED") {
+        toast.error(t("emailChangePasswordRequired"));
+      } else {
+        toast.error(getApiErrorMessage(err, t("profileFailed")));
+      }
     } finally {
       setIsSaving(false);
     }
@@ -135,18 +168,36 @@ export function AccountSettings() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                 />
-                <Input
-                  label={t("email")}
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+                <div className="stack gap-2">
+                  <Input
+                    label={t("email")}
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                  {savedEmail && !emailChanged && (
+                    <EmailVerificationStatus verified={emailVerified} />
+                  )}
+                </div>
+
+                {emailChanged && (
+                  <PasswordInput
+                    label={t("emailChangePassword")}
+                    hint={t("emailChangePasswordHint")}
+                    autoComplete="current-password"
+                    required
+                    value={profileCurrentPassword}
+                    onChange={(e) => setProfileCurrentPassword(e.target.value)}
+                  />
+                )}
+
                 <div>
                   <Button
                     type="submit"
                     variant="primary"
                     loading={isSaving}
+                    disabled={emailChanged && !profileCurrentPassword}
                     icon={<Save size={15} aria-hidden="true" />}
                   >
                     {t("saveProfile")}

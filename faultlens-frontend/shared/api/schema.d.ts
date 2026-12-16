@@ -244,6 +244,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/email/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountConfirmEmail"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/verification": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountRequestEmailVerification"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/forgot-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountForgotPassword"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/login": {
     parameters: {
       query?: never;
@@ -350,6 +398,22 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["accountResendVerification"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/reset-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountResetPassword"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1149,6 +1213,13 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseConfirmEmailResponse: {
+      data?: components["schemas"]["ConfirmEmailResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseConnectionTestResponse: {
       data?: components["schemas"]["ConnectionTestResponse"];
       message?: string;
@@ -1172,6 +1243,20 @@ export interface components {
     };
     ApiResponseDeploymentDto: {
       data?: components["schemas"]["DeploymentDto"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseEmailConfirmationAcceptedResponse: {
+      data?: components["schemas"]["EmailConfirmationAcceptedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseForgotPasswordAcceptedResponse: {
+      data?: components["schemas"]["ForgotPasswordAcceptedResponse"];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1349,6 +1434,13 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseResetPasswordResponse: {
+      data?: components["schemas"]["ResetPasswordResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseString: {
       data?: string;
       message?: string;
@@ -1399,6 +1491,7 @@ export interface components {
     };
     AuthConfigResponse: {
       google_enabled?: boolean;
+      password_reset_enabled?: boolean;
       registration_enabled?: boolean;
     };
     ChangePasswordRequest: {
@@ -1410,6 +1503,16 @@ export interface components {
     };
     CommentRequest: {
       body: string;
+    };
+    ConfirmEmailRequest: {
+      token: string;
+    };
+    ConfirmEmailResponse: {
+      status?: string;
+    };
+    ConfirmPasswordResetRequest: {
+      new_password: string;
+      token: string;
     };
     ConnectionTestResponse: {
       connected?: boolean;
@@ -1460,6 +1563,9 @@ export interface components {
       status?: string;
       version?: string;
     };
+    EmailConfirmationAcceptedResponse: {
+      status?: string;
+    };
     ErrorBody: {
       code?: string;
       details?: string[];
@@ -1471,6 +1577,13 @@ export interface components {
     ErrorEnvelope: {
       error?: components["schemas"]["ErrorBody"];
       success?: boolean;
+    };
+    ForgotPasswordAcceptedResponse: {
+      status?: string;
+    };
+    ForgotPasswordRequest: {
+      /** Format: email */
+      email: string;
     };
     GroupStatusUpdateRequest: {
       /** Format: date-time */
@@ -1729,11 +1842,13 @@ export interface components {
     };
     ProfileResponse: {
       email?: string;
+      email_verified?: boolean;
       role?: string;
       username?: string;
     };
     ProfileUpdateResponse: {
       email?: string;
+      email_verified?: boolean;
       /** Format: date-time */
       expires_at?: string;
       role?: string;
@@ -1759,6 +1874,9 @@ export interface components {
     };
     ResetPasswordRequest: {
       password: string;
+    };
+    ResetPasswordResponse: {
+      status?: string;
     };
     SlackTestRequest: {
       webhook_url?: string;
@@ -1786,6 +1904,7 @@ export interface components {
       webhook_url?: string;
     };
     UpdateProfileRequest: {
+      current_password?: string;
       /** Format: email */
       email?: string;
       username: string;
@@ -2532,6 +2651,101 @@ export interface operations {
       };
     };
   };
+  accountConfirmEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseConfirmEmailResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountRequestEmailVerification: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseEmailConfirmationAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountForgotPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ForgotPasswordRequest"];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseForgotPasswordAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   authLogin: {
     parameters: {
       query?: never;
@@ -2773,6 +2987,39 @@ export interface operations {
         };
         content: {
           "*/*": components["schemas"]["ApiResponseRegistrationAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountResetPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmPasswordResetRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseResetPasswordResponse"];
         };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */

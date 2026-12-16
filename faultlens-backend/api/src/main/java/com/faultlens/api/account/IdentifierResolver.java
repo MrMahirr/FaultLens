@@ -27,8 +27,12 @@ public class IdentifierResolver {
             return Optional.empty();
         }
         if (normalized.contains("@")) {
-            return users.findByEmailIgnoreCase(normalized)
-                    .or(() -> users.findByUsernameIgnoreCase(normalized));
+            // Non-ASCII text never reaches the e-mail look-up: database case folding could make it
+            // "equal" to an ASCII address (see EmailPolicy).
+            Optional<UserAccount> byEmail = EmailPolicy.isAscii(normalized)
+                    ? users.findByEmailIgnoreCase(normalized)
+                    : Optional.empty();
+            return byEmail.or(() -> users.findByUsernameIgnoreCase(normalized));
         }
         return users.findByUsernameIgnoreCase(normalized);
     }

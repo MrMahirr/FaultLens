@@ -10,6 +10,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.api.account.AuthTokenService;
+import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.dto.UserDtos.CreateUserRequest;
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
@@ -34,6 +36,7 @@ class UserServiceTest {
     private DefaultWorkspaceMembership workspaceMembership;
     private AccountGroupLocks groupLocks;
     private MembershipService memberships;
+    private AuthTokenService tokenService;
 
     @BeforeEach
     void setUp() {
@@ -52,7 +55,9 @@ class UserServiceTest {
         workspaceMembership = mock(DefaultWorkspaceMembership.class);
         groupLocks = mock(AccountGroupLocks.class);
         memberships = mock(MembershipService.class);
-        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks, memberships);
+        tokenService = mock(AuthTokenService.class);
+        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks, memberships,
+                tokenService);
     }
 
     private static UserAccount user(long id, String username, String role) {
@@ -226,6 +231,26 @@ class UserServiceTest {
 
         assertThat(service.resetPassword(3L, "temporary-1", 1L).mustChangePassword()).isTrue();
         assertThat(stored.getPassword()).isEqualTo("hashed:temporary-1");
-        verify(refreshTokens).revokeAll(3L);
+        verify(tokenService).burnOpenTokens(3L, TokenType.PASSWORD_RESET);
+        verify(refreshTokens).revokeAllStrict(3L);
+    }
+
+    @Test
+    void resetPasswordFailsClosedWhenSessionsCannotBeRevoked() {
+        UserAccount stored = user(3, "ali", "EDITOR");
+        when(repository.findById(3L)).thenReturn(Optional.of(stored));
+        org.mockito.Mockito.doThrow(new com.faultlens.api.exception.ServiceUnavailableException(
+                "down", "SERVICE_UNAVAILABLE")).when(refreshTokens).revokeAllStrict(3L);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.resetPassword(3L, "temporary-1", 1L))
+                .isInstanceOf(com.faultlens.api.exception.ServiceUnavailableException.class);
+    }
+
+    @Test
+    void createNormalizesTheEmailAndRejectsNonAscii() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.create(
+                new com.faultlens.api.dto.UserDtos.CreateUserRequest("newuser", "x@gma\u0130l.com", "EDITOR", "temporary-1"), 1L))
+                .isInstanceOf(FaultLensException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "INVALID_EMAIL");
     }
 }

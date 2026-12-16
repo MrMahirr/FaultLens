@@ -18,6 +18,9 @@ public class AuthProperties {
     /** Public self-registration switch. Kept false until P11 / 23 security sign-off. */
     private boolean registrationEnabled = false;
 
+    /** Self-service password reset switch. Requires SMTP_HOST as well. */
+    private boolean passwordResetEnabled = false;
+
     /** Non-blank enables Google sign-in button in /auth/config (wired in P11 / 15). */
     private String googleClientId = "";
 
@@ -39,6 +42,15 @@ public class AuthProperties {
     /** Maximum verify-email requests per hour per client IP (/64 for IPv6). */
     private long verifyRateLimitPerHourPerIp = 30;
 
+    /** Maximum forgot-password requests per hour per client IP (/64 for IPv6). */
+    private long forgotRateLimitPerHourPerIp = 10;
+
+    /** Maximum reset-password submissions per hour per client IP (/64 for IPv6). */
+    private long resetRateLimitPerHourPerIp = 30;
+
+    /** Maximum e-mail confirmation mail requests per hour per client IP (/64 for IPv6). */
+    private long emailConfirmRateLimitPerHourPerIp = 10;
+
     /**
      * Secret pepper for the HMAC pseudonyms of e-mail addresses and usernames kept in Redis
      * (see IdentityHasher). Blank: derived from JWT_SECRET.
@@ -47,6 +59,9 @@ public class AuthProperties {
 
     /** Wrong passwords tolerated per verification token before the token is burned. */
     private int verifyMaxAttemptsPerToken = 5;
+
+    /** Failed submissions tolerated per password-reset token before the token is burned. */
+    private int resetMaxAttemptsPerToken = 5;
 
     /** Unverified accounts older than this are deleted by the cleanup job, freeing username and e-mail. */
     private Duration unverifiedAccountTtl = Duration.ofHours(48);

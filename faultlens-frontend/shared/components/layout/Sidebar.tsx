@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { SidebarRoleBadge } from "./SidebarRoleBadge";
 import { useUIStore } from "@/shared/store/ui.store";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { can, useRole, type Permission } from "@/features/auth/hooks/useCan";
@@ -269,7 +270,7 @@ function Sidebar() {
             <div className="min-w-0 flex-1">
               <p className="small font-medium truncate">{user.username}</p>
             </div>
-            <span className="badge mono ol">{role}</span>
+            <SidebarRoleBadge />
           </div>
         )}
 

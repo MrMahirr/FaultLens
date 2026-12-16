@@ -410,8 +410,12 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 "/api/v1/auth/profile", f -> null, HttpStatus.OK));
         put(table, HttpMethod.PUT, "/api/v1/auth/profile", EndpointSpec.selfAccount(
                 "/api/v1/auth/profile",
-                f -> Map.of("username", f.ownerA().username(), "email", "own-a@example.com"),
+                f -> Map.of("username", f.ownerA().username()),
                 HttpStatus.OK));
+        put(table, HttpMethod.POST, "/api/v1/auth/email/verification", EndpointSpec.selfAccount(
+                "/api/v1/auth/email/verification",
+                f -> null,
+                HttpStatus.FORBIDDEN));
         put(table, HttpMethod.PUT, "/api/v1/auth/password", EndpointSpec.selfAccount(
                 "/api/v1/auth/password",
                 f -> Map.of("current_password", "wrong-current-pass", "new_password", "new-password-123"),
@@ -459,6 +463,18 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         put(table, HttpMethod.POST, "/api/v1/auth/resend-verification", EndpointSpec.publicAuth(
                 "/api/v1/auth/resend-verification",
                 f -> Map.of("email", f.ownerB().username() + "@example.test"),
+                HttpStatus.FORBIDDEN));
+        put(table, HttpMethod.POST, "/api/v1/auth/email/confirm", EndpointSpec.publicAuth(
+                "/api/v1/auth/email/confirm",
+                f -> Map.of("token", "invalid-probe-token"),
+                HttpStatus.BAD_REQUEST));
+        put(table, HttpMethod.POST, "/api/v1/auth/forgot-password", EndpointSpec.publicAuth(
+                "/api/v1/auth/forgot-password",
+                f -> Map.of("email", f.ownerB().username() + "@example.test"),
+                HttpStatus.FORBIDDEN));
+        put(table, HttpMethod.POST, "/api/v1/auth/reset-password", EndpointSpec.publicAuth(
+                "/api/v1/auth/reset-password",
+                f -> Map.of("token", "invalid-probe-token", "new_password", "Probe-Pass-2!"),
                 HttpStatus.FORBIDDEN));
         put(table, HttpMethod.POST, "/api/v1/auth/login", EndpointSpec.publicAuth(
                 "/api/v1/auth/login",

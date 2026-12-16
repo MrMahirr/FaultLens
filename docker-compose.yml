@@ -74,6 +74,14 @@ services:
       KAFKA_CLUSTERS_0_NAME: local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
 
+  # Local SMTP trap for development (P11 / 14): UI on 127.0.0.1:8025, SMTP on 127.0.0.1:1025.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
   backend:
     build:
       context: ./faultlens-backend
@@ -100,15 +108,17 @@ services:
       # Refresh cookie is Secure (HTTPS; browsers also accept it on http://localhost).
       # Set false only for plain-HTTP access through another host name or IP.
       - REFRESH_COOKIE_SECURE=${REFRESH_COOKIE_SECURE:-true}
-      - REGISTRATION_ENABLED=${REGISTRATION_ENABLED:-false}
+      - REGISTRATION_ENABLED=${REGISTRATION_ENABLED:-true}
+      - PASSWORD_RESET_ENABLED=${PASSWORD_RESET_ENABLED:-true}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
       - FAULTLENS_IDENTITY_PEPPER=${FAULTLENS_IDENTITY_PEPPER:-}
-      # Alarm e-mails over SMTP; SMTP_HOST empty -> the e-mail channel is off.
-      - SMTP_HOST=${SMTP_HOST:-}
-      - SMTP_PORT=${SMTP_PORT:-587}
+      # Alarm and account lifecycle e-mails over SMTP; dev defaults to local Mailpit (http://127.0.0.1:8025).
+      - SMTP_HOST=${SMTP_HOST:-mailpit}
+      - SMTP_PORT=${SMTP_PORT:-1025}
       - SMTP_USERNAME=${SMTP_USERNAME:-}
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
-      - SMTP_STARTTLS=${SMTP_STARTTLS:-true}
+      - SMTP_AUTH=${SMTP_AUTH:-false}
+      - SMTP_STARTTLS=${SMTP_STARTTLS:-false}
       - SMTP_FROM=${SMTP_FROM:-FaultLens <faultlens@localhost>}
       - APP_URL=${APP_URL:-http://localhost:3000}
       - WEBHOOK_ALLOW_PRIVATE_HOSTS=${WEBHOOK_ALLOW_PRIVATE_HOSTS:-false}
@@ -122,6 +132,8 @@ services:
       - DOCKER_HOST=tcp://docker-proxy:2375
     depends_on:
       docker-proxy:
+        condition: service_started
+      mailpit:
         condition: service_started
       postgres:
         condition: service_healthy

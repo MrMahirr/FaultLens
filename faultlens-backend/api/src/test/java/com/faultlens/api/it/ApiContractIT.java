@@ -68,11 +68,15 @@ class ApiContractIT extends AbstractIntegrationTest {
             "webhook_enabled", "webhook_url", "push_enabled", "mobile_enabled", "email", "email_available");
     static final Set<String> DEFAULT_LANGUAGE = Set.of("language");
     static final Set<String> SYSTEM_SETTINGS = Set.of("log_retention_days", "default_engine", "language", "ai_available");
-    static final Set<String> PROFILE = Set.of("username", "email", "role");
+    static final Set<String> PROFILE = Set.of("username", "email", "role", "email_verified");
     static final Set<String> TOKEN = Set.of("token", "expires_at", "must_change_password");
-    static final Set<String> PROFILE_UPDATE = Set.of("username", "email", "role", "token", "expires_at");
-    static final Set<String> AUTH_CONFIG = Set.of("registration_enabled", "google_enabled");
+    static final Set<String> PROFILE_UPDATE = Set.of("username", "email", "role", "email_verified", "token", "expires_at");
+    static final Set<String> AUTH_CONFIG = Set.of("registration_enabled", "google_enabled", "password_reset_enabled");
     static final Set<String> REGISTRATION_ACCEPTED = Set.of("status");
+    static final Set<String> EMAIL_CONFIRMATION_ACCEPTED = Set.of("status");
+    static final Set<String> CONFIRM_EMAIL = Set.of("status");
+    static final Set<String> FORGOT_PASSWORD_ACCEPTED = Set.of("status");
+    static final Set<String> RESET_PASSWORD = Set.of("status");
 
     @Autowired
     private LogEventProducer producer;

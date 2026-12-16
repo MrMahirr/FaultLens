@@ -54,4 +54,11 @@ class IdentifierResolverTest {
         verify(users).findByEmailIgnoreCase("legacy@corp.local");
         verify(users).findByUsernameIgnoreCase("legacy@corp.local");
     }
+
+    @Test
+    void nonAsciiAtIdentifiersNeverReachTheEmailLookup() {
+        assertThat(resolver.resolve("victim@gma\u0130l.com")).isEmpty();
+        verify(users, never()).findByEmailIgnoreCase("victim@gma\u0130l.com");
+        verify(users).findByUsernameIgnoreCase("victim@gma\u0130l.com");
+    }
 }

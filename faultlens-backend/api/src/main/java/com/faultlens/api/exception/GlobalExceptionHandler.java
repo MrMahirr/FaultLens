@@ -97,6 +97,15 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles fail-closed service unavailability (503), e.g. when Redis cannot revoke sessions.
+     */
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorEnvelope> handleServiceUnavailable(ServiceUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage()));
+    }
+
+    /**
      * Handles domain exceptions.
      */
     @ExceptionHandler(FaultLensException.class)

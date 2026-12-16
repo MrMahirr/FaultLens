@@ -193,7 +193,8 @@ class LoginIdentifierIT extends AbstractIntegrationTest {
 
         // Takeover attempt: Mallory tries to set her email to Alice's legacy username -> refused (409 EMAIL_TAKEN).
         ResponseEntity<JsonNode> takeover = exchange(HttpMethod.PUT, "/api/v1/auth/profile", malloryToken,
-                Map.of("username", malloryLower, "email", aliceLegacyUsername.toUpperCase(java.util.Locale.ROOT)));
+                Map.of("username", malloryLower, "email", aliceLegacyUsername.toUpperCase(java.util.Locale.ROOT),
+                        "current_password", "Mallory-Pass-2!"));
         assertThat(takeover.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(takeover.getBody().at("/error/code").asText()).isEqualTo("EMAIL_TAKEN");
 
@@ -210,7 +211,8 @@ class LoginIdentifierIT extends AbstractIntegrationTest {
 
         // Alice may keep her legacy username while updating her email, but cannot rename to another invalid one.
         ResponseEntity<JsonNode> aliceKept = exchange(HttpMethod.PUT, "/api/v1/auth/profile", aliceToken,
-                Map.of("username", aliceLegacyUsername, "email", "alice.real." + suffix + "@example.test"));
+                Map.of("username", aliceLegacyUsername, "email", "alice.real." + suffix + "@example.test",
+                        "current_password", "Alice-Pass-1!"));
         assertThat(aliceKept.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(aliceKept.getBody().at("/data/username").asText()).isEqualTo(aliceLegacyUsername);
 

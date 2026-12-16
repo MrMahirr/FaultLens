@@ -36,6 +36,9 @@ import org.springframework.stereotype.Component;
 public class AuthRateLimiter {
     static final String REGISTER_IP_PREFIX = "faultlens:auth-rate:register-ip:";
     static final String VERIFY_IP_PREFIX = "faultlens:auth-rate:verify-ip:";
+    static final String FORGOT_IP_PREFIX = "faultlens:auth-rate:forgot-ip:";
+    static final String RESET_IP_PREFIX = "faultlens:auth-rate:reset-ip:";
+    static final String EMAIL_CONFIRM_IP_PREFIX = "faultlens:auth-rate:email-confirm-ip:";
     static final String MAIL_EMAIL_PREFIX = "faultlens:auth-rate:mail-email:";
     static final String MAIL_EMAIL_DAY_PREFIX = "faultlens:auth-rate:mail-email-day:";
     static final Duration WINDOW = Duration.ofHours(1);
@@ -84,6 +87,42 @@ public class AuthRateLimiter {
         }
         String key = VERIFY_IP_PREFIX + ClientIpResolver.rateLimitBucket(clientIp);
         enforce(key, limit, "Too many verification attempts from this IP; try again later");
+    }
+
+    /**
+     * Enforces the hourly per-IP limit of /forgot-password (IPv4 /32, IPv6 /64).
+     */
+    public void checkForgotPasswordIp(String clientIp) {
+        long limit = properties.getForgotRateLimitPerHourPerIp();
+        if (limit <= 0) {
+            return;
+        }
+        String key = FORGOT_IP_PREFIX + ClientIpResolver.rateLimitBucket(clientIp);
+        enforce(key, limit, "Too many password reset requests from this IP; try again later");
+    }
+
+    /**
+     * Enforces the hourly per-IP limit of /reset-password (IPv4 /32, IPv6 /64).
+     */
+    public void checkResetPasswordIp(String clientIp) {
+        long limit = properties.getResetRateLimitPerHourPerIp();
+        if (limit <= 0) {
+            return;
+        }
+        String key = RESET_IP_PREFIX + ClientIpResolver.rateLimitBucket(clientIp);
+        enforce(key, limit, "Too many password reset attempts from this IP; try again later");
+    }
+
+    /**
+     * Enforces the hourly per-IP limit of /email/verification (IPv4 /32, IPv6 /64).
+     */
+    public void checkEmailConfirmIp(String clientIp) {
+        long limit = properties.getEmailConfirmRateLimitPerHourPerIp();
+        if (limit <= 0) {
+            return;
+        }
+        String key = EMAIL_CONFIRM_IP_PREFIX + ClientIpResolver.rateLimitBucket(clientIp);
+        enforce(key, limit, "Too many verification e-mail requests from this IP; try again later");
     }
 
     /**

@@ -377,7 +377,7 @@ class GroupCollaborationIT extends AbstractIntegrationTest {
 
     private User rename(User user, String username) {
         ResponseEntity<JsonNode> renamed = exchange(HttpMethod.PUT, "/api/v1/auth/profile", user.token(),
-                Map.of("username", username, "email", username + "@example.com"));
+                Map.of("username", username, "email", username + "@example.com", "current_password", FINAL));
         assertThat(renamed.getStatusCode()).as("%s", renamed.getBody()).isEqualTo(HttpStatus.OK);
         return new User(username, renamed.getBody().at("/data/token").asText());
     }
