@@ -33,7 +33,11 @@ public class AuthTokenService {
     public enum TokenType {
         EMAIL_VERIFY(Duration.ofHours(24)),
         EMAIL_CONFIRM(Duration.ofHours(24)),
-        PASSWORD_RESET(Duration.ofMinutes(30));
+        EMAIL_CHANGE(Duration.ofHours(24)),
+        /** The "this wasn't me" link of the notice sent to the old address of a pending change. */
+        EMAIL_CHANGE_CANCEL(Duration.ofHours(24)),
+        PASSWORD_RESET(Duration.ofMinutes(30)),
+        ACCOUNT_DELETE(Duration.ofMinutes(30));
 
         private final Duration ttl;
 

@@ -3,6 +3,10 @@
     "meta": {
       "title": "FaultLens — Hata nedenini dakikalar içinde bul"
     },
+    "notices": {
+      "accountDeleted": "Hesabınız silindi. FaultLens'i kullandığınız için teşekkürler.",
+      "dismiss": "Bildirimi kapat"
+    },
     "nav": {
       "label": "Sayfa bölümleri",
       "features": "Özellikler",

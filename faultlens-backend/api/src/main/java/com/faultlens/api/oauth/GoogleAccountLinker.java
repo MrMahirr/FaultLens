@@ -113,7 +113,7 @@ public class GoogleAccountLinker {
             return transaction.execute(status -> {
                 advisoryLock("oauth:google:" + subject);
                 UserAccount user = userRepository.findByIdForUpdate(userId).orElse(null);
-                if (user == null || user.getActivatedAt() == null) {
+                if (user == null || user.getActivatedAt() == null || user.isDeleted()) {
                     return LinkResult.accountDisabled();
                 }
                 if (user.getManagedByWorkspaceId() != null) {
@@ -255,7 +255,7 @@ public class GoogleAccountLinker {
 
     private LinkResult signInExistingIdentity(UserIdentity identity) {
         UserAccount user = userRepository.findById(identity.getUserId()).orElse(null);
-        if (user == null || user.getActivatedAt() == null) {
+        if (user == null || user.getActivatedAt() == null || user.isDeleted()) {
             return LinkResult.accountDisabled();
         }
         if (user.getManagedByWorkspaceId() != null) {
@@ -348,7 +348,8 @@ public class GoogleAccountLinker {
             }
         }
         String sanitized = sb.toString().replaceAll("^[._-]+", "");
-        if (sanitized.isEmpty()) {
+        // Names of deleted accounts are reserved, with any suffix: "deleted-x-1234" is refused too.
+        if (sanitized.isEmpty() || sanitized.startsWith(UsernamePolicy.DELETED_PREFIX)) {
             return "user";
         }
         if (sanitized.length() > MAX_USERNAME_BASE_LENGTH) {
@@ -357,15 +358,22 @@ public class GoogleAccountLinker {
         return sanitized;
     }
 
+    /**
+     * Google's language hint when it is one the product has ("tr"/"en"); null otherwise, so the
+     * instance language applies rather than a language nobody chose.
+     */
     static String normalizeGoogleLocale(String rawLocale) {
         if (rawLocale == null || rawLocale.isBlank()) {
-            return "en";
+            return null;
         }
         String lower = rawLocale.trim().toLowerCase(Locale.ROOT);
         if ("tr".equals(lower) || lower.startsWith("tr-") || lower.startsWith("tr_")) {
             return "tr";
         }
-        return "en";
+        if ("en".equals(lower) || lower.startsWith("en-") || lower.startsWith("en_")) {
+            return "en";
+        }
+        return null;
     }
 
     private void advisoryLock(String name) {

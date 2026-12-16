@@ -122,6 +122,64 @@ class MailTemplatesTest {
                 .contains("alice")
                 .contains("https://app.faultlens.example/invite#token=tok-inv-2");
         assertThat(inviteEn.text()).contains("https://app.faultlens.example/invite#token=tok-inv-2");
+
+        RenderedMail emailChangeTr = templates.emailChange("mahir", "tok-echg-1", "tr");
+        assertThat(emailChangeTr.subject()).contains("Yeni e-posta");
+        assertThat(emailChangeTr.html())
+                .contains("lang=\"tr\"")
+                .contains("https://app.faultlens.example/confirm-email-change#token=tok-echg-1");
+        assertThat(emailChangeTr.text()).contains("https://app.faultlens.example/confirm-email-change#token=tok-echg-1");
+
+        RenderedMail emailChangeEn = templates.emailChange("mahir", "tok-echg-2", "en");
+        assertThat(emailChangeEn.subject()).contains("Confirm your new e-mail");
+        assertThat(emailChangeEn.html())
+                .contains("lang=\"en\"")
+                .contains("https://app.faultlens.example/confirm-email-change#token=tok-echg-2");
+        assertThat(emailChangeEn.text()).contains("https://app.faultlens.example/confirm-email-change#token=tok-echg-2");
+
+        RenderedMail emailChangeReqTr = templates.emailChangeRequested("mahir", "n***@e***.com", "tok-cxl-1", "tr");
+        assertThat(emailChangeReqTr.subject()).contains("E-posta değişikliği talep edildi");
+        assertThat(emailChangeReqTr.html()).contains("n***@e***.com")
+                .contains("https://app.faultlens.example/cancel-email-change#token=tok-cxl-1");
+        assertThat(emailChangeReqTr.text()).contains("n***@e***.com")
+                .contains("https://app.faultlens.example/cancel-email-change#token=tok-cxl-1");
+
+        RenderedMail emailChangeReqEn = templates.emailChangeRequested("mahir", "n***@e***.com", "tok-cxl-2", "en");
+        assertThat(emailChangeReqEn.subject()).contains("change requested");
+        assertThat(emailChangeReqEn.html()).contains("n***@e***.com")
+                .contains("https://app.faultlens.example/cancel-email-change#token=tok-cxl-2");
+        assertThat(emailChangeReqEn.text()).contains("n***@e***.com")
+                .contains("https://app.faultlens.example/cancel-email-change#token=tok-cxl-2");
+
+        RenderedMail setPassTr = templates.setPassword("mahir", "tok-set-1", "tr");
+        assertThat(setPassTr.subject()).contains("Şifrenizi belirleyin");
+        assertThat(setPassTr.html()).contains("https://app.faultlens.example/reset-password#token=tok-set-1");
+        assertThat(setPassTr.text()).contains("https://app.faultlens.example/reset-password#token=tok-set-1");
+
+        RenderedMail setPassEn = templates.setPassword("mahir", "tok-set-2", "en");
+        assertThat(setPassEn.subject()).contains("Set your password");
+        assertThat(setPassEn.html()).contains("https://app.faultlens.example/reset-password#token=tok-set-2");
+        assertThat(setPassEn.text()).contains("https://app.faultlens.example/reset-password#token=tok-set-2");
+
+        RenderedMail deleteTr = templates.accountDelete("mahir", "tok-del-1", "tr");
+        assertThat(deleteTr.subject()).contains("Hesap silme");
+        assertThat(deleteTr.html()).contains("https://app.faultlens.example/confirm-account-deletion#token=tok-del-1");
+        assertThat(deleteTr.text()).contains("https://app.faultlens.example/confirm-account-deletion#token=tok-del-1");
+
+        RenderedMail deleteEn = templates.accountDelete("mahir", "tok-del-2", "en");
+        assertThat(deleteEn.subject()).contains("Confirm account deletion");
+        assertThat(deleteEn.html()).contains("https://app.faultlens.example/confirm-account-deletion#token=tok-del-2");
+        assertThat(deleteEn.text()).contains("https://app.faultlens.example/confirm-account-deletion#token=tok-del-2");
+
+        RenderedMail deletedTr = templates.accountDeleted("mahir", "tr");
+        assertThat(deletedTr.subject()).contains("Hesabınız silindi");
+        assertThat(deletedTr.html()).contains("mahir");
+        assertThat(deletedTr.text()).contains("mahir");
+
+        RenderedMail deletedEn = templates.accountDeleted("mahir", "en");
+        assertThat(deletedEn.subject()).contains("account was deleted");
+        assertThat(deletedEn.html()).contains("mahir");
+        assertThat(deletedEn.text()).contains("mahir");
     }
 
     @Test
@@ -169,6 +227,25 @@ class MailTemplatesTest {
                 .doesNotContain("<script>alert")
                 .doesNotContain("<b>n***")
                 .contains("&lt;b&gt;n***@e***.com&lt;/b&gt;");
+
+        RenderedMail emailChange = templates.emailChange(xssUser, "tok-5", "en");
+        assertThat(emailChange.html())
+                .doesNotContain("<script>alert")
+                .contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;");
+
+        RenderedMail emailChangeReq = templates.emailChangeRequested(xssUser, "<b>n***@e***.com</b>", "tok-8", "en");
+        assertThat(emailChangeReq.html())
+                .doesNotContain("<script>alert")
+                .doesNotContain("<b>n***");
+
+        RenderedMail setPass = templates.setPassword(xssUser, "tok-6", "tr");
+        assertThat(setPass.html()).doesNotContain("<script>alert");
+
+        RenderedMail acctDelete = templates.accountDelete(xssUser, "tok-7", "en");
+        assertThat(acctDelete.html()).doesNotContain("<script>alert");
+
+        RenderedMail acctDeleted = templates.accountDeleted(xssUser, "tr");
+        assertThat(acctDeleted.html()).doesNotContain("<script>alert");
     }
 
     @Test

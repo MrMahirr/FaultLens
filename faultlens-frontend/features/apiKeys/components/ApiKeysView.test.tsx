@@ -24,7 +24,7 @@ const stored = {
   active: true,
 };
 
-let keys: Array<Omit<typeof stored, "revoked_at"> & { revoked_at: string | null }>;
+let keys: Array<Record<string, unknown>>;
 
 beforeEach(() => {
   signInAs("ADMIN", "admin");
@@ -185,5 +185,15 @@ describe("ApiKeysView", () => {
     expect(await screen.findByText("Bu sayfaya erişim yetkiniz yok")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Yeni anahtar" })).not.toBeInTheDocument();
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it("marks a key whose creator was deleted with the muted deleted-user label", async () => {
+    keys = [{ ...stored, created_by: null, created_by_deleted: true }];
+    renderWithQuery(<ApiKeysView />);
+
+    expect(await screen.findByText("github-actions")).toBeInTheDocument();
+    const label = screen.getByText("Silinmiş kullanıcı");
+    expect(label).toHaveAttribute("data-deleted-user", "true");
+    expect(screen.queryByText("admin")).not.toBeInTheDocument();
   });
 });

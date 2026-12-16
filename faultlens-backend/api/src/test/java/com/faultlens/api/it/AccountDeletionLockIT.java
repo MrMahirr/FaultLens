@@ -71,11 +71,13 @@ class AccountDeletionLockIT extends AbstractIntegrationTest {
         });
         deleted.get(30, TimeUnit.SECONDS); // rethrows a failed deletion
 
-        assertThat(jdbc.queryForObject("select count(*) from users where id = ?", Long.class, leaving.id())).isZero();
+        String anonymized = "deleted-" + leaving.id();
+        assertThat(jdbc.queryForObject("select username from users where id = ? and deleted_at is not null",
+                String.class, leaving.id())).isEqualTo(anonymized);
         for (long id : List.of(first, second)) {
-            assertThat(jdbc.queryForObject("select assignee_user_id is null and resolved_by_user_id is null "
+            assertThat(jdbc.queryForObject("select coalesce(assignee_user_id, resolved_by_user_id) = ? "
                     + "and coalesce(assignee, resolved_by) = ? from log_groups where id = ?", Boolean.class,
-                    leaving.username(), id)).as("only the id is cleared").isTrue();
+                    leaving.id(), anonymized, id)).as("name scrubbed while keeping FK").isTrue();
         }
     }
 

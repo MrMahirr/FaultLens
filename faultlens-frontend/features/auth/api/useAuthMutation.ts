@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import {
   AuthApi,
@@ -13,6 +13,7 @@ import {
   type VerifyEmailRequest,
 } from "./authApi";
 import { storeSessionFromToken, useAuthStore } from "@/features/auth/store/auth.store";
+import { profileKeys } from "./useProfile";
 import { getApiErrorCode, getApiErrorMessage } from "@/shared/api/errors";
 
 export class AuthRequestError extends Error {
@@ -77,6 +78,18 @@ export const useConfirmEmailMutation = () => {
   });
 };
 
+export const useConfirmEmailChangeMutation = () => {
+  return useMutation({
+    mutationFn: (data: ConfirmEmailRequest) => AuthApi.confirmEmailChange(data),
+  });
+};
+
+export const useCancelEmailChangeMutation = () => {
+  return useMutation({
+    mutationFn: (data: ConfirmEmailRequest) => AuthApi.cancelEmailChangeByToken(data),
+  });
+};
+
 export const useForgotPasswordMutation = () => {
   return useMutation({
     mutationFn: (data: ForgotPasswordRequest) => AuthApi.forgotPassword(data),
@@ -94,6 +107,7 @@ export const useResetPasswordMutation = () => {
  * the backend (the old one may still carry the password-change restriction).
  */
 export const useChangePasswordMutation = () => {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: ChangePasswordRequest) => AuthApi.changePassword(data),
     onSuccess: (data: LoginResponse) => {
@@ -101,6 +115,8 @@ export const useChangePasswordMutation = () => {
       if (user) {
         login(data.token, { ...user, mustChangePassword: data.mustChangePassword });
       }
+      // The cached profile (password flags, pending state) is stale once the password changed.
+      void queryClient.invalidateQueries({ queryKey: profileKeys.all });
     },
   });
 };

@@ -28,7 +28,8 @@ import tools.jackson.databind.JsonNode;
  */
 class AlarmRuleIT extends AbstractIntegrationTest {
     private static final Set<String> RULE = Set.of("id", "name", "type", "severity", "window_sec", "threshold",
-            "pattern", "source_ids", "channels", "cooldown_sec", "enabled", "created_by", "created_at", "updated_at");
+            "pattern", "source_ids", "channels", "cooldown_sec", "enabled", "created_by", "created_by_deleted",
+            "created_at", "updated_at");
 
     @Autowired
     private LogEventProducer producer;

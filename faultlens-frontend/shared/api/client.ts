@@ -1,7 +1,9 @@
 import axios, { CanceledError } from "axios";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { snakeToCamel, camelToSnake } from "@/shared/lib/caseTransform";
-import { isAuthEndpoint, refreshSession } from "@/shared/api/session";
+import { getApiErrorCode } from "@/shared/api/errors";
+import { isSessionExpired401, refreshSession } from "@/shared/api/session";
+import { navigateTo } from "@/shared/lib/navigation";
 
 declare module "axios" {
   interface InternalAxiosRequestConfig {
@@ -138,7 +140,11 @@ apiClient.interceptors.response.use(
     }
 
     const original = error.config;
-    if (error.response?.status === 401 && original && !isAuthEndpoint(original.url)) {
+    if (
+      error.response?.status === 401 &&
+      original &&
+      isSessionExpired401(original.url, getApiErrorCode(error))
+    ) {
       // Access token expired (15 min): renew once, then replay the request.
       if (!original._retried && useAuthStore.getState().token) {
         original._retried = true;
@@ -151,9 +157,7 @@ apiClient.interceptors.response.use(
 
       setActiveProjectId(null);
       useAuthStore.getState().logout();
-      if (typeof window !== "undefined") {
-        window.location.href = "/login";
-      }
+      navigateTo("/login");
     }
     return Promise.reject(error);
   },

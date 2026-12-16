@@ -36,13 +36,15 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  */
 @Service
 public class LogGroupCollaborationService {
-    /** The author under their current name while the account exists, otherwise as stored. */
+    /** The author under their current name while active, null + author_deleted=true when deleted, otherwise as stored. */
     private static final String COMMENT_COLUMNS = "c.id, c.group_id, "
-            + "COALESCE((SELECT u.username FROM users u WHERE u.id = c.author_user_id), c.author) AS author, "
+            + "CASE WHEN (SELECT u.deleted_at FROM users u WHERE u.id = c.author_user_id) IS NOT NULL THEN NULL "
+            + "ELSE COALESCE((SELECT u.username FROM users u WHERE u.id = c.author_user_id), c.author) END AS author, "
+            + "COALESCE((SELECT u.deleted_at IS NOT NULL FROM users u WHERE u.id = c.author_user_id), FALSE) AS author_deleted, "
             + "c.body, c.created_at, c.edited_at";
     private static final RowMapper<LogGroupCommentDto> COMMENT = (rs, row) -> new LogGroupCommentDto(
-            rs.getLong("id"), rs.getLong("group_id"), rs.getString("author"), rs.getString("body"),
-            rs.getTimestamp("created_at").toInstant(),
+            rs.getLong("id"), rs.getLong("group_id"), rs.getString("author"), rs.getBoolean("author_deleted"),
+            rs.getString("body"), rs.getTimestamp("created_at").toInstant(),
             rs.getTimestamp("edited_at") == null ? null : rs.getTimestamp("edited_at").toInstant());
 
     private final LogGroupTimeline timeline;
@@ -95,7 +97,8 @@ public class LogGroupCollaborationService {
         jdbc.update("UPDATE log_groups SET assignee = ?, assignee_user_id = ?, assigned_at = ? WHERE id = ? AND project_id = ?",
                 targetName, target == null ? null : target.id(), target == null ? null : Timestamp.from(now),
                 id, group.getProjectId());
-        event(id, target == null ? LogGroupEventType.UNASSIGNED : LogGroupEventType.ASSIGNED, actor, targetName, null, now);
+        timeline.write(id, target == null ? LogGroupEventType.UNASSIGNED : LogGroupEventType.ASSIGNED, actor,
+                LogGroupTimeline.Details.assignee(targetName, target == null ? null : target.id()), now);
         Metrics.counter("faultlens.log_groups.assignments", "assigned", String.valueOf(target != null)).increment();
 
         if (target != null && !actor.is(target.id())) {
@@ -136,7 +139,7 @@ public class LogGroupCollaborationService {
         if (added.isEmpty()) {
             throw notFound(groupId); // removed meanwhile (retention)
         }
-        event(groupId, LogGroupEventType.COMMENTED, author, null, null, now);
+        event(groupId, LogGroupEventType.COMMENTED, author, null, now);
         return added.getFirst();
     }
 
@@ -215,11 +218,11 @@ public class LogGroupCollaborationService {
         jdbc.update("UPDATE log_groups SET merged_into_id = ?, merged_at = ? WHERE id = ? AND project_id = ?",
                 targetId, at, sourceId, projectId);
 
-        event(sourceId, LogGroupEventType.MERGED, actor, null, targetId, now);
-        event(targetId, LogGroupEventType.MERGED_FROM, actor, null, sourceId, now);
+        event(sourceId, LogGroupEventType.MERGED, actor, targetId, now);
+        event(targetId, LogGroupEventType.MERGED_FROM, actor, sourceId, now);
         for (Long child : repointed) {
-            event(child, LogGroupEventType.MERGED, actor, null, targetId, now);
-            event(targetId, LogGroupEventType.MERGED_FROM, actor, null, child, now);
+            event(child, LogGroupEventType.MERGED, actor, targetId, now);
+            event(targetId, LogGroupEventType.MERGED_FROM, actor, child, now);
         }
         Metrics.counter("faultlens.log_groups.merges", "action", "merge").increment();
         return withMerge(sourceId, targetId, now);
@@ -241,8 +244,8 @@ public class LogGroupCollaborationService {
         Instant now = now();
         jdbc.update("UPDATE log_groups SET merged_into_id = NULL, merged_at = NULL WHERE id = ? AND project_id = ?",
                 id, projectId);
-        event(id, LogGroupEventType.UNMERGED, actor, null, target, now);
-        event(target, LogGroupEventType.UNMERGED, actor, null, id, now);
+        event(id, LogGroupEventType.UNMERGED, actor, target, now);
+        event(target, LogGroupEventType.UNMERGED, actor, id, now);
         Metrics.counter("faultlens.log_groups.merges", "action", "unmerge").increment();
         return withMerge(id, null, null);
     }
@@ -256,8 +259,8 @@ public class LogGroupCollaborationService {
         return dto;
     }
 
-    private void event(Long groupId, LogGroupEventType type, Actor actor, String assignee, Long related, Instant at) {
-        timeline.write(groupId, type, actor, new LogGroupTimeline.Details(null, null, assignee, related), at);
+    private void event(Long groupId, LogGroupEventType type, Actor actor, Long related, Instant at) {
+        timeline.write(groupId, type, actor, LogGroupTimeline.Details.related(related), at);
     }
 
     /** The account that wrote the comment, null if unknown; 404 COMMENT_NOT_FOUND without the comment. */

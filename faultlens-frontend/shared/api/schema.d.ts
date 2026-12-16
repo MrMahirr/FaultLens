@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+  "/api/v1/account/delete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountDelete"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/delete/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountConfirmDelete"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/account/identities": {
     parameters: {
       query?: never;
@@ -276,6 +308,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/email/change/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountCancelEmailChange"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/change/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountConfirmEmailChange"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/change/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountPreviewEmailChange"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/email/confirm": {
     parameters: {
       query?: never;
@@ -287,6 +367,22 @@ export interface paths {
     put?: never;
     post: operations["accountConfirmEmail"];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/pending": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["accountCancelPendingEmail"];
     options?: never;
     head?: never;
     patch?: never;
@@ -372,6 +468,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/password/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountRequestPasswordSetup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/profile": {
     parameters: {
       query?: never;
@@ -446,6 +558,22 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["accountResetPassword"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/sessions/revoke-all": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["authRevokeAllSessions"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1142,6 +1270,7 @@ export interface components {
       /** Format: date-time */
       created_at?: string;
       created_by?: string;
+      created_by_deleted?: boolean;
       enabled?: boolean;
       /** Format: int64 */
       id?: number;
@@ -1192,6 +1321,7 @@ export interface components {
       /** Format: date-time */
       created_at?: string;
       created_by?: string;
+      created_by_deleted?: boolean;
       display_key?: string;
       /** Format: date-time */
       expires_at?: string;
@@ -1249,8 +1379,22 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseCancelEmailChangeResponse: {
+      data?: components["schemas"]["CancelEmailChangeResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseClearedResponse: {
       data?: components["schemas"]["ClearedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseConfirmEmailChangeResponse: {
+      data?: components["schemas"]["ConfirmEmailChangeResponse"];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1284,8 +1428,22 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseDeleteAccountResponse: {
+      data?: components["schemas"]["DeleteAccountResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseDeploymentDto: {
       data?: components["schemas"]["DeploymentDto"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseEmailChangePreviewResponse: {
+      data?: components["schemas"]["EmailChangePreviewResponse"];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1463,6 +1621,13 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponsePasswordSetupAcceptedResponse: {
+      data?: components["schemas"]["PasswordSetupAcceptedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseProfileResponse: {
       data?: components["schemas"]["ProfileResponse"];
       message?: string;
@@ -1544,6 +1709,9 @@ export interface components {
       password_reset_enabled?: boolean;
       registration_enabled?: boolean;
     };
+    CancelEmailChangeResponse: {
+      status?: string;
+    };
     ChangePasswordRequest: {
       current_password: string;
       new_password: string;
@@ -1553,6 +1721,12 @@ export interface components {
     };
     CommentRequest: {
       body: string;
+    };
+    ConfirmDeleteAccountRequest: {
+      token: string;
+    };
+    ConfirmEmailChangeResponse: {
+      status?: string;
     };
     ConfirmEmailRequest: {
       token: string;
@@ -1601,6 +1775,12 @@ export interface components {
     DefaultLanguageResponse: {
       language?: string;
     };
+    DeleteAccountRequest: {
+      password?: string;
+    };
+    DeleteAccountResponse: {
+      status?: string;
+    };
     DeploymentDto: {
       /** Format: date-time */
       deployed_at: string;
@@ -1613,6 +1793,10 @@ export interface components {
       status?: string;
       version?: string;
     };
+    EmailChangePreviewResponse: {
+      new_email_masked?: string;
+      username?: string;
+    };
     EmailConfirmationAcceptedResponse: {
       status?: string;
     };
@@ -1623,6 +1807,7 @@ export interface components {
       suggestion?: string;
       /** Format: date-time */
       timestamp?: string;
+      workspaces?: components["schemas"]["WorkspaceRef"][];
     };
     ErrorEnvelope: {
       error?: components["schemas"]["ErrorBody"];
@@ -1715,6 +1900,7 @@ export interface components {
     };
     LogGroupCommentDto: {
       author?: string;
+      author_deleted?: boolean;
       body?: string;
       /** Format: date-time */
       created_at?: string;
@@ -1729,6 +1915,7 @@ export interface components {
       /** Format: date-time */
       assigned_at?: string;
       assignee?: string;
+      assignee_deleted?: boolean;
       /** Format: int64 */
       count?: number;
       fingerprint?: string;
@@ -1752,6 +1939,7 @@ export interface components {
       /** Format: date-time */
       resolved_at?: string;
       resolved_by?: string;
+      resolved_by_deleted?: boolean;
       /** @enum {string} */
       severity?: "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR" | "CRITICAL";
       /** Format: int64 */
@@ -1761,7 +1949,9 @@ export interface components {
     };
     LogGroupEventDto: {
       actor?: string;
+      actor_deleted?: boolean;
       assignee?: string;
+      assignee_deleted?: boolean;
       /** Format: date-time */
       created_at?: string;
       /** @enum {string} */
@@ -1902,17 +2092,26 @@ export interface components {
       /** Format: int32 */
       total_pages?: number | null;
     };
+    PasswordSetupAcceptedResponse: {
+      status?: string;
+    };
     ProfileResponse: {
       email?: string;
+      email_pending?: string;
       email_verified?: boolean;
+      has_password?: boolean;
+      locale?: string;
       role?: string;
       username?: string;
     };
     ProfileUpdateResponse: {
       email?: string;
+      email_pending?: string;
       email_verified?: boolean;
       /** Format: date-time */
       expires_at?: string;
+      has_password?: boolean;
+      locale?: string;
       role?: string;
       token?: string;
       username?: string;
@@ -1969,7 +2168,8 @@ export interface components {
       current_password?: string;
       /** Format: email */
       email?: string;
-      username: string;
+      locale?: string;
+      username?: string;
     };
     UpdateProjectRequest: {
       name?: string;
@@ -2012,6 +2212,10 @@ export interface components {
       role?: string;
       slug?: string;
     };
+    WorkspaceRef: {
+      name?: string;
+      slug?: string;
+    };
     WorkspaceResponse: {
       /** Format: int64 */
       id?: number;
@@ -2037,6 +2241,77 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  accountDelete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["DeleteAccountRequest"];
+      };
+    };
+    responses: {
+      /** @description Deletion confirmation e-mail sent (passwordless account) */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseDeleteAccountResponse"];
+        };
+      };
+      /** @description Account deleted immediately (password verified) */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountConfirmDelete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmDeleteAccountRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   accountIdentityList: {
     parameters: {
       query?: never;
@@ -2802,6 +3077,105 @@ export interface operations {
       };
     };
   };
+  accountCancelEmailChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseCancelEmailChangeResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountConfirmEmailChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseConfirmEmailChangeResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountPreviewEmailChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseEmailChangePreviewResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   accountConfirmEmail: {
     parameters: {
       query?: never;
@@ -2823,6 +3197,33 @@ export interface operations {
         content: {
           "*/*": components["schemas"]["ApiResponseConfirmEmailResponse"];
         };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountCancelPendingEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
       default: {
@@ -2979,6 +3380,35 @@ export interface operations {
         };
         content: {
           "*/*": components["schemas"]["ApiResponseTokenResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountRequestPasswordSetup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponsePasswordSetupAcceptedResponse"];
         };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
@@ -3172,6 +3602,33 @@ export interface operations {
         content: {
           "*/*": components["schemas"]["ApiResponseResetPasswordResponse"];
         };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  authRevokeAllSessions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
       default: {

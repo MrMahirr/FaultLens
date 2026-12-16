@@ -28,7 +28,7 @@ public class PendingAccountCleaner {
      */
     public boolean deletePendingRow(long userId) {
         int deleted = jdbc.update(
-                "DELETE FROM users WHERE id = ? AND activated_at IS NULL "
+                "DELETE FROM users WHERE id = ? AND activated_at IS NULL AND deleted_at IS NULL "
                         + "AND NOT EXISTS (SELECT 1 FROM workspace_members wm WHERE wm.user_id = users.id)",
                 userId);
         return deleted > 0;
@@ -59,7 +59,7 @@ public class PendingAccountCleaner {
     /** Deletes expired pending accounts past {@code created_at + unverifiedAccountTtl}. */
     public int purgeExpiredPending() {
         return jdbc.update(
-                "DELETE FROM users u WHERE u.activated_at IS NULL AND u.created_at <= ? "
+                "DELETE FROM users u WHERE u.activated_at IS NULL AND u.deleted_at IS NULL AND u.created_at <= ? "
                         + "AND NOT EXISTS (SELECT 1 FROM workspace_members wm WHERE wm.user_id = u.id)",
                 Timestamp.from(pendingAccounts.cutoff()));
     }

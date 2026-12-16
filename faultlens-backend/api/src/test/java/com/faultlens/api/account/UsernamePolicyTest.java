@@ -44,7 +44,8 @@ class UsernamePolicyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"admin", "ADMIN", "root", "system", "support", "faultlens", "api-key"})
+    @ValueSource(strings = {"admin", "ADMIN", "root", "system", "support", "faultlens", "api-key",
+            "deleted-12", "Deleted-7-ab12cd34", "deleted-anything"})
     void rejectsReservedUsernames(String reserved) {
         assertThat(UsernamePolicy.isValid(reserved.toLowerCase(java.util.Locale.ROOT))).isFalse();
         assertThatThrownBy(() -> UsernamePolicy.normalizeAndValidate(reserved))

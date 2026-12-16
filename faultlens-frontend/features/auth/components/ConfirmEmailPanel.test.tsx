@@ -16,9 +16,11 @@ describe("ConfirmEmailPanel", () => {
   it("clears #token, waits for the button, confirms and never signs anyone in", async () => {
     let called = 0;
     let sentBody: unknown;
+    let hashDuringConfirm: string | undefined;
     server.use(
       http.post(`${API}/auth/email/confirm`, async ({ request }) => {
         called += 1;
+        hashDuringConfirm = window.location.hash;
         sentBody = await request.json();
         return HttpResponse.json(ok({ status: "EMAIL_CONFIRMED" }));
       }),
@@ -36,6 +38,8 @@ describe("ConfirmEmailPanel", () => {
     const done = await screen.findByRole("heading", { name: "E-posta adresiniz doğrulandı" });
     await waitFor(() => expect(done).toHaveFocus());
     expect(sentBody).toEqual({ token: "confirm-secret-1" });
+    // The secret was gone from the address bar before the request left.
+    expect(hashDuringConfirm).toBe("");
     expect(useAuthStore.getState().user).toBeNull();
     expect(screen.getByRole("link", { name: "Giriş yap" })).toHaveAttribute("href", "/login");
   });

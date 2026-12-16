@@ -48,6 +48,19 @@ class CorsPreflightIT extends AbstractIntegrationTest {
         assertThat(response.getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN)).isNull();
     }
 
+    @Test
+    void exposesRetryAfterHeaderToAllowedOrigin() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.ORIGIN, ORIGIN);
+        ResponseEntity<String> response = rest.exchange(
+                "/api/v1/auth/config", HttpMethod.GET, new HttpEntity<>(headers), String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN)).isEqualTo(ORIGIN);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
+                .contains(HttpHeaders.RETRY_AFTER);
+    }
+
     private ResponseEntity<String> preflight(String origin, String method) {
         HttpHeaders headers = new HttpHeaders();
         headers.set(HttpHeaders.ORIGIN, origin);

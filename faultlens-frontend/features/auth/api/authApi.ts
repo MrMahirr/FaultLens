@@ -1,5 +1,6 @@
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
+import type { ApiSchema } from "@/shared/api/contract";
 import { HttpMethod } from "@/shared/api/methods";
 import type { WorkspaceType } from "@/features/workspaces/types/workspace.types";
 
@@ -57,16 +58,40 @@ export interface ConfirmEmailResponse {
   status: string;
 }
 
+export interface ConfirmEmailChangeResponse {
+  status: string;
+}
+
+/** What a pending e-mail change token is about; `newEmailMasked` is e.g. `n***@example.com`. */
+export type EmailChangePreviewResponse = ApiSchema<"EmailChangePreviewResponse"> & {
+  username: string;
+  newEmailMasked: string;
+};
+
+/** Result of the one-click cancel link (`POST /auth/email/change/cancel`). */
+export type CancelEmailChangeResponse = ApiSchema<"CancelEmailChangeResponse"> & {
+  status: string;
+};
+
+export interface PasswordSetupAcceptedResponse {
+  status: string;
+}
+
 export interface ProfileResponse {
   username: string;
   email: string | null;
   role: string;
   emailVerified: boolean;
+  /** "tr" or "en"; null until the person chooses a language (the instance default applies). */
+  locale?: string | null;
+  hasPassword?: boolean;
+  emailPending?: string | null;
 }
 
 export interface UpdateProfileRequest {
-  username: string;
+  username?: string;
   email?: string;
+  locale?: string;
   currentPassword?: string;
 }
 
@@ -75,6 +100,10 @@ export interface ProfileUpdateResponse {
   email: string | null;
   role: string;
   emailVerified: boolean;
+  /** "tr" or "en"; null until the person chooses a language (the instance default applies). */
+  locale?: string | null;
+  hasPassword?: boolean;
+  emailPending?: string | null;
   token: string;
   expiresAt: string;
 }
@@ -153,6 +182,58 @@ export const AuthApi = {
       data,
     });
     return response.data.data;
+  },
+
+  confirmEmailChange: async (data: ConfirmEmailRequest): Promise<ConfirmEmailChangeResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.CONFIRM_EMAIL_CHANGE,
+      data,
+    });
+    return response.data.data;
+  },
+
+  previewEmailChange: async (data: ConfirmEmailRequest): Promise<EmailChangePreviewResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.PREVIEW_EMAIL_CHANGE,
+      data,
+    });
+    return response.data.data;
+  },
+
+  cancelEmailChangeByToken: async (
+    data: ConfirmEmailRequest,
+  ): Promise<CancelEmailChangeResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.CANCEL_EMAIL_CHANGE,
+      data,
+    });
+    return response.data.data;
+  },
+
+  cancelPendingEmail: async (): Promise<void> => {
+    await apiClient({
+      method: HttpMethod.DELETE,
+      url: Endpoints.AUTH.PENDING_EMAIL,
+    });
+  },
+
+  requestPasswordSetup: async (): Promise<PasswordSetupAcceptedResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.PASSWORD_SETUP,
+    });
+    return response.data.data;
+  },
+
+  revokeAllSessions: async (): Promise<void> => {
+    await apiClient({
+      method: HttpMethod.POST,
+      url: Endpoints.AUTH.REVOKE_ALL_SESSIONS,
+      withCredentials: true,
+    });
   },
 
   forgotPassword: async (data: ForgotPasswordRequest): Promise<ForgotPasswordAcceptedResponse> => {

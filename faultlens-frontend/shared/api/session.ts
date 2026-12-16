@@ -28,23 +28,40 @@ interface InFlightRefresh {
 
 let inFlight: InFlightRefresh | null = null;
 
-/** Endpoints whose 401 means "bad credentials", never "access token expired". */
+/** Public auth/token endpoints whose 401 never means "access token expired". */
 export function isAuthEndpoint(url: string | undefined): boolean {
-  return (
-    !!url &&
-    [
-      Endpoints.AUTH.CONFIG,
-      Endpoints.AUTH.REGISTER,
-      Endpoints.AUTH.VERIFY_EMAIL,
-      Endpoints.AUTH.RESEND_VERIFICATION,
-      Endpoints.AUTH.CONFIRM_EMAIL,
-      Endpoints.AUTH.FORGOT_PASSWORD,
-      Endpoints.AUTH.RESET_PASSWORD,
-      Endpoints.AUTH.LOGIN,
-      Endpoints.AUTH.REFRESH,
-      Endpoints.AUTH.LOGOUT,
-    ].some((endpoint) => url.startsWith(endpoint))
-  );
+  if (!url) return false;
+  const publicAuthEndpoints = [
+    Endpoints.AUTH.CONFIG,
+    Endpoints.AUTH.REGISTER,
+    Endpoints.AUTH.VERIFY_EMAIL,
+    Endpoints.AUTH.RESEND_VERIFICATION,
+    Endpoints.AUTH.CONFIRM_EMAIL,
+    Endpoints.AUTH.CONFIRM_EMAIL_CHANGE,
+    Endpoints.AUTH.PREVIEW_EMAIL_CHANGE,
+    Endpoints.AUTH.CANCEL_EMAIL_CHANGE,
+    Endpoints.AUTH.FORGOT_PASSWORD,
+    Endpoints.AUTH.RESET_PASSWORD,
+    Endpoints.AUTH.LOGIN,
+    Endpoints.AUTH.REFRESH,
+    Endpoints.AUTH.LOGOUT,
+    Endpoints.ACCOUNT.DELETE_CONFIRM,
+  ];
+  return publicAuthEndpoints.some((endpoint) => url.startsWith(endpoint));
+}
+
+/**
+ * Whether a 401 response means the access token expired (triggering refresh-and-replay or logout).
+ * A 401 with `error.code === "INVALID_CREDENTIALS"` is a wrong password on an authenticated
+ * endpoint (e.g. `POST /account/delete`, `POST /account/identities/google`) and is never treated
+ * as session expiry; any other 401 (e.g. `UNAUTHORIZED`) on those endpoints refreshes as usual.
+ */
+export function isSessionExpired401(
+  url: string | undefined,
+  errorCode: string | undefined,
+): boolean {
+  if (errorCode === "INVALID_CREDENTIALS") return false;
+  return !isAuthEndpoint(url);
 }
 
 /** A new access token, or null when the session is over (the store is then logged out). */

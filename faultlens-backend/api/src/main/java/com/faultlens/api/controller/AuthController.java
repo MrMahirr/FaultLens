@@ -1,5 +1,6 @@
 package com.faultlens.api.controller;
 
+import com.faultlens.api.account.ClientIpResolver;
 import com.faultlens.api.dto.AuthDtos.ChangePasswordRequest;
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
 import com.faultlens.api.dto.AuthDtos.ProfileResponse;
@@ -12,6 +13,7 @@ import com.faultlens.api.service.AuthService.AuthSession;
 import com.faultlens.api.security.CurrentUser;
 import com.faultlens.api.security.RefreshCookieFactory;
 import com.faultlens.common.dto.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import org.springframework.http.HttpHeaders;
@@ -40,12 +42,14 @@ public class AuthController {
     private final AuthService authService;
     private final RefreshCookieFactory refreshCookies;
     private final OAuthCookieFactory oauthCookies;
+    private final ClientIpResolver clientIpResolver;
 
-    public AuthController(
-            AuthService authService, RefreshCookieFactory refreshCookies, OAuthCookieFactory oauthCookies) {
+    public AuthController(AuthService authService, RefreshCookieFactory refreshCookies,
+                          OAuthCookieFactory oauthCookies, ClientIpResolver clientIpResolver) {
         this.authService = authService;
         this.refreshCookies = refreshCookies;
         this.oauthCookies = oauthCookies;
+        this.clientIpResolver = clientIpResolver;
     }
 
     /**
@@ -73,6 +77,21 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
         authService.logout(refreshToken);
+        return clearSessionCookies();
+    }
+
+    /**
+     * Bumps the user's session epoch and revokes every refresh token (including this session's),
+     * clearing the refresh and OAuth2 cookies. Fails closed with 503 if Redis is unavailable.
+     */
+    @PostMapping("/sessions/revoke-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public ResponseEntity<Void> revokeAllSessions(Principal principal) {
+        authService.revokeAllSessions(CurrentUser.require(principal).id());
+        return clearSessionCookies();
+    }
+
+    private ResponseEntity<Void> clearSessionCookies() {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshCookies.clear())
                 .header(HttpHeaders.SET_COOKIE, oauthCookies.clearLink())
@@ -89,13 +108,16 @@ public class AuthController {
     }
 
     /**
-     * Updates the profile of the authenticated user.
+     * Updates the profile of the authenticated user. A new e-mail address is only requested (see
+     * {@link AuthService#updateProfile}); such requests are rate limited (429 + Retry-After).
      */
     @PutMapping("/profile")
     public ResponseEntity<ApiResponse<ProfileUpdateResponse>> updateProfile(
             Principal principal,
-            @Valid @RequestBody UpdateProfileRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(authService.updateProfile(CurrentUser.require(principal).id(), request)));
+            @Valid @RequestBody UpdateProfileRequest request,
+            HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.updateProfile(
+                CurrentUser.require(principal).id(), request, clientIpResolver.resolve(httpRequest))));
     }
 
     /**

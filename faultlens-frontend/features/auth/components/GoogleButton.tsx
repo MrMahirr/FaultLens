@@ -16,7 +16,7 @@ interface GoogleButtonProps {
  * Official multicolour Google "G" mark per Google Identity branding guidelines.
  * The four fills are mandated brand colours and intentionally stay fixed across themes.
  */
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg
       width="18"

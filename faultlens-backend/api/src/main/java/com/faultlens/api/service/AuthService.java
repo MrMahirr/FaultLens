@@ -1,10 +1,13 @@
 package com.faultlens.api.service;
 
+import com.faultlens.api.account.AuthRateLimiter;
 import com.faultlens.api.account.AuthTokenService;
 import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.account.EmailPolicy;
 import com.faultlens.api.account.IdentifierResolver;
+import com.faultlens.api.account.IdentityHasher;
 import com.faultlens.api.account.PasswordPolicy;
+import com.faultlens.api.account.PendingEmailChange;
 import com.faultlens.api.account.PendingAccountPolicy;
 import com.faultlens.api.account.UserAccountConflicts;
 import com.faultlens.api.account.UsernamePolicy;
@@ -23,7 +26,9 @@ import com.faultlens.api.security.LoginLockedException;
 import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
+import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -62,7 +67,10 @@ public class AuthService {
     private final LoginAttemptLimiter loginLimiter;
     private final PendingAccountPolicy pendingAccounts;
     private final AuthTokenService tokenService;
+    private final IdentityHasher identityHasher;
     private final AccountMailer mailer;
+    private final AuthRateLimiter rateLimiter;
+    private final PendingEmailChange pendingEmailChange;
 
     /** Response body plus the refresh token for the cookie ({@code null}: none issued). */
     public record AuthSession(TokenResponse token, String refreshToken) {
@@ -83,7 +91,7 @@ public class AuthService {
     public AuthSession login(LoginRequest request) {
         String identifier = request.username();
         UserAccount user = identifierResolver.resolve(identifier).orElse(null);
-        if (pendingAccounts.isExpiredPending(user)) {
+        if (user != null && (user.isDeleted() || pendingAccounts.isExpiredPending(user))) {
             user = null;
         }
         // A never-activated (pending) account is keyed by the typed identifier like an unknown one:
@@ -123,6 +131,7 @@ public class AuthService {
         RefreshTokenStore.ConsumedSession consumed = refreshTokens.consumeSession(refreshToken)
                 .orElseThrow(() -> new BadCredentialsException("Session expired; please log in again"));
         UserAccount user = userRepository.findById(consumed.userId())
+                .filter(account -> !account.isDeleted())
                 .orElseThrow(() -> new BadCredentialsException("Session expired; please log in again"));
         // The rotated token keeps the consumed token's epoch: a revocation that happened since then
         // makes it stale instead of being overwritten by a fresh-epoch token.
@@ -136,6 +145,19 @@ public class AuthService {
     }
 
     /**
+     * Bumps the user's session epoch and revokes every refresh token fail-closed (503 if Redis is
+     * unavailable), and drops a pending e-mail change: signing out everywhere is how an account is
+     * taken back, so an address change the intruder started must not survive it. Access tokens
+     * already issued stay valid for at most their lifetime (15 minutes, ADR 0005).
+     */
+    @Transactional
+    public void revokeAllSessions(long userId) {
+        lockLiveUser(userId);
+        pendingEmailChange.discard(userId);
+        refreshTokens.revokeAllStrict(userId);
+    }
+
+    /**
      * Returns the profile of the authenticated user.
      */
     public ProfileResponse getProfile(long userId) {
@@ -144,50 +166,91 @@ public class AuthService {
                 user.getUsername(),
                 user.getEmail(),
                 user.getRole(),
-                user.getEmailVerifiedAt() != null);
+                user.getEmailVerifiedAt() != null,
+                user.getLocale(),
+                user.hasPassword(),
+                user.getPendingEmail());
     }
 
     /**
-     * Updates the profile (username, email) of the authenticated user.
+     * Updates the profile (username, locale, optional e-mail change request) of the authenticated
+     * user.
      *
-     * <p>Changing the e-mail address requires the current password (counting wrong attempts toward
-     * login lockout), resets {@code email_verified_at} to {@code null}, burns all open
-     * {@code PASSWORD_RESET} and {@code EMAIL_CONFIRM} tokens of the user, and queues an
-     * asynchronous notification to the previous e-mail address (if any) after commit.
+     * <p>Changing {@code locale} requires no password. Changing the e-mail address requires a local
+     * password (passwordless accounts receive {@code 409 PASSWORD_REQUIRED}) and verifies the
+     * current password (counting wrong attempts toward login lockout); instead of swapping the
+     * address immediately, it stores {@code pending_email}, keeps {@code email} and
+     * {@code email_verified_at} untouched, issues a 24-hour {@code EMAIL_CHANGE} token bound to the
+     * new address (burning any earlier open {@code EMAIL_CHANGE} token), queues a confirmation link
+     * to the new address, and notifies the current address with a single-use cancel link
+     * ({@code EMAIL_CHANGE_CANCEL}, bound the same way).
+     *
+     * <p>A change request mails two addresses, so it is rate limited like the other account mails:
+     * per account, per client IP (the e-mail confirmation bucket) and per new address (429 with
+     * {@code Retry-After}). An address held only by a never-activated registration does not count as
+     * taken (the confirmation replaces it, see {@code EmailChangeService}).
      */
     @Transactional
-    public ProfileUpdateResponse updateProfile(long userId, UpdateProfileRequest request) {
+    public ProfileUpdateResponse updateProfile(long userId, UpdateProfileRequest request, String clientIp) {
         // Row lock: a stale snapshot must not be able to write an older e-mail back over a newer one.
-        UserAccount user = userRepository.findByIdForUpdate(userId)
-                .orElseThrow(() -> new BadCredentialsException("User not found"));
-        String rawUsername = request.username().trim();
-        // Existing legacy usernames may not match A5; keep them untouched when unchanged, but enforce
-        // A5 + lower-case normalization on any rename.
-        String newUsername = rawUsername.equals(user.getUsername())
-                ? user.getUsername()
-                : UsernamePolicy.normalizeAndValidate(rawUsername);
-        String oldEmail = user.getEmail();
-        // Re-sending the stored address (even a legacy non-ASCII one) is "unchanged"; anything else
-        // must pass the ASCII policy.
-        String newEmail = Objects.equals(EmailPolicy.canonical(request.email()), EmailPolicy.canonical(oldEmail))
-                ? EmailPolicy.canonical(oldEmail)
-                : EmailPolicy.normalize(request.email());
-        // A case-only edit is the same address: no password needed, no re-verification (it is just
-        // stored normalized).
-        boolean emailChanged = !Objects.equals(EmailPolicy.canonical(oldEmail), newEmail);
+        UserAccount user = lockLiveUser(userId);
+        // Omitting username (null) leaves it unchanged, like email. Existing legacy usernames may not
+        // match A5; keep them untouched when unchanged, but enforce A5 + lower-case normalization on any rename.
+        String newUsername = user.getUsername();
+        if (request.username() != null) {
+            String rawUsername = request.username().trim();
+            newUsername = rawUsername.equals(user.getUsername())
+                    ? user.getUsername()
+                    : UsernamePolicy.normalizeAndValidate(rawUsername);
+        }
 
-        if (emailChanged) {
-            String currentPassword = request.currentPassword();
-            if (currentPassword == null || currentPassword.isBlank()) {
-                if (loginLimiter.isLocked(user.getId(), user.getUsername())) {
-                    throw new LoginLockedException(loginLimiter.lockDuration());
+        if (request.locale() != null) {
+            user.setLocale(normalizeLocale(request.locale()));
+        }
+
+        String oldEmail = user.getEmail();
+        String newPendingEmail = null;
+        boolean emailChangeRequested = false;
+
+        if (request.email() != null) {
+            String canonicalOld = EmailPolicy.canonical(oldEmail);
+            String canonicalReq = EmailPolicy.canonical(request.email());
+            if (Objects.equals(canonicalReq, canonicalOld)) {
+                // Case-only edit (or unchanged): normalize ASCII address without requiring password
+                // or re-verification.
+                if (canonicalOld != null && EmailPolicy.isAscii(request.email())) {
+                    user.setEmail(EmailPolicy.normalize(request.email()));
                 }
-                throw new FaultLensException(
-                        "Current password is required to change your e-mail address",
-                        "CURRENT_PASSWORD_REQUIRED");
-            }
-            if (!verifyCurrentPassword(user, currentPassword)) {
-                throw new FaultLensException("Current password is incorrect", "INVALID_CURRENT_PASSWORD");
+            } else {
+                String normalizedNew = EmailPolicy.normalize(request.email());
+                if (normalizedNew == null) {
+                    throw new FaultLensException("E-mail address is required", EmailPolicy.INVALID_EMAIL);
+                }
+                if (!user.hasPassword()) {
+                    throw new ConflictException(
+                            "Set a password before changing your e-mail address", "PASSWORD_REQUIRED");
+                }
+                String currentPassword = request.currentPassword();
+                if (currentPassword == null || currentPassword.isBlank()) {
+                    if (loginLimiter.isLocked(user.getId(), user.getUsername())) {
+                        throw new LoginLockedException(loginLimiter.lockDuration());
+                    }
+                    throw new FaultLensException(
+                            "Current password is required to change your e-mail address",
+                            "CURRENT_PASSWORD_REQUIRED");
+                }
+                if (!verifyCurrentPassword(user, currentPassword)) {
+                    throw new FaultLensException("Current password is incorrect", "INVALID_CURRENT_PASSWORD");
+                }
+                if (isOtherActivatedUser(userRepository.findByEmailIgnoreCase(normalizedNew), userId)
+                        || isOtherActivatedUser(userRepository.findByUsernameIgnoreCase(normalizedNew), userId)) {
+                    throw new ConflictException("Email is already in use", "EMAIL_TAKEN");
+                }
+                rateLimiter.checkEmailChangeForUser(userId);
+                rateLimiter.checkEmailConfirmIp(clientIp);
+                rateLimiter.checkMailForEmail(normalizedNew);
+                newPendingEmail = normalizedNew;
+                emailChangeRequested = true;
             }
         }
 
@@ -196,15 +259,11 @@ public class AuthService {
                         || isOtherUser(userRepository.findByEmailIgnoreCase(newUsername), userId))) {
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
         }
-        if (newEmail != null && emailChanged
-                && (isOtherUser(userRepository.findByEmailIgnoreCase(newEmail), userId)
-                        || isOtherUser(userRepository.findByUsernameIgnoreCase(newEmail), userId))) {
-            throw new ConflictException("Email is already in use", "EMAIL_TAKEN");
-        }
+
         user.setUsername(newUsername);
-        user.setEmail(newEmail);
-        if (emailChanged) {
-            user.setEmailVerifiedAt(null);
+        if (emailChangeRequested) {
+            user.setPendingEmail(newPendingEmail);
+            user.setPendingEmailRequestedAt(Instant.now());
         }
         UserAccount saved;
         try {
@@ -216,13 +275,17 @@ public class AuthService {
             }
             throw ex;
         }
-        if (emailChanged) {
-            tokenService.burnOpenTokens(userId, TokenType.PASSWORD_RESET, TokenType.EMAIL_CONFIRM);
+        if (emailChangeRequested) {
+            String boundHash = identityHasher.pseudonym(newPendingEmail);
+            String rawToken = tokenService.issue(userId, TokenType.EMAIL_CHANGE, null, boundHash);
+            publishEmailChangeSafely(newPendingEmail, saved.getUsername(), rawToken, saved.getLocale());
             if (oldEmail != null && !oldEmail.isBlank()) {
-                publishEmailChangedSafely(
+                String cancelToken = tokenService.issue(userId, TokenType.EMAIL_CHANGE_CANCEL, null, boundHash);
+                publishEmailChangeRequestedSafely(
                         oldEmail,
                         saved.getUsername(),
-                        newEmail != null ? AccountMailer.maskEmail(newEmail) : null,
+                        AccountMailer.maskEmail(newPendingEmail),
+                        cancelToken,
                         saved.getLocale());
             }
         }
@@ -232,6 +295,9 @@ public class AuthService {
                 saved.getEmail(),
                 saved.getRole(),
                 saved.getEmailVerifiedAt() != null,
+                saved.getLocale(),
+                saved.hasPassword(),
+                saved.getPendingEmail(),
                 token.token(),
                 token.expiresAt());
     }
@@ -244,10 +310,14 @@ public class AuthService {
      * <p>A wrong current password is reported as 400 (not 401): the caller is authenticated, and a
      * 401 would make the frontend log the user out. If Redis cannot revoke existing refresh
      * tokens, this fails closed with 503 and rolls back the password change.
+     *
+     * <p>The row stays locked from the read to the commit, so this full-row write cannot bring back
+     * an account deleted meanwhile (a deleted account gets 401). A pending e-mail change and open
+     * account deletion links are dropped: a new password is how an account is taken back.
      */
     @Transactional
     public AuthSession changePassword(long userId, ChangePasswordRequest request) {
-        UserAccount user = findUserById(userId);
+        UserAccount user = lockLiveUser(userId);
         // Same lockout counter as sign-in and the e-mail change: a stolen access token must not
         // allow unlimited guesses of the current password here.
         if (!verifyCurrentPassword(user, request.currentPassword())) {
@@ -259,9 +329,11 @@ public class AuthService {
         PasswordPolicy.validate(request.newPassword());
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
-        UserAccount saved = userRepository.save(user);
+        // Flushed before the JDBC writes below, so the entity cannot write its stale pending address back.
+        UserAccount saved = userRepository.saveAndFlush(user);
         if (saved.getId() != null) {
-            tokenService.burnOpenTokens(saved.getId(), TokenType.PASSWORD_RESET);
+            tokenService.burnOpenTokens(saved.getId(), TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
+            pendingEmailChange.discard(saved.getId());
             refreshTokens.revokeAllStrict(saved.getId());
         }
         return sessionFor(saved);
@@ -299,26 +371,52 @@ public class AuthService {
         return true;
     }
 
-    private void publishEmailChangedSafely(
-            String oldEmail, String username, String maskedNewEmail, String locale) {
+    private void publishEmailChangeSafely(String newEmail, String username, String rawToken, String locale) {
         try {
-            mailer.sendEmailChanged(oldEmail, username, maskedNewEmail, locale);
+            mailer.sendEmailChange(newEmail, username, rawToken, locale);
         } catch (RuntimeException ex) {
-            log.error("Failed to queue e-mail changed notification (recipient={}, error={})",
+            log.error("Failed to queue e-mail change confirmation (recipient={}, error={})",
+                    AccountMailer.maskEmail(newEmail), ex.getClass().getSimpleName());
+        }
+    }
+
+    private void publishEmailChangeRequestedSafely(
+            String oldEmail, String username, String maskedNewEmail, String cancelToken, String locale) {
+        try {
+            mailer.sendEmailChangeRequested(oldEmail, username, maskedNewEmail, cancelToken, locale);
+        } catch (RuntimeException ex) {
+            log.error("Failed to queue e-mail change requested notification (recipient={}, error={})",
                     AccountMailer.maskEmail(oldEmail), ex.getClass().getSimpleName());
         }
+    }
+
+    private static String normalizeLocale(String raw) {
+        String normalized = raw.trim().toLowerCase(Locale.ROOT);
+        if ("tr".equals(normalized) || "en".equals(normalized)) {
+            return normalized;
+        }
+        throw new FaultLensException("Locale must be 'tr' or 'en'", "INVALID_LOCALE");
     }
 
     private static boolean isOtherUser(Optional<UserAccount> match, long userId) {
         return match.isPresent() && !Long.valueOf(userId).equals(match.get().getId());
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
+    /** A never-activated registration does not hold its address against an e-mail change. */
+    private static boolean isOtherActivatedUser(Optional<UserAccount> match, long userId) {
+        return isOtherUser(match, userId) && match.get().getActivatedAt() != null;
+    }
+
+    /** The caller's live account under a row lock until the transaction ends; 401 when deleted. */
+    private UserAccount lockLiveUser(long userId) {
+        return userRepository.findByIdForUpdate(userId)
+                .filter(account -> !account.isDeleted())
+                .orElseThrow(() -> new BadCredentialsException("User not found"));
     }
 
     private UserAccount findUserById(long userId) {
         return userRepository.findById(userId)
+                .filter(account -> !account.isDeleted())
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
     }
 

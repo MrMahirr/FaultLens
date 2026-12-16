@@ -21,9 +21,19 @@ public class ErrorEnvelope {
         /** Only on {@code SLUG_TAKEN}: the next free slug. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String suggestion;
-        /** Only on {@code SOLE_OWNER}: the workspaces that would be left without an owner. */
+        /**
+         * Only on {@code SOLE_OWNER} (workspace names) and {@code OWNERSHIP_TRANSFER_REQUIRED}
+         * (workspace slugs): what the error is about.
+         */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private List<String> details;
+        /** Only on {@code OWNERSHIP_TRANSFER_REQUIRED}: the workspaces to hand over, slug and name. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private List<WorkspaceRef> workspaces;
+    }
+
+    /** A workspace named in an error. */
+    public record WorkspaceRef(String slug, String name) {
     }
 
     /**
@@ -41,6 +51,19 @@ public class ErrorEnvelope {
                 .success(false)
                 .error(ErrorBody.builder().code(code).message(message).timestamp(Instant.now())
                         .suggestion(suggestion).build())
+                .build();
+    }
+
+    /**
+     * Creates an error response body that lists workspaces: their slugs in {@code details}, as other
+     * errors list strings, and slug plus name in {@code workspaces}.
+     */
+    public static ErrorEnvelope withWorkspaces(String code, String message, List<WorkspaceRef> workspaces) {
+        return ErrorEnvelope.builder()
+                .success(false)
+                .error(ErrorBody.builder().code(code).message(message).timestamp(Instant.now())
+                        .details(workspaces.stream().map(WorkspaceRef::slug).toList())
+                        .workspaces(workspaces).build())
                 .build();
     }
 

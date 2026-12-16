@@ -236,13 +236,14 @@ class AuthIT extends AbstractIntegrationTest {
         ResponseEntity<JsonNode> oldTokenUpdate = exchange(HttpMethod.PUT, "/api/v1/auth/profile", oldToken,
                 Map.of("username", userB, "email", "changed@example.test", "current_password", "first-pass-2"));
         assertThat(oldTokenUpdate.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(get("/api/v1/auth/profile", oldToken).getBody().at("/data/email").asText())
+        assertThat(get("/api/v1/auth/profile", oldToken).getBody().at("/data/email_pending").asText())
                 .isEqualTo("changed@example.test");
         String ownerToken = login(userA, "second-pass-1").getBody().at("/data/token").asText();
         ResponseEntity<JsonNode> newOwnerProfile = get("/api/v1/auth/profile", ownerToken);
         assertThat(newOwnerProfile.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(newOwnerProfile.getBody().at("/data/username").asText()).isEqualTo(userA);
         assertThat(newOwnerProfile.getBody().at("/data/email").asText()).isNullOrEmpty();
+        assertThat(newOwnerProfile.getBody().at("/data/email_pending").asText()).isNullOrEmpty();
     }
 
     private long userId(String username) {

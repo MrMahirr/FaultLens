@@ -499,9 +499,10 @@ public class RegistrationService {
         return trimmed;
     }
 
+    /** The chosen language, or null when none was given (the instance language then applies). */
     private static String normalizeLocale(String raw) {
         if (raw == null || raw.isBlank()) {
-            return "tr";
+            return null;
         }
         String normalized = raw.trim().toLowerCase(Locale.ROOT);
         if ("tr".equals(normalized) || "en".equals(normalized)) {

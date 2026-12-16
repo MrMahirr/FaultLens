@@ -13,6 +13,77 @@
     "bearerAuth" : [ ]
   } ],
   "paths" : {
+    "/api/v1/account/delete" : {
+      "post" : {
+        "operationId" : "accountDelete",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDeleteAccountResponse"
+                }
+              }
+            },
+            "description" : "Deletion confirmation e-mail sent (passwordless account)"
+          },
+          "204" : {
+            "description" : "Account deleted immediately (password verified)"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-deletion-controller" ]
+      }
+    },
+    "/api/v1/account/delete/confirm" : {
+      "post" : {
+        "operationId" : "accountConfirmDelete",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmDeleteAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-deletion-controller" ]
+      }
+    },
     "/api/v1/account/identities" : {
       "get" : {
         "operationId" : "accountIdentityList",
@@ -892,6 +963,120 @@
         "tags" : [ "account-controller" ]
       }
     },
+    "/api/v1/auth/email/change/cancel" : {
+      "post" : {
+        "operationId" : "accountCancelEmailChange",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCancelEmailChangeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/change/confirm" : {
+      "post" : {
+        "operationId" : "accountConfirmEmailChange",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseConfirmEmailChangeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/change/preview" : {
+      "post" : {
+        "operationId" : "accountPreviewEmailChange",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseEmailChangePreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
     "/api/v1/auth/email/confirm" : {
       "post" : {
         "operationId" : "accountConfirmEmail",
@@ -915,6 +1100,27 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/pending" : {
+      "delete" : {
+        "operationId" : "accountCancelPendingEmail",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           },
           "default" : {
             "content" : {
@@ -1099,6 +1305,34 @@
           }
         },
         "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/password/setup" : {
+      "post" : {
+        "operationId" : "accountRequestPasswordSetup",
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePasswordSetupAcceptedResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
       }
     },
     "/api/v1/auth/profile" : {
@@ -1313,6 +1547,27 @@
           }
         },
         "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/sessions/revoke-all" : {
+      "post" : {
+        "operationId" : "authRevokeAllSessions",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "auth-controller" ]
       }
     },
     "/api/v1/auth/verify-email" : {
@@ -3705,6 +3960,9 @@
           "created_by" : {
             "type" : "string"
           },
+          "created_by_deleted" : {
+            "type" : "boolean"
+          },
           "enabled" : {
             "type" : "boolean"
           },
@@ -3821,6 +4079,9 @@
           },
           "created_by" : {
             "type" : "string"
+          },
+          "created_by_deleted" : {
+            "type" : "boolean"
           },
           "display_key" : {
             "type" : "string"
@@ -3967,11 +4228,47 @@
           }
         }
       },
+      "ApiResponseCancelEmailChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CancelEmailChangeResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseClearedResponse" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ClearedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseConfirmEmailChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ConfirmEmailChangeResponse"
           },
           "message" : {
             "type" : "string"
@@ -4057,11 +4354,47 @@
           }
         }
       },
+      "ApiResponseDeleteAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DeleteAccountResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseDeploymentDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/DeploymentDto"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseEmailChangePreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/EmailChangePreviewResponse"
           },
           "message" : {
             "type" : "string"
@@ -4539,6 +4872,24 @@
           }
         }
       },
+      "ApiResponsePasswordSetupAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PasswordSetupAcceptedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseProfileResponse" : {
         "type" : "object",
         "properties" : {
@@ -4751,6 +5102,14 @@
           }
         }
       },
+      "CancelEmailChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
       "ChangePasswordRequest" : {
         "type" : "object",
         "properties" : {
@@ -4784,6 +5143,25 @@
           }
         },
         "required" : [ "body" ]
+      },
+      "ConfirmDeleteAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "token" ]
+      },
+      "ConfirmEmailChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
       },
       "ConfirmEmailRequest" : {
         "type" : "object",
@@ -4948,6 +5326,24 @@
           }
         }
       },
+      "DeleteAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        }
+      },
+      "DeleteAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
       "DeploymentDto" : {
         "type" : "object",
         "properties" : {
@@ -4981,6 +5377,17 @@
         },
         "required" : [ "deployed_at", "service_name" ]
       },
+      "EmailChangePreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "new_email_masked" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
       "EmailConfirmationAcceptedResponse" : {
         "type" : "object",
         "properties" : {
@@ -5010,6 +5417,12 @@
           "timestamp" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "workspaces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkspaceRef"
+            }
           }
         }
       },
@@ -5232,6 +5645,9 @@
           "author" : {
             "type" : "string"
           },
+          "author_deleted" : {
+            "type" : "boolean"
+          },
           "body" : {
             "type" : "string"
           },
@@ -5262,6 +5678,9 @@
           },
           "assignee" : {
             "type" : "string"
+          },
+          "assignee_deleted" : {
+            "type" : "boolean"
           },
           "count" : {
             "type" : "integer",
@@ -5312,6 +5731,9 @@
           "resolved_by" : {
             "type" : "string"
           },
+          "resolved_by_deleted" : {
+            "type" : "boolean"
+          },
           "severity" : {
             "type" : "string",
             "enum" : [ "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL" ]
@@ -5332,8 +5754,14 @@
           "actor" : {
             "type" : "string"
           },
+          "actor_deleted" : {
+            "type" : "boolean"
+          },
           "assignee" : {
             "type" : "string"
+          },
+          "assignee_deleted" : {
+            "type" : "boolean"
           },
           "created_at" : {
             "type" : "string",
@@ -5658,14 +6086,31 @@
           }
         }
       },
+      "PasswordSetupAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
       "ProfileResponse" : {
         "type" : "object",
         "properties" : {
           "email" : {
             "type" : "string"
           },
+          "email_pending" : {
+            "type" : "string"
+          },
           "email_verified" : {
             "type" : "boolean"
+          },
+          "has_password" : {
+            "type" : "boolean"
+          },
+          "locale" : {
+            "type" : "string"
           },
           "role" : {
             "type" : "string"
@@ -5681,12 +6126,21 @@
           "email" : {
             "type" : "string"
           },
+          "email_pending" : {
+            "type" : "string"
+          },
           "email_verified" : {
             "type" : "boolean"
           },
           "expires_at" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "has_password" : {
+            "type" : "boolean"
+          },
+          "locale" : {
+            "type" : "string"
           },
           "role" : {
             "type" : "string"
@@ -5857,13 +6311,17 @@
             "maxLength" : 255,
             "minLength" : 0
           },
+          "locale" : {
+            "type" : "string",
+            "maxLength" : 8,
+            "minLength" : 0
+          },
           "username" : {
             "type" : "string",
             "maxLength" : 100,
             "minLength" : 0
           }
-        },
-        "required" : [ "username" ]
+        }
       },
       "UpdateProjectRequest" : {
         "type" : "object",
@@ -5988,6 +6446,17 @@
             "type" : "string"
           },
           "role" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        }
+      },
+      "WorkspaceRef" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
             "type" : "string"
           },
           "slug" : {

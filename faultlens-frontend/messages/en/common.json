@@ -38,7 +38,8 @@
     "copied": "Copied",
     "clearFilters": "Clear filters",
     "noPermission": "You don't have permission for this",
-    "adminOnly": "Admins only"
+    "adminOnly": "Admins only",
+    "deletedUser": "Deleted user"
   },
   "errors": {
     "pageTitle": "This page couldn't be loaded",

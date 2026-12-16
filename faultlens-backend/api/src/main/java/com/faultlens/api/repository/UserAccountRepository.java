@@ -43,7 +43,9 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     @Query("SELECT u FROM UserAccount u WHERE u.id = :id")
     Optional<UserAccount> findByIdForUpdate(@Param("id") Long id);
 
-    List<UserAccount> findAllByOrderByUsernameAsc();
+    List<UserAccount> findAllByDeletedAtIsNullOrderByUsernameAsc();
 
-    long countByRole(String role);
+    long countByRoleAndDeletedAtIsNull(String role);
+
+    boolean existsByPlatformAdminTrueAndDeletedAtIsNull();
 }

@@ -44,12 +44,32 @@ export function useUpdateProfileMutation() {
         email: profile.email,
         role: profile.role,
         emailVerified: profile.emailVerified,
+        locale: profile.locale,
+        hasPassword: profile.hasPassword,
+        emailPending: profile.emailPending ?? null,
       };
       const nextUserId = profile.token ? (decodeJwt(profile.token)?.sub ?? null) : null;
       const userKey = nextUserId ?? profile.username;
       if (userKey) {
         queryClient.setQueryData(profileKeys.detail(userKey), nextProfile);
       }
+      // If the user was previously keyed by old username, keep all detail entries fresh.
+      if (!nextUserId && user?.username && user.username !== profile.username) {
+        queryClient.removeQueries({ queryKey: profileKeys.detail(user.username) });
+      }
+    },
+  });
+}
+
+export function useCancelPendingEmailMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => AuthApi.cancelPendingEmail(),
+    onSuccess: () => {
+      queryClient.setQueriesData<ProfileResponse>({ queryKey: profileKeys.all }, (current) =>
+        current ? { ...current, emailPending: null } : current,
+      );
+      void queryClient.invalidateQueries({ queryKey: profileKeys.all });
     },
   });
 }

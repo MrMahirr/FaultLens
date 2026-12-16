@@ -172,6 +172,7 @@ faultlens:
     reset-rate-limit-per-hour-per-ip: ${AUTH_RESET_RATE_LIMIT_PER_IP:30}
     reset-max-attempts-per-token: ${AUTH_RESET_MAX_ATTEMPTS:5}
     email-confirm-rate-limit-per-hour-per-ip: ${AUTH_EMAIL_CONFIRM_RATE_LIMIT_PER_IP:10}
+    email-change-rate-limit-per-hour-per-user: ${AUTH_EMAIL_CHANGE_RATE_LIMIT_PER_USER:5}
     oauth-authorize-rate-limit-per-hour-per-ip: ${AUTH_OAUTH_AUTHORIZE_RATE_LIMIT_PER_IP:30}
     # Secret pepper for the HMAC pseudonyms of e-mails/usernames in Redis; blank = derived from JWT_SECRET.
     identity-pepper: ${FAULTLENS_IDENTITY_PEPPER:}

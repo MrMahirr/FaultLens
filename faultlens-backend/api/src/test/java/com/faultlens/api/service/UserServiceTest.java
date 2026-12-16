@@ -10,7 +10,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.api.account.AccountDeletionService;
 import com.faultlens.api.account.AuthTokenService;
+import com.faultlens.api.account.PendingEmailChange;
 import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.dto.UserDtos.CreateUserRequest;
 import com.faultlens.api.model.UserAccount;
@@ -19,9 +21,8 @@ import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.api.security.Roles;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
+import com.faultlens.common.exception.ResourceNotFoundException;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
-import com.faultlens.api.workspace.MembershipService;
-import com.faultlens.common.tenant.TenantContext;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,9 +35,9 @@ class UserServiceTest {
     private UserService service;
     private RefreshTokenStore refreshTokens;
     private DefaultWorkspaceMembership workspaceMembership;
-    private AccountGroupLocks groupLocks;
-    private MembershipService memberships;
+    private AccountDeletionService accountDeletion;
     private AuthTokenService tokenService;
+    private PendingEmailChange pendingEmailChange;
 
     @BeforeEach
     void setUp() {
@@ -53,11 +54,11 @@ class UserServiceTest {
         });
         refreshTokens = mock(RefreshTokenStore.class);
         workspaceMembership = mock(DefaultWorkspaceMembership.class);
-        groupLocks = mock(AccountGroupLocks.class);
-        memberships = mock(MembershipService.class);
+        accountDeletion = mock(AccountDeletionService.class);
         tokenService = mock(AuthTokenService.class);
-        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, groupLocks, memberships,
-                tokenService);
+        pendingEmailChange = mock(PendingEmailChange.class);
+        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, accountDeletion,
+                tokenService, pendingEmailChange);
     }
 
     private static UserAccount user(long id, String username, String role) {
@@ -153,46 +154,38 @@ class UserServiceTest {
 
     @Test
     void neverLeavesTheSystemWithoutAnAdmin() {
-        when(repository.findById(1L)).thenReturn(Optional.of(user(1, "root", "ADMIN")));
-        when(repository.countByRole("ADMIN")).thenReturn(1L);
+        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(user(1, "root", "ADMIN")));
+        when(repository.countByRoleAndDeletedAtIsNull("ADMIN")).thenReturn(1L);
 
         assertThatThrownBy(() -> service.changeRole(1L, "EDITOR", 2L))
                 .isInstanceOf(FaultLensException.class).extracting("errorCode").isEqualTo("LAST_ADMIN");
-        assertThatThrownBy(() -> service.delete(1L, 2L))
-                .isInstanceOf(FaultLensException.class).extracting("errorCode").isEqualTo("LAST_ADMIN");
-        verify(repository, never()).delete(any());
     }
 
     @Test
-    void rejectsRoleChangesAndDeletesWhenActingAdminIsStale() {
+    void rejectsRoleChangesWhenActingAdminIsStale() {
         doThrow(new AccessDeniedException("The acting user is no longer an admin"))
                 .when(workspaceMembership).lockAndVerifyActingAdmin(2L);
 
         assertThatThrownBy(() -> service.changeRole(1L, "EDITOR", 2L))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> service.delete(1L, 2L))
-                .isInstanceOf(AccessDeniedException.class);
 
-        verify(repository, never()).findById(1L);
-        verify(repository, never()).countByRole(Roles.ADMIN);
-        verify(repository, never()).delete(any());
+        verify(repository, never()).findByIdForUpdate(1L);
+        verify(repository, never()).countByRoleAndDeletedAtIsNull(Roles.ADMIN);
     }
 
     @Test
-    void adminsCannotDeleteOrReRoleThemselves() {
-        when(repository.findById(1L)).thenReturn(Optional.of(user(1, "root", "ADMIN")));
-        when(repository.countByRole("ADMIN")).thenReturn(3L);
+    void adminsCannotReRoleThemselves() {
+        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(user(1, "root", "ADMIN")));
+        when(repository.countByRoleAndDeletedAtIsNull("ADMIN")).thenReturn(3L);
 
-        assertThatThrownBy(() -> service.delete(1L, 1L))
-                .extracting("errorCode").isEqualTo("CANNOT_DELETE_SELF");
         assertThatThrownBy(() -> service.changeRole(1L, "VIEWER", 1L))
                 .extracting("errorCode").isEqualTo("CANNOT_CHANGE_OWN_ROLE");
     }
 
     @Test
     void demotesAnAdminWhenAnotherRemainsAndRejectsUnknownRoles() {
-        when(repository.findById(2L)).thenReturn(Optional.of(user(2, "mehmet", "ADMIN")));
-        when(repository.countByRole("ADMIN")).thenReturn(2L);
+        when(repository.findByIdForUpdate(2L)).thenReturn(Optional.of(user(2, "mehmet", "ADMIN")));
+        when(repository.countByRoleAndDeletedAtIsNull("ADMIN")).thenReturn(2L);
 
         assertThat(service.changeRole(2L, "EDITOR", 1L).role()).isEqualTo("EDITOR");
         assertThatThrownBy(() -> service.changeRole(2L, "OWNER", 1L))
@@ -200,45 +193,50 @@ class UserServiceTest {
     }
 
     @Test
-    void locksTheGroupsOfAnAccountBeforeDeletingIt() {
-        UserAccount stored = user(3, "ali", "EDITOR");
-        when(repository.findById(3L)).thenReturn(Optional.of(stored));
-        org.mockito.Mockito.doAnswer(inv -> {
-            assertThat(TenantContext.current()).isNull();
-            return null;
-        }).when(workspaceMembership).remove(3L, 1L);
-        org.mockito.Mockito.doAnswer(inv -> {
-            assertThat(TenantContext.current()).isNull();
-            return null;
-        }).when(repository).delete(stored);
-        org.mockito.Mockito.doAnswer(inv -> {
-            assertThat(TenantContext.current()).isNull();
-            return null;
-        }).when(refreshTokens).revokeAll(3L);
-
+    void deleteDelegatesToAccountDeletionService() {
         service.delete(3L, 1L);
 
-        var inOrder = inOrder(groupLocks, repository);
-        inOrder.verify(groupLocks).lockGroupsOf(3L);
-        inOrder.verify(repository).delete(stored);
-        verify(refreshTokens).revokeAll(3L);
+        verify(accountDeletion).deleteByAdmin(3L, 1L);
+        verify(repository, never()).delete(any());
     }
 
     @Test
     void resetPasswordForcesAChangeAtNextLogin() {
         UserAccount stored = user(3, "ali", "EDITOR");
-        when(repository.findById(3L)).thenReturn(Optional.of(stored));
+        when(repository.findByIdForUpdate(3L)).thenReturn(Optional.of(stored));
 
         assertThat(service.resetPassword(3L, "temporary-1", 1L).mustChangePassword()).isTrue();
         assertThat(stored.getPassword()).isEqualTo("hashed:temporary-1");
-        verify(tokenService).burnOpenTokens(3L, TokenType.PASSWORD_RESET);
-        verify(refreshTokens).revokeAllStrict(3L);
+        // Lock order: the default workspace (acting admin check), then the account's row.
+        var order = inOrder(workspaceMembership, repository, tokenService, pendingEmailChange, refreshTokens);
+        order.verify(workspaceMembership).lockAndVerifyActingAdmin(1L);
+        order.verify(repository).findByIdForUpdate(3L);
+        order.verify(repository).saveAndFlush(stored);
+        order.verify(tokenService).burnOpenTokens(3L, TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
+        order.verify(pendingEmailChange).discard(3L);
+        order.verify(refreshTokens).revokeAllStrict(3L);
+    }
+
+    @Test
+    void aDeletedAccountCanNeitherBeResetNorReRoled() {
+        UserAccount deleted = user(3, "deleted-3", "VIEWER");
+        deleted.setDeletedAt(java.time.Instant.now());
+        when(repository.findByIdForUpdate(3L)).thenReturn(Optional.of(deleted));
+
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call : java.util.List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                () -> service.resetPassword(3L, "temporary-1", 1L),
+                () -> service.changeRole(3L, "EDITOR", 1L))) {
+            assertThatThrownBy(call).isInstanceOf(ResourceNotFoundException.class)
+                    .extracting("errorCode").isEqualTo("USER_NOT_FOUND");
+        }
+        verify(repository, never()).saveAndFlush(any());
+        verify(refreshTokens, never()).revokeAllStrict(3L);
     }
 
     @Test
     void resetPasswordFailsClosedWhenSessionsCannotBeRevoked() {
         UserAccount stored = user(3, "ali", "EDITOR");
-        when(repository.findById(3L)).thenReturn(Optional.of(stored));
+        when(repository.findByIdForUpdate(3L)).thenReturn(Optional.of(stored));
         org.mockito.Mockito.doThrow(new com.faultlens.api.exception.ServiceUnavailableException(
                 "down", "SERVICE_UNAVAILABLE")).when(refreshTokens).revokeAllStrict(3L);
 

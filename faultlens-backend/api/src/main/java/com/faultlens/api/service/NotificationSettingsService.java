@@ -70,8 +70,10 @@ public class NotificationSettingsService {
         return toResponse(saved, user);
     }
 
+    /** The caller's account; a deleted one is 401 although its access token is still valid. */
     private UserAccount findUser(long userId) {
         return userRepository.findById(userId)
+                .filter(user -> !user.isDeleted())
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
     }
 

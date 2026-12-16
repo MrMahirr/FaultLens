@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Logger;
+import com.faultlens.api.service.SystemSettingsService;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -37,6 +38,53 @@ class SmtpAccountMailerTest {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(sender);
         return provider;
+    }
+
+    private static SystemSettingsService defaultLanguage(String code) {
+        SystemSettingsService settings = mock(SystemSettingsService.class);
+        when(settings.getDefaultLanguageCode()).thenReturn(code);
+        return settings;
+    }
+
+    private static MimeMessage deliver(AccountMailEvent event, SystemSettingsService settings) throws Exception {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        MimeMessage mime = new MimeMessage(Session.getInstance(new Properties()));
+        when(sender.createMimeMessage()).thenReturn(mime);
+        new AccountMailDispatcher(
+                new AccountMailExecutor(new SyncTaskExecutor()),
+                providerOf(sender),
+                new MailTemplates("https://app.faultlens.example"),
+                settings,
+                new SimpleMeterRegistry(),
+                "localhost",
+                "FaultLens <noreply@faultlens.example>").onAccountMail(event);
+        return mime;
+    }
+
+    @Test
+    void mailToAUserWhoNeverChoseALanguageUsesTheInstanceLanguage() throws Exception {
+        AccountMailEvent event = AccountMailEvent.resetPassword("alice@example.com", "alice", "tok-1", null);
+
+        assertThat(deliver(event, defaultLanguage("en")).getSubject()).contains("Reset your password");
+        assertThat(deliver(event, defaultLanguage("tr")).getSubject()).doesNotContain("Reset your password");
+    }
+
+    @Test
+    void theRecipientsOwnLanguageWinsOverTheInstanceLanguage() throws Exception {
+        AccountMailEvent english = AccountMailEvent.resetPassword("alice@example.com", "alice", "tok-1", "en");
+
+        assertThat(deliver(english, defaultLanguage("tr")).getSubject()).contains("Reset your password");
+    }
+
+    @Test
+    void mailStillGoesOutInTheTemplateDefaultWhenTheInstanceLanguageCannotBeRead() throws Exception {
+        SystemSettingsService broken = mock(SystemSettingsService.class);
+        when(broken.getDefaultLanguageCode()).thenThrow(new IllegalStateException("db down"));
+        AccountMailEvent event = AccountMailEvent.resetPassword("alice@example.com", "alice", "tok-1", null);
+
+        MimeMessage mime = deliver(event, broken);
+
+        assertThat(mime.getSubject()).isNotBlank().doesNotContain("Reset your password");
     }
 
     @Test
@@ -124,6 +172,7 @@ class SmtpAccountMailerTest {
                 new AccountMailExecutor(new SyncTaskExecutor()),
                 providerOf(sender),
                 new MailTemplates("https://app.faultlens.example"),
+                defaultLanguage("tr"),
                 meters,
                 "localhost",
                 "FaultLens <noreply@faultlens.example>");
@@ -149,6 +198,7 @@ class SmtpAccountMailerTest {
                 new AccountMailExecutor(new SyncTaskExecutor()),
                 providerOf(sender),
                 new MailTemplates("https://app.faultlens.example"),
+                defaultLanguage("tr"),
                 meters,
                 "localhost",
                 "FaultLens <noreply@faultlens.example>");
@@ -189,6 +239,7 @@ class SmtpAccountMailerTest {
                 new AccountMailExecutor(rejectingExecutor),
                 providerOf(sender),
                 new MailTemplates("https://app.faultlens.example"),
+                defaultLanguage("tr"),
                 meters,
                 "localhost",
                 "FaultLens <noreply@faultlens.example>");

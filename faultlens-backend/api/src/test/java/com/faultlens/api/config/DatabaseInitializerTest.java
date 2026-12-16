@@ -108,6 +108,18 @@ class DatabaseInitializerTest {
     }
 
     @Test
+    void doesNotResurrectAdminWhenAnotherLivePlatformAdminExists() {
+        when(repository.findByUsername("admin")).thenReturn(Optional.empty());
+        when(repository.existsByPlatformAdminTrueAndDeletedAtIsNull()).thenReturn(true);
+
+        DefaultWorkspaceMembership membership = mock(DefaultWorkspaceMembership.class);
+        new DatabaseInitializer(repository, bcrypt, membership, "Env-Provided-Pass-1").run();
+
+        verify(repository, never()).save(any());
+        verify(membership, never()).addNewUser(any(Long.class), any());
+    }
+
+    @Test
     void rejectsWeakOrDefaultEnvPassword() {
         when(repository.findByUsername("admin")).thenReturn(Optional.empty());
 

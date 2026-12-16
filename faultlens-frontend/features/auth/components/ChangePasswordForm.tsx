@@ -43,9 +43,20 @@ type ChangePasswordFormData = z.infer<typeof changePasswordSchema>;
 
 interface ChangePasswordFormProps {
   onSuccess: () => void;
+  /** Optional username for password-manager pairing inside account settings. */
+  username?: string;
+  /** Full-width primary CTA (default true, used on the dedicated /change-password page). */
+  fullWidth?: boolean;
+  /** Button size (default "lg" on standalone auth page, "md" inside settings cards). */
+  submitSize?: "sm" | "md" | "lg";
 }
 
-function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
+function ChangePasswordForm({
+  onSuccess,
+  username,
+  fullWidth = true,
+  submitSize = "lg",
+}: ChangePasswordFormProps) {
   const t = useTranslations("auth.changePassword");
   const v = useValidationMessage();
   const mutation = useChangePasswordMutation();
@@ -54,6 +65,7 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
     register,
     control,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<ChangePasswordFormData>({
     resolver: zodResolver(changePasswordSchema),
@@ -63,7 +75,15 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
   const [current = "", next = ""] = useWatch({ control, name: ["currentPassword", "newPassword"] });
 
   const onSubmit = ({ currentPassword, newPassword }: ChangePasswordFormData) => {
-    mutation.mutate({ currentPassword, newPassword }, { onSuccess });
+    mutation.mutate(
+      { currentPassword, newPassword },
+      {
+        onSuccess: () => {
+          reset();
+          onSuccess();
+        },
+      },
+    );
   };
 
   const submitError = (() => {
@@ -71,11 +91,13 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
     if (code === "INVALID_CURRENT_PASSWORD") return t("errors.invalidCurrent");
     if (code === "PASSWORD_REUSED") return v("passwordSame");
     if (code === "PASSWORD_TOO_LONG") return t("errors.passwordTooLong");
+    if (code === "LOGIN_LOCKED") return t("errors.locked");
     return getApiErrorMessage(mutation.error, t("errors.failed"));
   })();
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="stack gap-4" noValidate>
+      {username && <input type="text" autoComplete="username" value={username} readOnly hidden />}
       <PasswordInput
         label={t("current")}
         autoComplete="current-password"
@@ -108,16 +130,18 @@ function ChangePasswordForm({ onSuccess }: ChangePasswordFormProps) {
         </div>
       )}
 
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        fullWidth
-        loading={mutation.isPending}
-        icon={<KeyRound size={16} aria-hidden="true" />}
-      >
-        {t("submit")}
-      </Button>
+      <div>
+        <Button
+          type="submit"
+          variant="primary"
+          size={submitSize}
+          fullWidth={fullWidth}
+          loading={mutation.isPending}
+          icon={<KeyRound size={16} aria-hidden="true" />}
+        >
+          {t("submit")}
+        </Button>
+      </div>
     </form>
   );
 }

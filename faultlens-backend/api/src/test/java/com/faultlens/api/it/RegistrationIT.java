@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -107,6 +108,21 @@ class RegistrationIT extends AbstractIntegrationTest {
         createdWorkspaces.clear();
         createdUsers.forEach(id -> owner.update("DELETE FROM users WHERE id = ?", id));
         createdUsers.clear();
+    }
+
+    @Test
+    void registeringWithoutALanguageStoresNoneSoTheInstanceLanguageApplies() {
+        String suffix = shortId();
+        String username = "reg-nl-" + suffix;
+        String email = "reg.nl." + suffix + "@example.test";
+
+        ResponseEntity<JsonNode> registered = postRegister(username, email, "Strong-Pass-1!",
+                "PERSONAL", username, null, null);
+        assertThat(registered.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+        long userId = trackUserByUsername(username);
+        assertThat(owner.queryForObject("SELECT locale FROM users WHERE id = ?", String.class, userId)).isNull();
+        verify(mailer).sendVerification(eq(email), eq(username), any(), isNull());
     }
 
     @Test
@@ -1071,13 +1087,15 @@ class RegistrationIT extends AbstractIntegrationTest {
         if (xForwardedFor != null) {
             headers.set("X-Forwarded-For", xForwardedFor);
         }
-        Map<String, Object> body = Map.of(
+        Map<String, Object> body = new java.util.HashMap<>(Map.of(
                 "username", username,
                 "email", email,
                 "password", password,
                 "account_type", accountType,
-                "workspace_name", workspaceName,
-                "locale", locale);
+                "workspace_name", workspaceName));
+        if (locale != null) {
+            body.put("locale", locale);
+        }
         return rest.exchange("/api/v1/auth/register", HttpMethod.POST, new HttpEntity<>(body, headers), JsonNode.class);
     }
 

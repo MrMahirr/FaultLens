@@ -201,7 +201,9 @@ public class ApiKeyService {
     private static ApiKeyResponse toResponse(ApiKey key, AccountNames.Names names, Instant now) {
         return new ApiKeyResponse(key.getId(), key.getName(), ApiKeyTokens.display(key.getPrefix()),
                 storedScopes(key.getScopes()).stream().map(ApiKeyScope::value).toList(), key.getSourceId(),
-                names.show(key.getCreatedByUserId(), key.getCreatedBy()), key.getCreatedAt(), key.getExpiresAt(),
+                names.show(key.getCreatedByUserId(), key.getCreatedBy()),
+                names.isDeleted(key.getCreatedByUserId(), key.getCreatedBy()),
+                key.getCreatedAt(), key.getExpiresAt(),
                 key.getLastUsedAt(), key.getLastUsedIp(), key.getRevokedAt(), key.isActive(now));
     }
 }

@@ -31,14 +31,17 @@ public final class LogGroupDtos {
             Long id,
             LogGroupEventType type,
             String actor,
+            boolean actorDeleted,
             /** Status before a manual change (RESOLVED, IGNORED, REOPENED). */
             GroupStatus fromStatus,
             /** IGNORED with a time limit. */
             Instant ignoreUntil,
             /** REGRESSED: the group's regression count after this one. */
             Integer regressionCount,
-            /** ASSIGNED: who it was assigned to. */
+            /** ASSIGNED: who it was assigned to (null when that account was deleted). */
             String assignee,
+            /** ASSIGNED: true when the assigned account was deleted. */
+            boolean assigneeDeleted,
             /** MERGED, MERGED_FROM, UNMERGED: the other group. */
             Long relatedGroupId,
             Instant createdAt) {
@@ -60,8 +63,8 @@ public final class LogGroupDtos {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record LogGroupCommentDto(Long id, Long groupId, String author, String body, Instant createdAt,
-                                     Instant editedAt) {
+    public record LogGroupCommentDto(Long id, Long groupId, String author, boolean authorDeleted,
+                                     String body, Instant createdAt, Instant editedAt) {
     }
 
     /** A user a group can be assigned to (editors may not list users, so only the name). */

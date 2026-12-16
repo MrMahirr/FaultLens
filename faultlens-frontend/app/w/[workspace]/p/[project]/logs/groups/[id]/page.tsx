@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, ExternalLink, FileQuestion } from "lucide-react";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
+import { UserAttribution } from "@/shared/components/ui/UserAttribution";
 import { RouteLoading } from "@/shared/components/route/RouteLoading";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
@@ -82,7 +83,12 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
       case LogGroupEventType.REGRESSED:
         return t("events.REGRESSED", { count: event.regressionCount ?? 1 });
       case LogGroupEventType.ASSIGNED:
-        return t("events.ASSIGNED", { user: event.assignee ?? "?" });
+        return t.rich("events.ASSIGNED", {
+          user: event.assignee ?? "?",
+          who: () => (
+            <UserAttribution username={event.assignee ?? "?"} deleted={event.assigneeDeleted} />
+          ),
+        });
       case LogGroupEventType.MERGED:
       case LogGroupEventType.MERGED_FROM:
       case LogGroupEventType.UNMERGED:
@@ -114,11 +120,17 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
           <div className="row gap-2 flex-wrap">
             <SeverityBadge severity={group.severity} />
             <GroupStatusBadge group={group} />
-            {group.resolvedBy && group.resolvedAt && (
+            {(group.resolvedBy || group.resolvedByDeleted) && group.resolvedAt && (
               <span className="xs t3">
-                {t("resolvedBy", {
-                  user: group.resolvedBy,
+                {t.rich("resolvedBy", {
+                  name: group.resolvedBy ?? "",
                   time: dates.relative(group.resolvedAt),
+                  actor: () => (
+                    <UserAttribution
+                      username={group.resolvedBy}
+                      deleted={group.resolvedByDeleted}
+                    />
+                  ),
                 })}
               </span>
             )}
@@ -187,7 +199,12 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
                     />
                     <p className="small m-0">{describe(event)}</p>
                     <p className="xs t3 m-0">
-                      {event.actor ?? t("system")} ·{" "}
+                      <UserAttribution
+                        username={event.actor}
+                        deleted={event.actorDeleted}
+                        fallback={t("system")}
+                      />{" "}
+                      ·{" "}
                       <time dateTime={event.createdAt} title={dates.dateTime(event.createdAt)}>
                         {dates.relative(event.createdAt)}
                       </time>

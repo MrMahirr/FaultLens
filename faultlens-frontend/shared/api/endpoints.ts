@@ -18,14 +18,28 @@ export const Endpoints = {
     RESEND_VERIFICATION: `${BASE}/auth/resend-verification`,
     REQUEST_EMAIL_VERIFICATION: `${BASE}/auth/email/verification`,
     CONFIRM_EMAIL: `${BASE}/auth/email/confirm`,
+    CONFIRM_EMAIL_CHANGE: `${BASE}/auth/email/change/confirm`,
+    PREVIEW_EMAIL_CHANGE: `${BASE}/auth/email/change/preview`,
+    CANCEL_EMAIL_CHANGE: `${BASE}/auth/email/change/cancel`,
+    PENDING_EMAIL: `${BASE}/auth/email/pending`,
     FORGOT_PASSWORD: `${BASE}/auth/forgot-password`,
     RESET_PASSWORD: `${BASE}/auth/reset-password`,
+    PASSWORD_SETUP: `${BASE}/auth/password/setup`,
     LOGIN: `${BASE}/auth/login`,
     OAUTH_GOOGLE: `${BASE}/auth/oauth2/authorize/google`,
     REFRESH: `${BASE}/auth/refresh`,
     LOGOUT: `${BASE}/auth/logout`,
+    REVOKE_ALL_SESSIONS: `${BASE}/auth/sessions/revoke-all`,
     PROFILE: `${BASE}/auth/profile`,
     CHANGE_PASSWORD: `${BASE}/auth/password`,
+  },
+
+  // ── Account (self-service identities & deletion, P11 / 15–17) ─
+  ACCOUNT: {
+    IDENTITIES: `${BASE}/account/identities`,
+    IDENTITY_GOOGLE: `${BASE}/account/identities/google`,
+    DELETE: `${BASE}/account/delete`,
+    DELETE_CONFIRM: `${BASE}/account/delete/confirm`,
   },
 
   // ── Workspaces ────────────────────────────────────────────

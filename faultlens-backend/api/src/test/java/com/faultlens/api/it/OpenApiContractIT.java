@@ -71,14 +71,21 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("RegistrationAcceptedResponse", ApiContractIT.REGISTRATION_ACCEPTED),
             Map.entry("EmailConfirmationAcceptedResponse", ApiContractIT.EMAIL_CONFIRMATION_ACCEPTED),
             Map.entry("ConfirmEmailResponse", ApiContractIT.CONFIRM_EMAIL),
+            Map.entry("ConfirmEmailChangeResponse", ApiContractIT.CONFIRM_EMAIL_CHANGE),
             Map.entry("ForgotPasswordAcceptedResponse", ApiContractIT.FORGOT_PASSWORD_ACCEPTED),
+            Map.entry("PasswordSetupAcceptedResponse", ApiContractIT.PASSWORD_SETUP_ACCEPTED),
             Map.entry("ResetPasswordResponse", ApiContractIT.RESET_PASSWORD),
+            Map.entry("DeleteAccountResponse", ApiContractIT.DELETE_ACCOUNT_RESPONSE),
             Map.entry("AccountIdentitiesResponse", ApiContractIT.ACCOUNT_IDENTITIES),
             Map.entry("LinkedIdentityDto", ApiContractIT.LINKED_IDENTITY),
             Map.entry("LinkGoogleResponse", ApiContractIT.LINK_GOOGLE),
             Map.entry("ErrorEnvelope", ApiContractIT.ERROR_ENVELOPE),
-            // Same as the wire, plus the suggestion that only a SLUG_TAKEN answer carries.
-            Map.entry("ErrorBody", Set.of("code", "message", "timestamp", "suggestion", "details")));
+            // Same as the wire, plus the suggestion that only a SLUG_TAKEN answer carries, the details of
+            // SOLE_OWNER / OWNERSHIP_TRANSFER_REQUIRED and the workspaces of OWNERSHIP_TRANSFER_REQUIRED.
+            Map.entry("ErrorBody", Set.of("code", "message", "timestamp", "suggestion", "details", "workspaces")),
+            Map.entry("WorkspaceRef", Set.of("slug", "name")),
+            Map.entry("EmailChangePreviewResponse", Set.of("username", "new_email_masked")),
+            Map.entry("CancelEmailChangeResponse", Set.of("status")));
 
     @Test
     void schemasUseTheWireFieldNames() throws IOException {
@@ -155,28 +162,33 @@ class OpenApiContractIT extends AbstractIntegrationTest {
      * ResponseEntity; @ResponseStatus on the handler is what makes the document say so (the real
      * status is pinned by the endpoint ITs).
      */
-    private static final Map<String, String> SUCCESS_STATUS = Map.ofEntries(
-            Map.entry("alarmRuleCreate", "201"),
-            Map.entry("apiKeyCreate", "201"),
-            Map.entry("sourceCreate", "201"),
-            Map.entry("platformUserCreate", "201"),
-            Map.entry("workspaceCreate", "201"),
-            Map.entry("workspaceCreateProject", "201"),
-            Map.entry("logAddGroupComment", "201"),
-            Map.entry("ingestJson", "202"),
-            Map.entry("accountRegister", "202"),
-            Map.entry("accountResendVerification", "202"),
-            Map.entry("accountRequestEmailVerification", "202"),
-            Map.entry("accountForgotPassword", "202"),
-            Map.entry("alarmDelete", "204"),
-            Map.entry("alarmRuleDelete", "204"),
-            Map.entry("apiKeyRevoke", "204"),
-            Map.entry("authLogout", "204"),
-            Map.entry("accountIdentityUnlinkGoogle", "204"),
-            Map.entry("logDeleteGroupComment", "204"),
-            Map.entry("sourceDelete", "204"),
-            Map.entry("platformUserDelete", "204"),
-            Map.entry("projectDelete", "204"));
+    private static final Map<String, List<String>> SUCCESS_STATUS = Map.ofEntries(
+            Map.entry("alarmRuleCreate", List.of("201")),
+            Map.entry("apiKeyCreate", List.of("201")),
+            Map.entry("sourceCreate", List.of("201")),
+            Map.entry("platformUserCreate", List.of("201")),
+            Map.entry("workspaceCreate", List.of("201")),
+            Map.entry("workspaceCreateProject", List.of("201")),
+            Map.entry("logAddGroupComment", List.of("201")),
+            Map.entry("ingestJson", List.of("202")),
+            Map.entry("accountRegister", List.of("202")),
+            Map.entry("accountResendVerification", List.of("202")),
+            Map.entry("accountRequestEmailVerification", List.of("202")),
+            Map.entry("accountForgotPassword", List.of("202")),
+            Map.entry("accountRequestPasswordSetup", List.of("202")),
+            Map.entry("accountDelete", List.of("202", "204")),
+            Map.entry("alarmDelete", List.of("204")),
+            Map.entry("alarmRuleDelete", List.of("204")),
+            Map.entry("apiKeyRevoke", List.of("204")),
+            Map.entry("authLogout", List.of("204")),
+            Map.entry("authRevokeAllSessions", List.of("204")),
+            Map.entry("accountCancelPendingEmail", List.of("204")),
+            Map.entry("accountConfirmDelete", List.of("204")),
+            Map.entry("accountIdentityUnlinkGoogle", List.of("204")),
+            Map.entry("logDeleteGroupComment", List.of("204")),
+            Map.entry("sourceDelete", List.of("204")),
+            Map.entry("platformUserDelete", List.of("204")),
+            Map.entry("projectDelete", List.of("204")));
 
     @Test
     void documentsTheRealSuccessStatus() throws IOException {
@@ -192,7 +204,7 @@ class OpenApiContractIT extends AbstractIntegrationTest {
         }));
         successCodes.forEach((operationId, codes) -> assertThat(codes)
                 .as("success responses of %s", operationId)
-                .containsExactly(SUCCESS_STATUS.getOrDefault(operationId, "200")));
+                .containsExactlyInAnyOrderElementsOf(SUCCESS_STATUS.getOrDefault(operationId, List.of("200"))));
     }
 
     @Test

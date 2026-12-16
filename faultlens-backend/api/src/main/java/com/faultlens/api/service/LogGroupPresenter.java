@@ -34,7 +34,9 @@ public class LogGroupPresenter {
     private LogGroupDto present(LogGroup group, AccountNames.Names names) {
         LogGroupDto dto = mapper.toLogGroupDto(group);
         dto.setAssignee(names.show(group.getAssigneeUserId(), group.getAssignee()));
+        dto.setAssigneeDeleted(names.isDeleted(group.getAssigneeUserId(), group.getAssignee()));
         dto.setResolvedBy(names.show(group.getResolvedByUserId(), group.getResolvedBy()));
+        dto.setResolvedByDeleted(names.isDeleted(group.getResolvedByUserId(), group.getResolvedBy()));
         return dto;
     }
 }

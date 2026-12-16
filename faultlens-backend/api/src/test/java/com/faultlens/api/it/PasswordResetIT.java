@@ -57,6 +57,7 @@ class PasswordResetIT extends AbstractIntegrationTest {
     private static final Pattern RESET_LINK = Pattern.compile("http://localhost:3000/reset-password#token=([A-Za-z0-9_-]+)");
     private static final Pattern VERIFY_LINK = Pattern.compile("http://localhost:3000/verify-email#token=([A-Za-z0-9_-]+)");
     private static final Pattern CONFIRM_LINK = Pattern.compile("http://localhost:3000/confirm-email#token=([A-Za-z0-9_-]+)");
+    private static final Pattern EMAIL_CHANGE_LINK = Pattern.compile("http://localhost:3000/confirm-email-change#token=([A-Za-z0-9_-]+)");
     private static final ObjectMapper JSON = JsonMapper.builder().build();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
@@ -353,24 +354,51 @@ class PasswordResetIT extends AbstractIntegrationTest {
         // Shared with /login: sign-in is locked too.
         assertThat(login(oldEmail, password).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
 
-        // Clear lockout and change email with the right password.
+        // Clear lockout and request email change with the right password:
+        // current email stays verified and unchanged until the new address is confirmed.
         clearRedisAuthState();
         ResponseEntity<JsonNode> changed = exchange(HttpMethod.PUT, "/api/v1/auth/profile", jwt,
                 Map.of("username", username, "email", newEmail, "current_password", password));
         assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(changed.getBody().at("/data/email").asText()).isEqualTo(newEmail);
-        assertThat(changed.getBody().at("/data/email_verified").asBoolean()).isFalse();
+        assertThat(changed.getBody().at("/data/email").asText()).isEqualTo(oldEmail);
+        assertThat(changed.getBody().at("/data/email_verified").asBoolean()).isTrue();
+        assertThat(changed.getBody().at("/data/email_pending").asText()).isEqualTo(newEmail);
 
-        // Both open tokens were burned in PostgreSQL.
+        // Notice sent to OLD address ("change requested" with masked new address) and confirmation link sent to NEW address.
+        JsonNode requestedNotice = awaitMessageFor(oldEmail, "E-mail address change requested");
+        assertThat(requestedNotice.at("/HTML").asText()).contains("n***@e***.test");
+        assertThat(requestedNotice.at("/Text").asText()).contains("n***@e***.test");
+
+        JsonNode confirmChangeMail = awaitMessageFor(newEmail, "Confirm your new e-mail address");
+        String changeToken = extractToken(EMAIL_CHANGE_LINK, confirmChangeMail.at("/HTML").asText());
+        assertThat(extractToken(EMAIL_CHANGE_LINK, confirmChangeMail.at("/Text").asText())).isEqualTo(changeToken);
+        clearMailpit();
+
+        // Confirm the change -> swaps email, marks verified, burns open tokens, notifies old address.
+        ResponseEntity<JsonNode> confirmedChange = exchange(
+                HttpMethod.POST, "/api/v1/auth/email/change/confirm", null, Map.of("token", changeToken));
+        assertThat(confirmedChange.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(confirmedChange.getBody().at("/data/status").asText()).isEqualTo("EMAIL_CHANGED");
+
+        ResponseEntity<JsonNode> profileAfterConfirm = get("/api/v1/auth/profile", jwt);
+        assertThat(profileAfterConfirm.getBody().at("/data/email").asText()).isEqualTo(newEmail);
+        assertThat(profileAfterConfirm.getBody().at("/data/email_verified").asBoolean()).isTrue();
+        assertThat(profileAfterConfirm.getBody().at("/data/email_pending").isNull()).isTrue();
+
+        // All open tokens were burned in PostgreSQL.
         assertThat(owner.queryForObject(
                 "SELECT count(*) FROM auth_tokens WHERE user_id = ? AND used_at IS NULL",
                 Long.class, userId)).isZero();
 
-        // The (now burned) confirmation link mailed before the change no longer works.
+        // The (now burned) reset and confirmation links mailed before the change no longer work.
+        ResponseEntity<JsonNode> staleReset = postResetPassword(openReset, "Burned-Pass-2!");
+        assertThat(staleReset.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(staleReset.getBody().at("/error/code").asText()).isEqualTo("INVALID_TOKEN");
+
         ResponseEntity<JsonNode> staleConfirm = exchange(
                 HttpMethod.POST, "/api/v1/auth/email/confirm", null, Map.of("token", openConfirm));
         assertThat(staleConfirm.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(staleConfirm.getBody().at("/error/code").asText()).isEqualTo("INVALID_TOKEN");
+        assertThat(staleConfirm.getBody().at("/error/code").asText()).isEqualTo("ALREADY_VERIFIED");
 
         // Async security notice sent to the OLD e-mail address with masked new address.
         JsonNode notice = awaitMessageFor(oldEmail, "Your e-mail address was changed");
@@ -388,10 +416,8 @@ class PasswordResetIT extends AbstractIntegrationTest {
         long userId = createActivatedUser(username, addressA, password, "en", null, false);
         String jwt = login(addressA, password).getBody().at("/data/token").asText();
 
-        // Change A -> B (password required), then ask for a link: it is mailed to B and bound to B.
-        assertThat(exchange(HttpMethod.PUT, "/api/v1/auth/profile", jwt,
-                Map.of("username", username, "email", addressB, "current_password", password)).getStatusCode())
-                .isEqualTo(HttpStatus.OK);
+        // Move account to unverified address B, then ask for a link: it is mailed to B and bound to B.
+        owner.update("UPDATE users SET email = ?, email_verified_at = NULL WHERE id = ?", addressB, userId);
         clearMailpit();
         assertThat(exchange(HttpMethod.POST, "/api/v1/auth/email/verification", jwt, null).getStatusCode())
                 .isEqualTo(HttpStatus.ACCEPTED);
@@ -445,12 +471,14 @@ class PasswordResetIT extends AbstractIntegrationTest {
         assertThat(owner.queryForObject("SELECT email FROM users WHERE id = ?", String.class, userId))
                 .isEqualTo(email);
 
-        // A new address is stored lower-cased.
+        // A new address is stored lower-cased as pending_email until confirmed.
         String mixed = "New." + suffix + "@Example.TEST";
         ResponseEntity<JsonNode> changed = exchange(HttpMethod.PUT, "/api/v1/auth/profile", jwt,
                 Map.of("username", username, "email", mixed, "current_password", password));
         assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(owner.queryForObject("SELECT email FROM users WHERE id = ?", String.class, userId))
+                .isEqualTo(email);
+        assertThat(owner.queryForObject("SELECT pending_email FROM users WHERE id = ?", String.class, userId))
                 .isEqualTo(mixed.toLowerCase(java.util.Locale.ROOT));
     }
 

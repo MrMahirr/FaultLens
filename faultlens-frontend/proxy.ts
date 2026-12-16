@@ -9,6 +9,9 @@ const publicPaths = [
   "/auth/callback",
   "/verify-email",
   "/confirm-email",
+  "/confirm-email-change",
+  "/cancel-email-change",
+  "/confirm-account-deletion",
   "/forgot-password",
   "/reset-password",
 ];

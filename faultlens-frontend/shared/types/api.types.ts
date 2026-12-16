@@ -45,8 +45,10 @@ export interface ApiError {
     timestamp: string;
     /** Only with SLUG_TAKEN: the next free slug. */
     suggestion?: string;
-    /** Only with SOLE_OWNER: the workspaces the account is the only owner of. */
+    /** SOLE_OWNER: workspace names; OWNERSHIP_TRANSFER_REQUIRED: workspace slugs. */
     details?: string[];
+    /** Only with OWNERSHIP_TRANSFER_REQUIRED: the workspaces to hand over (slug and name). */
+    workspaces?: { slug: string; name: string }[];
   };
 }
 

@@ -43,7 +43,8 @@ public interface LogSourceRepository extends Repository<LogSource, Long> {
      * lease of, and the events carry the project of their source.
      */
     @Query(value = "select s.* from log_sources s where s.enabled = true and exists "
-            + "(select 1 from projects p where p.id = s.project_id and p.deleted_at is null)", nativeQuery = true)
+            + "(select 1 from projects p join workspaces w on w.id = p.workspace_id "
+            + "where p.id = s.project_id and p.deleted_at is null and w.deleted_at is null)", nativeQuery = true)
     List<LogSource> findByEnabledTrue();
 
     /**

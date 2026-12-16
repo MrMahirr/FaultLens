@@ -21,6 +21,8 @@ interface SettingsTabLayoutProps {
   basePath: string;
   sectionsLabel: string;
   tabs: SettingsTab[];
+  /** Optional fallback tab id when `?tab=` is absent (defaults to `tabs[0]`). */
+  defaultTab?: string;
 }
 
 /**
@@ -33,10 +35,14 @@ export function SettingsTabLayout({
   basePath,
   sectionsLabel,
   tabs,
+  defaultTab,
 }: SettingsTabLayoutProps) {
   const tCommon = useTranslations("common");
   const tabQuery = useSearchParams()?.get("tab") ?? null;
-  const active = tabs.find((tab) => tab.id === tabQuery) ?? tabs[0];
+  const active =
+    tabs.find((tab) => tab.id === tabQuery) ??
+    (defaultTab ? tabs.find((tab) => tab.id === defaultTab) : undefined) ??
+    tabs[0];
 
   return (
     <>

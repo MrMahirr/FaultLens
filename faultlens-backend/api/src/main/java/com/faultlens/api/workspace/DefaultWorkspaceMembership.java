@@ -1,16 +1,24 @@
 package com.faultlens.api.workspace;
 
 import com.faultlens.api.security.Roles;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Keeps the seeded default workspace aligned with the legacy global user role.
  * This bridge remains until workspace member management is implemented in Task 18.
+ *
+ * <p><strong>Lock order of account changes</strong> (P11 / 17): the default workspace's row first
+ * ({@link #lockDefaultWorkspace}), then the account's {@code users} row, then any other workspace
+ * rows in id order. User administration ({@code UserService}) and self-service account deletion
+ * ({@code AccountDeletionService}) both follow it, so they wait for each other instead of
+ * deadlocking.
  */
 @Service
 @RequiredArgsConstructor
@@ -38,7 +46,8 @@ public class DefaultWorkspaceMembership {
     @Transactional
     public void lockAndVerifyActingAdmin(long actingAdminId) {
         lockDefaultWorkspace();
-        String role = jdbc.queryForObject("SELECT COALESCE((SELECT role FROM users WHERE id = ?), '')",
+        String role = jdbc.queryForObject(
+                "SELECT COALESCE((SELECT role FROM users WHERE id = ? AND deleted_at IS NULL), '')",
                 String.class, actingAdminId);
         if (!Roles.ADMIN.equals(role)) {
             throw new AccessDeniedException("The acting user is no longer an admin");
@@ -57,21 +66,6 @@ public class DefaultWorkspaceMembership {
         if (!Roles.ADMIN.equals(role)) {
             throw new AccessDeniedException("The acting user is no longer an admin");
         }
-    }
-
-    /** Locks one account's row, so deleting it and acting as it (creating a workspace) take turns. */
-    public void lockUser(long userId) {
-        jdbc.query("SELECT id FROM users WHERE id = ? FOR UPDATE", rs -> null, userId);
-    }
-
-    @Transactional
-    public void remove(long userId, long actingAdminId) {
-        lockDefaultWorkspace();
-        transferOwnershipIfNeeded(userId, actingAdminId);
-        jdbc.update("DELETE FROM project_members WHERE project_id = ? AND user_id = ?", DEFAULT_PROJECT_ID, userId);
-        jdbc.update("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?",
-                DEFAULT_WORKSPACE_ID, userId);
-        events.publishEvent(new MembershipChangedEvent(userId));
     }
 
     private void applyRole(long userId, String role, Long actingAdminId) {
@@ -127,11 +121,27 @@ public class DefaultWorkspaceMembership {
                 """, admin, admin, WorkspaceRole.OWNER.name(), DEFAULT_WORKSPACE_ID, userId);
     }
 
-    private void lockDefaultWorkspace() {
-        jdbc.queryForObject("SELECT id FROM workspaces WHERE id = ? FOR UPDATE", Long.class, DEFAULT_WORKSPACE_ID);
+    /**
+     * The first lock of every transaction that changes accounts (see the class comment). Fails
+     * loudly if the default workspace is missing or soft-deleted: memberships would otherwise be
+     * written into a workspace nobody can reach.
+     */
+    public void lockDefaultWorkspace() {
+        List<Long> live = jdbc.queryForList("SELECT id FROM workspaces WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                Long.class, DEFAULT_WORKSPACE_ID);
+        if (live.isEmpty()) {
+            throw new IllegalStateException("The default workspace (id " + DEFAULT_WORKSPACE_ID
+                    + ") is missing or deleted; accounts cannot be administered");
+        }
     }
 
-    private void transferOwnershipIfNeeded(long userId, long actingAdminId) {
+    /**
+     * Hands default-workspace ownership to {@code actingAdminId} when {@code userId} currently
+     * holds it, announcing the change for the new owner (the caller announces {@code userId}'s own
+     * change). Caller must already hold the default workspace lock inside an active transaction.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void transferOwnershipIfNeeded(long userId, long actingAdminId) {
         int affected = jdbc.update("UPDATE workspace_members SET role = ? "
                 + "WHERE workspace_id = ? AND user_id = ? AND role = ?",
                 WorkspaceRole.ADMIN.name(), DEFAULT_WORKSPACE_ID, userId, WorkspaceRole.OWNER.name());
@@ -139,6 +149,8 @@ public class DefaultWorkspaceMembership {
             jdbc.update("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?) "
                     + "ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = ?",
                     DEFAULT_WORKSPACE_ID, actingAdminId, WorkspaceRole.OWNER.name(), WorkspaceRole.OWNER.name());
+            // The acting admin just became the owner: their open sessions must re-read their access.
+            events.publishEvent(new MembershipChangedEvent(actingAdminId));
         }
     }
 }

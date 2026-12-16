@@ -11,6 +11,7 @@ import { DataTable, type DataTableColumnDef } from "@/shared/components/ui/Table
 import { Tabs } from "@/shared/components/ui/Tabs";
 import { Pagination } from "@/shared/components/ui/Pagination";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
+import { UserAttribution } from "@/shared/components/ui/UserAttribution";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { useUrlState } from "@/shared/hooks/useUrlState";
@@ -93,10 +94,13 @@ function LogGroupsView() {
         accessorKey: "assignee",
         header: t("columns.assignee"),
         cell: ({ row }) =>
-          row.original.assignee ? (
+          row.original.assignee || row.original.assigneeDeleted ? (
             <span className="row gap-1 small whitespace-nowrap">
               <UserRound size={12} className="t3" aria-hidden="true" />
-              {row.original.assignee}
+              <UserAttribution
+                username={row.original.assignee}
+                deleted={row.original.assigneeDeleted}
+              />
             </span>
           ) : (
             <span className="xs t3">{t("unassigned")}</span>

@@ -6,10 +6,12 @@ import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.dto.AuthDtos.ConfirmPasswordResetRequest;
 import com.faultlens.api.dto.AuthDtos.ForgotPasswordAcceptedResponse;
 import com.faultlens.api.dto.AuthDtos.ForgotPasswordRequest;
+import com.faultlens.api.dto.AuthDtos.PasswordSetupAcceptedResponse;
 import com.faultlens.api.dto.AuthDtos.ResetPasswordResponse;
 import com.faultlens.api.mail.AccountMailer;
 import com.faultlens.api.security.LoginAttemptLimiter;
 import com.faultlens.api.security.RefreshTokenStore;
+import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ForbiddenException;
 import java.util.List;
@@ -18,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -41,7 +44,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       per-token failed attempt cap). Company-managed staff passwords are reset by their workspace
  *       administrator.</li>
  *   <li>{@link #resetPassword} enforces {@link PasswordPolicy}, re-checks eligibility, atomically
- *       consumes the token and burns any other open {@code PASSWORD_RESET} tokens, updates the
+ *       consumes the token and burns any other open {@code PASSWORD_RESET} and {@code ACCOUNT_DELETE}
+ *       tokens, drops a pending e-mail change ({@link PendingEmailChange}), updates the
  *       password, and revokes every refresh token/session of the user fail-closed inside the
  *       transaction (Redis failure rolls back and answers 503). It clears login lockout after
  *       commit, queues an asynchronous "password changed" notification e-mail, and does not sign
@@ -60,6 +64,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokens;
     private final LoginAttemptLimiter loginLimiter;
+    private final PendingEmailChange pendingEmailChange;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
 
@@ -74,25 +79,64 @@ public class PasswordResetService {
         List<ResetCandidate> candidates = jdbc.query(
                 """
                 SELECT id, username, email, password, locale, activated_at, email_verified_at,
-                       managed_by_workspace_id
+                       managed_by_workspace_id, deleted_at
                   FROM users
                  WHERE email IS NOT NULL AND lower(email) = lower(?)
                 """,
-                (rs, row) -> new ResetCandidate(
-                        rs.getLong("id"),
-                        rs.getString("username"),
-                        rs.getString("email"),
-                        hasPassword(rs.getString("password")),
-                        rs.getString("locale"),
-                        rs.getTimestamp("activated_at") != null,
-                        rs.getTimestamp("email_verified_at") != null,
-                        (Long) rs.getObject("managed_by_workspace_id")),
+                (rs, row) -> mapCandidate(rs),
                 email);
         if (!candidates.isEmpty() && candidates.getFirst().isEligibleForSelfReset()) {
             eventPublisher.publishEvent(new PasswordResetRequestedEvent(candidates.getFirst().id()));
         }
 
         return ForgotPasswordAcceptedResponse.ACCEPTED;
+    }
+
+    /**
+     * Authenticated password-setup trigger for passwordless (e.g. Google-only) accounts with a
+     * verified e-mail address. Issues a standard {@link TokenType#PASSWORD_RESET} token so the
+     * existing {@link #resetPassword} endpoint completes the password setup.
+     */
+    public PasswordSetupAcceptedResponse requestPasswordSetup(long userId, String clientIp) {
+        List<ResetCandidate> found = jdbc.query(
+                """
+                SELECT id, username, email, password, locale, activated_at, email_verified_at,
+                       managed_by_workspace_id, deleted_at
+                  FROM users
+                 WHERE id = ?
+                """,
+                (rs, row) -> mapCandidate(rs),
+                userId);
+        if (found.isEmpty() || found.getFirst().deleted()) {
+            throw new BadCredentialsException("User not found");
+        }
+        ResetCandidate snapshot = found.getFirst();
+        validatePasswordSetupEligible(snapshot);
+        requirePasswordResetEnabled();
+        rateLimiter.checkForgotPasswordIp(clientIp);
+        rateLimiter.checkMailForEmail(snapshot.email());
+
+        transaction.executeWithoutResult(status -> {
+            List<ResetCandidate> locked = jdbc.query(
+                    """
+                    SELECT id, username, email, password, locale, activated_at, email_verified_at,
+                           managed_by_workspace_id, deleted_at
+                      FROM users
+                     WHERE id = ?
+                       FOR UPDATE
+                    """,
+                    (rs, row) -> mapCandidate(rs),
+                    userId);
+            if (locked.isEmpty() || locked.getFirst().deleted()) {
+                throw new BadCredentialsException("User not found");
+            }
+            ResetCandidate user = locked.getFirst();
+            validatePasswordSetupEligible(user);
+            String rawToken = tokenService.issue(user.id(), TokenType.PASSWORD_RESET);
+            publishPasswordSetupSafely(user.email(), user.username(), rawToken, user.locale());
+        });
+
+        return PasswordSetupAcceptedResponse.ACCEPTED;
     }
 
     public ResetPasswordResponse resetPassword(ConfirmPasswordResetRequest request, String clientIp) {
@@ -130,22 +174,14 @@ public class PasswordResetService {
             List<ResetCandidate> locked = jdbc.query(
                     """
                     SELECT id, username, email, password, locale, activated_at, email_verified_at,
-                           managed_by_workspace_id
+                           managed_by_workspace_id, deleted_at
                       FROM users
                      WHERE id = ?
                        FOR UPDATE
                     """,
-                    (rs, row) -> new ResetCandidate(
-                            rs.getLong("id"),
-                            rs.getString("username"),
-                            rs.getString("email"),
-                            hasPassword(rs.getString("password")),
-                            rs.getString("locale"),
-                            rs.getTimestamp("activated_at") != null,
-                            rs.getTimestamp("email_verified_at") != null,
-                            (Long) rs.getObject("managed_by_workspace_id")),
+                    (rs, row) -> mapCandidate(rs),
                     targetUserId);
-            if (locked.isEmpty() || !locked.getFirst().isEligibleForSelfReset()) {
+            if (locked.isEmpty() || !locked.getFirst().isEligibleForResetConfirmation()) {
                 // Return without throwing so we can burn the token in its own committed tx below.
                 return ResetTxOutcome.ofIneligible();
             }
@@ -163,7 +199,10 @@ public class PasswordResetService {
             jdbc.update(
                     "UPDATE users SET password = ?, must_change_password = false WHERE id = ?",
                     passwordHash, targetUserId);
-            tokenService.burnOpenTokens(targetUserId, TokenType.PASSWORD_RESET);
+            // A reset (or a first password: setup completes here too) takes the account back: an
+            // address change or a deletion link someone else started must not survive it.
+            tokenService.burnOpenTokens(targetUserId, TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
+            pendingEmailChange.discard(targetUserId);
 
             // Fail closed inside the transaction: if Redis is down and sessions cannot be revoked,
             // throw 503 so the password change and token consumption roll back cleanly.
@@ -208,6 +247,45 @@ public class PasswordResetService {
         }
     }
 
+    private void publishPasswordSetupSafely(String email, String username, String token, String locale) {
+        if (email == null || email.isBlank()) {
+            return;
+        }
+        try {
+            mailer.sendPasswordSetup(email, username, token, locale);
+        } catch (RuntimeException ex) {
+            log.error("Failed to queue password setup e-mail (recipient={}, error={})",
+                    AccountMailer.maskEmail(email), ex.getClass().getSimpleName());
+        }
+    }
+
+    private static void validatePasswordSetupEligible(ResetCandidate user) {
+        if (user.hasPassword()) {
+            throw new ConflictException("Account already has a password", "PASSWORD_ALREADY_SET");
+        }
+        if (user.managedByWorkspaceId() != null) {
+            throw new ForbiddenException(
+                    "Workspace-managed accounts cannot set a password directly", "ACCOUNT_MANAGED");
+        }
+        if (!user.activated() || !user.emailVerified() || user.email() == null || user.email().isBlank()) {
+            throw new FaultLensException(
+                    "A verified e-mail address is required to set a password", "EMAIL_NOT_VERIFIED");
+        }
+    }
+
+    private static ResetCandidate mapCandidate(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new ResetCandidate(
+                rs.getLong("id"),
+                rs.getString("username"),
+                rs.getString("email"),
+                hasPassword(rs.getString("password")),
+                rs.getString("locale"),
+                rs.getTimestamp("activated_at") != null,
+                rs.getTimestamp("email_verified_at") != null,
+                (Long) rs.getObject("managed_by_workspace_id"),
+                rs.getTimestamp("deleted_at") != null);
+    }
+
     private static boolean hasPassword(String storedHash) {
         return storedHash != null && !storedHash.isBlank();
     }
@@ -234,9 +312,14 @@ public class PasswordResetService {
             String locale,
             boolean activated,
             boolean emailVerified,
-            Long managedByWorkspaceId) {
+            Long managedByWorkspaceId,
+            boolean deleted) {
         boolean isEligibleForSelfReset() {
-            return activated && emailVerified && managedByWorkspaceId == null && hasPassword;
+            return !deleted && activated && emailVerified && managedByWorkspaceId == null && hasPassword;
+        }
+
+        boolean isEligibleForResetConfirmation() {
+            return !deleted && activated && emailVerified && managedByWorkspaceId == null;
         }
     }
 }

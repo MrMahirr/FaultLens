@@ -22,7 +22,9 @@ class JdbcProjectLiveness implements ProjectLiveness {
     @Override
     public void requireLive(long projectId) {
         boolean live = !jdbc.queryForList(
-                "SELECT 1 FROM projects WHERE id = ? AND deleted_at IS NULL FOR SHARE", Integer.class, projectId).isEmpty();
+                "SELECT 1 FROM projects p JOIN workspaces w ON w.id = p.workspace_id "
+                        + "WHERE p.id = ? AND p.deleted_at IS NULL AND w.deleted_at IS NULL FOR SHARE",
+                Integer.class, projectId).isEmpty();
         if (!live) {
             throw new ResourceNotFoundException("Project not found", "PROJECT_NOT_FOUND");
         }

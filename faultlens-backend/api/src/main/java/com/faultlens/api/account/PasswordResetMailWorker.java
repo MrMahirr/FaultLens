@@ -58,7 +58,7 @@ public class PasswordResetMailWorker {
                 List<ResetTarget> locked = jdbc.query(
                         """
                         SELECT id, username, email, password, locale, activated_at, email_verified_at,
-                               managed_by_workspace_id
+                               managed_by_workspace_id, deleted_at
                           FROM users
                          WHERE id = ?
                            FOR UPDATE
@@ -71,7 +71,8 @@ public class PasswordResetMailWorker {
                                 rs.getString("locale"),
                                 rs.getTimestamp("activated_at") != null,
                                 rs.getTimestamp("email_verified_at") != null,
-                                (Long) rs.getObject("managed_by_workspace_id")),
+                                (Long) rs.getObject("managed_by_workspace_id"),
+                                rs.getTimestamp("deleted_at") != null),
                         userId);
                 if (locked.isEmpty()) {
                     return null;
@@ -104,9 +105,11 @@ public class PasswordResetMailWorker {
             String locale,
             boolean activated,
             boolean emailVerified,
-            Long managedByWorkspaceId) {
+            Long managedByWorkspaceId,
+            boolean deleted) {
         boolean isEligibleForSelfReset() {
-            return activated
+            return !deleted
+                    && activated
                     && emailVerified
                     && managedByWorkspaceId == null
                     && hasPassword

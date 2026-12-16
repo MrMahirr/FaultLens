@@ -42,10 +42,27 @@ public class UserAccount {
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
-    @Column(name = "locale", nullable = false)
-    @Builder.Default
-    private String locale = "tr";
+    /** The language the person chose ("tr"/"en"); null until they choose, then the instance language applies. */
+    @Column(name = "locale")
+    private String locale;
 
     @Column(name = "managed_by_workspace_id")
     private Long managedByWorkspaceId;
+
+    @Column(name = "pending_email")
+    private String pendingEmail;
+
+    @Column(name = "pending_email_requested_at")
+    private Instant pendingEmailRequestedAt;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    public boolean hasPassword() {
+        return password != null && !password.isBlank();
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
 }

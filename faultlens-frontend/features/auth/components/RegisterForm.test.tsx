@@ -9,6 +9,7 @@ import { RegisterForm } from "./RegisterForm";
 
 describe("RegisterForm", () => {
   beforeEach(() => {
+    localStorage.clear();
     server.use(
       http.get(`${API}/auth/config`, () =>
         HttpResponse.json(
@@ -78,14 +79,36 @@ describe("RegisterForm", () => {
       password: "Strong-Pass-1!",
       account_type: "COMPANY",
       workspace_name: "Acme Tech",
-      locale: "tr",
     });
+    expect(registerBody).not.toHaveProperty("locale");
 
     await user.click(screen.getByRole("button", { name: "Doğrulama e-postasını yeniden gönder" }));
     expect(
       (await screen.findAllByText("Doğrulama e-postası yeniden gönderildi.")).length,
     ).toBeGreaterThan(0);
     expect(resendBody).toEqual({ email: "alice@acme.test" });
+  });
+
+  it("sends the language only when the user explicitly chose one on this device", async () => {
+    localStorage.setItem("fl-locale-explicit", "1");
+    let registerBody: unknown;
+    server.use(
+      http.post(`${API}/auth/register`, async ({ request }) => {
+        registerBody = await request.json();
+        return HttpResponse.json(ok({ status: "VERIFICATION_SENT" }), { status: 202 });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderWithQuery(<RegisterForm />);
+    await user.type(screen.getByLabelText("Kullanıcı adı"), "bob.dev");
+    await user.type(screen.getByLabelText("E-posta"), "bob@acme.test");
+    await user.type(screen.getByLabelText("Şifre"), "Strong-Pass-1!");
+    await user.type(screen.getByLabelText("Şifre (tekrar)"), "Strong-Pass-1!");
+    await user.click(screen.getByRole("button", { name: "Hesap oluştur" }));
+
+    await screen.findByText("E-postanızı kontrol edin");
+    expect(registerBody).toMatchObject({ username: "bob.dev", locale: "tr" });
   });
 
   it("binds 409 USERNAME_TAKEN directly to the username field", async () => {

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { HeroPreview } from "./HeroPreview";
 import { LandingHeader } from "./LandingHeader";
+import { LandingNotice } from "./LandingNotice";
 import { LandingRegisterLink } from "./LandingRegisterLink";
 import { Reveal } from "./Reveal";
 
@@ -61,6 +62,7 @@ export function LandingPage() {
       <LandingHeader />
 
       <main id="main">
+        <LandingNotice />
         {/* Hero: CSS entrance only (.in + .d1–d4), already gated by the motion setting. */}
         <section className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-16 sm:pb-[72px] flex flex-wrap gap-14 items-center">
           <div className="stack flex-[1_1_440px] gap-[22px] min-w-0">

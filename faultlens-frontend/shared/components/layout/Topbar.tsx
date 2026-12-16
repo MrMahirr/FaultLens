@@ -11,6 +11,8 @@ import { Dropdown } from "@/shared/components/ui/Dropdown";
 import { LocaleSync } from "@/shared/components/layout/LocaleSync";
 import { LanguageMenu, ThemeMenu } from "@/shared/components/layout/PreferenceMenus";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { useLocalePreference } from "@/features/auth/hooks/useLocalePreference";
+import { clearLocalSession } from "@/features/auth/lib/localSession";
 import { useAlarmStatsQuery } from "@/features/alarms/api/useAlarmsQuery";
 import { ProjectSwitcher } from "@/features/workspaces/components/ProjectSwitcher";
 import { WorkspaceSwitcher } from "@/features/workspaces/components/WorkspaceSwitcher";
@@ -20,7 +22,6 @@ import {
   useOptionalProject,
   useProjectPath,
 } from "@/features/workspaces/hooks/useProject";
-import { clearLastUsedProject } from "@/features/workspaces/hooks/lastProject";
 
 /* ── Breadcrumb ────────────────────────────────────────────── */
 
@@ -52,6 +53,7 @@ function Topbar() {
   const mobileNavOpen = useUIStore((state) => state.mobileNavOpen);
   const setMobileNavOpen = useUIStore((state) => state.setMobileNavOpen);
   const user = useAuthStore((state) => state.user);
+  const { select: selectLocale } = useLocalePreference();
   const activeProject = useOptionalProject();
   const projectPath = useProjectPath();
   const { data: alarmStats } = useAlarmStatsQuery({ enabled: activeProject !== null });
@@ -85,8 +87,7 @@ function Topbar() {
     if (value === "profile") router.push("/account?tab=account");
     if (value === "logout") {
       revokeSession();
-      clearLastUsedProject();
-      useAuthStore.getState().logout();
+      clearLocalSession();
       // Full reload: drops in-memory query caches and sockets of the signed-out user.
       window.location.assign("/login");
     }
@@ -149,7 +150,7 @@ function Topbar() {
       </div>
 
       <div className="flex items-center gap-1">
-        <LanguageMenu />
+        <LanguageMenu onSelectLocale={(next) => void selectLocale(next)} />
         <ThemeMenu />
 
         {/* Alarms */}

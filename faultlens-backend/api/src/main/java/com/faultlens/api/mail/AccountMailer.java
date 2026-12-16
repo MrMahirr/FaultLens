@@ -49,6 +49,36 @@ public interface AccountMailer {
     void sendEmailChanged(String oldEmail, String username, String maskedNewEmail, String locale);
 
     /**
+     * Sends a confirmation link ({@code /confirm-email-change#token=...}) to the requested new
+     * e-mail address. The change takes effect only after confirmation.
+     */
+    void sendEmailChange(String newEmail, String username, String token, String locale);
+
+    /**
+     * Notifies the current (old) e-mail address that a change to {@code maskedNewEmail} was
+     * requested, with a single-use link ({@code /cancel-email-change#token=...}) that cancels it.
+     */
+    void sendEmailChangeRequested(
+            String oldEmail, String username, String maskedNewEmail, String cancelToken, String locale);
+
+    /**
+     * Sends a single-use password setup link ({@code /reset-password#token=...}) to a passwordless
+     * account's verified address.
+     */
+    void sendPasswordSetup(String email, String username, String token, String locale);
+
+    /**
+     * Sends a single-use account deletion confirmation link ({@code /confirm-account-deletion#token=...})
+     * to a passwordless account's verified address.
+     */
+    void sendAccountDeleteConfirmation(String email, String username, String token, String locale);
+
+    /**
+     * Notifies the former e-mail address of a deleted account that the deletion completed.
+     */
+    void sendAccountDeleted(String formerEmail, String formerUsername, String locale);
+
+    /**
      * Sends a workspace invitation link (carrying {@code #token=<token>} in the fragment).
      */
     void sendInvitation(String email, String workspaceName, String inviterUsername, String token, String locale);

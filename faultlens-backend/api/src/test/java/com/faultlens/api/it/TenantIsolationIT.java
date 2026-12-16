@@ -416,10 +416,20 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 "/api/v1/auth/email/verification",
                 f -> null,
                 HttpStatus.FORBIDDEN));
+        put(table, HttpMethod.DELETE, "/api/v1/auth/email/pending", EndpointSpec.selfAccount(
+                "/api/v1/auth/email/pending", f -> null, HttpStatus.NO_CONTENT));
         put(table, HttpMethod.PUT, "/api/v1/auth/password", EndpointSpec.selfAccount(
                 "/api/v1/auth/password",
                 f -> Map.of("current_password", "wrong-current-pass", "new_password", "new-password-123"),
                 HttpStatus.BAD_REQUEST));
+        put(table, HttpMethod.POST, "/api/v1/auth/password/setup", EndpointSpec.selfAccount(
+                "/api/v1/auth/password/setup", f -> null, HttpStatus.CONFLICT));
+        put(table, HttpMethod.POST, "/api/v1/auth/sessions/revoke-all", EndpointSpec.selfAccount(
+                "/api/v1/auth/sessions/revoke-all", f -> null, HttpStatus.NO_CONTENT));
+        put(table, HttpMethod.POST, "/api/v1/account/delete", EndpointSpec.selfAccount(
+                "/api/v1/account/delete",
+                f -> Map.of("password", "wrong-current-pass"),
+                HttpStatus.UNAUTHORIZED));
         put(table, HttpMethod.GET, "/api/v1/account/identities", EndpointSpec.selfAccount(
                 "/api/v1/account/identities", f -> null, HttpStatus.OK));
         put(table, HttpMethod.POST, "/api/v1/account/identities/google", EndpointSpec.selfAccount(
@@ -474,6 +484,22 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 HttpStatus.FORBIDDEN));
         put(table, HttpMethod.POST, "/api/v1/auth/email/confirm", EndpointSpec.publicAuth(
                 "/api/v1/auth/email/confirm",
+                f -> Map.of("token", "invalid-probe-token"),
+                HttpStatus.BAD_REQUEST));
+        put(table, HttpMethod.POST, "/api/v1/auth/email/change/confirm", EndpointSpec.publicAuth(
+                "/api/v1/auth/email/change/confirm",
+                f -> Map.of("token", "invalid-probe-token"),
+                HttpStatus.BAD_REQUEST));
+        put(table, HttpMethod.POST, "/api/v1/auth/email/change/preview", EndpointSpec.publicAuth(
+                "/api/v1/auth/email/change/preview",
+                f -> Map.of("token", "invalid-probe-token"),
+                HttpStatus.BAD_REQUEST));
+        put(table, HttpMethod.POST, "/api/v1/auth/email/change/cancel", EndpointSpec.publicAuth(
+                "/api/v1/auth/email/change/cancel",
+                f -> Map.of("token", "invalid-probe-token"),
+                HttpStatus.BAD_REQUEST));
+        put(table, HttpMethod.POST, "/api/v1/account/delete/confirm", EndpointSpec.publicAuth(
+                "/api/v1/account/delete/confirm",
                 f -> Map.of("token", "invalid-probe-token"),
                 HttpStatus.BAD_REQUEST));
         put(table, HttpMethod.POST, "/api/v1/auth/forgot-password", EndpointSpec.publicAuth(

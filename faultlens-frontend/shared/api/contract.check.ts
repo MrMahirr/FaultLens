@@ -53,7 +53,9 @@ import type { CreateUserInput, ManagedUser } from "@/features/users/types/user.t
 import type { Role } from "@/features/auth/hooks/useCan";
 import type {
   AuthConfigResponse,
+  CancelEmailChangeResponse,
   ChangePasswordRequest,
+  EmailChangePreviewResponse,
   ForgotPasswordAcceptedResponse,
   ForgotPasswordRequest,
   LoginRequest,
@@ -112,6 +114,7 @@ export type FieldChecks = [
   // Error envelope (every operation's `default` response): getApiErrorCode reads error.code.
   Expect<SameKeys<ApiError, "ErrorEnvelope">>,
   Expect<SameKeys<ApiError["error"], "ErrorBody">>,
+  Expect<SameKeys<NonNullable<ApiError["error"]["workspaces"]>[number], "WorkspaceRef">>,
   // Logs
   Expect<SameKeys<LogEntryDto, "LogEntryDto">>,
   Expect<SameKeys<LogGroupDto, "LogGroupDto">>,
@@ -150,6 +153,8 @@ export type FieldChecks = [
   Expect<SameKeys<ForgotPasswordAcceptedResponse, "ForgotPasswordAcceptedResponse">>,
   Expect<SameKeys<ResetPasswordRequest, "ConfirmPasswordResetRequest">>,
   Expect<SameKeys<ResetPasswordResponse, "ResetPasswordResponse">>,
+  Expect<SameKeys<EmailChangePreviewResponse, "EmailChangePreviewResponse">>,
+  Expect<SameKeys<CancelEmailChangeResponse, "CancelEmailChangeResponse">>,
   Expect<SameKeys<SystemSettingsDto, "SystemSettingsResponse">>,
   Expect<SameKeys<Workspace, "WorkspaceResponse">>,
   Expect<SameKeys<WorkspaceProject, "WorkspaceProjectResponse">>,

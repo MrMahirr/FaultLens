@@ -49,6 +49,7 @@ public final class AlarmRuleDtos {
             Integer cooldownSec,
             boolean enabled,
             String createdBy,
+            boolean createdByDeleted,
             Instant createdAt,
             Instant updatedAt) {
     }

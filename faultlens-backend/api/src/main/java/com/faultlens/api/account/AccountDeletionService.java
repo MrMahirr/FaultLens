@@ -1,0 +1,492 @@
+package com.faultlens.api.account;
+
+import com.faultlens.api.account.AuthTokenService.ConsumeResult;
+import com.faultlens.api.account.AuthTokenService.ConsumeStatus;
+import com.faultlens.api.account.AuthTokenService.TokenType;
+import com.faultlens.api.alarm.AlarmRulesChangedEvent;
+import com.faultlens.api.dto.ErrorEnvelope.WorkspaceRef;
+import com.faultlens.api.exception.UnauthorizedException;
+import com.faultlens.api.mail.AccountMailer;
+import com.faultlens.api.model.UserAccount;
+import com.faultlens.api.repository.UserAccountRepository;
+import com.faultlens.api.security.LoginAttemptLimiter;
+import com.faultlens.api.security.RefreshTokenStore;
+import com.faultlens.api.security.Roles;
+import com.faultlens.api.service.AccountNameScrubber;
+import com.faultlens.api.service.AuthService;
+import com.faultlens.api.workspace.DefaultWorkspaceMembership;
+import com.faultlens.api.workspace.MembershipChangedEvent;
+import com.faultlens.api.workspace.SoleOwnerException;
+import com.faultlens.common.exception.ConflictException;
+import com.faultlens.common.exception.FaultLensException;
+import com.faultlens.common.exception.ForbiddenException;
+import com.faultlens.common.exception.ResourceNotFoundException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
+import java.util.function.IntFunction;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DeadlockLoserDataAccessException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Account deletion and anonymization (P11 / 17), shared by self-service deletion and platform
+ * administrator deletion ({@code DELETE /api/v1/platform/users/{id}}).
+ *
+ * <ul>
+ *   <li>Self-deletion refuses company-managed accounts ({@code managed_by_workspace_id != null})
+ *       with {@code 403 ACCOUNT_MANAGED}; platform administrator deletion may remove them.</li>
+ *   <li>The last live platform administrator is refused with {@code 409 LAST_PLATFORM_ADMIN}
+ *       (self-deletion) or {@code 400 LAST_ADMIN} (admin deletion): nobody could administer the
+ *       installation any more.</li>
+ *   <li>Sole owners of any live workspace with other members are refused with
+ *       {@code 409 OWNERSHIP_TRANSFER_REQUIRED} (self-deletion, listing the blocking workspaces) or
+ *       {@code 409 SOLE_OWNER} (admin deletion, listing their names). Because ownership transfer
+ *       does not exist until task 18, the default-workspace {@code OWNER} cannot self-delete;
+ *       admin deletion transfers default-workspace ownership to the acting administrator.</li>
+ *   <li>The default workspace is never soft-deleted: its sole member is refused with
+ *       {@code 409 DEFAULT_WORKSPACE_OWNER} (the installation needs it; another member has to be
+ *       added first). Other live workspaces where the user is the sole member are soft-deleted
+ *       ({@code workspaces.deleted_at = now}) in the same transaction.</li>
+ *   <li>Accounts with a local password verify it via {@link AuthService#verifyCurrentPassword}
+ *       (outside any DB transaction, sharing login lockout) and delete immediately.</li>
+ *   <li>Passwordless (Google-only) accounts receive a 30-minute single-use
+ *       {@link TokenType#ACCOUNT_DELETE} link at their verified address; {@link #confirmDeletion}
+ *       performs the deletion once confirmed.</li>
+ *   <li>Deletion anonymizes {@code users} in place (keeping FKs from comments/events/assignments
+ *       valid): the username becomes {@code deleted-<id>} (a reserved name), which also replaces the
+ *       former username wherever a row stores it next to the account's id
+ *       ({@link AccountNameScrubber}). Identities, tokens, memberships and notification settings are
+ *       deleted, all sessions revoked fail-closed, the Redis username reservation released after
+ *       commit, and a confirmation mailed to the former address after commit.</li>
+ * </ul>
+ *
+ * <p>Every deleting transaction takes its locks in the order of {@link DefaultWorkspaceMembership}:
+ * the default workspace, then the account's row, then the account's other workspaces by id.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AccountDeletionService {
+    /** One normal attempt and two with a random suffix; only a legacy account can hold the name. */
+    static final int NAME_ATTEMPTS = 3;
+
+    public enum DeleteOutcome {
+        DELETED,
+        CONFIRMATION_SENT
+    }
+
+    private final UserAccountRepository userRepository;
+    private final AuthService authService;
+    private final AuthProperties properties;
+    private final AuthTokenService tokenService;
+    private final AuthRateLimiter rateLimiter;
+    private final RefreshTokenStore refreshTokens;
+    private final UsernameReservationStore usernameReservations;
+    private final LoginAttemptLimiter loginLimiter;
+    private final AccountMailer mailer;
+    private final ApplicationEventPublisher eventPublisher;
+    private final DefaultWorkspaceMembership defaultWorkspace;
+    private final AccountNameScrubber nameScrubber;
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate transaction;
+
+    /**
+     * Initiates self-service account deletion for {@code userId}. Deletes immediately when the
+     * account has a password (after verifying it); sends a confirmation link for passwordless
+     * accounts.
+     */
+    public DeleteOutcome requestDeletion(long userId, String password, String clientIp) {
+        UserAccount user = userRepository.findById(userId)
+                .filter(account -> !account.isDeleted())
+                .orElseThrow(() -> new BadCredentialsException("User not found"));
+        requireSelfManaged(user);
+
+        if (user.hasPassword()) {
+            // Verify password outside any DB transaction so BCrypt never holds a DB lock.
+            if (!authService.verifyCurrentPassword(user, password)) {
+                throw new UnauthorizedException("Invalid credentials", "INVALID_CREDENTIALS");
+            }
+            retryOnNameClash(NAME_ATTEMPTS, attempt -> transaction.execute(status -> {
+                UserAccount locked = lockForDeletion(userId)
+                        .orElseThrow(() -> new BadCredentialsException("User not found"));
+                anonymize(locked, lockDeletableWorkspaces(locked), attempt);
+                return DeleteOutcome.DELETED;
+            }));
+            return DeleteOutcome.DELETED;
+        }
+
+        if (user.getActivatedAt() == null
+                || user.getEmail() == null
+                || user.getEmail().isBlank()
+                || user.getEmailVerifiedAt() == null) {
+            throw new FaultLensException(
+                    "A verified e-mail address is required to confirm account deletion",
+                    "EMAIL_NOT_VERIFIED");
+        }
+        if (!mailer.isConfigured()) {
+            throw new ForbiddenException(
+                    "Account deletion confirmation e-mail is currently unavailable",
+                    "EMAIL_VERIFICATION_DISABLED");
+        }
+        rateLimiter.checkEmailConfirmIp(clientIp);
+        rateLimiter.checkMailForEmail(user.getEmail());
+
+        transaction.executeWithoutResult(status -> {
+            UserAccount locked = lockForDeletion(userId)
+                    .orElseThrow(() -> new BadCredentialsException("User not found"));
+            // Refused now rather than after the click: the link would only fail later.
+            lockDeletableWorkspaces(locked);
+            String rawToken = tokenService.issue(userId, TokenType.ACCOUNT_DELETE);
+            publishDeleteConfirmationSafely(locked.getEmail(), locked.getUsername(), rawToken, locked.getLocale());
+        });
+        return DeleteOutcome.CONFIRMATION_SENT;
+    }
+
+    /**
+     * Public endpoint handler: confirms deletion of a passwordless account using a single-use
+     * {@link TokenType#ACCOUNT_DELETE} token.
+     */
+    public void confirmDeletion(String rawToken, String clientIp) {
+        rateLimiter.checkVerifyIp(clientIp);
+
+        ConsumeResult peek = tokenService.inspect(rawToken, TokenType.ACCOUNT_DELETE);
+        if (peek.status() == ConsumeStatus.EXPIRED) {
+            throw new FaultLensException("Account deletion link has expired", "TOKEN_EXPIRED");
+        }
+        if (peek.status() != ConsumeStatus.VALID || peek.userId() == null) {
+            throw invalidLink();
+        }
+
+        int maxAttempts = properties.getVerifyMaxAttemptsPerToken();
+        OptionalInt reserved = tokenService.reserveAttempt(rawToken, TokenType.ACCOUNT_DELETE, maxAttempts);
+        if (reserved.isEmpty()) {
+            throw invalidLink();
+        }
+
+        long targetUserId = peek.userId();
+        ConfirmOutcome outcome = retryOnNameClash(NAME_ATTEMPTS, attempt -> transaction.execute(status -> {
+            UserAccount locked = lockForDeletion(targetUserId)
+                    .filter(account -> account.getActivatedAt() != null)
+                    .orElse(null);
+            if (locked == null) {
+                return ConfirmOutcome.INVALID_BURN;
+            }
+            List<WorkspaceMembership> workspaces = lockDeletableWorkspaces(locked);
+
+            ConsumeResult consumed = tokenService.consumeDetailed(rawToken, TokenType.ACCOUNT_DELETE);
+            if (consumed.status() == ConsumeStatus.EXPIRED) {
+                throw new FaultLensException("Account deletion link has expired", "TOKEN_EXPIRED");
+            }
+            if (!consumed.isConsumed() || !Long.valueOf(targetUserId).equals(consumed.userId())) {
+                throw invalidLink();
+            }
+
+            anonymize(locked, workspaces, attempt);
+            return ConfirmOutcome.DELETED;
+        }));
+
+        if (outcome != ConfirmOutcome.DELETED) {
+            tokenService.burn(rawToken, TokenType.ACCOUNT_DELETE);
+            throw invalidLink();
+        }
+    }
+
+    /**
+     * Deletes and anonymizes an account on behalf of a platform administrator ({@code DELETE
+     * /api/v1/platform/users/{id}}), reusing the lock order, workspace guards, sole-member
+     * workspace soft-deletion, name scrubbing and fail-closed session revocation of self-deletion.
+     */
+    public void deleteByAdmin(long targetUserId, long actingAdminId) {
+        retryOnNameClash(NAME_ATTEMPTS, attempt -> {
+            transaction.executeWithoutResult(status -> {
+                defaultWorkspace.lockAndVerifyActingAdmin(actingAdminId);
+                UserAccount locked = userRepository.findByIdForUpdate(targetUserId)
+                        .filter(account -> !account.isDeleted())
+                        .orElseThrow(() -> new ResourceNotFoundException("User not found", "USER_NOT_FOUND"));
+                if (locked.getId().equals(actingAdminId)) {
+                    throw new FaultLensException("You cannot delete your own account", "CANNOT_DELETE_SELF");
+                }
+                List<WorkspaceMembership> workspaces = lockDeletableWorkspaces(locked, actingAdminId);
+                defaultWorkspace.transferOwnershipIfNeeded(targetUserId, actingAdminId);
+                anonymize(locked, workspaces, attempt);
+            });
+            return null;
+        });
+    }
+
+    /**
+     * Runs {@code work} (one deleting transaction) again when the anonymized name clashed with a
+     * unique index (up to {@code attempts} tries, picking a suffixed name on subsequent tries) or
+     * once on a transient lock/deadlock failure, keeping the current name attempt. Lock failures are
+     * caught as their common parent {@link PessimisticLockingFailureException}: depending on the
+     * translation path PostgreSQL's 40P01 / 55P03 arrive as {@link CannotAcquireLockException},
+     * {@link DeadlockLoserDataAccessException} or the parent itself. Each attempt is a new
+     * transaction, so nothing of the failed one remains.
+     */
+    static <T> T retryOnNameClash(int attempts, IntFunction<T> work) {
+        int nameAttempt = 0;
+        boolean retriedLock = false;
+        for (;;) {
+            try {
+                return work.apply(nameAttempt);
+            } catch (DuplicateKeyException clash) {
+                if (nameAttempt + 1 >= attempts) {
+                    throw clash;
+                }
+                nameAttempt++;
+                log.warn("Anonymized username was taken; retrying deletion with another one (attempt {})",
+                        nameAttempt + 1);
+            } catch (PessimisticLockingFailureException lockFailure) {
+                if (retriedLock) {
+                    throw lockFailure;
+                }
+                retriedLock = true;
+                log.warn("Account deletion hit a transient lock failure ({}); retrying once",
+                        lockFailure.getClass().getSimpleName());
+            }
+        }
+    }
+
+    /** Locks in the order of the class comment: the default workspace, then the live account. */
+    private Optional<UserAccount> lockForDeletion(long userId) {
+        defaultWorkspace.lockDefaultWorkspace();
+        Optional<UserAccount> locked = userRepository.findByIdForUpdate(userId).filter(account -> !account.isDeleted());
+        locked.ifPresent(AccountDeletionService::requireSelfManaged);
+        return locked;
+    }
+
+    /**
+     * Locks the account's live workspaces and refuses the deletion if it would leave the
+     * installation without an administrator, a workspace without an owner, or the default
+     * workspace without a member. Runs after {@link #lockForDeletion}, so the answer holds until
+     * commit.
+     */
+    private List<WorkspaceMembership> lockDeletableWorkspaces(UserAccount user) {
+        return lockDeletableWorkspaces(user, null);
+    }
+
+    private List<WorkspaceMembership> lockDeletableWorkspaces(UserAccount user, Long actingAdminId) {
+        boolean adminDelete = actingAdminId != null;
+        long userId = user.getId();
+        if ((user.isPlatformAdmin() || Roles.ADMIN.equals(user.getRole())) && !hasOtherPlatformAdmin(userId)) {
+            if (adminDelete) {
+                throw new FaultLensException("At least one admin must remain", "LAST_ADMIN");
+            }
+            throw new ConflictException(
+                    "The last platform administrator cannot delete their account", "LAST_PLATFORM_ADMIN");
+        }
+        List<WorkspaceMembership> workspaces = lockUserWorkspaces(userId);
+        List<WorkspaceRef> blocking = new ArrayList<>();
+        for (WorkspaceMembership ws : workspaces) {
+            boolean defaultWs = ws.id() == DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID;
+            boolean others = hasOtherMembers(ws.id(), userId);
+            if (adminDelete && defaultWs && "OWNER".equals(ws.role())) {
+                // Default workspace ownership passes to the acting administrator before removal.
+                continue;
+            }
+            if ("OWNER".equals(ws.role()) && others && !hasOtherOwners(ws.id(), userId)) {
+                blocking.add(new WorkspaceRef(ws.slug(), ws.name()));
+            } else if (!others && defaultWs) {
+                throw new ConflictException(
+                        "The default workspace needs another member before this account can be deleted",
+                        "DEFAULT_WORKSPACE_OWNER");
+            }
+        }
+        if (!blocking.isEmpty()) {
+            blocking.sort(Comparator.comparing(WorkspaceRef::name).thenComparing(WorkspaceRef::slug));
+            if (adminDelete) {
+                throw new SoleOwnerException(blocking.stream().map(WorkspaceRef::name).toList());
+            }
+            throw new OwnershipTransferRequiredException(blocking);
+        }
+        return workspaces;
+    }
+
+    private void anonymize(UserAccount user, List<WorkspaceMembership> workspaces, int attempt) {
+        long userId = user.getId();
+        String formerEmail = user.getEmail();
+        String formerUsername = user.getUsername();
+        String formerLocale = user.getLocale();
+        Timestamp nowTs = Timestamp.from(Instant.now());
+
+        // Soft-delete workspaces where this user is the sole member (never the default one, see above).
+        List<Long> affectedProjectIds = new ArrayList<>();
+        for (WorkspaceMembership ws : workspaces) {
+            if (ws.id() != DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID && !hasOtherMembers(ws.id(), userId)) {
+                affectedProjectIds.addAll(jdbc.queryForList(
+                        "SELECT id FROM projects WHERE workspace_id = ? AND deleted_at IS NULL", Long.class, ws.id()));
+                jdbc.update("UPDATE workspaces SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", nowTs, ws.id());
+            }
+        }
+
+        // Remove linked identities, open/existing tokens, pending registrations, memberships, and notification settings.
+        jdbc.update("DELETE FROM user_identities WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM auth_tokens WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM pending_registrations WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM project_members WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM workspace_members WHERE user_id = ?", userId);
+        jdbc.update("DELETE FROM notification_settings WHERE user_id = ?", userId);
+
+        // Anonymize the user row in place so FKs from comments/events/assignments stay intact.
+        String anonymizedUsername = anonymizedUsername(userId, attempt);
+        jdbc.update(
+                """
+                UPDATE users
+                   SET deleted_at = ?,
+                       username = ?,
+                       email = NULL,
+                       email_verified_at = NULL,
+                       pending_email = NULL,
+                       pending_email_requested_at = NULL,
+                       password = NULL,
+                       must_change_password = FALSE,
+                       platform_admin = FALSE,
+                       role = 'VIEWER',
+                       managed_by_workspace_id = NULL
+                 WHERE id = ?
+                """,
+                nowTs, anonymizedUsername, userId);
+        nameScrubber.replaceStoredNames(userId, anonymizedUsername);
+
+        // Revoke all sessions fail-closed inside the transaction.
+        refreshTokens.revokeAllStrict(userId);
+
+        // Evict alarm rules for soft-deleted workspaces and close live WebSocket sessions after commit.
+        for (Long projectId : affectedProjectIds) {
+            eventPublisher.publishEvent(new AlarmRulesChangedEvent(projectId));
+        }
+        eventPublisher.publishEvent(new MembershipChangedEvent(userId));
+
+        // Release Redis username reservation and clear lockout counters strictly after commit.
+        afterCommit(() -> {
+            usernameReservations.release(formerUsername);
+            loginLimiter.reset(userId, formerUsername);
+            loginLimiter.reset(null, formerUsername);
+            if (formerEmail != null && !formerEmail.isBlank()) {
+                loginLimiter.reset(null, formerEmail);
+            }
+        });
+
+        // Queue "account deleted" notice to former e-mail (delivered asynchronously AFTER_COMMIT).
+        if (formerEmail != null && !formerEmail.isBlank()) {
+            publishAccountDeletedSafely(formerEmail, formerUsername, formerLocale);
+        }
+    }
+
+    private List<WorkspaceMembership> lockUserWorkspaces(long userId) {
+        return jdbc.query(
+                """
+                SELECT w.id, w.slug, w.name, wm.role
+                  FROM workspace_members wm
+                  JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
+                 WHERE wm.user_id = ?
+                 ORDER BY w.id
+                   FOR UPDATE OF w
+                """,
+                (rs, row) -> new WorkspaceMembership(
+                        rs.getLong("id"),
+                        rs.getString("slug"),
+                        rs.getString("name"),
+                        rs.getString("role")),
+                userId);
+    }
+
+    private boolean hasOtherPlatformAdmin(long userId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM users WHERE platform_admin AND deleted_at IS NULL AND id <> ?)",
+                Boolean.class, userId));
+    }
+
+    private boolean hasOtherMembers(long workspaceId, long userId) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id = ? AND user_id <> ?)",
+                Boolean.class, workspaceId, userId);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    private boolean hasOtherOwners(long workspaceId, long userId) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id = ? AND role = 'OWNER' AND user_id <> ?)",
+                Boolean.class, workspaceId, userId);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    /**
+     * {@code deleted-<id>}, or with a random suffix when an older account already holds it (or the
+     * first attempt clashed, see {@link #retryOnNameClash}).
+     */
+    private String anonymizedUsername(long userId, int attempt) {
+        String base = UsernamePolicy.DELETED_PREFIX + userId;
+        boolean taken = attempt > 0 || Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM users WHERE id <> ? AND lower(username) = lower(?))",
+                Boolean.class, userId, base));
+        return taken ? base + "-" + UUID.randomUUID().toString().substring(0, 8) : base;
+    }
+
+    private static void requireSelfManaged(UserAccount user) {
+        if (user.getManagedByWorkspaceId() != null) {
+            throw new ForbiddenException(
+                    "Workspace-managed accounts must be removed by a workspace administrator",
+                    "ACCOUNT_MANAGED");
+        }
+    }
+
+    private static FaultLensException invalidLink() {
+        return new FaultLensException("Account deletion link is invalid or has already been used", "INVALID_TOKEN");
+    }
+
+    private void publishDeleteConfirmationSafely(String email, String username, String token, String locale) {
+        try {
+            mailer.sendAccountDeleteConfirmation(email, username, token, locale);
+        } catch (RuntimeException ex) {
+            log.error("Failed to queue account deletion confirmation e-mail (recipient={}, error={})",
+                    AccountMailer.maskEmail(email), ex.getClass().getSimpleName());
+        }
+    }
+
+    private void publishAccountDeletedSafely(String formerEmail, String formerUsername, String locale) {
+        try {
+            mailer.sendAccountDeleted(formerEmail, formerUsername, locale);
+        } catch (RuntimeException ex) {
+            log.error("Failed to queue account deleted notice (recipient={}, error={})",
+                    AccountMailer.maskEmail(formerEmail), ex.getClass().getSimpleName());
+        }
+    }
+
+    private static void afterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
+    }
+
+    private enum ConfirmOutcome {
+        DELETED,
+        INVALID_BURN
+    }
+
+    private record WorkspaceMembership(long id, String slug, String name, String role) {
+    }
+}

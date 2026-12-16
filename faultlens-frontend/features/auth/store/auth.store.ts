@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { decodeJwt } from "@/shared/lib/jwt";
+import { resetProfileLocaleClaims } from "@/shared/lib/locale";
 /**
  * Session marker read by proxy.ts. Its value is the epoch second the refresh cookie expires; it
  * is not a credential. The access token itself is never written to a cookie or localStorage
@@ -58,6 +59,8 @@ export const useAuthStore = create<AuthStore>()(
 
       logout: () => {
         clearSessionCookies();
+        // Every sign-out path ends here: the next sign-in applies the stored language again.
+        resetProfileLocaleClaims();
         set({ token: null, user: null });
       },
 

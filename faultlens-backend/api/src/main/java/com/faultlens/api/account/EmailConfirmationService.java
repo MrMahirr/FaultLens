@@ -46,10 +46,10 @@ public class EmailConfirmationService {
         rateLimiter.checkEmailConfirmIp(clientIp);
 
         List<UserEmailState> initial = jdbc.query(
-                "SELECT id, username, email, locale, activated_at, email_verified_at FROM users WHERE id = ?",
+                "SELECT id, username, email, locale, activated_at, email_verified_at, deleted_at FROM users WHERE id = ?",
                 (rs, row) -> mapState(rs),
                 userId);
-        if (initial.isEmpty()) {
+        if (initial.isEmpty() || initial.getFirst().deleted()) {
             throw new FaultLensException("Account not found", "USER_NOT_FOUND");
         }
         UserEmailState snapshot = initial.getFirst();
@@ -58,11 +58,11 @@ public class EmailConfirmationService {
 
         transaction.executeWithoutResult(status -> {
             List<UserEmailState> locked = jdbc.query(
-                    "SELECT id, username, email, locale, activated_at, email_verified_at "
+                    "SELECT id, username, email, locale, activated_at, email_verified_at, deleted_at "
                             + "FROM users WHERE id = ? FOR UPDATE",
                     (rs, row) -> mapState(rs),
                     userId);
-            if (locked.isEmpty()) {
+            if (locked.isEmpty() || locked.getFirst().deleted()) {
                 throw new FaultLensException("Account not found", "USER_NOT_FOUND");
             }
             UserEmailState user = locked.getFirst();
@@ -101,7 +101,7 @@ public class EmailConfirmationService {
         long targetUserId = peek.userId();
         ConfirmOutcome outcome = transaction.execute(status -> {
             List<UserEmailState> locked = jdbc.query(
-                    "SELECT id, username, email, locale, activated_at, email_verified_at "
+                    "SELECT id, username, email, locale, activated_at, email_verified_at, deleted_at "
                             + "FROM users WHERE id = ? FOR UPDATE",
                     (rs, row) -> mapState(rs),
                     targetUserId);
@@ -109,7 +109,7 @@ public class EmailConfirmationService {
                 return ConfirmOutcome.INVALID_BURN;
             }
             UserEmailState user = locked.getFirst();
-            if (!user.activated() || user.email() == null || user.email().isBlank()) {
+            if (user.deleted() || !user.activated() || user.email() == null || user.email().isBlank()) {
                 return ConfirmOutcome.INVALID_BURN;
             }
             if (user.emailVerified()) {
@@ -201,7 +201,8 @@ public class EmailConfirmationService {
                 rs.getString("email"),
                 rs.getString("locale"),
                 rs.getTimestamp("activated_at") != null,
-                rs.getTimestamp("email_verified_at") != null);
+                rs.getTimestamp("email_verified_at") != null,
+                rs.getTimestamp("deleted_at") != null);
     }
 
     private enum ConfirmOutcome {
@@ -216,6 +217,7 @@ public class EmailConfirmationService {
             String email,
             String locale,
             boolean activated,
-            boolean emailVerified) {
+            boolean emailVerified,
+            boolean deleted) {
     }
 }

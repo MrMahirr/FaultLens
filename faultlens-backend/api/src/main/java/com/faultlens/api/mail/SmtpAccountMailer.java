@@ -107,6 +107,33 @@ public class SmtpAccountMailer implements AccountMailer {
     }
 
     @Override
+    public void sendEmailChange(String newEmail, String username, String token, String locale) {
+        eventPublisher.publishEvent(AccountMailEvent.emailChange(newEmail, username, token, locale));
+    }
+
+    @Override
+    public void sendEmailChangeRequested(
+            String oldEmail, String username, String maskedNewEmail, String cancelToken, String locale) {
+        eventPublisher.publishEvent(
+                AccountMailEvent.emailChangeRequested(oldEmail, username, maskedNewEmail, cancelToken, locale));
+    }
+
+    @Override
+    public void sendPasswordSetup(String email, String username, String token, String locale) {
+        eventPublisher.publishEvent(AccountMailEvent.setPassword(email, username, token, locale));
+    }
+
+    @Override
+    public void sendAccountDeleteConfirmation(String email, String username, String token, String locale) {
+        eventPublisher.publishEvent(AccountMailEvent.accountDelete(email, username, token, locale));
+    }
+
+    @Override
+    public void sendAccountDeleted(String formerEmail, String formerUsername, String locale) {
+        eventPublisher.publishEvent(AccountMailEvent.accountDeleted(formerEmail, formerUsername, locale));
+    }
+
+    @Override
     public void sendAlreadyRegistered(String email, String username, String locale) {
         eventPublisher.publishEvent(AccountMailEvent.alreadyRegistered(email, username, locale));
     }

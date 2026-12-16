@@ -3,6 +3,10 @@
     "meta": {
       "title": "FaultLens — Find the root cause in minutes"
     },
+    "notices": {
+      "accountDeleted": "Your account has been deleted. Thank you for using FaultLens.",
+      "dismiss": "Dismiss notice"
+    },
     "nav": {
       "label": "Page sections",
       "features": "Features",

@@ -178,6 +178,7 @@ interface DropdownSelectProps {
   onChange: (value: string) => void;
   placeholder?: string;
   error?: string;
+  disabled?: boolean;
   className?: string;
   id?: string;
 }
@@ -190,6 +191,7 @@ function DropdownSelect({
   onChange,
   placeholder,
   error,
+  disabled,
   className,
   id,
 }: DropdownSelectProps) {
@@ -205,6 +207,7 @@ function DropdownSelect({
       <select
         id={selectId}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${selectId}-error` : undefined}

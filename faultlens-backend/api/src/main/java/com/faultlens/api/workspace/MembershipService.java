@@ -55,15 +55,6 @@ public class MembershipService {
               JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
              WHERE wm.workspace_id = ? AND wm.user_id = ?
             """;
-    private static final String SOLE_OWNED = """
-            SELECT w.name
-              FROM workspace_members me
-              JOIN workspaces w ON w.id = me.workspace_id AND w.deleted_at IS NULL
-             WHERE me.user_id = ? AND me.role = 'OWNER' AND w.id <> ?
-               AND NOT EXISTS (SELECT 1 FROM workspace_members other
-                                WHERE other.workspace_id = w.id AND other.role = 'OWNER' AND other.user_id <> me.user_id)
-             ORDER BY w.name
-            """;
     private static final RowMapper<ProjectUser> USER = (rs, row) ->
             new ProjectUser(rs.getLong("id"), rs.getString("username"));
 
@@ -117,15 +108,6 @@ public class MembershipService {
                     WorkspaceRole.valueOf(rs.getString("role")),
                     List.copyOf(projectsByWorkspace.getOrDefault(workspaceId, List.of())));
         }, userId);
-    }
-
-    /**
-     * Names of the workspaces whose only owner is this user (the default workspace aside: its
-     * ownership passes to the acting admin when its owner goes). Such a workspace would be left with
-     * nobody who can manage it or delete it.
-     */
-    public List<String> soleOwnedWorkspaces(long userId) {
-        return jdbc.queryForList(SOLE_OWNED, String.class, userId, DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID);
     }
 
     /** The user's role in the workspace; empty for strangers and for workspaces that do not exist. */

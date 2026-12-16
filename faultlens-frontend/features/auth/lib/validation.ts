@@ -11,6 +11,14 @@ export const RESERVED_USERNAMES = new Set([
   "api-key",
 ]);
 
+/** Matches backend UsernamePolicy: usernames of deleted accounts are anonymised to `deleted-<id>`. */
+export const RESERVED_USERNAME_PREFIX = "deleted-";
+
+/** True for a (lower-cased) username the backend rejects with RESERVED_USERNAME. */
+export function isReservedUsername(username: string): boolean {
+  return RESERVED_USERNAMES.has(username) || username.startsWith(RESERVED_USERNAME_PREFIX);
+}
+
 /** Matches backend PasswordPolicy (BCrypt 72 UTF-8 byte limit). */
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_BYTES = 72;

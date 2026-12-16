@@ -30,7 +30,8 @@ public interface ApiKeyRepository extends Repository<ApiKey, Long> {
 
     /** The project of a request with a key is the key's, so it is only known after this lookup. */
     @Query("select k from ApiKey k where k.prefix = :prefix and exists "
-            + "(select 1 from Project p where p.id = k.projectId and p.deletedAt is null)")
+            + "(select 1 from Project p, Workspace w where p.id = k.projectId and p.deletedAt is null "
+            + "and w.id = p.workspaceId and w.deletedAt is null)")
     Optional<ApiKey> findByPrefix(@Param("prefix") String prefix);
 
     /**

@@ -4,9 +4,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { Moon, Sun, Monitor } from "lucide-react";
 import { useUIStore } from "@/shared/store/ui.store";
 import { useTheme } from "@/shared/hooks/useTheme";
-import { useChangeLocale } from "@/shared/lib/locale";
 import { LOCALES, type Locale } from "@/i18n/config";
 import { Switch } from "@/shared/components/ui/Switch";
+import { useLocalePreference } from "@/features/auth/hooks/useLocalePreference";
 import type { ThemePreference } from "@/shared/lib/theme";
 
 const THEMES: { value: ThemePreference; icon: React.ReactNode }[] = [
@@ -72,7 +72,7 @@ export function AppearanceSettings() {
   const tShell = useTranslations("shell");
   const { theme, resolvedTheme, setTheme } = useTheme();
   const locale = useLocale();
-  const { change: changeLocale, pending } = useChangeLocale();
+  const { select: selectLocale, pending } = useLocalePreference();
   const motion = useUIStore((state) => state.motion);
   const setMotion = useUIStore((state) => state.setMotion);
   const compactMode = useUIStore((state) => state.compactMode);
@@ -126,7 +126,7 @@ export function AppearanceSettings() {
             role="radiogroup"
             aria-labelledby="pref-language"
             aria-busy={pending || undefined}
-            onKeyDown={segKeyDown(LOCALES, locale as Locale, (l) => changeLocale(l))}
+            onKeyDown={segKeyDown(LOCALES, locale as Locale, (l) => void selectLocale(l))}
           >
             {LOCALES.map((l) => (
               <button
@@ -136,7 +136,7 @@ export function AppearanceSettings() {
                 aria-checked={locale === l}
                 tabIndex={locale === l ? 0 : -1}
                 lang={l}
-                onClick={() => changeLocale(l as Locale)}
+                onClick={() => void selectLocale(l as Locale)}
               >
                 {tShell(`languages.${l}`)}
               </button>

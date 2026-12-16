@@ -16,7 +16,7 @@ import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
 import { AuthHeading } from "@/features/auth/components/AuthHeading";
 import { useProfileQuery } from "@/features/auth/api/useProfile";
 import type { ProfileResponse } from "@/features/auth/api/authApi";
-import { RESERVED_USERNAMES, USERNAME_PATTERN } from "@/features/auth/lib/validation";
+import { isReservedUsername, USERNAME_PATTERN } from "@/features/auth/lib/validation";
 import { useWorkspacesQuery } from "../api/useWorkspacesQuery";
 import { useOnboardingSave, type OnboardingFormValues } from "../hooks/useOnboardingSave";
 import { namedSlugSchema } from "../lib/schemas";
@@ -38,7 +38,7 @@ function createOnboardingSchema(includeUsername: boolean) {
           .min(1, "usernameRequired")
           .transform((val) => val.toLowerCase())
           .refine((val) => USERNAME_PATTERN.test(val), "usernameInvalid")
-          .refine((val) => !RESERVED_USERNAMES.has(val), "usernameReserved")
+          .refine((val) => !isReservedUsername(val), "usernameReserved")
       : z.string(),
     workspaceName: nameFieldSchema,
     workspaceSlug: slugFieldSchema,

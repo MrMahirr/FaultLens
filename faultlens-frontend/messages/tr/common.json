@@ -38,7 +38,8 @@
     "copied": "Kopyalandı",
     "clearFilters": "Filtreleri temizle",
     "noPermission": "Bu işlem için yetkiniz yok",
-    "adminOnly": "Yalnızca yöneticiler"
+    "adminOnly": "Yalnızca yöneticiler",
+    "deletedUser": "Silinmiş kullanıcı"
   },
   "errors": {
     "pageTitle": "Bu sayfa yüklenemedi",

@@ -43,7 +43,15 @@ public class SystemSettingsService implements EnginePreference {
 
     /** The default language alone, for users who may not see the other settings. */
     public DefaultLanguageResponse getDefaultLanguage() {
-        return new DefaultLanguageResponse(getSingletonRecord().getLanguage());
+        return new DefaultLanguageResponse(getDefaultLanguageCode());
+    }
+
+    /**
+     * The installation's default language ("tr" or "en"): what a user who never chose one sees and
+     * what mails to such a user are written in.
+     */
+    public String getDefaultLanguageCode() {
+        return getSingletonRecord().getLanguage();
     }
 
     /**

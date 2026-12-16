@@ -15,7 +15,9 @@ import org.springframework.stereotype.Component;
 public class SourceProjectResolver {
     /** A source of a deleted project resolves to nothing: an old message that names only it ends up unresolved and is sent to the DLQ. */
     static final String LOOKUP = "SELECT s.workspace_id, s.project_id FROM log_sources s "
-            + "JOIN projects p ON p.id = s.project_id WHERE s.id = ? AND p.deleted_at IS NULL";
+            + "JOIN projects p ON p.id = s.project_id "
+            + "JOIN workspaces w ON w.id = p.workspace_id "
+            + "WHERE s.id = ? AND p.deleted_at IS NULL AND w.deleted_at IS NULL";
 
     private static final long TTL_NANOS = Duration.ofMinutes(5).toNanos();
     private static final int MAX_ENTRIES = 10_000;

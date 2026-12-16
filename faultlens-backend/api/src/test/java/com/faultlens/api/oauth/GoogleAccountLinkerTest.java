@@ -88,6 +88,14 @@ class GoogleAccountLinkerTest {
     }
 
     @Test
+    void aLocalPartThatLooksLikeADeletedAccountBecomesAPlainUsername() {
+        // Every suffixed candidate would keep the reserved prefix, so the base itself must change.
+        assertThat(GoogleAccountLinker.sanitizeLocalPart("deleted-7@gmail.com")).isEqualTo("user");
+        assertThat(GoogleAccountLinker.sanitizeLocalPart("Deleted-Bob@gmail.com")).isEqualTo("user");
+        assertThat(GoogleAccountLinker.sanitizeLocalPart("undeleted-bob@gmail.com")).isEqualTo("undeleted-bob");
+    }
+
+    @Test
     void existingIdentitySignsIn() {
         UserIdentity identity = UserIdentity.builder()
                 .id(1L)
@@ -336,12 +344,23 @@ class GoogleAccountLinkerTest {
     }
 
     @Test
+    void googleLanguageHintIsKeptOnlyForLanguagesTheProductHas() {
+        assertThat(GoogleAccountLinker.normalizeGoogleLocale("tr")).isEqualTo("tr");
+        assertThat(GoogleAccountLinker.normalizeGoogleLocale("TR-tr")).isEqualTo("tr");
+        assertThat(GoogleAccountLinker.normalizeGoogleLocale("en")).isEqualTo("en");
+        assertThat(GoogleAccountLinker.normalizeGoogleLocale("en_GB")).isEqualTo("en");
+        assertThat(GoogleAccountLinker.normalizeGoogleLocale("fr")).isNull();
+        assertThat(GoogleAccountLinker.normalizeGoogleLocale("  ")).isNull();
+        assertThat(GoogleAccountLinker.normalizeGoogleLocale(null)).isNull();
+    }
+
+    @Test
     void newUserIsCreatedWithValidUsernameAndTakesUsernameAdvisoryLock() {
         when(identityRepository.findByProviderAndSubject("google", "sub-new")).thenReturn(Optional.empty());
         when(userRepository.findAndLockByEmailOrLegacyUsername("admin@example.com")).thenReturn(List.of());
         when(userRepository.findByUsernameIgnoreCase(anyString())).thenReturn(Optional.empty());
 
-        // Local part "admin" is reserved, and locale "fr" must fall back to "en".
+        // Local part "admin" is reserved, and locale "fr" (a language the product lacks) is not stored.
         LinkResult result = linker.resolve(oidcUser("sub-new", "Admin@Example.com", true, null, "fr"));
 
         assertThat(result.outcome()).isEqualTo(Outcome.CREATED);
@@ -353,7 +372,7 @@ class GoogleAccountLinkerTest {
         assertThat(created.getPassword()).isNull();
         assertThat(created.getActivatedAt()).isNotNull();
         assertThat(created.getEmailVerifiedAt()).isNotNull();
-        assertThat(created.getLocale()).isEqualTo("en");
+        assertThat(created.getLocale()).isNull();
         assertThat(created.getUsername()).isNotEqualTo("admin");
         assertThat(UsernamePolicy.isValid(created.getUsername())).isTrue();
         verify(jdbc).queryForObject(

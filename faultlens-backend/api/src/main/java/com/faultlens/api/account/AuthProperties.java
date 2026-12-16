@@ -63,6 +63,9 @@ public class AuthProperties {
     /** Maximum e-mail confirmation mail requests per hour per client IP (/64 for IPv6). */
     private long emailConfirmRateLimitPerHourPerIp = 10;
 
+    /** Maximum e-mail change requests per hour per account (each one mails the old and the new address). */
+    private long emailChangeRateLimitPerHourPerUser = 5;
+
     /** Maximum OAuth2 authorize requests per hour per client IP (/64 for IPv6). */
     private long oauthAuthorizeRateLimitPerHourPerIp = 30;
 

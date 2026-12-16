@@ -51,7 +51,8 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
             Map.entry("log_sources", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("log_groups", "INSERT, SELECT, UPDATE"),
             Map.entry("log_group_comments", "DELETE, INSERT, SELECT, UPDATE"),
-            Map.entry("log_group_events", "INSERT, SELECT"),
+            // V40: deleting an account rewrites its former name in the entries linked to it, nothing else.
+            Map.entry("log_group_events", "INSERT, SELECT, UPDATE(actor), UPDATE(payload)"),
             Map.entry("analyses", "DELETE, INSERT, SELECT"),
             Map.entry("alarms", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("alarm_rules", "DELETE, INSERT, SELECT, UPDATE"),
@@ -63,10 +64,10 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
             Map.entry("user_identities", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("auth_tokens", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("pending_registrations", "DELETE, INSERT, SELECT, UPDATE"),
-            Map.entry("notification_settings", "INSERT, SELECT, UPDATE"),
+            Map.entry("notification_settings", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("system_settings", "SELECT, UPDATE"),
-            // Columns, not tables (V34): who may create and rename them, and nothing else.
-            Map.entry("workspaces", "INSERT(name), INSERT(slug), INSERT(type), SELECT, UPDATE(name), UPDATE(slug)"),
+            // Columns, not tables (V34 + V39): who may create, rename and soft-delete them, and nothing else.
+            Map.entry("workspaces", "INSERT(name), INSERT(slug), INSERT(type), SELECT, UPDATE(deleted_at), UPDATE(name), UPDATE(slug)"),
             Map.entry("workspace_members", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("projects", "INSERT(name), INSERT(slug), INSERT(workspace_id), SELECT, UPDATE(deleted_at), "
                     + "UPDATE(name), UPDATE(slug)"),
@@ -224,6 +225,40 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
                 Long.class, foreign.projectId())).isZero();
     }
 
+    /** V40 granted UPDATE (actor, payload) on log_group_events; V42 restricts it to system scope only. */
+    @Test
+    void logGroupEventsCanOnlyBeUpdatedInSystemScope() {
+        owner.update("update log_group_events set actor = 'original', payload = '{\"assignee\":\"original\"}'::jsonb "
+                + "where project_id = ?", own.projectId());
+        assertThat(owner.queryForMap("""
+                select polname, polpermissive, polcmd::text as cmd
+                  from pg_policy
+                 where polrelid = 'log_group_events'::regclass and polname = 'events_update_system_only'
+                """)).isEqualTo(Map.of("polname", "events_update_system_only", "polpermissive", false, "cmd", "w"));
+
+        // Tenant-scoped and unscoped UPDATEs match 0 rows and leave the timeline entry untouched.
+        assertThat(in(own, () -> app.queryForObject("select count(*) from log_group_events", Long.class))).isEqualTo(1L);
+        assertThat(in(own, () -> app.update("update log_group_events set actor = 'tampered'"))).isZero();
+        assertThat(in(own, () -> app.update("update log_group_events set payload = '{}'::jsonb"))).isZero();
+        assertThat(app.update("update log_group_events set actor = 'tampered'")).isZero();
+        assertThat(owner.queryForObject("select actor from log_group_events where project_id = ?",
+                String.class, own.projectId())).isEqualTo("original");
+        assertThat(owner.queryForObject("select payload->>'assignee' from log_group_events where project_id = ?",
+                String.class, own.projectId())).isEqualTo("original");
+
+        // System scope can rewrite actor/payload (AccountNameScrubber), while other columns stay closed.
+        isDenied(() -> TenantContext.runAsSystem("test",
+                () -> app.update("update log_group_events set type = 'TAMPERED' where project_id = ?", own.projectId())));
+        assertThat(TenantContext.runAsSystem("test", () -> app.update(
+                "update log_group_events set actor = 'deleted-1', payload = '{\"assignee\":\"deleted-1\"}'::jsonb "
+                        + "where project_id = ?",
+                own.projectId()))).isEqualTo(1);
+        assertThat(owner.queryForObject("select actor from log_group_events where project_id = ?",
+                String.class, own.projectId())).isEqualTo("deleted-1");
+        assertThat(owner.queryForObject("select payload->>'assignee' from log_group_events where project_id = ?",
+                String.class, own.projectId())).isEqualTo("deleted-1");
+    }
+
     @Test
     void theViewAcceptsOnlyEntriesOfTheOwnProject() {
         in(own, () -> app.execute(insertEntry(VIEW, own)));
@@ -377,7 +412,6 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
                 "select faultlens_ensure_log_partitions(current_date, current_date)",
                 "select count(*) from flyway_schema_history",
                 "update flyway_schema_history set success = false",
-                "update workspaces set deleted_at = now()",
                 "update workspaces set allow_host_sources = true",
                 "insert into workspaces (slug, name, type, allow_host_sources) values ('mine', 'mine', 'COMPANY', true)",
                 "update projects set workspace_id = 2",

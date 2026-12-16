@@ -1,12 +1,16 @@
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { navigateTo } from "@/shared/lib/navigation";
 import { API, fail, ok, server } from "@/test/msw/server";
 import { apiClient, PROJECT_HEADER, runInProject, setActiveProjectId } from "./client";
 import { Endpoints } from "./endpoints";
 
+vi.mock("@/shared/lib/navigation", () => ({ navigateTo: vi.fn() }));
+
 describe("apiClient interceptors", () => {
   beforeEach(() => {
+    vi.mocked(navigateTo).mockClear();
     useAuthStore.setState({ token: null, user: null });
     setActiveProjectId(null);
     localStorage.clear();
@@ -83,6 +87,7 @@ describe("apiClient interceptors", () => {
 
     expect(useAuthStore.getState().token).toBeNull();
     expect(useAuthStore.getState().user).toBeNull();
+    expect(navigateTo).toHaveBeenCalledWith("/login");
   });
 
   it("flags the user on 403 PASSWORD_CHANGE_REQUIRED without logging out", async () => {

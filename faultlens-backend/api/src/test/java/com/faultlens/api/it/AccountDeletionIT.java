@@ -43,27 +43,44 @@ class AccountDeletionIT extends AbstractIntegrationTest {
     private TransactionTemplate transaction;
 
     @Test
-    void theRowsOfAllProjectsStayWithTheNameButWithoutTheId() {
+    void adminDeletionAnonymizesAccountScrubsStoredNamesAndSoftDeletesSoleWorkspace() {
         TenantFixture tenants = new TenantFixture(owner, jwt);
-        TenantFixture.User leaving = tenants.user("VIEWER");
-        List<TenantScope> projects = List.of(tenants.project(tenants.workspace()), tenants.project(tenants.workspace()));
-        for (TenantScope project : projects) {
-            tenants.joinProject(leaving, project, "EDITOR");
-            traces(project, leaving);
-        }
-        owner.update("insert into notification_settings (user_id, slack_enabled) values (?, false)", leaving.id());
+        try {
+            TenantFixture.User leaving = tenants.user("VIEWER");
+            long soleWorkspace = tenants.workspace();
+            tenants.joinWorkspace(leaving, soleWorkspace, "OWNER");
+            List<TenantScope> projects = List.of(tenants.project(tenants.workspace()), tenants.project(tenants.workspace()));
+            for (TenantScope project : projects) {
+                tenants.joinProject(leaving, project, "EDITOR");
+                traces(project, leaving);
+            }
+            owner.update("insert into notification_settings (user_id, slack_enabled) values (?, false)", leaving.id());
 
-        assertThat(exchange(HttpMethod.DELETE, "/api/v1/platform/users/" + leaving.id(), adminToken(), null).getStatusCode())
-                .isEqualTo(HttpStatus.NO_CONTENT);
+            assertThat(exchange(HttpMethod.DELETE, "/api/v1/platform/users/" + leaving.id(), adminToken(), null).getStatusCode())
+                    .isEqualTo(HttpStatus.NO_CONTENT);
 
-        for (String table : List.of("users where id", "workspace_members where user_id", "project_members where user_id",
-                "notification_settings where user_id")) {
-            assertThat(owner.queryForObject("select count(*) from " + table + " = ?", Long.class, leaving.id())).as(table).isZero();
-        }
-        for (String[] actor : ACTORS) {
-            assertThat(owner.queryForList("select project_id from " + actor[0] + " where " + actor[1] + " = ? and " + actor[2]
-                    + " is null", Long.class, leaving.username())).as(String.join(".", actor))
-                    .containsExactlyInAnyOrderElementsOf(projects.stream().map(TenantScope::projectId).toList());
+            String anonymized = "deleted-" + leaving.id();
+            assertThat(owner.queryForObject("select username from users where id = ? and deleted_at is not null",
+                    String.class, leaving.id())).isEqualTo(anonymized);
+            assertThat(owner.queryForObject("select email is null and password is null and not platform_admin "
+                    + "and role = 'VIEWER' and managed_by_workspace_id is null from users where id = ?",
+                    Boolean.class, leaving.id())).isTrue();
+            assertThat(owner.queryForObject("select deleted_at is not null from workspaces where id = ?",
+                    Boolean.class, soleWorkspace)).isTrue();
+            for (String table : List.of("workspace_members where user_id", "project_members where user_id",
+                    "notification_settings where user_id")) {
+                assertThat(owner.queryForObject("select count(*) from " + table + " = ?", Long.class, leaving.id())).as(table).isZero();
+            }
+            for (String[] actor : ACTORS) {
+                assertThat(owner.queryForList("select project_id from " + actor[0] + " where " + actor[1] + " = ? and " + actor[2]
+                        + " = ?", Long.class, anonymized, leaving.id())).as(String.join(".", actor))
+                        .containsExactlyInAnyOrderElementsOf(projects.stream().map(TenantScope::projectId).toList());
+                assertThat(owner.queryForObject("select count(*) from " + actor[0] + " where " + actor[1] + " = ?",
+                        Long.class, leaving.username())).as("former name in " + actor[0]).isZero();
+            }
+            owner.update("delete from workspaces where id = ?", soleWorkspace);
+        } finally {
+            tenants.cleanUp();
         }
     }
 

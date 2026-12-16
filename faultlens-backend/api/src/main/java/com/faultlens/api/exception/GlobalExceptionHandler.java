@@ -48,6 +48,16 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles self-service account deletion blocked by sole ownership of multi-member workspaces (409).
+     */
+    @ExceptionHandler(com.faultlens.api.account.OwnershipTransferRequiredException.class)
+    public ResponseEntity<ErrorEnvelope> handleOwnershipTransferRequired(
+            com.faultlens.api.account.OwnershipTransferRequiredException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorEnvelope.withWorkspaces(ex.getErrorCode(), ex.getMessage(), ex.getWorkspaces()));
+    }
+
+    /**
      * Handles conflicts with existing state (409).
      */
     @ExceptionHandler(com.faultlens.common.exception.ConflictException.class)

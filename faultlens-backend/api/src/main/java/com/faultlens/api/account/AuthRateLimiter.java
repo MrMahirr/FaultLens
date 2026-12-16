@@ -40,6 +40,7 @@ public class AuthRateLimiter {
     static final String RESET_IP_PREFIX = "faultlens:auth-rate:reset-ip:";
     static final String EMAIL_CONFIRM_IP_PREFIX = "faultlens:auth-rate:email-confirm-ip:";
     static final String OAUTH_AUTHORIZE_IP_PREFIX = "faultlens:auth-rate:oauth-authorize-ip:";
+    static final String EMAIL_CHANGE_USER_PREFIX = "faultlens:auth-rate:email-change-user:";
     static final String MAIL_EMAIL_PREFIX = "faultlens:auth-rate:mail-email:";
     static final String MAIL_EMAIL_DAY_PREFIX = "faultlens:auth-rate:mail-email-day:";
     static final Duration WINDOW = Duration.ofHours(1);
@@ -124,6 +125,18 @@ public class AuthRateLimiter {
         }
         String key = EMAIL_CONFIRM_IP_PREFIX + ClientIpResolver.rateLimitBucket(clientIp);
         enforce(key, limit, "Too many verification e-mail requests from this IP; try again later");
+    }
+
+    /**
+     * Enforces the hourly per-account limit of e-mail change requests ({@code PUT /auth/profile}
+     * with a new address), so a stolen session cannot use the account to mail arbitrary addresses.
+     */
+    public void checkEmailChangeForUser(long userId) {
+        long limit = properties.getEmailChangeRateLimitPerHourPerUser();
+        if (limit <= 0) {
+            return;
+        }
+        enforce(EMAIL_CHANGE_USER_PREFIX + userId, limit, "Too many e-mail change requests; try again later");
     }
 
     /**

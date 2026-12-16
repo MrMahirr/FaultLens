@@ -36,6 +36,7 @@ public class AccountIdentityService {
     @Transactional(readOnly = true)
     public AccountIdentitiesResponse listIdentities(long userId) {
         UserAccount user = userRepository.findById(userId)
+                .filter(account -> !account.isDeleted())
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
         List<LinkedIdentityDto> identities = identityRepository.findAllByUserIdOrderByCreatedAtAsc(userId).stream()
                 .map(id -> new LinkedIdentityDto(id.getProvider(), id.getEmail(), id.getCreatedAt()))
@@ -54,6 +55,7 @@ public class AccountIdentityService {
             throw new ServiceUnavailableException("Google sign-in is not enabled", "GOOGLE_DISABLED");
         }
         UserAccount user = userRepository.findById(userId)
+                .filter(account -> !account.isDeleted())
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
         if (user.getManagedByWorkspaceId() != null) {
             throw new ConflictException(
@@ -76,6 +78,7 @@ public class AccountIdentityService {
     @Transactional
     public void unlinkGoogle(long userId) {
         UserAccount user = userRepository.findByIdForUpdate(userId)
+                .filter(account -> !account.isDeleted())
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
         boolean hasPassword = user.getPassword() != null && !user.getPassword().isBlank();
         if (!hasPassword) {

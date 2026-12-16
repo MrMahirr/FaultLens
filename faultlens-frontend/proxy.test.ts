@@ -78,6 +78,18 @@ describe("proxy session check", () => {
     expect(proxy(request("/reset-password", session)).headers.get("location")).toBeNull();
   });
 
+  it("keeps the e-mail change and account deletion token pages public for everyone", () => {
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    for (const path of [
+      "/confirm-email-change",
+      "/cancel-email-change",
+      "/confirm-account-deletion",
+    ]) {
+      expect(proxy(request(path)).headers.get("location")).toBeNull();
+      expect(proxy(request(path, session)).headers.get("location")).toBeNull();
+    }
+  });
+
   it("returns NextResponse.next() for /auth/callback?new=1 and ?error= with and without a session marker", () => {
     const anonNew = proxy(request("/auth/callback?new=1"));
     expect(anonNew.status).toBe(200);

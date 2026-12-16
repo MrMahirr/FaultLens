@@ -60,7 +60,7 @@ public class DatabaseInitializer implements CommandLineRunner {
     public void run(String... args) {
         userAccountRepository.findByUsername(ADMIN_USERNAME).ifPresentOrElse(
                 admin -> {
-                    if (usesKnownDefaultPassword(admin)) {
+                    if (!admin.isDeleted() && usesKnownDefaultPassword(admin)) {
                         log.warn("Admin account uses a well-known default password; resetting it.");
                         admin.setPassword(passwordEncoder.encode(resolveInitialPassword()));
                         admin.setMustChangePassword(true);
@@ -68,7 +68,10 @@ public class DatabaseInitializer implements CommandLineRunner {
                     }
                 },
                 () -> {
-                    log.info("No '{}' account found; creating it.", ADMIN_USERNAME);
+                    if (userAccountRepository.existsByPlatformAdminTrueAndDeletedAtIsNull()) {
+                        return;
+                    }
+                    log.info("No live platform administrator found; creating '{}' account.", ADMIN_USERNAME);
                     Instant now = Instant.now();
                     UserAccount created = userAccountRepository.save(UserAccount.builder()
                             .username(ADMIN_USERNAME)

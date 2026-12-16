@@ -1,9 +1,11 @@
 package com.faultlens.api.service;
 
+import com.faultlens.api.account.AccountDeletionService;
 import com.faultlens.api.account.AuthTokenService;
 import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.account.EmailPolicy;
 import com.faultlens.api.account.PasswordPolicy;
+import com.faultlens.api.account.PendingEmailChange;
 import com.faultlens.api.account.UserAccountConflicts;
 import com.faultlens.api.account.UsernamePolicy;
 import com.faultlens.api.dto.UserDtos.CreateUserRequest;
@@ -13,8 +15,6 @@ import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.api.security.Roles;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
-import com.faultlens.api.workspace.MembershipService;
-import com.faultlens.api.workspace.SoleOwnerException;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -33,6 +34,11 @@ import org.springframework.transaction.annotation.Transactional;
  * last admin can be neither demoted nor deleted. Accounts created or reset here must change their
  * password at the next login; a reset or deletion also ends the user's sessions (refresh tokens).
  * A role change takes effect at the user's next token refresh (within 15 minutes).
+ *
+ * <p>Every write locks the default workspace first ({@code lockAndVerifyActingAdmin}) and then the
+ * target account's row until it commits (the lock order of {@link DefaultWorkspaceMembership}), so a
+ * full-row write can never bring back an account that was deleted meanwhile; a deleted account is
+ * {@code 404 USER_NOT_FOUND}.
  */
 @Service
 @RequiredArgsConstructor
@@ -42,12 +48,12 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokens;
     private final DefaultWorkspaceMembership workspaceMembership;
-    private final AccountGroupLocks groupLocks;
-    private final MembershipService memberships;
+    private final AccountDeletionService accountDeletion;
     private final AuthTokenService tokenService;
+    private final PendingEmailChange pendingEmailChange;
 
     public List<UserResponse> list() {
-        return repository.findAllByOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
+        return repository.findAllByDeletedAtIsNullOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
     }
 
     @Transactional
@@ -96,7 +102,7 @@ public class UserService {
     public UserResponse changeRole(Long id, String role, long actingUserId) {
         requireValidRole(role);
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
-        UserAccount user = find(id);
+        UserAccount user = lockLive(id);
         if (user.getId().equals(actingUserId)) {
             throw new FaultLensException("You cannot change your own role", "CANNOT_CHANGE_OWN_ROLE");
         }
@@ -109,48 +115,37 @@ public class UserService {
         return toResponse(saved);
     }
 
+    /**
+     * Sets a temporary password. Like every way of taking an account back it also drops a pending
+     * e-mail change and open deletion links, and ends all sessions fail-closed.
+     */
     @Transactional
     public UserResponse resetPassword(Long id, String password, long actingUserId) {
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
-        UserAccount user = find(id);
+        UserAccount user = lockLive(id);
         PasswordPolicy.validate(password);
         user.setPassword(passwordEncoder.encode(password));
         user.setMustChangePassword(true);
-        UserAccount saved = repository.save(user);
-        tokenService.burnOpenTokens(saved.getId(), TokenType.PASSWORD_RESET);
+        // Flushed before the JDBC writes below, so the entity cannot write its stale pending address back.
+        UserAccount saved = repository.saveAndFlush(user);
+        tokenService.burnOpenTokens(saved.getId(), TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
+        pendingEmailChange.discard(saved.getId());
         refreshTokens.revokeAllStrict(saved.getId());
         return toResponse(saved);
     }
 
     /**
-     * Deletes an account in normal scope; only {@link AccountGroupLocks#lockGroupsOf} elevates to
-     * system scope for the single query that locks the user's groups across all projects before the
-     * {@code ON DELETE SET NULL} cascade runs.
+     * Deletes and anonymizes an account via {@link AccountDeletionService#deleteByAdmin}. Runs
+     * outside the class-level read-only transaction so each retry attempt gets its own read-write
+     * transaction.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void delete(Long id, long actingUserId) {
-        workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
-        UserAccount user = find(id);
-        if (user.getId().equals(actingUserId)) {
-            throw new FaultLensException("You cannot delete your own account", "CANNOT_DELETE_SELF");
-        }
-        if (Roles.ADMIN.equals(user.getRole())) {
-            requireAnotherAdmin();
-        }
-        // Whoever acts as this user (creating a workspace) takes turns with the deletion.
-        workspaceMembership.lockUser(user.getId());
-        List<String> soleOwned = memberships.soleOwnedWorkspaces(user.getId());
-        if (!soleOwned.isEmpty()) {
-            throw new SoleOwnerException(soleOwned);
-        }
-        workspaceMembership.remove(user.getId(), actingUserId);
-        groupLocks.lockGroupsOf(user.getId());
-        repository.delete(user);
-        refreshTokens.revokeAll(user.getId());
+        accountDeletion.deleteByAdmin(id, actingUserId);
     }
 
     private void requireAnotherAdmin() {
-        if (repository.countByRole(Roles.ADMIN) <= 1) {
+        if (repository.countByRoleAndDeletedAtIsNull(Roles.ADMIN) <= 1) {
             throw new FaultLensException("At least one admin must remain", "LAST_ADMIN");
         }
     }
@@ -161,8 +156,10 @@ public class UserService {
         }
     }
 
-    private UserAccount find(Long id) {
-        return repository.findById(id)
+    /** The live account under a row lock until the transaction ends; 404 when missing or deleted. */
+    private UserAccount lockLive(Long id) {
+        return repository.findByIdForUpdate(id)
+                .filter(user -> !user.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found", "USER_NOT_FOUND"));
     }
 

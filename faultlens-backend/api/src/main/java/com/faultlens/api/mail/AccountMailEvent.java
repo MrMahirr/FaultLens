@@ -20,10 +20,15 @@ public record AccountMailEvent(
     public enum Kind {
         VERIFY_EMAIL("verify_email"),
         CONFIRM_EMAIL("confirm_email"),
+        EMAIL_CHANGE("email_change"),
+        EMAIL_CHANGE_REQUESTED("email_change_requested"),
         ALREADY_REGISTERED("already_registered"),
         RESET_PASSWORD("reset_password"),
+        SET_PASSWORD("set_password"),
         PASSWORD_CHANGED("password_changed"),
         EMAIL_CHANGED("email_changed"),
+        ACCOUNT_DELETE("account_delete"),
+        ACCOUNT_DELETED("account_deleted"),
         INVITATION("invitation");
 
         private final String metricTag;
@@ -61,6 +66,28 @@ public record AccountMailEvent(
             String oldEmail, String username, String maskedNewEmail, String locale) {
         return new AccountMailEvent(
                 Kind.EMAIL_CHANGED, oldEmail, username, null, locale, null, null, maskedNewEmail);
+    }
+
+    public static AccountMailEvent emailChange(String newEmail, String username, String token, String locale) {
+        return new AccountMailEvent(Kind.EMAIL_CHANGE, newEmail, username, token, locale, null, null, null);
+    }
+
+    public static AccountMailEvent emailChangeRequested(
+            String oldEmail, String username, String maskedNewEmail, String cancelToken, String locale) {
+        return new AccountMailEvent(
+                Kind.EMAIL_CHANGE_REQUESTED, oldEmail, username, cancelToken, locale, null, null, maskedNewEmail);
+    }
+
+    public static AccountMailEvent setPassword(String email, String username, String token, String locale) {
+        return new AccountMailEvent(Kind.SET_PASSWORD, email, username, token, locale, null, null, null);
+    }
+
+    public static AccountMailEvent accountDelete(String email, String username, String token, String locale) {
+        return new AccountMailEvent(Kind.ACCOUNT_DELETE, email, username, token, locale, null, null, null);
+    }
+
+    public static AccountMailEvent accountDeleted(String formerEmail, String formerUsername, String locale) {
+        return new AccountMailEvent(Kind.ACCOUNT_DELETED, formerEmail, formerUsername, null, locale, null, null, null);
     }
 
     public static AccountMailEvent invitation(

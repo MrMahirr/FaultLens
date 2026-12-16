@@ -7,6 +7,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { useConfirm } from "@/shared/components/ui/ConfirmDialog";
 import { DataTable, type DataTableColumnDef } from "@/shared/components/ui/Table";
+import { UserAttribution } from "@/shared/components/ui/UserAttribution";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { useRevokeApiKeyMutation } from "../api/useApiKeys";
 import type { ApiKey } from "../types/apiKey.types";
@@ -33,7 +34,14 @@ export function ApiKeyTable({ keys, loading, sourceNames }: ApiKeyTableProps) {
         cell: ({ row }) => (
           <div className="min-w-[9rem]">
             <div className="font-medium">{row.original.name}</div>
-            {row.original.createdBy && <div className="xs t3">{row.original.createdBy}</div>}
+            {(row.original.createdBy || row.original.createdByDeleted) && (
+              <div className="xs t3">
+                <UserAttribution
+                  username={row.original.createdBy}
+                  deleted={row.original.createdByDeleted}
+                />
+              </div>
+            )}
           </div>
         ),
       },

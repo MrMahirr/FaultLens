@@ -71,7 +71,10 @@ class WorkspaceCatalog {
     }
 
     Optional<ProjectRow> findProject(long projectId) {
-        return jdbc.query("SELECT id, workspace_id, slug, name FROM projects WHERE id = ? AND deleted_at IS NULL",
+        return jdbc.query(
+                "SELECT p.id, p.workspace_id, p.slug, p.name FROM projects p "
+                        + "JOIN workspaces w ON w.id = p.workspace_id AND w.deleted_at IS NULL "
+                        + "WHERE p.id = ? AND p.deleted_at IS NULL",
                 (rs, row) -> new ProjectRow(rs.getLong("id"), rs.getLong("workspace_id"), rs.getString("slug"),
                         rs.getString("name")), projectId).stream().findFirst();
     }

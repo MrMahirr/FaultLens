@@ -314,6 +314,198 @@ public class MailTemplates {
         return new RenderedMail(subject, html, text);
     }
 
+    public RenderedMail emailChange(String username, String token, String locale) {
+        String lang = normalizeLocale(locale);
+        String safeUser = safeText(username);
+        String link = appUrl + "/confirm-email-change#token=" + safeText(token);
+
+        Context ctx = context(lang);
+        ctx.setVariable("username", safeUser);
+        ctx.setVariable("link", link);
+
+        String html = htmlEngine.process("email-change_" + lang, ctx);
+        if ("en".equals(lang)) {
+            String subject = "FaultLens — Confirm your new e-mail address";
+            String text = """
+                    Hi %s,
+
+                    Open the link below to confirm this address as the new e-mail for your FaultLens account.
+                    Your previous address stays active until you confirm.
+
+                    %s
+
+                    This link is single-use and valid for 24 hours.
+                    If you did not request this change, you can safely ignore this e-mail.
+                    """.formatted(safeUser, link);
+            return new RenderedMail(subject, html, text);
+        }
+        String subject = "FaultLens — Yeni e-posta adresinizi onaylayın";
+        String text = """
+                Merhaba %s,
+
+                Bu adresi FaultLens hesabınızın yeni e-posta adresi olarak onaylamak için aşağıdaki bağlantıyı açın.
+                Siz onaylayana kadar önceki adresiniz etkin kalmaya devam eder.
+
+                %s
+
+                Bu bağlantı tek kullanımlıktır ve 24 saat boyunca geçerlidir.
+                Bu değişikliği siz talep etmediyseniz bu e-postayı yok sayabilirsiniz.
+                """.formatted(safeUser, link);
+        return new RenderedMail(subject, html, text);
+    }
+
+    public RenderedMail emailChangeRequested(String username, String maskedNewEmail, String cancelToken, String locale) {
+        String lang = normalizeLocale(locale);
+        String safeUser = safeText(username);
+        String safeNewEmail = safeText(maskedNewEmail);
+        String link = appUrl + "/cancel-email-change#token=" + safeText(cancelToken);
+
+        Context ctx = context(lang);
+        ctx.setVariable("username", safeUser);
+        ctx.setVariable("maskedNewEmail", safeNewEmail);
+        ctx.setVariable("link", link);
+
+        String html = htmlEngine.process("email-change-requested_" + lang, ctx);
+        if ("en".equals(lang)) {
+            String subject = "FaultLens — E-mail address change requested";
+            String text = """
+                    Hi %s,
+
+                    A request was made to change the e-mail address on your FaultLens account to %s.
+                    Your current address stays active until the new address is verified.
+
+                    If this wasn't you, cancel the change with the link below (single-use, valid for 24 hours)
+                    and change your password immediately:
+
+                    %s
+                    """.formatted(safeUser, safeNewEmail, link);
+            return new RenderedMail(subject, html, text);
+        }
+        String subject = "FaultLens — E-posta değişikliği talep edildi";
+        String text = """
+                Merhaba %s,
+
+                FaultLens hesabınızın e-posta adresini %s olarak değiştirmek için bir talep alındı.
+                Yeni adres doğrulanana kadar mevcut adresiniz etkin kalacaktır.
+
+                Bu talebi siz yapmadıysanız aşağıdaki bağlantıyla değişikliği iptal edin (tek kullanımlık, 24 saat geçerli)
+                ve şifrenizi hemen değiştirin:
+
+                %s
+                """.formatted(safeUser, safeNewEmail, link);
+        return new RenderedMail(subject, html, text);
+    }
+
+    public RenderedMail setPassword(String username, String token, String locale) {
+        String lang = normalizeLocale(locale);
+        String safeUser = safeText(username);
+        String link = appUrl + "/reset-password#token=" + safeText(token);
+
+        Context ctx = context(lang);
+        ctx.setVariable("username", safeUser);
+        ctx.setVariable("link", link);
+
+        String html = htmlEngine.process("set-password_" + lang, ctx);
+        if ("en".equals(lang)) {
+            String subject = "FaultLens — Set your password";
+            String text = """
+                    Hi %s,
+
+                    Open the link below to set a local password for your FaultLens account.
+                    Once set, you can sign in with your password as well as your linked provider.
+
+                    %s
+
+                    This link is single-use and valid for 30 minutes.
+                    If you did not request this, you can safely ignore this e-mail.
+                    """.formatted(safeUser, link);
+            return new RenderedMail(subject, html, text);
+        }
+        String subject = "FaultLens — Şifrenizi belirleyin";
+        String text = """
+                Merhaba %s,
+
+                FaultLens hesabınız için yerel bir şifre belirlemek üzere aşağıdaki bağlantıyı açın.
+                Şifrenizi belirledikten sonra bağlı sağlayıcınızla olduğu gibi şifrenizle de giriş yapabilirsiniz.
+
+                %s
+
+                Bu bağlantı tek kullanımlıktır ve 30 dakika boyunca geçerlidir.
+                Bu talebi siz yapmadıysanız bu e-postayı yok sayabilirsiniz.
+                """.formatted(safeUser, link);
+        return new RenderedMail(subject, html, text);
+    }
+
+    public RenderedMail accountDelete(String username, String token, String locale) {
+        String lang = normalizeLocale(locale);
+        String safeUser = safeText(username);
+        String link = appUrl + "/confirm-account-deletion#token=" + safeText(token);
+
+        Context ctx = context(lang);
+        ctx.setVariable("username", safeUser);
+        ctx.setVariable("link", link);
+
+        String html = htmlEngine.process("account-delete_" + lang, ctx);
+        if ("en".equals(lang)) {
+            String subject = "FaultLens — Confirm account deletion";
+            String text = """
+                    Hi %s,
+
+                    We received a request to permanently delete your FaultLens account.
+                    Open the link below to confirm. This action cannot be undone and will delete any workspaces where you are the sole member.
+
+                    %s
+
+                    This link is single-use and valid for 30 minutes.
+                    If you did not request account deletion, you can safely ignore this e-mail.
+                    """.formatted(safeUser, link);
+            return new RenderedMail(subject, html, text);
+        }
+        String subject = "FaultLens — Hesap silme işlemini onaylayın";
+        String text = """
+                Merhaba %s,
+
+                FaultLens hesabınızı kalıcı olarak silme talebi aldık.
+                Onaylamak için aşağıdaki bağlantıyı açın. Bu işlem geri alınamaz ve tek üyesi olduğunuz çalışma alanları da silinir.
+
+                %s
+
+                Bu bağlantı tek kullanımlıktır ve 30 dakika boyunca geçerlidir.
+                Bu talebi siz yapmadıysanız bu e-postayı yok sayabilirsiniz.
+                """.formatted(safeUser, link);
+        return new RenderedMail(subject, html, text);
+    }
+
+    public RenderedMail accountDeleted(String username, String locale) {
+        String lang = normalizeLocale(locale);
+        String safeUser = safeText(username);
+
+        Context ctx = context(lang);
+        ctx.setVariable("username", safeUser);
+
+        String html = htmlEngine.process("account-deleted_" + lang, ctx);
+        if ("en".equals(lang)) {
+            String subject = "FaultLens — Your account was deleted";
+            String text = """
+                    Hi %s,
+
+                    Your FaultLens account has been deleted. All sessions have been revoked, linked identities removed, and your personal information cleared.
+
+                    If you did not perform this action, contact your workspace administrator immediately.
+                    """.formatted(safeUser);
+            return new RenderedMail(subject, html, text);
+        }
+        String subject = "FaultLens — Hesabınız silindi";
+        String text = """
+                Merhaba %s,
+
+                FaultLens hesabınız silindi. Tüm oturumlarınız sonlandırıldı, bağlı kimlikler kaldırıldı ve kişisel bilgileriniz temizlendi.
+
+                Bu işlemi siz yapmadıysanız hemen çalışma alanı yöneticinizle iletişime geçin.
+                """.formatted(safeUser);
+        return new RenderedMail(subject, html, text);
+    }
+
     /** Whitelists supported locales so raw input can never traverse template paths. */
     static String normalizeLocale(String locale) {
         if (locale != null && "en".equalsIgnoreCase(locale.trim())) {

@@ -8,8 +8,13 @@ import { useChangeLocale } from "@/shared/lib/locale";
 import { LOCALES, type Locale } from "@/i18n/config";
 import type { ThemePreference } from "@/shared/lib/theme";
 
+interface LanguageMenuProps {
+  /** Replaces the default switch-the-UI behaviour (e.g. to also save the profile locale). */
+  onSelectLocale?: (locale: Locale) => void;
+}
+
 /** Language switcher (tr/en); a pick here is the user's explicit choice. */
-export function LanguageMenu() {
+export function LanguageMenu({ onSelectLocale }: LanguageMenuProps = {}) {
   const t = useTranslations("shell");
   const locale = useLocale();
   const { change } = useChangeLocale();
@@ -24,7 +29,11 @@ export function LanguageMenu() {
         </button>
       }
       items={LOCALES.map((l) => ({ value: l, label: t(`languages.${l}`), checked: l === locale }))}
-      onSelect={(value) => change(value as Locale)}
+      onSelect={(value) => {
+        const next = value as Locale;
+        if (onSelectLocale) onSelectLocale(next);
+        else change(next);
+      }}
     />
   );
 }

@@ -1,14 +1,19 @@
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_COOKIE, useAuthStore } from "@/features/auth/store/auth.store";
+import { navigateTo } from "@/shared/lib/navigation";
 import { API, fail, ok, server } from "@/test/msw/server";
 import { fakeToken, signInAs } from "@/test/utils";
 import { apiClient } from "./client";
-import { refreshSession } from "./session";
+import { Endpoints } from "./endpoints";
+import { isAuthEndpoint, isSessionExpired401, refreshSession } from "./session";
+
+vi.mock("@/shared/lib/navigation", () => ({ navigateTo: vi.fn() }));
 
 const fresh = fakeToken("admin", "ADMIN");
 
 beforeEach(() => {
+  vi.mocked(navigateTo).mockClear();
   signInAs("ADMIN", "admin");
   useAuthStore.setState({ token: "expired-token" });
 });
@@ -54,6 +59,91 @@ describe("401 → refresh → replay", () => {
       response: { status: 401 },
     });
     expect(useAuthStore.getState().token).toBeNull();
+    expect(navigateTo).toHaveBeenCalledWith("/login");
+  });
+
+  it("refreshes and replays POST /account/delete when it answers 401 UNAUTHORIZED", async () => {
+    let refreshes = 0;
+    let deleteAttempts = 0;
+    server.use(
+      http.post(`${API}/auth/refresh`, () => {
+        refreshes += 1;
+        return HttpResponse.json(ok({ token: fresh, expires_at: "2099-01-01T00:00:00Z" }));
+      }),
+      http.post(`${API}/account/delete`, ({ request }) => {
+        deleteAttempts += 1;
+        return request.headers.get("Authorization") === `Bearer ${fresh}`
+          ? new HttpResponse(null, { status: 204 })
+          : HttpResponse.json(fail("UNAUTHORIZED", "expired"), { status: 401 });
+      }),
+    );
+
+    const response = await apiClient.post(Endpoints.ACCOUNT.DELETE, { password: "Secret-1!" });
+
+    expect(response.status).toBe(204);
+    expect(refreshes).toBe(1);
+    expect(deleteAttempts).toBe(2);
+    expect(useAuthStore.getState().token).toBe(fresh);
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh or log out when POST /account/delete answers 401 INVALID_CREDENTIALS", async () => {
+    let refreshes = 0;
+    server.use(
+      http.post(`${API}/auth/refresh`, () => {
+        refreshes += 1;
+        return HttpResponse.json(ok({ token: fresh }));
+      }),
+      http.post(`${API}/account/delete`, () =>
+        HttpResponse.json(fail("INVALID_CREDENTIALS", "Invalid password"), { status: 401 }),
+      ),
+    );
+
+    await expect(
+      apiClient.post(Endpoints.ACCOUNT.DELETE, { password: "wrong" }),
+    ).rejects.toMatchObject({
+      response: { status: 401, data: { error: { code: "INVALID_CREDENTIALS" } } },
+    });
+    expect(refreshes).toBe(0);
+    expect(useAuthStore.getState().token).toBe("expired-token");
+    expect(useAuthStore.getState().user?.username).toBe("admin");
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("refreshes and replays POST /account/identities/google on 401 UNAUTHORIZED, but keeps session on 401 INVALID_CREDENTIALS", async () => {
+    let refreshes = 0;
+    server.use(
+      http.post(`${API}/auth/refresh`, () => {
+        refreshes += 1;
+        return HttpResponse.json(ok({ token: fresh, expires_at: "2099-01-01T00:00:00Z" }));
+      }),
+      http.post(`${API}/account/identities/google`, ({ request }) =>
+        request.headers.get("Authorization") === `Bearer ${fresh}`
+          ? HttpResponse.json(ok({ authorize_url: "https://accounts.google.com/o/oauth2/auth" }))
+          : HttpResponse.json(fail("UNAUTHORIZED", "expired"), { status: 401 }),
+      ),
+    );
+
+    const response = await apiClient.post(Endpoints.ACCOUNT.IDENTITY_GOOGLE, {
+      password: "Secret-1!",
+    });
+    expect(response.status).toBe(200);
+    expect(refreshes).toBe(1);
+
+    server.use(
+      http.post(`${API}/account/identities/google`, () =>
+        HttpResponse.json(fail("INVALID_CREDENTIALS", "Wrong password"), { status: 401 }),
+      ),
+    );
+
+    await expect(
+      apiClient.post(Endpoints.ACCOUNT.IDENTITY_GOOGLE, { password: "wrong" }),
+    ).rejects.toMatchObject({
+      response: { status: 401, data: { error: { code: "INVALID_CREDENTIALS" } } },
+    });
+    expect(refreshes).toBe(1);
+    expect(useAuthStore.getState().token).toBe(fresh);
+    expect(navigateTo).not.toHaveBeenCalled();
   });
 
   it("never tries to refresh a failed login", async () => {
@@ -183,5 +273,32 @@ describe("401 → refresh → replay", () => {
       mustChangePassword: false,
     });
     expect(document.cookie).toContain(`${SESSION_COOKIE}=`);
+  });
+});
+
+describe("isAuthEndpoint and isSessionExpired401", () => {
+  it.each([
+    Endpoints.AUTH.LOGIN,
+    Endpoints.AUTH.REFRESH,
+    Endpoints.AUTH.LOGOUT,
+    Endpoints.AUTH.CONFIRM_EMAIL_CHANGE,
+    Endpoints.AUTH.PREVIEW_EMAIL_CHANGE,
+    Endpoints.AUTH.CANCEL_EMAIL_CHANGE,
+    Endpoints.ACCOUNT.DELETE_CONFIRM,
+  ])("exempts public auth/token endpoint %s by URL", (url) => {
+    expect(isAuthEndpoint(url)).toBe(true);
+    expect(isSessionExpired401(url, "UNAUTHORIZED")).toBe(false);
+  });
+
+  it("uses error.code === INVALID_CREDENTIALS instead of URL exemptions for authenticated password-checking endpoints", () => {
+    for (const url of [Endpoints.ACCOUNT.DELETE, Endpoints.ACCOUNT.IDENTITY_GOOGLE]) {
+      expect(isAuthEndpoint(url)).toBe(false);
+      expect(isSessionExpired401(url, "UNAUTHORIZED")).toBe(true);
+      expect(isSessionExpired401(url, undefined)).toBe(true);
+      expect(isSessionExpired401(url, "INVALID_CREDENTIALS")).toBe(false);
+    }
+    expect(isAuthEndpoint(Endpoints.ACCOUNT.IDENTITIES)).toBe(false);
+    expect(isAuthEndpoint(Endpoints.AUTH.REVOKE_ALL_SESSIONS)).toBe(false);
+    expect(isAuthEndpoint(undefined)).toBe(false);
   });
 });

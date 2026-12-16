@@ -185,6 +185,7 @@ public class AlarmRuleService {
                 rule.getWindowSec(), rule.getThreshold(), rule.getPattern(), List.copyOf(rule.getSourceIds()),
                 List.copyOf(rule.getChannels()), rule.getCooldownSec(), rule.isEnabled(),
                 names.show(rule.getCreatedByUserId(), rule.getCreatedBy()),
+                names.isDeleted(rule.getCreatedByUserId(), rule.getCreatedBy()),
                 rule.getCreatedAt(), rule.getUpdatedAt());
     }
 }

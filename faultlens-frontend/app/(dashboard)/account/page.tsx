@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Palette, User, Bell } from "lucide-react";
 import { AppearanceSettings } from "@/features/settings/components/AppearanceSettings";
@@ -11,12 +12,16 @@ import { SettingsTabLayout } from "@/features/settings/components/SettingsTabLay
 /** Personal settings: how the app looks for you, who you are, how you are notified. */
 function AccountContent() {
   const t = useTranslations("account");
+  const searchParams = useSearchParams();
+  const linked = searchParams?.get("linked");
+
   return (
     <SettingsTabLayout
       title={t("title")}
       subtitle={t("subtitle")}
       sectionsLabel={t("sections")}
       basePath="/account"
+      defaultTab={linked === "google" ? "account" : undefined}
       tabs={[
         {
           id: "appearance",

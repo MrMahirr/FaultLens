@@ -37,6 +37,7 @@ export interface AlarmRule {
   cooldownSec: number;
   enabled: boolean;
   createdBy: string | null;
+  createdByDeleted?: boolean;
   createdAt: string;
   updatedAt: string;
 }

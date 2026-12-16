@@ -9,6 +9,7 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
 import { useConfirm } from "@/shared/components/ui/ConfirmDialog";
+import { UserAttribution } from "@/shared/components/ui/UserAttribution";
 import {
   useAlarmRulesQuery,
   useDeleteAlarmRuleMutation,
@@ -34,7 +35,17 @@ export function AlarmRulesList() {
         accessorKey: "name",
         header: t("rules.columns.name"),
         cell: ({ row }) => (
-          <div className="font-medium text-text-primary min-w-[8rem]">{row.original.name}</div>
+          <div className="min-w-[8rem]">
+            <div className="font-medium text-text-primary">{row.original.name}</div>
+            {(row.original.createdBy || row.original.createdByDeleted) && (
+              <div className="xs t3">
+                <UserAttribution
+                  username={row.original.createdBy}
+                  deleted={row.original.createdByDeleted}
+                />
+              </div>
+            )}
+          </div>
         ),
       },
       {

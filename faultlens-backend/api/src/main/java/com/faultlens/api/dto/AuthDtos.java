@@ -25,12 +25,19 @@ public final class AuthDtos {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record ProfileResponse(String username, String email, String role, boolean emailVerified) {
+    public record ProfileResponse(
+            String username,
+            String email,
+            String role,
+            boolean emailVerified,
+            String locale,
+            boolean hasPassword,
+            String emailPending) {
     }
 
     /**
-     * Result of a profile update. Carries a fresh token because the JWT subject is the username:
-     * after a rename the old token no longer identifies the user.
+     * Result of a profile update. Carries a fresh token because the JWT carries the username claim:
+     * after a rename the new token carries the updated username.
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record ProfileUpdateResponse(
@@ -38,17 +45,25 @@ public final class AuthDtos {
             String email,
             String role,
             boolean emailVerified,
+            String locale,
+            boolean hasPassword,
+            String emailPending,
             String token,
             Instant expiresAt) {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record UpdateProfileRequest(
-            @NotBlank @Size(max = 100) String username,
+            @Size(max = 100) String username,
             @Email @Size(max = 255) String email,
-            @Size(max = 256) String currentPassword) {
+            @Size(max = 256) String currentPassword,
+            @Size(max = 8) String locale) {
         public UpdateProfileRequest(String username, String email) {
-            this(username, email, null);
+            this(username, email, null, null);
+        }
+
+        public UpdateProfileRequest(String username, String email, String currentPassword) {
+            this(username, email, currentPassword, null);
         }
     }
 
@@ -105,6 +120,47 @@ public final class AuthDtos {
     public record ConfirmEmailResponse(String status) {
         public static final ConfirmEmailResponse CONFIRMED =
                 new ConfirmEmailResponse("EMAIL_CONFIRMED");
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ConfirmEmailChangeResponse(String status) {
+        public static final ConfirmEmailChangeResponse CHANGED =
+                new ConfirmEmailChangeResponse("EMAIL_CHANGED");
+    }
+
+    /** {@code POST /auth/email/change/cancel}: the pending change was dropped through the old address's link. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record CancelEmailChangeResponse(String status) {
+        public static final CancelEmailChangeResponse CANCELLED =
+                new CancelEmailChangeResponse("EMAIL_CHANGE_CANCELLED");
+    }
+
+    /**
+     * {@code POST /auth/email/change/preview}: whose account a confirmation or cancel link belongs
+     * to and the masked new address, so the page can show it before anything happens. Consumes nothing.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record EmailChangePreviewResponse(String username, String newEmailMasked) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record PasswordSetupAcceptedResponse(String status) {
+        public static final PasswordSetupAcceptedResponse ACCEPTED =
+                new PasswordSetupAcceptedResponse("PASSWORD_SETUP_SENT");
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record DeleteAccountRequest(@Size(max = 256) String password) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record DeleteAccountResponse(String status) {
+        public static final DeleteAccountResponse CONFIRMATION_SENT =
+                new DeleteAccountResponse("DELETION_CONFIRMATION_SENT");
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ConfirmDeleteAccountRequest(@NotBlank @Size(max = 256) String token) {
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

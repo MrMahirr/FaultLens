@@ -56,6 +56,7 @@ public class SecurityConfig {
                         // they are authenticated by JwtHandshakeInterceptor (see WebSocketConfig).
                         .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/ws/**")).permitAll()
                         .requestMatchers("/api/v1/auth/**", "/actuator/health", "/livez", "/readyz", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/account/delete/confirm").permitAll()
                         .requestMatchers(request -> onManagementPort(request)
                                 && "/actuator/prometheus".equals(request.getRequestURI())).permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")

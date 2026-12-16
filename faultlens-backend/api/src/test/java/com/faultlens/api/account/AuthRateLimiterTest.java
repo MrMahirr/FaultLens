@@ -48,6 +48,24 @@ class AuthRateLimiterTest {
 
     @SuppressWarnings("unchecked")
     @Test
+    void limitsEmailChangeRequestsPerAccount() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        AuthProperties props = new AuthProperties();
+        props.setEmailChangeRateLimitPerHourPerUser(5);
+        AuthRateLimiter limiter = new AuthRateLimiter(redis, props, new IdentityHasher("test-pepper"));
+        when(redis.execute(any(RedisScript.class), eq(List.of("faultlens:auth-rate:email-change-user:42")), eq("3600")))
+                .thenReturn(List.of(5L, 3600L))
+                .thenReturn(List.of(6L, 900L));
+
+        limiter.checkEmailChangeForUser(42L);
+
+        assertThatThrownBy(() -> limiter.checkEmailChangeForUser(42L))
+                .isInstanceOf(RateLimitExceededException.class)
+                .satisfies(ex -> assertThat(((RateLimitExceededException) ex).getRetryAfterSeconds()).isEqualTo(900L));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
     void failsOpenWhenRedisIsUnavailable() {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         when(redis.execute(any(RedisScript.class), anyList(), any()))
@@ -59,5 +77,6 @@ class AuthRateLimiterTest {
         assertThatCode(() -> limiter.checkForgotPasswordIp("203.0.113.5")).doesNotThrowAnyException();
         assertThatCode(() -> limiter.checkResetPasswordIp("203.0.113.5")).doesNotThrowAnyException();
         assertThatCode(() -> limiter.checkMailForEmail("alice@example.test")).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.checkEmailChangeForUser(7L)).doesNotThrowAnyException();
     }
 }

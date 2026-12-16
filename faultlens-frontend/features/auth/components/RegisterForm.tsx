@@ -13,6 +13,7 @@ import { PasswordInput } from "@/shared/components/ui/PasswordInput";
 import { Button } from "@/shared/components/ui/Button";
 import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
+import { hasExplicitLocale } from "@/shared/lib/locale";
 import { getApiErrorCode, getApiErrorMessage } from "@/shared/api/errors";
 import { useRegisterMutation } from "@/features/auth/api/useAuthMutation";
 import { useAuthConfig } from "@/features/auth/api/useAuthConfig";
@@ -25,7 +26,7 @@ import { CheckEmailPanel } from "@/features/auth/components/CheckEmailPanel";
 import {
   MAX_PASSWORD_BYTES,
   MIN_PASSWORD_LENGTH,
-  RESERVED_USERNAMES,
+  isReservedUsername,
   USERNAME_PATTERN,
   utf8ByteLength,
 } from "@/features/auth/lib/validation";
@@ -43,7 +44,7 @@ const registerSchema = z
       .min(1, "usernameRequired")
       .transform((val) => val.toLowerCase())
       .refine((val) => USERNAME_PATTERN.test(val), "usernameInvalid")
-      .refine((val) => !RESERVED_USERNAMES.has(val), "usernameReserved"),
+      .refine((val) => !isReservedUsername(val), "usernameReserved"),
     email: z.string().trim().email("emailInvalid"),
     password: z
       .string()
@@ -130,7 +131,8 @@ function RegisterForm() {
         password: data.password,
         accountType: data.accountType,
         workspaceName: data.workspaceName || undefined,
-        locale: locale === "en" ? "en" : "tr",
+        // Only a language the user picked on this device is a choice; otherwise the instance language applies.
+        ...(hasExplicitLocale() ? { locale: locale === "en" ? "en" : "tr" } : {}),
       },
       {
         onSuccess: () => {

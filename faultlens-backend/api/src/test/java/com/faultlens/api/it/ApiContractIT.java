@@ -50,13 +50,16 @@ class ApiContractIT extends AbstractIntegrationTest {
             "parsed_message", "stack_trace", "namespace", "pod_name", "container_name", "service_name", "cluster",
             "timestamp");
     static final Set<String> LOG_GROUP = Set.of("id", "fingerprint", "first_message", "severity", "count",
-            "first_seen_at", "last_seen_at", "source_id", "status", "resolved_at", "resolved_by", "ignore_until",
-            "regressed_at", "regression_count", "assignee", "assigned_at", "merged_into_id", "merged_at");
-    static final Set<String> LOG_GROUP_EVENT = Set.of("id", "type", "actor", "from_status", "ignore_until",
-            "regression_count", "assignee", "related_group_id", "created_at");
+            "first_seen_at", "last_seen_at", "source_id", "status", "resolved_at", "resolved_by",
+            "resolved_by_deleted", "ignore_until",
+            "regressed_at", "regression_count", "assignee", "assignee_deleted", "assigned_at", "merged_into_id",
+            "merged_at");
+    static final Set<String> LOG_GROUP_EVENT = Set.of("id", "type", "actor", "actor_deleted", "from_status",
+            "ignore_until", "regression_count", "assignee", "assignee_deleted", "related_group_id", "created_at");
     static final Set<String> LOG_CONTEXT = Set.of("anchor_id", "entries", "has_more_before", "has_more_after",
             "window_minutes");
-    static final Set<String> LOG_GROUP_COMMENT = Set.of("id", "group_id", "author", "body", "created_at", "edited_at");
+    static final Set<String> LOG_GROUP_COMMENT = Set.of("id", "group_id", "author", "author_deleted", "body",
+            "created_at", "edited_at");
     static final Set<String> LOG_STATS = Set.of("TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL", "total");
     static final Set<String> ANALYSIS = Set.of("id", "log_group_id", "log_entry_id", "source_id", "root_cause",
             "suggestion", "affected_deployment", "confidence_score", "engine_type", "analyzed_at");
@@ -68,15 +71,20 @@ class ApiContractIT extends AbstractIntegrationTest {
             "webhook_enabled", "webhook_url", "push_enabled", "mobile_enabled", "email", "email_available");
     static final Set<String> DEFAULT_LANGUAGE = Set.of("language");
     static final Set<String> SYSTEM_SETTINGS = Set.of("log_retention_days", "default_engine", "language", "ai_available");
-    static final Set<String> PROFILE = Set.of("username", "email", "role", "email_verified");
+    static final Set<String> PROFILE = Set.of("username", "email", "role", "email_verified",
+            "locale", "has_password", "email_pending");
     static final Set<String> TOKEN = Set.of("token", "expires_at", "must_change_password");
-    static final Set<String> PROFILE_UPDATE = Set.of("username", "email", "role", "email_verified", "token", "expires_at");
+    static final Set<String> PROFILE_UPDATE = Set.of("username", "email", "role", "email_verified",
+            "locale", "has_password", "email_pending", "token", "expires_at");
     static final Set<String> AUTH_CONFIG = Set.of("registration_enabled", "google_enabled", "password_reset_enabled");
     static final Set<String> REGISTRATION_ACCEPTED = Set.of("status");
     static final Set<String> EMAIL_CONFIRMATION_ACCEPTED = Set.of("status");
     static final Set<String> CONFIRM_EMAIL = Set.of("status");
+    static final Set<String> CONFIRM_EMAIL_CHANGE = Set.of("status");
     static final Set<String> FORGOT_PASSWORD_ACCEPTED = Set.of("status");
+    static final Set<String> PASSWORD_SETUP_ACCEPTED = Set.of("status");
     static final Set<String> RESET_PASSWORD = Set.of("status");
+    static final Set<String> DELETE_ACCOUNT_RESPONSE = Set.of("status");
     static final Set<String> ACCOUNT_IDENTITIES = Set.of("identities", "has_password");
     static final Set<String> LINKED_IDENTITY = Set.of("provider", "email", "created_at");
     static final Set<String> LINK_GOOGLE = Set.of("authorize_url");

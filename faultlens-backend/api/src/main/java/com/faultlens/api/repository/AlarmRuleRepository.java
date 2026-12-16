@@ -19,9 +19,10 @@ public interface AlarmRuleRepository extends Repository<AlarmRule, Long> {
 
     Optional<AlarmRule> findByIdAndProjectId(Long id, Long projectId);
 
-    /** The rules that run: enabled, and of a project that is not deleted. */
+    /** The rules that run: enabled, and of a project and workspace that are not deleted. */
     @Query("select r from AlarmRule r where r.projectId = :projectId and r.enabled = true and exists "
-            + "(select 1 from Project p where p.id = r.projectId and p.deletedAt is null)")
+            + "(select 1 from Project p, Workspace w where p.id = r.projectId and p.deletedAt is null "
+            + "and w.id = p.workspaceId and w.deletedAt is null)")
     List<AlarmRule> findByProjectIdAndEnabledTrue(@Param("projectId") Long projectId);
 
     List<AlarmRule> findByProjectIdOrderByCreatedAtDesc(Long projectId);

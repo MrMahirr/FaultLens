@@ -27,7 +27,8 @@ class SystemScopeTest {
             "CollectorOrchestrator.reconcile", "an instance collects the sources of all projects",
             "ApiKeyService.verify", "the project of a request with a key is the key's, known after the lookup",
             "SourceProjectResolver.resolve", "finds the project of an old message by its source",
-            "AccountGroupLocks.lockGroupsOf", "an account has groups in several projects, all locked before it is deleted");
+            "AccountGroupLocks.lockGroupsOf", "an account has groups in several projects, all locked before it is deleted",
+            "AccountNameScrubber.replaceStoredNames", "a deleted account's former name is stored in all projects");
 
     @ArchTest
     static void onlyTheseMethodsUseTheSystemScope(JavaClasses classes) {
