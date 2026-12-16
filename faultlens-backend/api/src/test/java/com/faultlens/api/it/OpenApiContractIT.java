@@ -85,7 +85,15 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("ErrorBody", Set.of("code", "message", "timestamp", "suggestion", "details", "workspaces")),
             Map.entry("WorkspaceRef", Set.of("slug", "name")),
             Map.entry("EmailChangePreviewResponse", Set.of("username", "new_email_masked")),
-            Map.entry("CancelEmailChangeResponse", Set.of("status")));
+            Map.entry("CancelEmailChangeResponse", Set.of("status")),
+            // P11 / 18: WorkspaceMemberIT reads these on the wire.
+            Map.entry("WorkspaceMemberResponse", Set.of("user_id", "username", "email", "role", "managed",
+                    "must_change_password", "joined_at", "project_roles")),
+            Map.entry("ProjectRoleAssignment", Set.of("project_id", "role")),
+            Map.entry("CreateStaffRequest", Set.of("username", "email", "role", "project_roles", "temporary_password")),
+            Map.entry("UpdateMemberRequest", Set.of("role", "project_roles")),
+            Map.entry("ResetMemberPasswordRequest", Set.of("temporary_password")),
+            Map.entry("TransferOwnershipRequest", Set.of("user_id")));
 
     @Test
     void schemasUseTheWireFieldNames() throws IOException {
@@ -188,7 +196,11 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("logDeleteGroupComment", List.of("204")),
             Map.entry("sourceDelete", List.of("204")),
             Map.entry("platformUserDelete", List.of("204")),
-            Map.entry("projectDelete", List.of("204")));
+            Map.entry("projectDelete", List.of("204")),
+            Map.entry("workspaceMemberCreateStaff", List.of("201")),
+            Map.entry("workspaceMemberRemove", List.of("204")),
+            Map.entry("workspaceMemberResetPassword", List.of("204")),
+            Map.entry("workspaceMemberTransferOwnership", List.of("204")));
 
     @Test
     void documentsTheRealSuccessStatus() throws IOException {

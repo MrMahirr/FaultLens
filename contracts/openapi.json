@@ -3696,6 +3696,182 @@
         "tags" : [ "workspace-controller" ]
       }
     },
+    "/api/v1/workspaces/{id}/members" : {
+      "get" : {
+        "operationId" : "workspaceMemberList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListWorkspaceMemberResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/members/{userId}" : {
+      "delete" : {
+        "operationId" : "workspaceMemberRemove",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      },
+      "patch" : {
+        "operationId" : "workspaceMemberUpdate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateMemberRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceMemberResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/members/{userId}/reset-password" : {
+      "post" : {
+        "operationId" : "workspaceMemberResetPassword",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetMemberPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
     "/api/v1/workspaces/{id}/projects" : {
       "post" : {
         "operationId" : "workspaceCreateProject",
@@ -3741,6 +3917,93 @@
           }
         },
         "tags" : [ "workspace-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/staff" : {
+      "post" : {
+        "operationId" : "workspaceMemberCreateStaff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateStaffRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceMemberResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/transfer-ownership" : {
+      "post" : {
+        "operationId" : "workspaceMemberTransferOwnership",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransferOwnershipRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
       }
     },
     "/v1/logs" : {
@@ -4609,6 +4872,27 @@
           }
         }
       },
+      "ApiResponseListWorkspaceMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkspaceMemberResponse"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseListWorkspaceResponse" : {
         "type" : "object",
         "properties" : {
@@ -5034,6 +5318,24 @@
           }
         }
       },
+      "ApiResponseWorkspaceMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/WorkspaceMemberResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseWorkspaceProjectResponse" : {
         "type" : "object",
         "properties" : {
@@ -5262,6 +5564,41 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "CreateStaffRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "project_roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectRoleAssignment"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "ADMIN|MEMBER"
+          },
+          "temporary_password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
+          "username" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "role", "temporary_password", "username" ]
       },
       "CreateUserRequest" : {
         "type" : "object",
@@ -6153,6 +6490,21 @@
           }
         }
       },
+      "ProjectRoleAssignment" : {
+        "type" : "object",
+        "properties" : {
+          "project_id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "role" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "EDITOR|VIEWER"
+          }
+        },
+        "required" : [ "project_id", "role" ]
+      },
       "RegisterRequest" : {
         "type" : "object",
         "properties" : {
@@ -6206,6 +6558,17 @@
           }
         },
         "required" : [ "email" ]
+      },
+      "ResetMemberPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "temporary_password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "temporary_password" ]
       },
       "ResetPasswordRequest" : {
         "type" : "object",
@@ -6264,6 +6627,33 @@
           },
           "token" : {
             "type" : "string"
+          }
+        }
+      },
+      "TransferOwnershipRequest" : {
+        "type" : "object",
+        "properties" : {
+          "user_id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "user_id" ]
+      },
+      "UpdateMemberRequest" : {
+        "type" : "object",
+        "properties" : {
+          "project_roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectRoleAssignment"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "pattern" : "ADMIN|MEMBER"
           }
         }
       },
@@ -6431,6 +6821,41 @@
         "type" : "object",
         "properties" : {
           "webhook_url" : {
+            "type" : "string"
+          }
+        }
+      },
+      "WorkspaceMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "joined_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "managed" : {
+            "type" : "boolean"
+          },
+          "must_change_password" : {
+            "type" : "boolean"
+          },
+          "project_roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectRoleAssignment"
+            }
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ]
+          },
+          "user_id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
             "type" : "string"
           }
         }

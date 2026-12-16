@@ -193,6 +193,50 @@ class AccountDeletionServiceTest {
         verify(mailer).sendAccountDeleted("ali@example.test", "ali", "en");
     }
 
+    /* ── Removal of a staff account by its workspace (P11 / 18) ── */
+
+    @Test
+    void aWorkspaceClosesItsStaffAccountInTheLockOrderWithItsRulesCheckedUnderTheLocks() {
+        UserAccount staff = UserAccount.builder().id(3L).username("ali").role("VIEWER").managedByWorkspaceId(20L).build();
+        when(userRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(staff));
+        stubWorkspaces(3L, List.of(new WsRow(20L, "acme", "Acme", "MEMBER")));
+        when(jdbc.queryForObject(contains("workspace_members WHERE workspace_id = ? AND user_id <> ?"),
+                eq(Boolean.class), eq(20L), eq(3L))).thenReturn(true);
+        when(jdbc.queryForObject(contains("lower(username) = lower(?)"), eq(Boolean.class), eq(3L), eq("deleted-3")))
+                .thenReturn(false);
+        Runnable guard = org.mockito.Mockito.mock(Runnable.class);
+
+        assertThat(service.deleteManagedAccount(3L, 20L, guard)).isTrue();
+
+        var order = inOrder(defaultWorkspace, userRepository, jdbc, guard, nameScrubber, refreshTokens);
+        order.verify(defaultWorkspace).lockDefaultWorkspace();
+        order.verify(userRepository).findByIdForUpdate(3L);
+        order.verify(jdbc).query(contains("FOR UPDATE OF w"), any(RowMapper.class), eq(3L));
+        order.verify(guard).run();
+        order.verify(nameScrubber).replaceStoredNames(3L, "deleted-3");
+        order.verify(refreshTokens).revokeAllStrict(3L);
+        verify(defaultWorkspace, never()).transferOwnershipIfNeeded(anyLong(), anyLong());
+    }
+
+    @Test
+    void aRefusingGuardOrAnAccountNotManagedThereChangesNothing() {
+        UserAccount staff = UserAccount.builder().id(3L).username("ali").role("VIEWER").managedByWorkspaceId(20L).build();
+        when(userRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(staff));
+        stubWorkspaces(3L, List.of(new WsRow(20L, "acme", "Acme", "OWNER")));
+
+        assertThatThrownBy(() -> service.deleteManagedAccount(3L, 20L, () -> {
+            throw new ConflictException("last owner", "LAST_OWNER");
+        })).hasFieldOrPropertyWithValue("errorCode", "LAST_OWNER");
+        assertThat(service.deleteManagedAccount(3L, 21L, () -> {
+            throw new AssertionError("not reached");
+        })).isFalse();
+        when(userRepository.findByIdForUpdate(4L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.deleteManagedAccount(4L, 20L, () -> { }))
+                .hasFieldOrPropertyWithValue("errorCode", "MEMBER_NOT_FOUND");
+        verify(nameScrubber, never()).replaceStoredNames(anyLong(), anyString());
+        verify(refreshTokens, never()).revokeAllStrict(anyLong());
+    }
+
     private record WsRow(long id, String slug, String name, String role) {
     }
 

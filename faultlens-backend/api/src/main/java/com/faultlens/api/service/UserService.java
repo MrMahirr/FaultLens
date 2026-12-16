@@ -1,18 +1,15 @@
 package com.faultlens.api.service;
 
 import com.faultlens.api.account.AccountDeletionService;
-import com.faultlens.api.account.AuthTokenService;
-import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.account.EmailPolicy;
 import com.faultlens.api.account.PasswordPolicy;
-import com.faultlens.api.account.PendingEmailChange;
+import com.faultlens.api.account.TemporaryPassword;
 import com.faultlens.api.account.UserAccountConflicts;
 import com.faultlens.api.account.UsernamePolicy;
 import com.faultlens.api.dto.UserDtos.CreateUserRequest;
 import com.faultlens.api.dto.UserDtos.UserResponse;
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
-import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.api.security.Roles;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import com.faultlens.common.exception.ConflictException;
@@ -35,6 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
  * password at the next login; a reset or deletion also ends the user's sessions (refresh tokens).
  * A role change takes effect at the user's next token refresh (within 15 minutes).
  *
+ * <p>A platform role change of a staff account that a company workspace manages is refused with
+ * {@code 409 ACCOUNT_MANAGED}: the account belongs to its company alone (P11 / 18).
+ *
  * <p>Every write locks the default workspace first ({@code lockAndVerifyActingAdmin}) and then the
  * target account's row until it commits (the lock order of {@link DefaultWorkspaceMembership}), so a
  * full-row write can never bring back an account that was deleted meanwhile; a deleted account is
@@ -46,11 +46,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
     private final UserAccountRepository repository;
     private final PasswordEncoder passwordEncoder;
-    private final RefreshTokenStore refreshTokens;
     private final DefaultWorkspaceMembership workspaceMembership;
     private final AccountDeletionService accountDeletion;
-    private final AuthTokenService tokenService;
-    private final PendingEmailChange pendingEmailChange;
+    private final TemporaryPassword temporaryPassword;
 
     public List<UserResponse> list() {
         return repository.findAllByDeletedAtIsNullOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
@@ -106,6 +104,7 @@ public class UserService {
         if (user.getId().equals(actingUserId)) {
             throw new FaultLensException("You cannot change your own role", "CANNOT_CHANGE_OWN_ROLE");
         }
+        requireNotManagedByACompany(user);
         if (Roles.ADMIN.equals(user.getRole()) && !Roles.ADMIN.equals(role)) {
             requireAnotherAdmin();
         }
@@ -116,22 +115,14 @@ public class UserService {
     }
 
     /**
-     * Sets a temporary password. Like every way of taking an account back it also drops a pending
-     * e-mail change and open deletion links, and ends all sessions fail-closed.
+     * Sets a temporary password ({@link TemporaryPassword}). Like every way of taking an account back
+     * it also drops a pending e-mail change and open deletion links, and ends all sessions fail-closed.
      */
     @Transactional
     public UserResponse resetPassword(Long id, String password, long actingUserId) {
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         UserAccount user = lockLive(id);
-        PasswordPolicy.validate(password);
-        user.setPassword(passwordEncoder.encode(password));
-        user.setMustChangePassword(true);
-        // Flushed before the JDBC writes below, so the entity cannot write its stale pending address back.
-        UserAccount saved = repository.saveAndFlush(user);
-        tokenService.burnOpenTokens(saved.getId(), TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
-        pendingEmailChange.discard(saved.getId());
-        refreshTokens.revokeAllStrict(saved.getId());
-        return toResponse(saved);
+        return toResponse(temporaryPassword.apply(user, temporaryPassword.hash(password)));
     }
 
     /**
@@ -147,6 +138,19 @@ public class UserService {
     private void requireAnotherAdmin() {
         if (repository.countByRoleAndDeletedAtIsNull(Roles.ADMIN) <= 1) {
             throw new FaultLensException("At least one admin must remain", "LAST_ADMIN");
+        }
+    }
+
+    /**
+     * A staff account belongs to the company workspace that made it (P11 / 18): a platform role would put
+     * it into the default workspace as well, so it is refused and nothing changes. Accounts that nobody
+     * or the default workspace manages keep the legacy bridge.
+     */
+    private static void requireNotManagedByACompany(UserAccount user) {
+        Long managedBy = user.getManagedByWorkspaceId();
+        if (managedBy != null && managedBy != DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID) {
+            throw new ConflictException("A staff account gets its role from the workspace that manages it",
+                    "ACCOUNT_MANAGED");
         }
     }
 

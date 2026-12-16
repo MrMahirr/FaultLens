@@ -69,6 +69,18 @@ public class AuthProperties {
     /** Maximum OAuth2 authorize requests per hour per client IP (/64 for IPv6). */
     private long oauthAuthorizeRateLimitPerHourPerIp = 30;
 
+    /** Maximum staff accounts one workspace manager may create per hour (P11 / 18). */
+    private long staffCreateRateLimitPerHourPerActor = 30;
+
+    /** Maximum staff accounts created in one workspace per hour, whoever creates them. */
+    private long staffCreateRateLimitPerHourPerWorkspace = 100;
+
+    /** Maximum staff password resets one workspace manager may make per hour. */
+    private long memberPasswordResetRateLimitPerHourPerActor = 20;
+
+    /** Maximum staff password resets in one workspace per hour, whoever makes them. */
+    private long memberPasswordResetRateLimitPerHourPerWorkspace = 50;
+
     /**
      * Secret pepper for the HMAC pseudonyms of e-mail addresses and usernames kept in Redis
      * (see IdentityHasher). Blank: derived from JWT_SECRET.

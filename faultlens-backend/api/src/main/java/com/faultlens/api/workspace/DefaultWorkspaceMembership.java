@@ -11,14 +11,24 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Keeps the seeded default workspace aligned with the legacy global user role.
- * This bridge remains until workspace member management is implemented in Task 18.
+ * Keeps the seeded default workspace aligned with the legacy global user role: platform user
+ * administration ({@code /api/v1/platform/users}) still sets a role, and this bridge turns it into the
+ * account's membership of the default workspace. Its owners and admins also manage its members
+ * through the workspace member endpoints (P11 / 18, {@link WorkspaceMemberService}); the next platform
+ * role change of an account overwrites its default-workspace role again.
  *
  * <p><strong>Lock order of account changes</strong> (P11 / 17): the default workspace's row first
  * ({@link #lockDefaultWorkspace}), then the account's {@code users} row, then any other workspace
- * rows in id order. User administration ({@code UserService}) and self-service account deletion
- * ({@code AccountDeletionService}) both follow it, so they wait for each other instead of
- * deadlocking.
+ * rows in id order. User administration ({@code UserService}), account deletion
+ * ({@code AccountDeletionService}) and the staff password reset and the ownership transfer of
+ * {@link WorkspaceMemberService} (the new owner stops being managed) follow it, so they wait for each
+ * other instead of deadlocking. Membership changes that touch no account (role changes, ending an
+ * invited membership, making a staff account) take only the workspace's row: they hold no other lock
+ * while waiting for it, so they cannot close a cycle.
+ *
+ * <p>The bridge works only on accounts that are not managed by another workspace: a staff account of a
+ * company belongs to that company alone, so {@code UserService} refuses a platform role change of one
+ * ({@code 409 ACCOUNT_MANAGED}) before {@link #updateRole} would add it to the default workspace.
  */
 @Service
 @RequiredArgsConstructor

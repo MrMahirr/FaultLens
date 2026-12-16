@@ -69,6 +69,8 @@ class TenantIsolationIT extends AbstractIntegrationTest {
             UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_ID);
     /** Names of the workspaces the matrix creates through the API; removed after each test. */
     private static final String CREATED_PREFIX = "iso-created-";
+    /** Usernames of the staff accounts the matrix creates in A; removed after each test. */
+    private static final String STAFF_PREFIX = "iso-staff-";
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
 
     /** Every discovered application endpoint must fall into one of these isolation contracts. */
@@ -175,6 +177,17 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                                        BiConsumer<TenantIsolationIT, JsonNode> ownIdsControl) {
             return new EndpointSpec(EndpointKind.WORKSPACE_MANAGEMENT, itemPath,
                     f -> itemPath.apply(f.foreign()), body, HttpStatus.NOT_FOUND, null, ownIdsControl);
+        }
+
+        /**
+         * Management of one member of a workspace ({@code /workspaces/{id}/members/{userId}...}): the
+         * foreign path names B's workspace and a member of B, the unknown one an unknown workspace and user.
+         */
+        static EndpointSpec memberManagement(java.util.function.BiFunction<ProjectData, Long, String> memberPath,
+                                             Function<Fixtures, Object> body,
+                                             BiConsumer<TenantIsolationIT, JsonNode> ownIdsControl) {
+            return new EndpointSpec(EndpointKind.WORKSPACE_MANAGEMENT, d -> memberPath.apply(d, UNKNOWN_ID),
+                    f -> memberPath.apply(f.foreign(), f.editorB().id()), body, HttpStatus.NOT_FOUND, null, ownIdsControl);
         }
 
         static EndpointSpec globalAdmin(Function<Fixtures, String> path, Function<Fixtures, Object> body) {
@@ -405,6 +418,35 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 f -> null,
                 TenantIsolationIT::assertOwnProjectDeletion));
 
+        // Workspace members and staff accounts (P11 / 18): by id, without a project header
+        put(table, HttpMethod.GET, "/api/v1/workspaces/{id}/members", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/members",
+                f -> null,
+                TenantIsolationIT::assertOwnMemberList));
+        put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/staff", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/staff",
+                f -> Map.of("username", STAFF_PREFIX + UUID.randomUUID().toString().substring(0, 8), "role", "MEMBER",
+                        "project_roles", List.of(), "temporary_password", "temporary-pass-1"),
+                TenantIsolationIT::assertOwnStaffCreation));
+        put(table, HttpMethod.PATCH, "/api/v1/workspaces/{id}/members/{userId}", EndpointSpec.memberManagement(
+                (d, user) -> "/api/v1/workspaces/" + d.project().workspaceId() + "/members/" + user,
+                f -> Map.of("role", "ADMIN"),
+                TenantIsolationIT::assertOwnMemberChange));
+        put(table, HttpMethod.DELETE, "/api/v1/workspaces/{id}/members/{userId}", EndpointSpec.memberManagement(
+                (d, user) -> "/api/v1/workspaces/" + d.project().workspaceId() + "/members/" + user,
+                f -> null,
+                TenantIsolationIT::assertOwnMemberRemoval));
+        put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/members/{userId}/reset-password",
+                EndpointSpec.memberManagement(
+                        (d, user) -> "/api/v1/workspaces/" + d.project().workspaceId() + "/members/" + user
+                                + "/reset-password",
+                        f -> Map.of("temporary_password", "temporary-pass-1"),
+                        TenantIsolationIT::assertOwnMemberPasswordReset));
+        put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/transfer-ownership", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/transfer-ownership",
+                f -> Map.of("user_id", f.editorB().id()),
+                TenantIsolationIT::assertOwnOwnershipTransfer));
+
         // Self-account endpoints (always scoped to CurrentUser.id(), even if B's project header is sent)
         put(table, HttpMethod.GET, "/api/v1/auth/profile", EndpointSpec.selfAccount(
                 "/api/v1/auth/profile", f -> null, HttpStatus.OK));
@@ -610,6 +652,8 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                     "faultlens:stats:" + fixtures.own().project().projectId() + ":60",
                     "faultlens:stats:" + fixtures.foreign().project().projectId() + ":60"));
             sockets.close();
+            owner.update("DELETE FROM users WHERE username LIKE ? OR managed_by_workspace_id = ?", STAFF_PREFIX + "%",
+                    fixtures.own().project().workspaceId());
             owner.update("DELETE FROM workspaces WHERE name LIKE ?", CREATED_PREFIX + "%");
             tenants.cleanUp();
         }
@@ -1121,6 +1165,102 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 HttpStatus.BAD_REQUEST, "CONFIRMATION_MISMATCH", "DELETE " + path + " without the name");
         assertThat(exchange(HttpMethod.DELETE, path + "?confirm_name=" + name, fixtures.ownerA().token(), null)
                 .getStatusCode()).as("DELETE %s as owner", path).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    private String ownMembersPath() {
+        return "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/members";
+    }
+
+    /** A staff account of A made through the API (removed in the clean-up), with its id. */
+    private long createOwnStaff() {
+        ResponseEntity<JsonNode> created = exchange(HttpMethod.POST,
+                "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/staff", fixtures.ownerA().token(),
+                Map.of("username", STAFF_PREFIX + UUID.randomUUID().toString().substring(0, 8), "role", "MEMBER",
+                        "project_roles", List.of(), "temporary_password", "temporary-pass-1"));
+        assertThat(created.getStatusCode()).as("staff account of A").isEqualTo(HttpStatus.CREATED);
+        return created.getBody().at("/data/user_id").asLong();
+    }
+
+    /** A's owner lists A's members, nobody of B; a member of A may not. */
+    private void assertOwnMemberList(JsonNode ignored) {
+        ResponseEntity<JsonNode> listed = exchange(HttpMethod.GET, ownMembersPath(), fixtures.ownerA().token(), null);
+        assertThat(listed.getStatusCode()).as("GET members as owner").isEqualTo(HttpStatus.OK);
+        List<Long> ids = new ArrayList<>();
+        listed.getBody().at("/data").forEach(member -> ids.add(member.at("/user_id").asLong()));
+        assertThat(ids).contains(fixtures.ownerA().id(), fixtures.editorA().id())
+                .doesNotContain(fixtures.ownerB().id(), fixtures.editorB().id());
+        assertContainsNothingOfForeign("GET members (own)", listed.getBody());
+        assertError(exchange(HttpMethod.GET, ownMembersPath(), fixtures.editorA().token(), null),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "GET members as a member");
+    }
+
+    /** A's owner makes a staff account of A; a member may not, and a project of B cannot be given to it. */
+    private void assertOwnStaffCreation(JsonNode ignored) {
+        long staff = createOwnStaff();
+        assertThat(owner.queryForObject("SELECT managed_by_workspace_id FROM users WHERE id = ?", Long.class, staff))
+                .isEqualTo(fixtures.own().project().workspaceId());
+        String path = "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/staff";
+        assertError(exchange(HttpMethod.POST, path, fixtures.editorA().token(),
+                Map.of("username", STAFF_PREFIX + "nope", "role", "MEMBER", "temporary_password", "temporary-pass-1")),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "POST staff as a member");
+        assertError(exchange(HttpMethod.POST, path, fixtures.ownerA().token(),
+                Map.of("username", STAFF_PREFIX + "foreign-project", "role", "MEMBER", "temporary_password",
+                        "temporary-pass-1", "project_roles", List.of(Map.of("project_id",
+                                fixtures.foreign().project().projectId(), "role", "VIEWER")))),
+                HttpStatus.NOT_FOUND, "PROJECT_NOT_FOUND", "POST staff with a project of B");
+    }
+
+    /** A's owner changes a member of A; B's member is not one of A's; a member of A changes nobody. */
+    private void assertOwnMemberChange(JsonNode ignored) {
+        Map<String, Object> sameRoles = Map.of("project_roles", List.of(Map.of(
+                "project_id", fixtures.own().project().projectId(), "role", "EDITOR")));
+        ResponseEntity<JsonNode> changed = exchange(HttpMethod.PATCH, ownMembersPath() + "/" + fixtures.editorA().id(),
+                fixtures.ownerA().token(), sameRoles);
+        assertThat(changed.getStatusCode()).as("PATCH own member").isEqualTo(HttpStatus.OK);
+        assertError(exchange(HttpMethod.PATCH, ownMembersPath() + "/" + fixtures.editorB().id(),
+                fixtures.ownerA().token(), sameRoles), HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND", "PATCH B's member via A");
+        assertError(exchange(HttpMethod.PATCH, ownMembersPath() + "/" + fixtures.ownerA().id(),
+                fixtures.editorA().token(), Map.of("role", "MEMBER")), HttpStatus.FORBIDDEN, "ACCESS_DENIED",
+                "PATCH as a member");
+    }
+
+    /** A's owner removes a member of A made for the purpose; B's member cannot be removed through A. */
+    private void assertOwnMemberRemoval(JsonNode ignored) {
+        User disposable = tenants.workspaceMember(fixtures.own().project().workspaceId(), "MEMBER");
+        assertThat(exchange(HttpMethod.DELETE, ownMembersPath() + "/" + disposable.id(), fixtures.ownerA().token(), null)
+                .getStatusCode()).as("DELETE own member").isEqualTo(HttpStatus.NO_CONTENT);
+        assertError(exchange(HttpMethod.DELETE, ownMembersPath() + "/" + fixtures.editorB().id(),
+                fixtures.ownerA().token(), null), HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND", "DELETE B's member via A");
+        assertError(exchange(HttpMethod.DELETE, ownMembersPath() + "/" + fixtures.ownerA().id(),
+                fixtures.editorA().token(), null), HttpStatus.FORBIDDEN, "ACCESS_DENIED", "DELETE as a member");
+    }
+
+    /** A's owner resets A's staff account; not an invited member of A, nor B's member through A. */
+    private void assertOwnMemberPasswordReset(JsonNode ignored) {
+        long staff = createOwnStaff();
+        Map<String, Object> body = Map.of("temporary_password", "temporary-pass-2");
+        assertThat(exchange(HttpMethod.POST, ownMembersPath() + "/" + staff + "/reset-password",
+                fixtures.ownerA().token(), body).getStatusCode()).as("reset own staff").isEqualTo(HttpStatus.NO_CONTENT);
+        assertError(exchange(HttpMethod.POST, ownMembersPath() + "/" + fixtures.editorA().id() + "/reset-password",
+                fixtures.ownerA().token(), body), HttpStatus.FORBIDDEN, "NOT_MANAGED", "reset an invited member");
+        assertError(exchange(HttpMethod.POST, ownMembersPath() + "/" + fixtures.editorB().id() + "/reset-password",
+                fixtures.ownerA().token(), body), HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND", "reset B's member via A");
+    }
+
+    /** A's owner hands A to a member made for the purpose, who hands it back; B's member is no member of A. */
+    private void assertOwnOwnershipTransfer(JsonNode ignored) {
+        long workspace = fixtures.own().project().workspaceId();
+        String path = "/api/v1/workspaces/" + workspace + "/transfer-ownership";
+        assertError(exchange(HttpMethod.POST, path, fixtures.ownerA().token(), Map.of("user_id", fixtures.editorB().id())),
+                HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND", "transfer to B's member");
+        User heir = tenants.workspaceMember(workspace, "MEMBER");
+        assertThat(exchange(HttpMethod.POST, path, fixtures.ownerA().token(), Map.of("user_id", heir.id()))
+                .getStatusCode()).as("transfer own workspace").isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(exchange(HttpMethod.POST, path, heir.token(), Map.of("user_id", fixtures.ownerA().id()))
+                .getStatusCode()).as("hand it back").isEqualTo(HttpStatus.NO_CONTENT);
+        owner.update("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?", workspace, heir.id());
+        assertThat(owner.queryForObject("SELECT role FROM workspace_members WHERE workspace_id = ? AND user_id = ?",
+                String.class, workspace, fixtures.ownerA().id())).isEqualTo("OWNER");
     }
 
     private void assertWorkspacesIsolated(JsonNode body) {

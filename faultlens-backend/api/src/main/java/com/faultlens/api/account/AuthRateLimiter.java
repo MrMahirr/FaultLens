@@ -43,6 +43,10 @@ public class AuthRateLimiter {
     static final String EMAIL_CHANGE_USER_PREFIX = "faultlens:auth-rate:email-change-user:";
     static final String MAIL_EMAIL_PREFIX = "faultlens:auth-rate:mail-email:";
     static final String MAIL_EMAIL_DAY_PREFIX = "faultlens:auth-rate:mail-email-day:";
+    static final String STAFF_CREATE_ACTOR_PREFIX = "faultlens:auth-rate:staff-create-actor:";
+    static final String STAFF_CREATE_WORKSPACE_PREFIX = "faultlens:auth-rate:staff-create-workspace:";
+    static final String MEMBER_RESET_ACTOR_PREFIX = "faultlens:auth-rate:member-reset-actor:";
+    static final String MEMBER_RESET_WORKSPACE_PREFIX = "faultlens:auth-rate:member-reset-workspace:";
     static final Duration WINDOW = Duration.ofHours(1);
     static final Duration DAY_WINDOW = Duration.ofDays(1);
 
@@ -140,6 +144,28 @@ public class AuthRateLimiter {
     }
 
     /**
+     * Enforces the hourly limits of staff account creation (P11 / 18): per workspace manager and per
+     * workspace, so neither one manager nor all managers of a workspace together can mass-produce
+     * accounts. Called after the caller was found to manage the workspace, so a stranger cannot use up
+     * a workspace's budget.
+     */
+    public void checkStaffCreate(long workspaceId, long actorId) {
+        String message = "Too many staff accounts created; try again later";
+        enforceIfLimited(STAFF_CREATE_ACTOR_PREFIX + actorId, properties.getStaffCreateRateLimitPerHourPerActor(), message);
+        enforceIfLimited(STAFF_CREATE_WORKSPACE_PREFIX + workspaceId,
+                properties.getStaffCreateRateLimitPerHourPerWorkspace(), message);
+    }
+
+    /** As {@link #checkStaffCreate}, for the password resets of staff accounts. */
+    public void checkMemberPasswordReset(long workspaceId, long actorId) {
+        String message = "Too many password resets; try again later";
+        enforceIfLimited(MEMBER_RESET_ACTOR_PREFIX + actorId,
+                properties.getMemberPasswordResetRateLimitPerHourPerActor(), message);
+        enforceIfLimited(MEMBER_RESET_WORKSPACE_PREFIX + workspaceId,
+                properties.getMemberPasswordResetRateLimitPerHourPerWorkspace(), message);
+    }
+
+    /**
      * Enforces the hourly per-IP limit of /api/v1/auth/oauth2/authorize/** (IPv4 /32, IPv6 /64).
      */
     public void checkOAuthAuthorizeIp(String clientIp) {
@@ -169,6 +195,12 @@ public class AuthRateLimiter {
         long daily = properties.getMailRateLimitPerDayPerEmail();
         if (daily > 0) {
             enforce(MAIL_EMAIL_DAY_PREFIX + normalized, daily, DAY_WINDOW, message);
+        }
+    }
+
+    private void enforceIfLimited(String key, long limit, String message) {
+        if (limit > 0) {
+            enforce(key, limit, message);
         }
     }
 

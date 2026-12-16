@@ -27,7 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * User management (P11 / 11): accounts exist across workspaces, so only platform admins manage
- * them. A workspace owner is no platform admin; workspace members have their own endpoints (task 18).
+ * them. A workspace owner is no platform admin; workspace members have their own endpoints
+ * ({@code WorkspaceMemberController}, P11 / 18).
  */
 @RestController
 @RequestMapping("/api/v1/platform/users")

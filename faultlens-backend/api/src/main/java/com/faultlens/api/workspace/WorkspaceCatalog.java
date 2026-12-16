@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 class WorkspaceCatalog {
     /** A live workspace, as far as management needs it. */
-    record WorkspaceRow(String slug, String name) {
+    record WorkspaceRow(String slug, String name, WorkspaceType type) {
     }
 
     /** A live project, as far as management needs it. */
@@ -56,8 +56,9 @@ class WorkspaceCatalog {
 
     /** Locks the workspace row until the end of the transaction: managers of one workspace take turns. */
     Optional<WorkspaceRow> lockWorkspace(long workspaceId) {
-        return jdbc.query("SELECT slug, name FROM workspaces WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
-                (rs, row) -> new WorkspaceRow(rs.getString("slug"), rs.getString("name")), workspaceId)
+        return jdbc.query("SELECT slug, name, type FROM workspaces WHERE id = ? AND deleted_at IS NULL FOR UPDATE",
+                (rs, row) -> new WorkspaceRow(rs.getString("slug"), rs.getString("name"),
+                        WorkspaceType.valueOf(rs.getString("type"))), workspaceId)
                 .stream().findFirst();
     }
 

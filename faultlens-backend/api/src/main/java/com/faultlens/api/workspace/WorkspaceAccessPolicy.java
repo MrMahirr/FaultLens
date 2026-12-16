@@ -18,12 +18,18 @@ import org.springframework.stereotype.Component;
 class WorkspaceAccessPolicy {
     private final MembershipService memberships;
 
-    void requireWorkspaceManager(long userId, long workspaceId) {
-        WorkspaceRole role = memberships.workspaceRole(userId, workspaceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Workspace not found", "WORKSPACE_NOT_FOUND"));
+    /** The caller's role in the workspace; 404 for strangers and for workspaces that do not exist. */
+    WorkspaceRole requireMember(long userId, long workspaceId) {
+        return memberships.workspaceRole(userId, workspaceId).orElseThrow(WorkspaceAccessPolicy::workspaceNotFound);
+    }
+
+    /** The caller's role, which must be OWNER or ADMIN (403 for a member, 404 for everybody else). */
+    WorkspaceRole requireWorkspaceManager(long userId, long workspaceId) {
+        WorkspaceRole role = requireMember(userId, workspaceId);
         if (role == WorkspaceRole.MEMBER) {
             throw new AccessDeniedException("Only owners and admins can manage the workspace");
         }
+        return role;
     }
 
     void requireProjectManager(long userId, ProjectRow project) {
@@ -35,6 +41,10 @@ class WorkspaceAccessPolicy {
             }
             throw new AccessDeniedException("Only owners and admins can manage projects");
         }
+    }
+
+    static ResourceNotFoundException workspaceNotFound() {
+        return new ResourceNotFoundException("Workspace not found", "WORKSPACE_NOT_FOUND");
     }
 
     static ResourceNotFoundException projectNotFound() {

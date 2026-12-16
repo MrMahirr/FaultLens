@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.faultlens.api.account.AccountDeletionService;
 import com.faultlens.api.account.AuthTokenService;
 import com.faultlens.api.account.PendingEmailChange;
+import com.faultlens.api.account.TemporaryPassword;
 import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.dto.UserDtos.CreateUserRequest;
 import com.faultlens.api.model.UserAccount;
@@ -57,8 +58,8 @@ class UserServiceTest {
         accountDeletion = mock(AccountDeletionService.class);
         tokenService = mock(AuthTokenService.class);
         pendingEmailChange = mock(PendingEmailChange.class);
-        service = new UserService(repository, encoder, refreshTokens, workspaceMembership, accountDeletion,
-                tokenService, pendingEmailChange);
+        service = new UserService(repository, encoder, workspaceMembership, accountDeletion,
+                new TemporaryPassword(repository, encoder, tokenService, pendingEmailChange, refreshTokens));
     }
 
     private static UserAccount user(long id, String username, String role) {
@@ -190,6 +191,27 @@ class UserServiceTest {
         assertThat(service.changeRole(2L, "EDITOR", 1L).role()).isEqualTo("EDITOR");
         assertThatThrownBy(() -> service.changeRole(2L, "OWNER", 1L))
                 .extracting("errorCode").isEqualTo("INVALID_ROLE");
+    }
+
+    @Test
+    void theRoleOfAStaffAccountOfACompanyIsNotChangedHere() {
+        UserAccount staff = user(4, "staff", "VIEWER");
+        staff.setManagedByWorkspaceId(77L);
+        when(repository.findByIdForUpdate(4L)).thenReturn(Optional.of(staff));
+
+        assertThatThrownBy(() -> service.changeRole(4L, "EDITOR", 1L))
+                .isInstanceOf(ConflictException.class).extracting("errorCode").isEqualTo("ACCOUNT_MANAGED");
+        assertThat(staff.getRole()).isEqualTo("VIEWER");
+        verify(repository, never()).saveAndFlush(any());
+        verify(workspaceMembership, never()).updateRole(org.mockito.ArgumentMatchers.anyLong(), any(),
+                org.mockito.ArgumentMatchers.anyLong());
+
+        // A legacy account of the default workspace keeps the bridge.
+        UserAccount legacy = user(5, "legacy", "VIEWER");
+        legacy.setManagedByWorkspaceId(DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID);
+        when(repository.findByIdForUpdate(5L)).thenReturn(Optional.of(legacy));
+        assertThat(service.changeRole(5L, "EDITOR", 1L).role()).isEqualTo("EDITOR");
+        verify(workspaceMembership).updateRole(5L, "EDITOR", 1L);
     }
 
     @Test

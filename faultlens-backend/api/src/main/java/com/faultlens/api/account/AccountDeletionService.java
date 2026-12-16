@@ -45,8 +45,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Account deletion and anonymization (P11 / 17), shared by self-service deletion and platform
- * administrator deletion ({@code DELETE /api/v1/platform/users/{id}}).
+ * Account deletion and anonymization (P11 / 17), shared by self-service deletion, platform
+ * administrator deletion ({@code DELETE /api/v1/platform/users/{id}}) and the removal of a staff
+ * account from the workspace that manages it ({@link #deleteManagedAccount}, P11 / 18).
  *
  * <ul>
  *   <li>Self-deletion refuses company-managed accounts ({@code managed_by_workspace_id != null})
@@ -56,9 +57,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       installation any more.</li>
  *   <li>Sole owners of any live workspace with other members are refused with
  *       {@code 409 OWNERSHIP_TRANSFER_REQUIRED} (self-deletion, listing the blocking workspaces) or
- *       {@code 409 SOLE_OWNER} (admin deletion, listing their names). Because ownership transfer
- *       does not exist until task 18, the default-workspace {@code OWNER} cannot self-delete;
- *       admin deletion transfers default-workspace ownership to the acting administrator.</li>
+ *       {@code 409 SOLE_OWNER} (admin deletion, listing their names). The owner hands the workspace
+ *       over first ({@code POST /api/v1/workspaces/{id}/transfer-ownership}, P11 / 18); admin
+ *       deletion transfers default-workspace ownership to the acting administrator.</li>
  *   <li>The default workspace is never soft-deleted: its sole member is refused with
  *       {@code 409 DEFAULT_WORKSPACE_OWNER} (the installation needs it; another member has to be
  *       added first). Other live workspaces where the user is the sole member are soft-deleted
@@ -231,6 +232,36 @@ public class AccountDeletionService {
     }
 
     /**
+     * Closes an account that a workspace manages, on behalf of one of its managers (P11 / 18): taking a
+     * staff member out of its company ends the account, as no other workspace may have it. Same lock
+     * order (default workspace, account row, the account's workspaces by id), anonymization, name
+     * scrubbing and fail-closed session revocation as the other two paths, with the codes of an
+     * administrator's deletion. {@code underLocks} runs once those locks are held: it re-checks that the
+     * caller may remove the member and throws to refuse, so its answer holds until commit.
+     *
+     * @return {@code false}, having changed nothing, when the account is not (any more) managed by the
+     *     workspace; the caller then ends the membership only
+     * @throws ResourceNotFoundException {@code MEMBER_NOT_FOUND} when the account is gone
+     */
+    public boolean deleteManagedAccount(long targetUserId, long workspaceId, Runnable underLocks) {
+        return Boolean.TRUE.equals(retryOnNameClash(NAME_ATTEMPTS, attempt -> transaction.execute(status -> {
+            defaultWorkspace.lockDefaultWorkspace();
+            UserAccount locked = userRepository.findByIdForUpdate(targetUserId)
+                    .filter(account -> !account.isDeleted())
+                    .orElseThrow(() -> new ResourceNotFoundException("Member not found", "MEMBER_NOT_FOUND"));
+            if (!Long.valueOf(workspaceId).equals(locked.getManagedByWorkspaceId())) {
+                return false;
+            }
+            List<WorkspaceMembership> workspaces = lockUserWorkspaces(targetUserId);
+            underLocks.run();
+            requireNotLastPlatformAdmin(locked, true);
+            requireNoOrphanedWorkspace(targetUserId, workspaces, true, false);
+            anonymize(locked, workspaces, attempt);
+            return true;
+        })));
+    }
+
+    /**
      * Runs {@code work} (one deleting transaction) again when the anonymized name clashed with a
      * unique index (up to {@code attempts} tries, picking a suffixed name on subsequent tries) or
      * once on a transient lock/deadlock failure, keeping the current name attempt. Lock failures are
@@ -283,21 +314,35 @@ public class AccountDeletionService {
 
     private List<WorkspaceMembership> lockDeletableWorkspaces(UserAccount user, Long actingAdminId) {
         boolean adminDelete = actingAdminId != null;
-        long userId = user.getId();
-        if ((user.isPlatformAdmin() || Roles.ADMIN.equals(user.getRole())) && !hasOtherPlatformAdmin(userId)) {
-            if (adminDelete) {
+        requireNotLastPlatformAdmin(user, adminDelete);
+        List<WorkspaceMembership> workspaces = lockUserWorkspaces(user.getId());
+        // Default workspace ownership passes to the acting administrator before an admin deletion.
+        requireNoOrphanedWorkspace(user.getId(), workspaces, adminDelete, adminDelete);
+        return workspaces;
+    }
+
+    /** Refuses to delete the last platform administrator (codes of an admin deletion or of self-service). */
+    private void requireNotLastPlatformAdmin(UserAccount user, boolean adminCodes) {
+        if ((user.isPlatformAdmin() || Roles.ADMIN.equals(user.getRole())) && !hasOtherPlatformAdmin(user.getId())) {
+            if (adminCodes) {
                 throw new FaultLensException("At least one admin must remain", "LAST_ADMIN");
             }
             throw new ConflictException(
                     "The last platform administrator cannot delete their account", "LAST_PLATFORM_ADMIN");
         }
-        List<WorkspaceMembership> workspaces = lockUserWorkspaces(userId);
+    }
+
+    /**
+     * Refuses a deletion that would leave a workspace with members but no owner, or the default
+     * workspace without a member. Runs with the workspaces locked ({@link #lockUserWorkspaces}).
+     */
+    private void requireNoOrphanedWorkspace(long userId, List<WorkspaceMembership> workspaces, boolean adminCodes,
+                                            boolean defaultOwnershipPasses) {
         List<WorkspaceRef> blocking = new ArrayList<>();
         for (WorkspaceMembership ws : workspaces) {
             boolean defaultWs = ws.id() == DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID;
             boolean others = hasOtherMembers(ws.id(), userId);
-            if (adminDelete && defaultWs && "OWNER".equals(ws.role())) {
-                // Default workspace ownership passes to the acting administrator before removal.
+            if (defaultOwnershipPasses && defaultWs && "OWNER".equals(ws.role())) {
                 continue;
             }
             if ("OWNER".equals(ws.role()) && others && !hasOtherOwners(ws.id(), userId)) {
@@ -310,12 +355,11 @@ public class AccountDeletionService {
         }
         if (!blocking.isEmpty()) {
             blocking.sort(Comparator.comparing(WorkspaceRef::name).thenComparing(WorkspaceRef::slug));
-            if (adminDelete) {
+            if (adminCodes) {
                 throw new SoleOwnerException(blocking.stream().map(WorkspaceRef::name).toList());
             }
             throw new OwnershipTransferRequiredException(blocking);
         }
-        return workspaces;
     }
 
     private void anonymize(UserAccount user, List<WorkspaceMembership> workspaces, int attempt) {

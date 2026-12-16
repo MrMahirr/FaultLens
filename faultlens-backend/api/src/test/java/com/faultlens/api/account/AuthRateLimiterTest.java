@@ -79,4 +79,51 @@ class AuthRateLimiterTest {
         assertThatCode(() -> limiter.checkMailForEmail("alice@example.test")).doesNotThrowAnyException();
         assertThatCode(() -> limiter.checkEmailChangeForUser(7L)).doesNotThrowAnyException();
     }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void limitsStaffCreationPerManagerAndPerWorkspace() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        AuthProperties props = new AuthProperties();
+        props.setStaffCreateRateLimitPerHourPerActor(2);
+        props.setStaffCreateRateLimitPerHourPerWorkspace(3);
+        AuthRateLimiter limiter = new AuthRateLimiter(redis, props, new IdentityHasher("test-pepper"));
+        List<String> actor = List.of("faultlens:auth-rate:staff-create-actor:7");
+        List<String> workspace = List.of("faultlens:auth-rate:staff-create-workspace:11");
+        when(redis.execute(any(RedisScript.class), eq(actor), eq("3600")))
+                .thenReturn(List.of(2L, 3600L))
+                .thenReturn(List.of(3L, 120L));
+        when(redis.execute(any(RedisScript.class), eq(workspace), eq("3600")))
+                .thenReturn(List.of(4L, 600L));
+
+        // Within the manager's budget, but the workspace's is spent.
+        assertThatThrownBy(() -> limiter.checkStaffCreate(11L, 7L))
+                .isInstanceOf(RateLimitExceededException.class)
+                .satisfies(ex -> assertThat(((RateLimitExceededException) ex).getRetryAfterSeconds()).isEqualTo(600L));
+        // The manager's own budget is spent before the workspace is counted.
+        assertThatThrownBy(() -> limiter.checkStaffCreate(11L, 7L))
+                .isInstanceOf(RateLimitExceededException.class)
+                .satisfies(ex -> assertThat(((RateLimitExceededException) ex).getRetryAfterSeconds()).isEqualTo(120L));
+        verify(redis, org.mockito.Mockito.times(1)).execute(any(RedisScript.class), eq(workspace), eq("3600"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void limitsStaffPasswordResetsPerManagerAndPerWorkspaceAndZeroSwitchesALimitOff() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        AuthProperties props = new AuthProperties();
+        props.setMemberPasswordResetRateLimitPerHourPerActor(1);
+        props.setMemberPasswordResetRateLimitPerHourPerWorkspace(0);
+        AuthRateLimiter limiter = new AuthRateLimiter(redis, props, new IdentityHasher("test-pepper"));
+        List<String> actor = List.of("faultlens:auth-rate:member-reset-actor:7");
+        when(redis.execute(any(RedisScript.class), eq(actor), eq("3600")))
+                .thenReturn(List.of(1L, 3600L))
+                .thenReturn(List.of(2L, 300L));
+
+        limiter.checkMemberPasswordReset(11L, 7L);
+        assertThatThrownBy(() -> limiter.checkMemberPasswordReset(11L, 7L))
+                .isInstanceOf(RateLimitExceededException.class);
+        verify(redis, org.mockito.Mockito.never()).execute(any(RedisScript.class),
+                eq(List.of("faultlens:auth-rate:member-reset-workspace:11")), eq("3600"));
+    }
 }

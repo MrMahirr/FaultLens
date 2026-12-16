@@ -118,8 +118,7 @@ public class RegistrationService {
                 // atomic step per name, so two concurrent requests behave exactly like two
                 // sequential ones on every path (new, pending, activated). Fixed lock order
                 // (username, then e-mail) keeps it deadlock free.
-                advisoryLock("username:" + username);
-                advisoryLock("email:" + email);
+                AccountNameLocks.lock(jdbc, username, email);
                 purgeExpiredPending();
 
                 List<ExistingAccount> existingMatches = findAndLockByEmailOrLegacyUsername(email);
@@ -395,11 +394,6 @@ public class RegistrationService {
 
         sendMailSafely(outcome);
         return RegistrationAcceptedResponse.ACCEPTED;
-    }
-
-    /** Transaction-scoped advisory lock on a name (released at commit/rollback). */
-    private void advisoryLock(String name) {
-        jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text", String.class, name);
     }
 
     /** Expired pending accounts do not exist: delete the ones past created_at + 48h (index-bounded). */
