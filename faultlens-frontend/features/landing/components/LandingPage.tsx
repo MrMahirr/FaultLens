@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { HeroPreview } from "./HeroPreview";
 import { LandingHeader } from "./LandingHeader";
+import { LandingRegisterLink } from "./LandingRegisterLink";
 import { Reveal } from "./Reveal";
 
 const SOURCES = ["KUBERNETES", "DOCKER", "SSH", "CI/CD", "LOCAL_FILE", "WEBSOCKET · /ws/logs"];
@@ -77,6 +78,7 @@ export function LandingPage() {
                   className="transition-transform duration-[var(--t-2)] group-hover:translate-x-0.5"
                 />
               </Link>
+              <LandingRegisterLink className="btn" />
               <a href="#how" className="btn">
                 {t("hero.cta2")}
               </a>
@@ -182,18 +184,21 @@ export function LandingPage() {
               {t("cta.title")}
             </h2>
             <p className="m-0 opacity-70 max-w-[56ch]">{t("cta.body")}</p>
-            <Link
-              href="/login"
-              // Lime fill in both themes, so the label is always the dark --on-signal ink.
-              className="btn group border-0 bg-signal text-on-signal hover:brightness-95"
-            >
-              {t("cta.button")}
-              <ArrowRight
-                size={15}
-                aria-hidden="true"
-                className="transition-transform duration-[var(--t-2)] group-hover:translate-x-0.5"
-              />
-            </Link>
+            <div className="row gap-2.5">
+              <Link
+                href="/login"
+                // Lime fill in both themes, so the label is always the dark --on-signal ink.
+                className="btn group border-0 bg-signal text-on-signal hover:brightness-95"
+              >
+                {t("cta.button")}
+                <ArrowRight
+                  size={15}
+                  aria-hidden="true"
+                  className="transition-transform duration-[var(--t-2)] group-hover:translate-x-0.5"
+                />
+              </Link>
+              <LandingRegisterLink className="btn border-[color-mix(in_srgb,currentColor_28%,transparent)] bg-transparent text-inherit hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]" />
+            </div>
           </Reveal>
         </section>
       </main>

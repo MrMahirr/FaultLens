@@ -5,15 +5,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
-import { AlertTriangle } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
-import { Input } from "@/shared/components/ui/Input";
 import { getApiErrorSuggestion } from "@/shared/api/errors";
 import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
-import { workspaceErrorCode, workspaceErrorMessage } from "../lib/errors";
-import { namedSlugSchema, NAME_MAX_LENGTH, type NamedSlugValues } from "../lib/schemas";
-import { slugFromName } from "../lib/slug";
-import { SlugField } from "./SlugField";
+import { isSlugErrorCode, workspaceErrorCode, workspaceErrorMessage } from "../lib/errors";
+import { namedSlugSchema, type NamedSlugValues } from "../lib/schemas";
+import { NamedSlugFields } from "./NamedSlugFields";
 
 interface NamedSlugFormProps {
   /** Existing values: an edit form. Without them the slug follows the name until it is typed. */
@@ -56,12 +53,12 @@ export function NamedSlugForm({
   const v = useValidationMessage();
   const formId = useId();
   const [suggestion, setSuggestion] = useState<string | undefined>();
-  const [slugTyped, setSlugTyped] = useState(initial !== undefined);
 
   const {
     register,
     handleSubmit,
     control,
+    getValues,
     setValue,
     setError,
     clearErrors,
@@ -78,20 +75,8 @@ export function NamedSlugForm({
     if (initial) reset(initial);
   }, [initial?.name, initial?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const name = useWatch({ control, name: "name" });
   const slug = useWatch({ control, name: "slug" });
-  useEffect(() => {
-    if (!slugTyped) setValue("slug", slugFromName(name));
-  }, [name, slugTyped, setValue]);
-
   const slugChanged = initial !== undefined && slug.trim() !== initial.slug;
-
-  const useSuggestion = (value: string) => {
-    setSlugTyped(true);
-    setSuggestion(undefined);
-    clearErrors("slug");
-    setValue("slug", value, { shouldDirty: true, shouldValidate: true });
-  };
 
   const submit = handleSubmit(async (values) => {
     setSuggestion(undefined);
@@ -99,7 +84,7 @@ export function NamedSlugForm({
       await onSubmit({ name: values.name.trim(), slug: values.slug.trim() });
     } catch (error) {
       const code = workspaceErrorCode(error);
-      if (code === "SLUG_TAKEN" || code === "INVALID_SLUG" || code === "RESERVED_SLUG") {
+      if (isSlugErrorCode(code)) {
         setError(
           "slug",
           {
@@ -124,39 +109,30 @@ export function NamedSlugForm({
 
   return (
     <form id={formId} noValidate onSubmit={submit} className="stack gap-4">
-      <Input
-        label={copy.nameLabel}
-        placeholder={copy.namePlaceholder}
-        error={v(errors.name?.message)}
-        maxLength={NAME_MAX_LENGTH + 20}
-        autoComplete="off"
-        disabled={readOnly}
-        autoFocus={!readOnly && initial === undefined}
-        {...register("name")}
-      />
-
-      <SlugField
-        label={copy.slugLabel}
-        hint={copy.slugHint(slug.trim() || "…")}
-        error={v(errors.slug?.message)}
+      <NamedSlugFields
+        control={control}
+        register={register}
+        getValues={getValues}
+        setValue={setValue}
+        clearErrors={clearErrors}
+        nameField="name"
+        slugField="slug"
+        initialName={initial?.name ?? ""}
+        lockSlugInitially={initial !== undefined}
+        reattachSlugOnClear={initial === undefined}
+        nameLabel={copy.nameLabel}
+        namePlaceholder={copy.namePlaceholder}
+        nameError={v(errors.name?.message)}
+        autoFocusName={!readOnly && initial === undefined}
+        slugLabel={copy.slugLabel}
+        slugHint={copy.slugHint}
+        slugError={v(errors.slug?.message)}
         suggestion={suggestion}
-        onUseSuggestion={useSuggestion}
+        onClearSuggestion={() => setSuggestion(undefined)}
+        slugChangeWarning={copy.slugChangeWarning}
+        showSlugChangeWarning={slugChanged}
         disabled={readOnly}
-        register={register("slug", {
-          onChange: (e: { target: { value: string } }) => {
-            // Clearing the field gives the slug back to the name.
-            setSlugTyped(e.target.value !== "");
-            setSuggestion(undefined);
-          },
-        })}
       />
-
-      {slugChanged && copy.slugChangeWarning && !errors.slug && (
-        <p className="banner c-warn xs" role="note">
-          <AlertTriangle size={14} aria-hidden="true" />
-          <span>{copy.slugChangeWarning}</span>
-        </p>
-      )}
 
       {readOnly ? (
         readOnlyNote && <p className="xs t3">{readOnlyNote}</p>

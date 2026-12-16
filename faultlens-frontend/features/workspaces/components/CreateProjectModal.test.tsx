@@ -56,10 +56,35 @@ describe("CreateProjectModal", () => {
     expect(slug).toHaveValue("odeme-servisi");
     expect(screen.getByText("Adres: /w/acme/p/odeme-servisi")).toBeInTheDocument();
 
-    await user.clear(slug);
-    await user.type(slug, "payments");
+    await user.tripleClick(slug);
+    await user.keyboard("payments");
     await user.type(name, " 2");
     expect(slug).toHaveValue("payments");
+  });
+
+  it("refills the slug from the name and keeps following when cleared", async () => {
+    const { user } = renderModal();
+    const name = screen.getByLabelText("Proje adı");
+    const slug = screen.getByLabelText("Kısa ad (slug)");
+
+    await user.type(name, "Ödeme Servisi");
+    expect(slug).toHaveValue("odeme-servisi");
+
+    await user.clear(slug);
+    expect(slug).toHaveValue("odeme-servisi");
+
+    await user.type(name, " 2");
+    expect(slug).toHaveValue("odeme-servisi-2");
+
+    await user.tripleClick(slug);
+    await user.keyboard("payments");
+    expect(slug).toHaveValue("payments");
+
+    await user.clear(slug);
+    expect(slug).toHaveValue("odeme-servisi-2");
+
+    await user.type(name, " v3");
+    expect(slug).toHaveValue("odeme-servisi-2-v3");
   });
 
   it("asks for a name before sending anything", async () => {
@@ -83,8 +108,8 @@ describe("CreateProjectModal", () => {
 
     await user.type(screen.getByLabelText("Proje adı"), "Payments");
     const slug = screen.getByLabelText("Kısa ad (slug)");
-    await user.clear(slug);
-    await user.type(slug, typed);
+    await user.tripleClick(slug);
+    await user.keyboard(typed);
     await user.click(screen.getByRole("button", { name: "Projeyi oluştur" }));
 
     expect(await screen.findByText(new RegExp(message))).toBeInTheDocument();

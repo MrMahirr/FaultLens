@@ -19,6 +19,12 @@ export function workspaceErrorCode(error: unknown): WorkspaceErrorCode | undefin
   return KNOWN_CODES.find((known) => known === code);
 }
 
+export function isSlugErrorCode(
+  code: WorkspaceErrorCode | undefined,
+): code is "SLUG_TAKEN" | "INVALID_SLUG" | "RESERVED_SLUG" {
+  return code === "SLUG_TAKEN" || code === "INVALID_SLUG" || code === "RESERVED_SLUG";
+}
+
 /**
  * A message for a failed workspace or project call: ours for a known code, else the server's,
  * else the fallback.

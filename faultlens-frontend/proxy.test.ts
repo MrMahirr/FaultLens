@@ -77,4 +77,37 @@ describe("proxy session check", () => {
     expect(proxy(request("/confirm-email", session)).headers.get("location")).toBeNull();
     expect(proxy(request("/reset-password", session)).headers.get("location")).toBeNull();
   });
+
+  it("returns NextResponse.next() for /auth/callback?new=1 and ?error= with and without a session marker", () => {
+    const anonNew = proxy(request("/auth/callback?new=1"));
+    expect(anonNew.status).toBe(200);
+    expect(anonNew.headers.get("x-middleware-next")).toBe("1");
+    expect(anonNew.headers.get("location")).toBeNull();
+
+    const anonError = proxy(request("/auth/callback?error=OAUTH_CANCELLED"));
+    expect(anonError.status).toBe(200);
+    expect(anonError.headers.get("x-middleware-next")).toBe("1");
+    expect(anonError.headers.get("location")).toBeNull();
+
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+
+    const signedInNew = proxy(request("/auth/callback?new=1", session));
+    expect(signedInNew.status).toBe(200);
+    expect(signedInNew.headers.get("x-middleware-next")).toBe("1");
+    expect(signedInNew.headers.get("location")).toBeNull();
+
+    const signedInLinkErr = proxy(request("/auth/callback?error=IDENTITY_IN_USE", session));
+    expect(signedInLinkErr.status).toBe(200);
+    expect(signedInLinkErr.headers.get("x-middleware-next")).toBe("1");
+    expect(signedInLinkErr.headers.get("location")).toBeNull();
+  });
+
+  it("protects /onboarding so anonymous visitors are redirected to /login", () => {
+    const unauth = proxy(request("/onboarding"));
+    expect(unauth.status).toBe(307);
+    expect(unauth.headers.get("location")).toBe("http://localhost:3000/login");
+
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    expect(proxy(request("/onboarding", session)).headers.get("location")).toBeNull();
+  });
 });

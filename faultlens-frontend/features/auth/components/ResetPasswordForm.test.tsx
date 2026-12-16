@@ -62,7 +62,7 @@ describe("ResetPasswordForm", () => {
     await user.click(screen.getByRole("button", { name: "Şifreyi güncelle" }));
 
     const successHeading = await screen.findByRole("heading", { name: "Şifreniz güncellendi" });
-    expect(successHeading).toHaveFocus();
+    await waitFor(() => expect(successHeading).toHaveFocus());
     expect(sentBody).toEqual({ token: "reset-tok-abc", new_password: "Strong-New-Pass-1!" });
     expect(screen.getByRole("link", { name: "Giriş yap" })).toHaveAttribute("href", "/login");
   });
@@ -80,7 +80,8 @@ describe("ResetPasswordForm", () => {
     await user.type(screen.getByLabelText("Yeni şifre (tekrar)"), "Strong-Pass-1!");
     await user.click(screen.getByRole("button", { name: "Şifreyi güncelle" }));
 
-    expect(await screen.findByRole("heading", { name: "Bağlantının süresi doldu" })).toHaveFocus();
+    const expiredHeading = await screen.findByRole("heading", { name: "Bağlantının süresi doldu" });
+    await waitFor(() => expect(expiredHeading).toHaveFocus());
     expect(screen.getByRole("link", { name: "Yeni sıfırlama bağlantısı iste" })).toHaveAttribute(
       "href",
       "/forgot-password",
@@ -97,9 +98,10 @@ describe("ResetPasswordForm", () => {
     await user.type(screen.getByLabelText("Yeni şifre (tekrar)"), "Strong-Pass-1!");
     await user.click(screen.getByRole("button", { name: "Şifreyi güncelle" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "Geçersiz sıfırlama bağlantısı" }),
-    ).toHaveFocus();
+    const invalidHeading = await screen.findByRole("heading", {
+      name: "Geçersiz sıfırlama bağlantısı",
+    });
+    await waitFor(() => expect(invalidHeading).toHaveFocus());
   });
 
   it("keeps the form and token on network failure so the user can retry", async () => {
@@ -122,7 +124,8 @@ describe("ResetPasswordForm", () => {
 
     // Retrying submits the same preserved token and succeeds.
     await user.click(screen.getByRole("button", { name: "Şifreyi güncelle" }));
-    expect(await screen.findByRole("heading", { name: "Şifreniz güncellendi" })).toHaveFocus();
+    const retriedHeading = await screen.findByRole("heading", { name: "Şifreniz güncellendi" });
+    await waitFor(() => expect(retriedHeading).toHaveFocus());
     expect(attempts).toBe(2);
   });
 });

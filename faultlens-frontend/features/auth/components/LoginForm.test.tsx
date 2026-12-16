@@ -2,9 +2,10 @@ import { screen, waitFor } from "@/test/rtl";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AUTH_CONFIG_QUERY_KEY } from "@/features/auth/api/useAuthConfig";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { API, fail, ok, server } from "@/test/msw/server";
-import { renderWithQuery } from "@/test/utils";
+import { renderWithQuery, waitForQuerySettled } from "@/test/utils";
 import { LoginForm } from "./LoginForm";
 
 const push = vi.fn();
@@ -146,10 +147,9 @@ describe("LoginForm", () => {
   });
 
   it("hides the register link when registration is disabled and shows it when enabled", async () => {
-    const { unmount } = renderWithQuery(<LoginForm />);
-    await waitFor(() =>
-      expect(screen.queryByRole("link", { name: "Kayıt ol" })).not.toBeInTheDocument(),
-    );
+    const { client, unmount } = renderWithQuery(<LoginForm />);
+    await waitForQuerySettled(client, AUTH_CONFIG_QUERY_KEY, "success");
+    expect(screen.queryByRole("link", { name: "Kayıt ol" })).not.toBeInTheDocument();
     unmount();
 
     server.use(
@@ -186,5 +186,29 @@ describe("LoginForm", () => {
     expect(
       screen.getByRole("link", { name: "Doğrulama e-postasını yeniden gönder" }),
     ).toHaveAttribute("href", "/verify-email");
+  });
+
+  it("hides the Google button when disabled or config fails, and renders it when googleEnabled is true", async () => {
+    const { client: disabledClient, unmount } = renderWithQuery(<LoginForm />);
+    await waitForQuerySettled(disabledClient, AUTH_CONFIG_QUERY_KEY, "success");
+    expect(screen.queryByRole("link", { name: "Google ile devam et" })).not.toBeInTheDocument();
+    unmount();
+
+    server.use(http.get(`${API}/auth/config`, () => HttpResponse.error()));
+    const failed = renderWithQuery(<LoginForm />);
+    await waitForQuerySettled(failed.client, AUTH_CONFIG_QUERY_KEY, "error");
+    expect(screen.queryByRole("link", { name: "Google ile devam et" })).not.toBeInTheDocument();
+    failed.unmount();
+
+    server.use(
+      http.get(`${API}/auth/config`, () =>
+        HttpResponse.json(
+          ok({ registration_enabled: false, google_enabled: true, password_reset_enabled: false }),
+        ),
+      ),
+    );
+    renderWithQuery(<LoginForm />);
+    const googleLink = await screen.findByRole("link", { name: "Google ile devam et" });
+    expect(googleLink).toHaveAttribute("href", `${API}/auth/oauth2/authorize/google`);
   });
 });

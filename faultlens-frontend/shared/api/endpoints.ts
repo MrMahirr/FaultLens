@@ -21,6 +21,7 @@ export const Endpoints = {
     FORGOT_PASSWORD: `${BASE}/auth/forgot-password`,
     RESET_PASSWORD: `${BASE}/auth/reset-password`,
     LOGIN: `${BASE}/auth/login`,
+    OAUTH_GOOGLE: `${BASE}/auth/oauth2/authorize/google`,
     REFRESH: `${BASE}/auth/refresh`,
     LOGOUT: `${BASE}/auth/logout`,
     PROFILE: `${BASE}/auth/profile`,

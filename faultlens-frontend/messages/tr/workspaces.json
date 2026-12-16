@@ -124,6 +124,31 @@
       "ADMIN": "Yönetici",
       "EDITOR": "Editör",
       "VIEWER": "İzleyici"
+    },
+    "onboarding": {
+      "eyebrow": "Hoş geldiniz",
+      "title": "Çalışma alanınızı hazırlayın",
+      "subtitle": "Hesabınız ve ilk projeniz oluşturuldu. İsterseniz adlarını şimdi özelleştirebilir veya doğrudan panoya geçebilirsiniz.",
+      "loading": "Çalışma alanınız yükleniyor…",
+      "username": "Kullanıcı adı",
+      "usernameHint": "3–50 karakter; küçük harf veya rakamla başlamalı (a-z, 0-9, ., _, -).",
+      "workspaceSection": "Çalışma alanı",
+      "workspaceName": "Çalışma alanı adı",
+      "workspaceSlug": "Çalışma alanı kısa adı",
+      "workspaceSlugHint": "Adres: {path}",
+      "projectSection": "İlk proje",
+      "projectName": "Proje adı",
+      "projectSlug": "Proje kısa adı",
+      "projectSlugHint": "Adres: {path}",
+      "save": "Kaydet ve devam et",
+      "saving": "Kaydediliyor…",
+      "skip": "Atla",
+      "savedToast": "Çalışma alanınız hazır.",
+      "errors": {
+        "usernameTaken": "Bu kullanıcı adı zaten kullanılıyor.",
+        "reservedUsername": "Bu kullanıcı adı sistem için ayrılmış.",
+        "generic": "Değişiklikler kaydedilemedi. Tekrar deneyin."
+      }
     }
   }
 }

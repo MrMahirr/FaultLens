@@ -15,7 +15,10 @@ import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
 import { getApiErrorCode, getApiErrorMessage } from "@/shared/api/errors";
 import { useRegisterMutation } from "@/features/auth/api/useAuthMutation";
+import { useAuthConfig } from "@/features/auth/api/useAuthConfig";
 import { AccountTypePicker } from "@/features/auth/components/AccountTypePicker";
+import { AuthDivider } from "@/features/auth/components/AuthDivider";
+import { GoogleButton } from "@/features/auth/components/GoogleButton";
 import { PasswordStrength } from "@/features/auth/components/PasswordStrength";
 import { AuthHeading } from "@/features/auth/components/AuthHeading";
 import { CheckEmailPanel } from "@/features/auth/components/CheckEmailPanel";
@@ -84,6 +87,7 @@ function RegisterForm() {
   const v = useValidationMessage();
   const motionAllowed = useMotionAllowed();
   const mutation = useRegisterMutation();
+  const { data: authConfig } = useAuthConfig();
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const [formBannerError, setFormBannerError] = useState<string | null>(null);
 
@@ -288,6 +292,20 @@ function RegisterForm() {
             >
               {t("submit")}
             </Button>
+
+            {authConfig?.googleEnabled && (
+              <motion.div
+                className="stack gap-3"
+                initial={motionAllowed ? { opacity: 0, y: 4 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={
+                  motionAllowed ? { duration: 0.18, ease: [0.2, 0, 0, 1] } : { duration: 0 }
+                }
+              >
+                <AuthDivider />
+                <GoogleButton disabled={mutation.isPending} />
+              </motion.div>
+            )}
 
             <p className="xs t3 text-center">
               {t("hasAccount")}{" "}

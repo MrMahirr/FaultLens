@@ -5,15 +5,19 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { LanguageMenu, ThemeMenu } from "@/shared/components/layout/PreferenceMenus";
 import { BrandMark } from "@/shared/components/layout/BrandMark";
+import { useAuthConfig } from "@/features/auth/api/useAuthConfig";
 
 const SECTIONS = ["features", "how", "security"] as const;
 
 /**
  * Sticky, translucent top bar. Its hairline only appears once the page has scrolled, so the
- * hero opens clean; section links collapse below md, sign-in below sm.
+ * hero opens clean; section links collapse below md and the secondary register link collapses
+ * below sm, while the primary sign-in CTA stays visible and stable across all viewports and
+ * before/after `/auth/config` resolves.
  */
 export function LandingHeader() {
   const t = useTranslations("landing.nav");
+  const { data: authConfig } = useAuthConfig();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -48,11 +52,24 @@ export function LandingHeader() {
         <div className="row flex-nowrap gap-1.5">
           <LanguageMenu />
           <ThemeMenu />
-          <Link href="/login" className="btn btn-sm btn-ghost hidden sm:inline-flex">
-            {t("login")}
-          </Link>
+          <span className="hidden sm:inline-grid">
+            <span
+              aria-hidden="true"
+              className="btn btn-sm invisible pointer-events-none select-none col-start-1 row-start-1"
+            >
+              {t("register")}
+            </span>
+            {authConfig?.registrationEnabled && (
+              <Link
+                href="/register"
+                className="btn btn-sm col-start-1 row-start-1 animate-[fade_var(--t-2)_ease-out]"
+              >
+                {t("register")}
+              </Link>
+            )}
+          </span>
           <Link href="/login" className="btn btn-sm btn-primary">
-            {t("start")}
+            {t("login")}
           </Link>
         </div>
       </div>

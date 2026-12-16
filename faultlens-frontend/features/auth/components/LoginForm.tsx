@@ -7,13 +7,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { motion } from "framer-motion";
 import { AlertTriangle, LogIn } from "lucide-react";
 import { Input } from "@/shared/components/ui/Input";
 import { PasswordInput } from "@/shared/components/ui/PasswordInput";
 import { Button } from "@/shared/components/ui/Button";
 import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
+import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
 import { useAuthConfig } from "@/features/auth/api/useAuthConfig";
 import { useLoginMutation } from "@/features/auth/api/useAuthMutation";
+import { AuthDivider } from "@/features/auth/components/AuthDivider";
+import { GoogleButton } from "@/features/auth/components/GoogleButton";
 
 /* ── Validation Schema (messages are "validation" keys) ────── */
 
@@ -33,6 +37,7 @@ const LOCK_SECONDS = 30;
 function LoginForm() {
   const t = useTranslations("auth.login");
   const v = useValidationMessage();
+  const motionAllowed = useMotionAllowed();
   const router = useRouter();
   const loginMutation = useLoginMutation();
   const { data: authConfig } = useAuthConfig();
@@ -135,6 +140,18 @@ function LoginForm() {
       >
         {t("submit")}
       </Button>
+
+      {authConfig?.googleEnabled && (
+        <motion.div
+          className="stack gap-3"
+          initial={motionAllowed ? { opacity: 0, y: 4 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={motionAllowed ? { duration: 0.18, ease: [0.2, 0, 0, 1] } : { duration: 0 }}
+        >
+          <AuthDivider />
+          <GoogleButton disabled={loginMutation.isPending} />
+        </motion.div>
+      )}
 
       <p className="xs t3 text-center">
         {authConfig?.passwordResetEnabled ? (

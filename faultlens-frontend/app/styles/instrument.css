@@ -330,6 +330,15 @@
   color: var(--on-crit);
   border-color: transparent;
 }
+.btn-google {
+  background: var(--google-bg);
+  border-color: var(--google-border);
+  color: var(--google-fg);
+}
+.btn-google:hover {
+  background: var(--google-bg-hover);
+  border-color: var(--google-border);
+}
 .btn-sm {
   height: var(--h-sm);
   min-width: var(--h-sm);

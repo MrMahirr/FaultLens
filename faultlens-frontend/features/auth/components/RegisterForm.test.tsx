@@ -1,12 +1,22 @@
 import { screen, waitFor, within } from "@/test/rtl";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { AUTH_CONFIG_QUERY_KEY } from "@/features/auth/api/useAuthConfig";
 import { API, fail, ok, server } from "@/test/msw/server";
-import { renderWithQuery } from "@/test/utils";
+import { renderWithQuery, waitForQuerySettled } from "@/test/utils";
 import { RegisterForm } from "./RegisterForm";
 
 describe("RegisterForm", () => {
+  beforeEach(() => {
+    server.use(
+      http.get(`${API}/auth/config`, () =>
+        HttpResponse.json(
+          ok({ registration_enabled: true, google_enabled: false, password_reset_enabled: true }),
+        ),
+      ),
+    );
+  });
   it("exposes accessible labels, autocomplete attributes, and visible password rules", () => {
     renderWithQuery(<RegisterForm />);
 
@@ -198,5 +208,29 @@ describe("RegisterForm", () => {
     // The button stays focusable (aria-disabled) during the cooldown and ignores clicks.
     expect(resend).toHaveAttribute("aria-disabled", "true");
     expect(resend).not.toBeDisabled();
+  });
+
+  it("hides the Google button when googleEnabled is false or config fails, and shows it when enabled", async () => {
+    const { client: disabledClient, unmount } = renderWithQuery(<RegisterForm />);
+    await waitForQuerySettled(disabledClient, AUTH_CONFIG_QUERY_KEY, "success");
+    expect(screen.queryByRole("link", { name: "Google ile devam et" })).not.toBeInTheDocument();
+    unmount();
+
+    server.use(http.get(`${API}/auth/config`, () => HttpResponse.error()));
+    const failed = renderWithQuery(<RegisterForm />);
+    await waitForQuerySettled(failed.client, AUTH_CONFIG_QUERY_KEY, "error");
+    expect(screen.queryByRole("link", { name: "Google ile devam et" })).not.toBeInTheDocument();
+    failed.unmount();
+
+    server.use(
+      http.get(`${API}/auth/config`, () =>
+        HttpResponse.json(
+          ok({ registration_enabled: true, google_enabled: true, password_reset_enabled: true }),
+        ),
+      ),
+    );
+    renderWithQuery(<RegisterForm />);
+    const googleLink = await screen.findByRole("link", { name: "Google ile devam et" });
+    expect(googleLink).toHaveAttribute("href", `${API}/auth/oauth2/authorize/google`);
   });
 });

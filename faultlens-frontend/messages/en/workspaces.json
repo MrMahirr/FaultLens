@@ -124,6 +124,31 @@
       "ADMIN": "Admin",
       "EDITOR": "Editor",
       "VIEWER": "Viewer"
+    },
+    "onboarding": {
+      "eyebrow": "Welcome",
+      "title": "Set up your workspace",
+      "subtitle": "Your account and first project are ready. Personalize their names now or jump straight to the dashboard.",
+      "loading": "Loading your workspace…",
+      "username": "Username",
+      "usernameHint": "3–50 characters; start with a lowercase letter or digit (a-z, 0-9, ., _, -).",
+      "workspaceSection": "Workspace",
+      "workspaceName": "Workspace name",
+      "workspaceSlug": "Workspace short name",
+      "workspaceSlugHint": "Address: {path}",
+      "projectSection": "First project",
+      "projectName": "Project name",
+      "projectSlug": "Project short name",
+      "projectSlugHint": "Address: {path}",
+      "save": "Save and continue",
+      "saving": "Saving…",
+      "skip": "Skip",
+      "savedToast": "Your workspace is ready.",
+      "errors": {
+        "usernameTaken": "This username is already taken.",
+        "reservedUsername": "This username is reserved for the system.",
+        "generic": "Could not save changes. Try again."
+      }
     }
   }
 }

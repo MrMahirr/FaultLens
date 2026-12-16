@@ -8,6 +8,8 @@ import { Input } from "@/shared/components/ui/Input";
 import { PasswordInput } from "@/shared/components/ui/PasswordInput";
 import { Button } from "@/shared/components/ui/Button";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { useProfileQuery, useUpdateProfileMutation } from "@/features/auth/api/useProfile";
+import type { UpdateProfileRequest } from "@/features/auth/api/authApi";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
 import { getApiErrorCode, getApiErrorMessage } from "@/shared/api/errors";
@@ -18,14 +20,21 @@ export function AccountSettings() {
   const user = useAuthStore((state) => state.user);
   const updateUser = useAuthStore((state) => state.updateUser);
 
-  // Profile state
-  const [username, setUsername] = useState(user?.username || "");
-  const [email, setEmail] = useState(user?.email || "");
-  const [savedEmail, setSavedEmail] = useState(user?.email || "");
-  const [emailVerified, setEmailVerified] = useState(false);
+  const profileQuery = useProfileQuery();
+  const updateProfileMutation = useUpdateProfileMutation();
+
+  const savedUsername = profileQuery.data?.username ?? user?.username ?? "";
+  const savedEmail = profileQuery.data?.email ?? user?.email ?? "";
+  const emailVerified = Boolean(profileQuery.data?.emailVerified);
+
+  // User edits; null falls back to the latest server/store value without setState-in-effect.
+  const [draftUsername, setDraftUsername] = useState<string | null>(null);
+  const [draftEmail, setDraftEmail] = useState<string | null>(null);
   const [profileCurrentPassword, setProfileCurrentPassword] = useState("");
-  const [isProfileLoading, setIsProfileLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+
+  const username = draftUsername ?? savedUsername;
+  const email = draftEmail ?? savedEmail;
+  const isProfileLoading = profileQuery.isLoading;
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -33,32 +42,13 @@ export function AccountSettings() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isPasswordSaving, setIsPasswordSaving] = useState(false);
 
-  // Fetch profile on mount; state is only set in promise callbacks and not after
-  // unmount. If the API is unavailable the fields keep the values from the store.
+  // Keep the auth store aligned with the fetched profile (if the API is unavailable, store values remain).
   useEffect(() => {
-    let active = true;
-    apiClient
-      .get(Endpoints.AUTH.PROFILE)
-      .then((response) => {
-        const profile = response.data?.data;
-        if (active && profile) {
-          setUsername(profile.username);
-          setEmail(profile.email || "");
-          setSavedEmail(profile.email || "");
-          setEmailVerified(Boolean(profile.emailVerified));
-          updateUser({ username: profile.username, email: profile.email });
-        }
-      })
-      .catch(() => {
-        // keep store values
-      })
-      .finally(() => {
-        if (active) setIsProfileLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [updateUser]);
+    const profile = profileQuery.data;
+    if (profile) {
+      updateUser({ username: profile.username, email: profile.email ?? undefined });
+    }
+  }, [profileQuery.data, updateUser]);
 
   const emailChanged = email.trim().toLowerCase() !== savedEmail.trim().toLowerCase();
 
@@ -67,29 +57,15 @@ export function AccountSettings() {
       toast.error(t("emailChangePasswordRequired"));
       return;
     }
-    setIsSaving(true);
     try {
-      const payload: { username: string; email: string; currentPassword?: string } = {
+      const payload: UpdateProfileRequest = {
         username,
         email,
+        ...(emailChanged ? { currentPassword: profileCurrentPassword } : {}),
       };
-      if (emailChanged) {
-        payload.currentPassword = profileCurrentPassword;
-      }
-      const response = await apiClient.put(Endpoints.AUTH.PROFILE, payload);
-      const profile = response.data?.data;
-      const { user: currentUser, login } = useAuthStore.getState();
-      if (profile?.token && currentUser) {
-        // A profile rename returns a fresh token with the updated username claim.
-        login(profile.token, { ...currentUser, username: profile.username, email: profile.email });
-      } else if (profile) {
-        updateUser({ username: profile.username, email: profile.email });
-      }
-      if (profile) {
-        setSavedEmail(profile.email || "");
-        setEmail(profile.email || "");
-        setEmailVerified(Boolean(profile.emailVerified));
-      }
+      await updateProfileMutation.mutateAsync(payload);
+      setDraftUsername(null);
+      setDraftEmail(null);
       setProfileCurrentPassword("");
       toast.success(t("profileSaved"));
     } catch (err) {
@@ -101,8 +77,6 @@ export function AccountSettings() {
       } else {
         toast.error(getApiErrorMessage(err, t("profileFailed")));
       }
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -166,7 +140,7 @@ export function AccountSettings() {
                   label={t("username")}
                   autoComplete="username"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => setDraftUsername(e.target.value)}
                 />
                 <div className="stack gap-2">
                   <Input
@@ -174,7 +148,7 @@ export function AccountSettings() {
                     type="email"
                     autoComplete="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => setDraftEmail(e.target.value)}
                   />
                   {savedEmail && !emailChanged && (
                     <EmailVerificationStatus verified={emailVerified} />
@@ -196,7 +170,7 @@ export function AccountSettings() {
                   <Button
                     type="submit"
                     variant="primary"
-                    loading={isSaving}
+                    loading={updateProfileMutation.isPending}
                     disabled={emailChanged && !profileCurrentPassword}
                     icon={<Save size={15} aria-hidden="true" />}
                   >

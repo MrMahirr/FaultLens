@@ -6,6 +6,7 @@ const publicPaths = [
   "/",
   "/login",
   "/register",
+  "/auth/callback",
   "/verify-email",
   "/confirm-email",
   "/forgot-password",

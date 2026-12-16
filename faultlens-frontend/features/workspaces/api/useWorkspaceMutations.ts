@@ -18,10 +18,16 @@ import { workspaceKeys } from "./useWorkspacesQuery";
  * list (see useWorkspaceQueryClient) and refresh it on success; the caller turns an error into
  * a field message (a taken slug, a wrong confirmation) or a toast.
  */
+interface WorkspaceWriteOptions {
+  /** Skip the default success toast (e.g. when a compound flow shows its own). */
+  silent?: boolean;
+}
+
 function useWorkspaceWrite<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
   successKey:
     "workspaceCreated" | "workspaceSaved" | "projectCreated" | "projectSaved" | "projectDeleted",
+  options?: WorkspaceWriteOptions,
 ) {
   const client = useWorkspaceQueryClient();
   const t = useTranslations("workspaces.toast");
@@ -30,41 +36,46 @@ function useWorkspaceWrite<TVariables, TResult>(
       mutationFn,
       onSuccess: async () => {
         await client.invalidateQueries({ queryKey: workspaceKeys.all });
-        toast.success(t(successKey));
+        if (!options?.silent) toast.success(t(successKey));
       },
     },
     client,
   );
 }
 
-export const useCreateWorkspaceMutation = () =>
+export const useCreateWorkspaceMutation = (options?: WorkspaceWriteOptions) =>
   useWorkspaceWrite(
     (input: CreateWorkspaceInput) => WorkspaceApi.create(input),
     "workspaceCreated",
+    options,
   );
 
-export const useUpdateWorkspaceMutation = () =>
+export const useUpdateWorkspaceMutation = (options?: WorkspaceWriteOptions) =>
   useWorkspaceWrite(
     ({ id, input }: { id: number; input: UpdateWorkspaceInput }) => WorkspaceApi.update(id, input),
     "workspaceSaved",
+    options,
   );
 
-export const useCreateProjectMutation = () =>
+export const useCreateProjectMutation = (options?: WorkspaceWriteOptions) =>
   useWorkspaceWrite(
     ({ workspaceId, input }: { workspaceId: number; input: CreateProjectInput }) =>
       WorkspaceApi.createProject(workspaceId, input),
     "projectCreated",
+    options,
   );
 
-export const useUpdateProjectMutation = () =>
+export const useUpdateProjectMutation = (options?: WorkspaceWriteOptions) =>
   useWorkspaceWrite(
     ({ id, input }: { id: number; input: UpdateProjectInput }) => ProjectApi.update(id, input),
     "projectSaved",
+    options,
   );
 
-export const useDeleteProjectMutation = () =>
+export const useDeleteProjectMutation = (options?: WorkspaceWriteOptions) =>
   useWorkspaceWrite(
     ({ id, confirmName }: { id: number; confirmName: string }) =>
       ProjectApi.remove(id, confirmName),
     "projectDeleted",
+    options,
   );

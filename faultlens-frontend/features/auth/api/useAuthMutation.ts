@@ -12,8 +12,7 @@ import {
   type ResetPasswordRequest,
   type VerifyEmailRequest,
 } from "./authApi";
-import { useAuthStore } from "@/features/auth/store/auth.store";
-import { decodeJwt } from "@/shared/lib/jwt";
+import { storeSessionFromToken, useAuthStore } from "@/features/auth/store/auth.store";
 import { getApiErrorCode, getApiErrorMessage } from "@/shared/api/errors";
 
 export class AuthRequestError extends Error {
@@ -26,22 +25,8 @@ export class AuthRequestError extends Error {
   }
 }
 
-function storeSessionFromToken(data: LoginResponse) {
-  const loginStore = useAuthStore.getState().login;
-  const payload = decodeJwt(data.token);
-  let username = "admin";
-  let role = "VIEWER";
-
-  if (payload) {
-    username = payload.username ?? "admin";
-    role = payload.roles?.[0]?.replace("ROLE_", "") || "VIEWER";
-  }
-
-  loginStore(data.token, {
-    username,
-    role,
-    mustChangePassword: data.mustChangePassword,
-  });
+function storeLoginResponse(data: LoginResponse) {
+  storeSessionFromToken(data.token, { mustChangePassword: data.mustChangePassword });
 }
 
 export const useLoginMutation = () => {
@@ -57,7 +42,7 @@ export const useLoginMutation = () => {
         throw new AuthRequestError(getApiErrorMessage(error, t("invalid")), getApiErrorCode(error));
       }
     },
-    onSuccess: storeSessionFromToken,
+    onSuccess: storeLoginResponse,
   });
 };
 
@@ -70,7 +55,7 @@ export const useRegisterMutation = () => {
 export const useVerifyEmailMutation = () => {
   return useMutation({
     mutationFn: (data: VerifyEmailRequest) => AuthApi.verifyEmail(data),
-    onSuccess: storeSessionFromToken,
+    onSuccess: storeLoginResponse,
   });
 };
 

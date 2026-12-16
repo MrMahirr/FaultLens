@@ -191,4 +191,21 @@ export const AuthApi = {
     });
     return response.data.data;
   },
+
+  getProfile: async (): Promise<ProfileResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.GET,
+      url: Endpoints.AUTH.PROFILE,
+    });
+    return response.data.data;
+  },
+
+  updateProfile: async (data: UpdateProfileRequest): Promise<ProfileUpdateResponse> => {
+    const response = await apiClient({
+      method: HttpMethod.PUT,
+      url: Endpoints.AUTH.PROFILE,
+      data,
+    });
+    return response.data.data;
+  },
 };

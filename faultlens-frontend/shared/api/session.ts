@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useAuthStore } from "@/features/auth/store/auth.store";
+import { storeSessionFromToken, useAuthStore } from "@/features/auth/store/auth.store";
 import { Endpoints } from "@/shared/api/endpoints";
 
 /**
@@ -12,7 +12,21 @@ import { Endpoints } from "@/shared/api/endpoints";
  * Single flight: many requests can fail with 401 at once (dashboard queries); they all wait for
  * the same refresh. Refresh tokens are single-use, so parallel refreshes would log the user out.
  */
-let inFlight: Promise<string | null> | null = null;
+export interface RefreshSessionOptions {
+  /**
+   * Opt-in session bootstrap: allow writing a session from the refresh response even when the auth
+   * store has no user (used only by OAuthCallbackPanel). Without it, a refresh that resolves after
+   * logout is ignored so it cannot resurrect an ended session.
+   */
+  adopt?: boolean;
+}
+
+interface InFlightRefresh {
+  promise: Promise<string | null>;
+  adopt: boolean;
+}
+
+let inFlight: InFlightRefresh | null = null;
 
 /** Endpoints whose 401 means "bad credentials", never "access token expired". */
 export function isAuthEndpoint(url: string | undefined): boolean {
@@ -34,21 +48,48 @@ export function isAuthEndpoint(url: string | undefined): boolean {
 }
 
 /** A new access token, or null when the session is over (the store is then logged out). */
-export function refreshSession(): Promise<string | null> {
-  inFlight ??= axios
+export function refreshSession(options?: RefreshSessionOptions): Promise<string | null> {
+  if (inFlight) {
+    if (options?.adopt) {
+      inFlight.adopt = true;
+    }
+    return inFlight.promise;
+  }
+
+  const entry: InFlightRefresh = {
+    adopt: Boolean(options?.adopt),
+    promise: Promise.resolve(null),
+  };
+
+  entry.promise = axios
     .post(Endpoints.AUTH.REFRESH, null, { withCredentials: true, timeout: 10_000 })
     .then((response) => {
-      const token: string | undefined = response.data?.data?.token;
+      const data = response.data?.data;
+      const token: string | undefined = data?.token;
       if (!token) return null;
+
       const { user, login } = useAuthStore.getState();
-      if (user) login(token, user);
+      if (!user && !entry.adopt) return null;
+
+      if (entry.adopt) {
+        const rawMustChange = data?.must_change_password ?? data?.mustChangePassword;
+        const mustChangePassword = typeof rawMustChange === "boolean" ? rawMustChange : undefined;
+        storeSessionFromToken(token, { mustChangePassword, preserveUser: user });
+      } else if (user) {
+        login(token, user);
+      }
+
       return token;
     })
     .catch(() => null)
     .finally(() => {
-      inFlight = null;
+      if (inFlight === entry) {
+        inFlight = null;
+      }
     });
-  return inFlight;
+
+  inFlight = entry;
+  return entry.promise;
 }
 
 /** Revokes the refresh cookie server-side; best effort (the local session ends regardless). */
