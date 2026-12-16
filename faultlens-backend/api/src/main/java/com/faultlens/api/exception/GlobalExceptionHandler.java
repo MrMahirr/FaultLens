@@ -152,6 +152,15 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles domain authentication failures with an explicit error code (401).
+     */
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ErrorEnvelope> handleUnauthorized(UnauthorizedException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage()));
+    }
+
+    /**
      * Handles access denied errors.
      */
     @ExceptionHandler(AccessDeniedException.class)

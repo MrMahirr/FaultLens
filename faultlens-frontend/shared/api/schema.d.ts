@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+  "/api/v1/account/identities": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["accountIdentityList"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/identities/google": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountIdentityStartGoogleLink"];
+    delete: operations["accountIdentityUnlinkGoogle"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/alarms": {
     parameters: {
       query?: never;
@@ -1064,6 +1096,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AccountIdentitiesResponse: {
+      has_password?: boolean;
+      identities?: components["schemas"]["LinkedIdentityDto"][];
+    };
     AlarmDto: {
       /** Format: int64 */
       alarm_rule_id?: number;
@@ -1171,6 +1207,13 @@ export interface components {
       /** Format: int64 */
       source_id?: number;
     };
+    ApiResponseAccountIdentitiesResponse: {
+      data?: components["schemas"]["AccountIdentitiesResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseAlarmDto: {
       data?: components["schemas"]["AlarmDto"];
       message?: string;
@@ -1257,6 +1300,13 @@ export interface components {
     };
     ApiResponseForgotPasswordAcceptedResponse: {
       data?: components["schemas"]["ForgotPasswordAcceptedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseLinkGoogleResponse: {
+      data?: components["schemas"]["LinkGoogleResponse"];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1618,6 +1668,18 @@ export interface components {
        */
       timestamp?: string;
     };
+    LinkGoogleRequest: {
+      password: string;
+    };
+    LinkGoogleResponse: {
+      authorize_url?: string;
+    };
+    LinkedIdentityDto: {
+      /** Format: date-time */
+      created_at?: string;
+      email?: string;
+      provider?: string;
+    };
     LogContextDto: {
       /** Format: int64 */
       anchor_id?: number;
@@ -1975,6 +2037,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  accountIdentityList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseAccountIdentitiesResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountIdentityStartGoogleLink: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LinkGoogleRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseLinkGoogleResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountIdentityUnlinkGoogle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   alarmList: {
     parameters: {
       query?: {

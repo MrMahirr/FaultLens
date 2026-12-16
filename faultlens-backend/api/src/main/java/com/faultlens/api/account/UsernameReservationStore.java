@@ -58,6 +58,18 @@ public class UsernameReservationStore {
         }
     }
 
+    /** Releases any Redis reservation for {@code username} (e.g. when a pending account is replaced). */
+    public void release(String username) {
+        if (username == null || username.isBlank()) {
+            return;
+        }
+        try {
+            redis.delete(key(username));
+        } catch (RuntimeException ex) {
+            log.warn("Username reservation release unavailable (Redis)", ex);
+        }
+    }
+
     private String holder(String email) {
         return identityHasher.pseudonym(email);
     }

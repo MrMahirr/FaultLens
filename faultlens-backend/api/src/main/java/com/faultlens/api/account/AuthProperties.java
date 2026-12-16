@@ -21,8 +21,20 @@ public class AuthProperties {
     /** Self-service password reset switch. Requires SMTP_HOST as well. */
     private boolean passwordResetEnabled = false;
 
-    /** Non-blank enables Google sign-in button in /auth/config (wired in P11 / 15). */
+    /** Non-blank together with {@link #googleClientSecret} enables Google OIDC sign-in (P11 / 15). */
     private String googleClientId = "";
+
+    /** OAuth2 client secret paired with {@link #googleClientId}. */
+    private String googleClientSecret = "";
+
+    /**
+     * Public base URL of this API used to build the Google OAuth2 callback redirect URI
+     * ({@code {apiPublicUrl}/api/v1/auth/oauth2/callback/google}). Never derived from request headers.
+     */
+    private String apiPublicUrl = "http://localhost:3500";
+
+    /** Optional OIDC issuer override for tests; blank uses Google's standard endpoints without startup HTTP. */
+    private String googleIssuerUri = "";
 
     /**
      * Proxy IPs or CIDRs allowed to supply {@code X-Forwarded-For} (e.g. {@code 127.0.0.1/32,::1/128}).
@@ -51,6 +63,9 @@ public class AuthProperties {
     /** Maximum e-mail confirmation mail requests per hour per client IP (/64 for IPv6). */
     private long emailConfirmRateLimitPerHourPerIp = 10;
 
+    /** Maximum OAuth2 authorize requests per hour per client IP (/64 for IPv6). */
+    private long oauthAuthorizeRateLimitPerHourPerIp = 30;
+
     /**
      * Secret pepper for the HMAC pseudonyms of e-mail addresses and usernames kept in Redis
      * (see IdentityHasher). Blank: derived from JWT_SECRET.
@@ -67,6 +82,24 @@ public class AuthProperties {
     private Duration unverifiedAccountTtl = Duration.ofHours(48);
 
     public boolean isGoogleEnabled() {
-        return googleClientId != null && !googleClientId.isBlank();
+        return googleClientId != null && !googleClientId.isBlank()
+                && googleClientSecret != null && !googleClientSecret.isBlank();
+    }
+
+    /** Normalized {@link #apiPublicUrl} without trailing slash (empty when blank). */
+    public String normalizedApiPublicUrl() {
+        return normalizeBaseUrl(apiPublicUrl);
+    }
+
+    /** Trims a configured base URL and strips any trailing slashes. */
+    public static String normalizeBaseUrl(String url) {
+        if (url == null) {
+            return "";
+        }
+        String raw = url.trim();
+        while (raw.endsWith("/")) {
+            raw = raw.substring(0, raw.length() - 1);
+        }
+        return raw;
     }
 }

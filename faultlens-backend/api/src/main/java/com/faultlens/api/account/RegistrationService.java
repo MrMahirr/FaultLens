@@ -76,6 +76,7 @@ public class RegistrationService {
     private final AuthRateLimiter rateLimiter;
     private final UsernameReservationStore usernameReservations;
     private final PendingAccountPolicy pendingAccounts;
+    private final PendingAccountCleaner pendingAccountCleaner;
     private final AccountMailer mailer;
     private final WorkspaceProvisioner workspaceProvisioner;
     private final AuthService authService;
@@ -153,13 +154,9 @@ public class RegistrationService {
                 if (pending != null) {
                     // Never-activated pending account: delete it (tokens, pending_registrations,
                     // user_identities cascade) and replace it cleanly with the new registration.
-                    int deleted = jdbc.update(
-                            "DELETE FROM users WHERE id = ? AND activated_at IS NULL "
-                                    + "AND NOT EXISTS (SELECT 1 FROM workspace_members wm WHERE wm.user_id = users.id)",
-                            pending.id());
-                    if (deleted == 0) {
+                    if (!pendingAccountCleaner.deletePendingRow(pending.id())) {
                         usernameReservations.reserve(
-                            username, email, Duration.between(Instant.now(), now.plus(properties.getUnverifiedAccountTtl())));
+                                username, email, Duration.between(Instant.now(), now.plus(properties.getUnverifiedAccountTtl())));
                         return RegistrationOutcome.alreadyRegistered(
                                 email, pending.username(), pending.locale(), null, null);
                     }
@@ -268,10 +265,8 @@ public class RegistrationService {
 
         if (pendingAccounts.isExpiredPending(candidate)) {
             // Past its 48h life the pending account no longer exists: remove it and answer generically.
-            transaction.executeWithoutResult(status -> jdbc.update(
-                    "DELETE FROM users WHERE id = ? AND activated_at IS NULL "
-                            + "AND NOT EXISTS (SELECT 1 FROM workspace_members wm WHERE wm.user_id = users.id)",
-                    targetUserId));
+            transaction.executeWithoutResult(status ->
+                    pendingAccountCleaner.deletePendingAndReleaseUsername(targetUserId, candidate.getUsername()));
             throw new FaultLensException("Verification link is invalid or has already been used", "INVALID_TOKEN");
         }
 
@@ -409,10 +404,7 @@ public class RegistrationService {
 
     /** Expired pending accounts do not exist: delete the ones past created_at + 48h (index-bounded). */
     private void purgeExpiredPending() {
-        jdbc.update(
-                "DELETE FROM users u WHERE u.activated_at IS NULL AND u.created_at <= ? "
-                        + "AND NOT EXISTS (SELECT 1 FROM workspace_members wm WHERE wm.user_id = u.id)",
-                Timestamp.from(pendingAccounts.cutoff()));
+        pendingAccountCleaner.purgeExpiredPending();
     }
 
     /** True when another account (not {@code exceptUserId}) already holds {@code username}. */

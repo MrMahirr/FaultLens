@@ -73,6 +73,9 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("ConfirmEmailResponse", ApiContractIT.CONFIRM_EMAIL),
             Map.entry("ForgotPasswordAcceptedResponse", ApiContractIT.FORGOT_PASSWORD_ACCEPTED),
             Map.entry("ResetPasswordResponse", ApiContractIT.RESET_PASSWORD),
+            Map.entry("AccountIdentitiesResponse", ApiContractIT.ACCOUNT_IDENTITIES),
+            Map.entry("LinkedIdentityDto", ApiContractIT.LINKED_IDENTITY),
+            Map.entry("LinkGoogleResponse", ApiContractIT.LINK_GOOGLE),
             Map.entry("ErrorEnvelope", ApiContractIT.ERROR_ENVELOPE),
             // Same as the wire, plus the suggestion that only a SLUG_TAKEN answer carries.
             Map.entry("ErrorBody", Set.of("code", "message", "timestamp", "suggestion", "details")));
@@ -169,6 +172,7 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("alarmRuleDelete", "204"),
             Map.entry("apiKeyRevoke", "204"),
             Map.entry("authLogout", "204"),
+            Map.entry("accountIdentityUnlinkGoogle", "204"),
             Map.entry("logDeleteGroupComment", "204"),
             Map.entry("sourceDelete", "204"),
             Map.entry("platformUserDelete", "204"),
@@ -210,7 +214,7 @@ class OpenApiContractIT extends AbstractIntegrationTest {
 
     /** Written out here rather than taken from the production list, like the paths in the base class. */
     private static final List<String> WITHOUT_PROJECT = List.of(
-            "/api/v1/auth/", "/api/v1/platform", "/api/v1/settings", "/api/v1/workspaces", "/api/v1/projects",
+            "/api/v1/auth/", "/api/v1/account/", "/api/v1/platform", "/api/v1/settings", "/api/v1/workspaces", "/api/v1/projects",
             "/api/v1/ingest/", "/v1/logs");
 
     @Test

@@ -13,6 +13,91 @@
     "bearerAuth" : [ ]
   } ],
   "paths" : {
+    "/api/v1/account/identities" : {
+      "get" : {
+        "operationId" : "accountIdentityList",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAccountIdentitiesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-identity-controller" ]
+      }
+    },
+    "/api/v1/account/identities/google" : {
+      "delete" : {
+        "operationId" : "accountIdentityUnlinkGoogle",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-identity-controller" ]
+      },
+      "post" : {
+        "operationId" : "accountIdentityStartGoogleLink",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LinkGoogleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLinkGoogleResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-identity-controller" ]
+      }
+    },
     "/api/v1/alarms" : {
       "get" : {
         "operationId" : "alarmList",
@@ -3485,6 +3570,20 @@
       }
     },
     "schemas" : {
+      "AccountIdentitiesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "has_password" : {
+            "type" : "boolean"
+          },
+          "identities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LinkedIdentityDto"
+            }
+          }
+        }
+      },
       "AlarmDto" : {
         "type" : "object",
         "properties" : {
@@ -3760,6 +3859,24 @@
           }
         }
       },
+      "ApiResponseAccountIdentitiesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AccountIdentitiesResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseAlarmDto" : {
         "type" : "object",
         "properties" : {
@@ -3981,6 +4098,24 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ForgotPasswordAcceptedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseLinkGoogleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/LinkGoogleResponse"
           },
           "message" : {
             "type" : "string"
@@ -4968,6 +5103,40 @@
           }
         },
         "required" : [ "message" ]
+      },
+      "LinkGoogleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "password" ]
+      },
+      "LinkGoogleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "authorize_url" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LinkedIdentityDto" : {
+        "type" : "object",
+        "properties" : {
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string"
+          }
+        }
       },
       "LogContextDto" : {
         "type" : "object",

@@ -32,6 +32,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -176,28 +177,18 @@ public class AuthService {
         boolean emailChanged = !Objects.equals(EmailPolicy.canonical(oldEmail), newEmail);
 
         if (emailChanged) {
-            if (loginLimiter.isLocked(user.getId(), user.getUsername())) {
-                throw new LoginLockedException(loginLimiter.lockDuration());
-            }
             String currentPassword = request.currentPassword();
             if (currentPassword == null || currentPassword.isBlank()) {
+                if (loginLimiter.isLocked(user.getId(), user.getUsername())) {
+                    throw new LoginLockedException(loginLimiter.lockDuration());
+                }
                 throw new FaultLensException(
                         "Current password is required to change your e-mail address",
                         "CURRENT_PASSWORD_REQUIRED");
             }
-            String storedHash = user.getPassword();
-            boolean hasPassword = storedHash != null && !storedHash.isBlank();
-            boolean overByteLimit = PasswordPolicy.utf8ByteLength(currentPassword) > PasswordPolicy.MAX_BYTES;
-            boolean matches = !overByteLimit && hasPassword
-                    && passwordEncoder.matches(currentPassword, storedHash);
-            if (overByteLimit || !hasPassword) {
-                passwordEncoder.matches("dummy-password-for-timing", DUMMY_PASSWORD_HASH);
-            }
-            if (!matches) {
-                loginLimiter.recordFailure(user.getId(), user.getUsername());
+            if (!verifyCurrentPassword(user, currentPassword)) {
                 throw new FaultLensException("Current password is incorrect", "INVALID_CURRENT_PASSWORD");
             }
-            loginLimiter.reset(user.getId(), user.getUsername());
         }
 
         if (!newUsername.equalsIgnoreCase(user.getUsername())
@@ -259,17 +250,9 @@ public class AuthService {
         UserAccount user = findUserById(userId);
         // Same lockout counter as sign-in and the e-mail change: a stolen access token must not
         // allow unlimited guesses of the current password here.
-        if (loginLimiter.isLocked(user.getId(), user.getUsername())) {
-            throw new LoginLockedException(loginLimiter.lockDuration());
-        }
-        String storedHash = user.getPassword();
-        boolean hasPassword = storedHash != null && !storedHash.isBlank();
-        boolean overByteLimit = PasswordPolicy.utf8ByteLength(request.currentPassword()) > PasswordPolicy.MAX_BYTES;
-        if (overByteLimit || !hasPassword || !passwordEncoder.matches(request.currentPassword(), storedHash)) {
-            loginLimiter.recordFailure(user.getId(), user.getUsername());
+        if (!verifyCurrentPassword(user, request.currentPassword())) {
             throw new FaultLensException("Current password is incorrect", "INVALID_CURRENT_PASSWORD");
         }
-        loginLimiter.reset(user.getId(), user.getUsername());
         if (request.newPassword().equals(request.currentPassword())) {
             throw new FaultLensException("New password must differ from the current password", "PASSWORD_REUSED");
         }
@@ -282,6 +265,38 @@ public class AuthService {
             refreshTokens.revokeAllStrict(saved.getId());
         }
         return sessionFor(saved);
+    }
+
+    /**
+     * Verifies {@code candidatePassword} against {@code user}'s stored password hash using the
+     * shared per-account login lockout counter and constant-work BCrypt fallback.
+     *
+     * <p>Runs outside any DB transaction ({@link Propagation#NOT_SUPPORTED}) so BCrypt CPU work
+     * does not hold a database connection when invoked via the Spring proxy (e.g. from
+     * {@code AccountIdentityService}).
+     *
+     * @throws LoginLockedException when the account is currently locked
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public boolean verifyCurrentPassword(UserAccount user, String candidatePassword) {
+        if (loginLimiter.isLocked(user.getId(), user.getUsername())) {
+            throw new LoginLockedException(loginLimiter.lockDuration());
+        }
+        String storedHash = user.getPassword();
+        boolean hasPassword = storedHash != null && !storedHash.isBlank();
+        boolean overByteLimit = candidatePassword != null
+                && PasswordPolicy.utf8ByteLength(candidatePassword) > PasswordPolicy.MAX_BYTES;
+        boolean matches = candidatePassword != null && !overByteLimit && hasPassword
+                && passwordEncoder.matches(candidatePassword, storedHash);
+        if (candidatePassword == null || overByteLimit || !hasPassword) {
+            passwordEncoder.matches("dummy-password-for-timing", DUMMY_PASSWORD_HASH);
+        }
+        if (!matches) {
+            loginLimiter.recordFailure(user.getId(), user.getUsername());
+            return false;
+        }
+        loginLimiter.reset(user.getId(), user.getUsername());
+        return true;
     }
 
     private void publishEmailChangedSafely(

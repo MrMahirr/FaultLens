@@ -27,6 +27,17 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
     @Query("SELECT u FROM UserAccount u WHERE u.email IS NOT NULL AND LOWER(u.email) = LOWER(:email)")
     Optional<UserAccount> findByEmailIgnoreCase(@Param("email") String email);
 
+    /**
+     * Finds and row-locks any accounts matching {@code email} by case-insensitive e-mail or legacy
+     * username (uses {@code idx_users_email_lower} and {@code idx_users_username_lower}), ordered
+     * by id so concurrent locks stay deadlock-free.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM UserAccount u "
+            + "WHERE (u.email IS NOT NULL AND LOWER(u.email) = LOWER(:email)) "
+            + "OR LOWER(u.username) = LOWER(:email) ORDER BY u.id ASC")
+    List<UserAccount> findAndLockByEmailOrLegacyUsername(@Param("email") String email);
+
     /** Loads the account with a row lock so concurrent self-service edits are serialized. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM UserAccount u WHERE u.id = :id")

@@ -2,6 +2,7 @@ package com.faultlens.api.controller;
 
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,7 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
 import com.faultlens.api.dto.AuthDtos.TokenResponse;
 import com.faultlens.api.exception.GlobalExceptionHandler;
+import com.faultlens.api.oauth.OAuthCookieFactory;
 import com.faultlens.api.security.LoginLockedException;
+import com.faultlens.api.security.RefreshCookieFactory;
 import com.faultlens.api.service.AuthService;
 import com.faultlens.api.service.AuthService.AuthSession;
 import jakarta.servlet.http.Cookie;
@@ -35,7 +38,9 @@ class AuthControllerTest {
     @BeforeEach
     void setUp() {
         authService = mock(AuthService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, true, Duration.ofDays(7)))
+        RefreshCookieFactory refreshCookies = new RefreshCookieFactory(true, Duration.ofDays(7));
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new AuthController(authService, refreshCookies, new OAuthCookieFactory(refreshCookies)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -85,7 +90,16 @@ class AuthControllerTest {
     void logoutRevokesAndClearsTheCookie() throws Exception {
         mockMvc.perform(post("/api/v1/auth/logout").cookie(new Cookie("faultlens_refresh", "refresh-1")))
                 .andExpect(status().isNoContent())
-                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE, allOf(
+                        hasItem(allOf(containsString("faultlens_refresh="), containsString("Max-Age=0"))),
+                        hasItem(allOf(
+                                containsString("fl_oauth_link="),
+                                containsString("Path=/api/v1/auth/oauth2"),
+                                containsString("Max-Age=0"))),
+                        hasItem(allOf(
+                                containsString("fl_oauth_state="),
+                                containsString("Path=/api/v1/auth/oauth2"),
+                                containsString("Max-Age=0"))))));
 
         verify(authService).logout("refresh-1");
     }

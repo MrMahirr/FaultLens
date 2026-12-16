@@ -39,6 +39,7 @@ public class AuthRateLimiter {
     static final String FORGOT_IP_PREFIX = "faultlens:auth-rate:forgot-ip:";
     static final String RESET_IP_PREFIX = "faultlens:auth-rate:reset-ip:";
     static final String EMAIL_CONFIRM_IP_PREFIX = "faultlens:auth-rate:email-confirm-ip:";
+    static final String OAUTH_AUTHORIZE_IP_PREFIX = "faultlens:auth-rate:oauth-authorize-ip:";
     static final String MAIL_EMAIL_PREFIX = "faultlens:auth-rate:mail-email:";
     static final String MAIL_EMAIL_DAY_PREFIX = "faultlens:auth-rate:mail-email-day:";
     static final Duration WINDOW = Duration.ofHours(1);
@@ -123,6 +124,18 @@ public class AuthRateLimiter {
         }
         String key = EMAIL_CONFIRM_IP_PREFIX + ClientIpResolver.rateLimitBucket(clientIp);
         enforce(key, limit, "Too many verification e-mail requests from this IP; try again later");
+    }
+
+    /**
+     * Enforces the hourly per-IP limit of /api/v1/auth/oauth2/authorize/** (IPv4 /32, IPv6 /64).
+     */
+    public void checkOAuthAuthorizeIp(String clientIp) {
+        long limit = properties.getOauthAuthorizeRateLimitPerHourPerIp();
+        if (limit <= 0) {
+            return;
+        }
+        String key = OAUTH_AUTHORIZE_IP_PREFIX + ClientIpResolver.rateLimitBucket(clientIp);
+        enforce(key, limit, "Too many OAuth sign-in requests from this IP; try again later");
     }
 
     /**

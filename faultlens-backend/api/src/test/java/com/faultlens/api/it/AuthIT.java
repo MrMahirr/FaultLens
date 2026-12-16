@@ -140,7 +140,14 @@ class AuthIT extends AbstractIntegrationTest {
 
         ResponseEntity<JsonNode> logout = postWithCookie("/api/v1/auth/logout", cookie);
         assertThat(logout.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(logout.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
+        List<String> setCookies = logout.getHeaders().get(HttpHeaders.SET_COOKIE);
+        assertThat(setCookies).anyMatch(c -> c.startsWith("faultlens_refresh=") && c.contains("Max-Age=0"));
+        assertThat(setCookies).anyMatch(c -> c.startsWith("fl_oauth_link=")
+                && c.contains("Path=/api/v1/auth/oauth2")
+                && c.contains("Max-Age=0"));
+        assertThat(setCookies).anyMatch(c -> c.startsWith("fl_oauth_state=")
+                && c.contains("Path=/api/v1/auth/oauth2")
+                && c.contains("Max-Age=0"));
         assertThat(postWithCookie("/api/v1/auth/refresh", cookie).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 

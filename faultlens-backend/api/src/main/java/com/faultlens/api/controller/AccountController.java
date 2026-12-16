@@ -18,16 +18,14 @@ import com.faultlens.api.dto.AuthDtos.ResetPasswordResponse;
 import com.faultlens.api.dto.AuthDtos.TokenResponse;
 import com.faultlens.api.dto.AuthDtos.VerifyEmailRequest;
 import com.faultlens.api.security.CurrentUser;
+import com.faultlens.api.security.RefreshCookieFactory;
 import com.faultlens.api.service.AuthService.AuthSession;
 import com.faultlens.common.dto.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.security.Principal;
-import java.time.Duration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -46,22 +44,19 @@ public class AccountController {
     private final PasswordResetService passwordResetService;
     private final EmailConfirmationService emailConfirmationService;
     private final ClientIpResolver clientIpResolver;
-    private final boolean secureCookie;
-    private final Duration refreshTtl;
+    private final RefreshCookieFactory refreshCookies;
 
     public AccountController(
             RegistrationService registrationService,
             PasswordResetService passwordResetService,
             EmailConfirmationService emailConfirmationService,
             ClientIpResolver clientIpResolver,
-            @Value("${faultlens.auth.refresh-cookie-secure:true}") boolean secureCookie,
-            @Value("${faultlens.auth.refresh-ttl:P7D}") Duration refreshTtl) {
+            RefreshCookieFactory refreshCookies) {
         this.registrationService = registrationService;
         this.passwordResetService = passwordResetService;
         this.emailConfirmationService = emailConfirmationService;
         this.clientIpResolver = clientIpResolver;
-        this.secureCookie = secureCookie;
-        this.refreshTtl = refreshTtl;
+        this.refreshCookies = refreshCookies;
     }
 
     /** Public authentication capabilities so the UI can show/hide registration and password reset. */
@@ -96,7 +91,7 @@ public class AccountController {
         AuthSession session = registrationService.verifyEmail(request, clientIpResolver.resolve(httpRequest));
         ResponseEntity.BodyBuilder response = ResponseEntity.ok();
         if (session.refreshToken() != null) {
-            response.header(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), refreshTtl));
+            response.header(HttpHeaders.SET_COOKIE, refreshCookies.issue(session.refreshToken()));
         }
         return response.body(ApiResponse.ok(session.token()));
     }
@@ -168,18 +163,7 @@ public class AccountController {
         String clientIp = clientIpResolver.resolve(httpRequest);
         ResetPasswordResponse body = passwordResetService.resetPassword(request, clientIp);
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
+                .header(HttpHeaders.SET_COOKIE, refreshCookies.clear())
                 .body(ApiResponse.ok(body));
-    }
-
-    private String cookie(String value, Duration maxAge) {
-        return ResponseCookie.from(AuthController.REFRESH_COOKIE, value)
-                .httpOnly(true)
-                .secure(secureCookie)
-                .sameSite("Strict")
-                .path(AuthController.COOKIE_PATH)
-                .maxAge(maxAge)
-                .build()
-                .toString();
     }
 }

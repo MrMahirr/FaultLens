@@ -77,6 +77,9 @@ class ApiContractIT extends AbstractIntegrationTest {
     static final Set<String> CONFIRM_EMAIL = Set.of("status");
     static final Set<String> FORGOT_PASSWORD_ACCEPTED = Set.of("status");
     static final Set<String> RESET_PASSWORD = Set.of("status");
+    static final Set<String> ACCOUNT_IDENTITIES = Set.of("identities", "has_password");
+    static final Set<String> LINKED_IDENTITY = Set.of("provider", "email", "created_at");
+    static final Set<String> LINK_GOOGLE = Set.of("authorize_url");
 
     @Autowired
     private LogEventProducer producer;
@@ -166,6 +169,7 @@ class ApiContractIT extends AbstractIntegrationTest {
         assertObject(get("/api/v1/settings/language", token), DEFAULT_LANGUAGE);
         assertObject(get("/api/v1/auth/config", null), AUTH_CONFIG);
         assertObject(get("/api/v1/auth/profile", token), PROFILE);
+        assertObject(get("/api/v1/account/identities", token), ACCOUNT_IDENTITIES);
         assertObject(login("admin", ADMIN_PASSWORD), TOKEN);
         // Same username (other ITs share the admin token); a rename is covered by AuthServiceTest.
         String email = get("/api/v1/auth/profile", token).getBody().at("/data/email").asText();

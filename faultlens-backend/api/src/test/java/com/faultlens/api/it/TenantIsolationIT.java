@@ -420,6 +420,14 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 "/api/v1/auth/password",
                 f -> Map.of("current_password", "wrong-current-pass", "new_password", "new-password-123"),
                 HttpStatus.BAD_REQUEST));
+        put(table, HttpMethod.GET, "/api/v1/account/identities", EndpointSpec.selfAccount(
+                "/api/v1/account/identities", f -> null, HttpStatus.OK));
+        put(table, HttpMethod.POST, "/api/v1/account/identities/google", EndpointSpec.selfAccount(
+                "/api/v1/account/identities/google",
+                f -> Map.of("password", "wrong-current-pass"),
+                HttpStatus.SERVICE_UNAVAILABLE));
+        put(table, HttpMethod.DELETE, "/api/v1/account/identities/google", EndpointSpec.selfAccount(
+                "/api/v1/account/identities/google", f -> null, HttpStatus.NO_CONTENT));
         put(table, HttpMethod.GET, "/api/v1/settings/notifications", EndpointSpec.selfAccount(
                 "/api/v1/settings/notifications", f -> null, HttpStatus.OK));
         put(table, HttpMethod.PUT, "/api/v1/settings/notifications", EndpointSpec.selfAccount(

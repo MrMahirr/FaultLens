@@ -19,6 +19,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "com.faultlens.processor.model",
         "com.faultlens.analyzer.model",
         "com.faultlens.api.model",
+        "com.faultlens.api.oauth",
         "com.faultlens.api.workspace"
 })
 @EnableJpaRepositories(basePackages = {
@@ -26,6 +27,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "com.faultlens.processor.repository",
         "com.faultlens.analyzer.repository",
         "com.faultlens.api.repository",
+        "com.faultlens.api.oauth",
         "com.faultlens.api.workspace"
 })
 public class FaultLensApiApplication {
