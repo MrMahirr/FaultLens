@@ -24,11 +24,15 @@ import org.springframework.transaction.annotation.Transactional;
  * {@link WorkspaceMemberService} (the new owner stops being managed) follow it, so they wait for each
  * other instead of deadlocking. Membership changes that touch no account (role changes, ending an
  * invited membership, making a staff account) take only the workspace's row: they hold no other lock
- * while waiting for it, so they cannot close a cycle.
+ * while waiting for it, so they cannot close a cycle. Accepting an invitation (P11 / 19,
+ * {@link InvitationAcceptanceService}) locks the account's row and then the workspace; this row comes
+ * before them when the default workspace is the one joined.
  *
  * <p>The bridge works only on accounts that are not managed by another workspace: a staff account of a
  * company belongs to that company alone, so {@code UserService} refuses a platform role change of one
- * ({@code 409 ACCOUNT_MANAGED}) before {@link #updateRole} would add it to the default workspace.
+ * ({@code 409 ACCOUNT_MANAGED}) before {@link #updateRole} would add it to the default workspace. Nor
+ * does it take hold of an account that is somebody's own in another workspace, see
+ * {@link #syncAccountManagement}.
  */
 @Service
 @RequiredArgsConstructor
@@ -111,6 +115,12 @@ public class DefaultWorkspaceMembership {
      * administrators and owners of any live workspace have {@code managed_by_workspace_id = NULL};
      * all other accounts are managed by the default workspace (preserving an existing workspace if
      * already set). Must run after membership updates so ownership transfers are reflected.
+     *
+     * <p>An unmanaged account stays unmanaged when it is a member of another live workspace or ever
+     * accepted an invitation (P11 / 19): the managers of the default workspace could otherwise reset its
+     * password and act in that workspace. The caller holds the account's row lock, which accepting an
+     * invitation takes as well: either the acceptance is committed and seen here, or it comes second and
+     * finds the account managed.
      */
     private void syncAccountManagement(long userId, boolean admin) {
         jdbc.update("""
@@ -125,10 +135,20 @@ public class DefaultWorkspaceMembership {
                                 WHERE wm.user_id = users.id
                                   AND wm.role = ?
                            ) THEN NULL
+                           WHEN managed_by_workspace_id IS NULL AND (
+                               EXISTS (
+                                   SELECT 1
+                                     FROM workspace_members wm
+                                     JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
+                                    WHERE wm.user_id = users.id
+                                      AND wm.workspace_id <> ?
+                               )
+                               OR EXISTS (SELECT 1 FROM workspace_invitations i WHERE i.accepted_by = users.id)
+                           ) THEN NULL
                            ELSE COALESCE(managed_by_workspace_id, ?)
                        END
                  WHERE id = ?
-                """, admin, admin, WorkspaceRole.OWNER.name(), DEFAULT_WORKSPACE_ID, userId);
+                """, admin, admin, WorkspaceRole.OWNER.name(), DEFAULT_WORKSPACE_ID, DEFAULT_WORKSPACE_ID, userId);
     }
 
     /**

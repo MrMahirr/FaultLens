@@ -132,10 +132,6 @@ public class AuthController {
     }
 
     private ResponseEntity<ApiResponse<TokenResponse>> withSession(AuthSession session) {
-        ResponseEntity.BodyBuilder response = ResponseEntity.ok();
-        if (session.refreshToken() != null) {
-            response.header(HttpHeaders.SET_COOKIE, refreshCookies.issue(session.refreshToken()));
-        }
-        return response.body(ApiResponse.ok(session.token()));
+        return SessionResponses.signedIn(session, refreshCookies);
     }
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.faultlens.api.it.LiveSocketClient.LiveSocket;
+import com.faultlens.api.it.TenantFixture.Invited;
 import com.faultlens.api.it.TenantFixture.ProjectData;
 import com.faultlens.api.it.TenantFixture.User;
 import com.faultlens.api.security.JwtService;
@@ -118,7 +119,8 @@ class TenantIsolationIT extends AbstractIntegrationTest {
     /** Fixture bundle passed to each endpoint's path/body resolver. */
     private record Fixtures(ProjectData own, ProjectData foreign, User ownerA, User editorA, User ownerB, User editorB,
                             String foreignWebhookMarker, long foreignExtraEntryId,
-                            long foreignExtraActiveAlarmId, long foreignExtraAcknowledgedAlarmId) {
+                            long foreignExtraActiveAlarmId, long foreignExtraAcknowledgedAlarmId,
+                            Invited foreignInvitation) {
         List<Long> allForeignLogEntryIds() {
             return List.of(foreign.entry(), foreign.neighbour(), foreignExtraEntryId);
         }
@@ -188,6 +190,14 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                                              BiConsumer<TenantIsolationIT, JsonNode> ownIdsControl) {
             return new EndpointSpec(EndpointKind.WORKSPACE_MANAGEMENT, d -> memberPath.apply(d, UNKNOWN_ID),
                     f -> memberPath.apply(f.foreign(), f.editorB().id()), body, HttpStatus.NOT_FOUND, null, ownIdsControl);
+        }
+
+        /** As {@link #memberManagement}, for one invitation: the foreign path names B's open invitation. */
+        static EndpointSpec invitationManagement(java.util.function.BiFunction<ProjectData, Long, String> invitationPath,
+                                                 BiConsumer<TenantIsolationIT, JsonNode> ownIdsControl) {
+            return new EndpointSpec(EndpointKind.WORKSPACE_MANAGEMENT, d -> invitationPath.apply(d, UNKNOWN_ID),
+                    f -> invitationPath.apply(f.foreign(), f.foreignInvitation().id()), f -> null, HttpStatus.NOT_FOUND,
+                    null, ownIdsControl);
         }
 
         static EndpointSpec globalAdmin(Function<Fixtures, String> path, Function<Fixtures, Object> body) {
@@ -447,6 +457,26 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 f -> Map.of("user_id", f.editorB().id()),
                 TenantIsolationIT::assertOwnOwnershipTransfer));
 
+        // Invitations (P11 / 19). No mail server is configured here, so a write that reaches the handler
+        // answers MAIL_NOT_CONFIGURED; InvitationIT sends them for real.
+        put(table, HttpMethod.GET, "/api/v1/workspaces/{id}/invitations", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/invitations",
+                f -> null,
+                TenantIsolationIT::assertOwnInvitationList));
+        put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/invitations", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/invitations",
+                f -> Map.of("email", "iso-probe@example.test", "role", "MEMBER"),
+                TenantIsolationIT::assertOwnInvitationCreation));
+        put(table, HttpMethod.DELETE, "/api/v1/workspaces/{id}/invitations/{invitationId}",
+                EndpointSpec.invitationManagement(
+                        (d, invitation) -> "/api/v1/workspaces/" + d.project().workspaceId() + "/invitations/" + invitation,
+                        TenantIsolationIT::assertOwnInvitationRevocation));
+        put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/invitations/{invitationId}/resend",
+                EndpointSpec.invitationManagement(
+                        (d, invitation) -> "/api/v1/workspaces/" + d.project().workspaceId() + "/invitations/" + invitation
+                                + "/resend",
+                        TenantIsolationIT::assertOwnInvitationResend));
+
         // Self-account endpoints (always scoped to CurrentUser.id(), even if B's project header is sent)
         put(table, HttpMethod.GET, "/api/v1/auth/profile", EndpointSpec.selfAccount(
                 "/api/v1/auth/profile", f -> null, HttpStatus.OK));
@@ -504,7 +534,20 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         put(table, HttpMethod.POST, "/api/v1/workspaces", EndpointSpec.globalAdmin(
                 f -> "/api/v1/workspaces", f -> Map.of("name", CREATED_PREFIX + UUID.randomUUID())));
 
+        // B's real invitation token in the hands of A's owner: it was sent to somebody else.
+        put(table, HttpMethod.POST, "/api/v1/invitations/accept", EndpointSpec.selfAccount(
+                "/api/v1/invitations/accept", f -> Map.of("token", f.foreignInvitation().token()), HttpStatus.CONFLICT,
+                (it, body) -> assertThat(body.at("/error/code").asText()).isEqualTo("INVITATION_EMAIL_MISMATCH")));
+
         // Public auth lifecycle
+        put(table, HttpMethod.POST, "/api/v1/invitations/preview", EndpointSpec.publicAuth(
+                "/api/v1/invitations/preview",
+                f -> Map.of("token", "invalid-probe-token"),
+                HttpStatus.BAD_REQUEST));
+        put(table, HttpMethod.POST, "/api/v1/invitations/register", EndpointSpec.publicAuth(
+                "/api/v1/invitations/register",
+                f -> Map.of("token", "invalid-probe-token", "username", "iso-probe-invited", "password", "Probe-Pass-1!"),
+                HttpStatus.BAD_REQUEST));
         put(table, HttpMethod.GET, "/api/v1/auth/config", EndpointSpec.publicAuth(
                 "/api/v1/auth/config", f -> null, HttpStatus.OK));
         put(table, HttpMethod.POST, "/api/v1/auth/register", EndpointSpec.publicAuth(
@@ -631,7 +674,8 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         tenants.seedNotificationSettings(ownerB, foreignWebhookMarker);
 
         fixtures = new Fixtures(dataA, dataB, ownerA, editorA, ownerB, editorB, foreignWebhookMarker,
-                foreignExtraEntryId, foreignExtraActiveAlarmId, foreignExtraAcknowledgedAlarmId);
+                foreignExtraEntryId, foreignExtraActiveAlarmId, foreignExtraAcknowledgedAlarmId,
+                tenants.invitation(workspaceB, ownerB));
         foreignProjectBefore = tenants.snapshotProject(projectB);
         foreignPlatformBefore = tenants.snapshotTenantPlatformRows(projectB, List.of(ownerB, editorB));
         assertForeignUntouched = true;
@@ -1261,6 +1305,56 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         owner.update("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?", workspace, heir.id());
         assertThat(owner.queryForObject("SELECT role FROM workspace_members WHERE workspace_id = ? AND user_id = ?",
                 String.class, workspace, fixtures.ownerA().id())).isEqualTo("OWNER");
+    }
+
+    private String ownInvitationsPath() {
+        return "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/invitations";
+    }
+
+    /** A's owner lists A's invitation, not B's; a member of A may not. */
+    private void assertOwnInvitationList(JsonNode ignored) {
+        Invited own = tenants.invitation(fixtures.own().project().workspaceId(), fixtures.ownerA());
+        ResponseEntity<JsonNode> listed = exchange(HttpMethod.GET, ownInvitationsPath(), fixtures.ownerA().token(), null);
+        assertThat(listed.getStatusCode()).as("GET invitations as owner").isEqualTo(HttpStatus.OK);
+        assertThat(extractIds(listed.getBody().at("/data"))).contains(own.id())
+                .doesNotContain(fixtures.foreignInvitation().id());
+        assertContainsNothingOfForeign("GET invitations (own)", listed.getBody());
+        assertError(exchange(HttpMethod.GET, ownInvitationsPath(), fixtures.editorA().token(), null),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "GET invitations as a member");
+    }
+
+    private void assertOwnInvitationCreation(JsonNode ignored) {
+        Map<String, Object> body = Map.of("email", "iso-probe@example.test", "role", "MEMBER");
+        assertError(exchange(HttpMethod.POST, ownInvitationsPath(), fixtures.ownerA().token(), body),
+                HttpStatus.CONFLICT, "MAIL_NOT_CONFIGURED", "POST invitations as owner");
+        assertThat(owner.queryForObject("SELECT count(*) FROM workspace_invitations WHERE email = 'iso-probe@example.test'",
+                Long.class)).as("nothing is written without mail").isZero();
+        assertError(exchange(HttpMethod.POST, ownInvitationsPath(), fixtures.editorA().token(), body),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "POST invitations as a member");
+    }
+
+    /** A's owner revokes A's invitation; B's is unknown through A; a member of A revokes nothing. */
+    private void assertOwnInvitationRevocation(JsonNode ignored) {
+        String own = ownInvitationsPath() + "/" + tenants.invitation(fixtures.own().project().workspaceId(),
+                fixtures.ownerA()).id();
+        assertError(exchange(HttpMethod.DELETE, own, fixtures.editorA().token(), null),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "DELETE invitation as a member");
+        assertError(exchange(HttpMethod.DELETE, ownInvitationsPath() + "/" + fixtures.foreignInvitation().id(),
+                fixtures.ownerA().token(), null), HttpStatus.NOT_FOUND, "INVITATION_NOT_FOUND", "DELETE B's invitation via A");
+        assertThat(exchange(HttpMethod.DELETE, own, fixtures.ownerA().token(), null).getStatusCode())
+                .as("DELETE own invitation").isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    private void assertOwnInvitationResend(JsonNode ignored) {
+        Invited invitation = tenants.invitation(fixtures.own().project().workspaceId(), fixtures.ownerA());
+        String own = ownInvitationsPath() + "/" + invitation.id() + "/resend";
+        String row = "SELECT to_jsonb(i)::text FROM workspace_invitations i WHERE id = ?";
+        String before = owner.queryForObject(row, String.class, invitation.id());
+        assertError(exchange(HttpMethod.POST, own, fixtures.ownerA().token(), null),
+                HttpStatus.CONFLICT, "MAIL_NOT_CONFIGURED", "resend own invitation");
+        assertError(exchange(HttpMethod.POST, own, fixtures.editorA().token(), null),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "resend as a member");
+        assertThat(owner.queryForObject(row, String.class, invitation.id())).as("the old link still works").isEqualTo(before);
     }
 
     private void assertWorkspacesIsolated(JsonNode body) {

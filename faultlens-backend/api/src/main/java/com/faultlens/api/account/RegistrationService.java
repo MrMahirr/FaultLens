@@ -23,7 +23,6 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 import lombok.RequiredArgsConstructor;
@@ -100,7 +99,7 @@ public class RegistrationService {
         String email = normalizeEmail(request.email());
         WorkspaceType accountType = request.accountType();
         String workspaceName = normalizeWorkspaceName(accountType, request.workspaceName(), username);
-        String locale = normalizeLocale(request.locale());
+        String locale = LocalePolicy.normalizeOptional(request.locale());
 
         // Spent first (hourly + daily), before any username/e-mail branching, so the limiter never
         // depends on what the database says.
@@ -108,6 +107,7 @@ public class RegistrationService {
 
         // Hash before entering the transaction so BCrypt CPU time never holds a DB connection.
         String passwordHash = passwordEncoder.encode(request.password());
+        pendingAccountCleaner.purgeExpiredPending();
 
         RegistrationOutcome outcome;
         try {
@@ -119,7 +119,6 @@ public class RegistrationService {
                 // sequential ones on every path (new, pending, activated). Fixed lock order
                 // (username, then e-mail) keeps it deadlock free.
                 AccountNameLocks.lock(jdbc, username, email);
-                purgeExpiredPending();
 
                 List<ExistingAccount> existingMatches = findAndLockByEmailOrLegacyUsername(email);
                 Optional<ExistingAccount> active = existingMatches.stream()
@@ -370,8 +369,8 @@ public class RegistrationService {
         String email = normalizeEmail(request.email());
         rateLimiter.checkMailForEmail(email);
 
+        pendingAccountCleaner.purgeExpiredPending();
         RegistrationOutcome outcome = transaction.execute(status -> {
-            purgeExpiredPending();
             List<ResendTarget> targets = jdbc.query(
                     "SELECT id, username, email, locale, activated_at, created_at FROM users "
                             + "WHERE email IS NOT NULL AND lower(email) = lower(?) FOR UPDATE",
@@ -394,11 +393,6 @@ public class RegistrationService {
 
         sendMailSafely(outcome);
         return RegistrationAcceptedResponse.ACCEPTED;
-    }
-
-    /** Expired pending accounts do not exist: delete the ones past created_at + 48h (index-bounded). */
-    private void purgeExpiredPending() {
-        pendingAccountCleaner.purgeExpiredPending();
     }
 
     /** True when another account (not {@code exceptUserId}) already holds {@code username}. */
@@ -491,18 +485,6 @@ public class RegistrationService {
             throw new FaultLensException("Workspace name must be at least 2 characters", "INVALID_WORKSPACE_NAME");
         }
         return trimmed;
-    }
-
-    /** The chosen language, or null when none was given (the instance language then applies). */
-    private static String normalizeLocale(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String normalized = raw.trim().toLowerCase(Locale.ROOT);
-        if ("tr".equals(normalized) || "en".equals(normalized)) {
-            return normalized;
-        }
-        throw new FaultLensException("Locale must be 'tr' or 'en'", "INVALID_LOCALE");
     }
 
     private record PendingRegistration(WorkspaceType accountType, String workspaceName) {

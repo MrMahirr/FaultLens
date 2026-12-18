@@ -64,6 +64,17 @@ public final class EmailPolicy {
         return trimmed.isEmpty() ? null : trimmed.toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * The address with only the first character of its local part, and its full domain
+     * ({@code a***@acme.com}): enough for the person who was written to at it to tell which of their
+     * addresses is meant. For logs use {@link com.faultlens.api.mail.AccountMailer#maskEmail}, which
+     * hides the domain as well.
+     */
+    public static String maskLocalPart(String email) {
+        int at = email.lastIndexOf('@');
+        return at <= 0 ? "***" : email.charAt(0) + "***" + email.substring(at);
+    }
+
     /** True when every character is printable ASCII (used to keep non-ASCII text out of e-mail look-ups). */
     public static boolean isAscii(String value) {
         if (value == null) {

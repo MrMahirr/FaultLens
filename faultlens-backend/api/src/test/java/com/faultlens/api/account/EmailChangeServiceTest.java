@@ -145,7 +145,7 @@ class EmailChangeServiceTest {
         when(tokenService.consumeDetailed("tok-race", TokenType.EMAIL_CHANGE))
                 .thenReturn(new ConsumeResult(ConsumeStatus.CONSUMED, 7L));
         stubUserQuery(7L, "alice", "old@example.test", pending, "en", true, true);
-        when(jdbc.query(contains("FROM users\n                 WHERE id <> ?"), any(RowMapper.class),
+        when(jdbc.query(contains("WHERE id <> ?"), any(RowMapper.class),
                 eq(7L), eq(pending), eq(pending))).thenReturn(List.of());
         when(jdbc.update(contains("UPDATE users"), eq(pending), any(Timestamp.class), eq(7L)))
                 .thenThrow(new DataIntegrityViolationException("idx_users_email_lower"));
@@ -172,7 +172,7 @@ class EmailChangeServiceTest {
         when(jdbc.query(contains("FOR UPDATE"), any(RowMapper.class), eq(7L)))
                 .thenAnswer(inv -> List.of(mapUser(inv.getArgument(1), "alice", "old@example.test", oldPending, "en", true)))
                 .thenAnswer(inv -> List.of(mapUser(inv.getArgument(1), "alice", "old@example.test", newerPending, "en", true)));
-        when(jdbc.query(contains("FROM users\n                 WHERE id <> ?"), any(RowMapper.class),
+        when(jdbc.query(contains("WHERE id <> ?"), any(RowMapper.class),
                 eq(7L), eq(oldPending), eq(oldPending))).thenReturn(List.of());
         when(jdbc.update(contains("UPDATE users"), eq(oldPending), any(Timestamp.class), eq(7L)))
                 .thenThrow(new DataIntegrityViolationException("idx_users_email_lower"));
@@ -182,6 +182,50 @@ class EmailChangeServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", "EMAIL_TAKEN");
 
         verify(pendingEmailChange, never()).discard(anyLong());
+    }
+
+    /** It was there, then a purge removed it: the address is free. Confirmed instead, it is taken. */
+    @Test
+    void aRegistrationThatGoesMeanwhileFreesTheAddressAndOneThatIsConfirmedKeepsIt() {
+        String pending = "busy@example.test";
+        when(tokenService.inspect("tok", TokenType.EMAIL_CHANGE)).thenReturn(new ConsumeResult(ConsumeStatus.VALID, 7L));
+        when(tokenService.reserveAttempt(eq("tok"), eq(TokenType.EMAIL_CHANGE), anyInt())).thenReturn(OptionalInt.of(1));
+        when(tokenService.boundHash("tok", TokenType.EMAIL_CHANGE))
+                .thenReturn(Optional.of(identityHasher.pseudonym(pending)));
+        when(tokenService.consumeDetailed("tok", TokenType.EMAIL_CHANGE))
+                .thenReturn(new ConsumeResult(ConsumeStatus.CONSUMED, 7L));
+        when(jdbc.update(contains("UPDATE users"), eq(pending), any(Timestamp.class), eq(7L))).thenReturn(1);
+        stubUserQuery(7L, "alice", "old@example.test", pending, "en", true, true);
+        when(pendingAccountCleaner.deletePendingAndReleaseUsername(9L, "squatter")).thenReturn(false);
+
+        stubHolders(pending, false, null);
+        assertThat(service.confirmEmailChange(new ConfirmEmailRequest("tok"), CLIENT_IP)).isNotNull();
+        verify(pendingEmailChange, never()).discard(anyLong());
+
+        stubHolders(pending, false, true);
+        assertThatThrownBy(() -> service.confirmEmailChange(new ConfirmEmailRequest("tok"), CLIENT_IP))
+                .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("errorCode", "EMAIL_TAKEN");
+        verify(pendingEmailChange).discard(7L);
+    }
+
+    /** Who holds the address when it is first read and when it is read again: activated or not, null for nobody. */
+    @SuppressWarnings("unchecked")
+    private void stubHolders(String address, Boolean first, Boolean second) {
+        when(jdbc.query(contains("WHERE id <> ?"), any(RowMapper.class),
+                eq(7L), eq(address), eq(address)))
+                .thenAnswer(inv -> holder(inv.getArgument(1), first))
+                .thenAnswer(inv -> holder(inv.getArgument(1), second));
+    }
+
+    private static List<Object> holder(RowMapper<?> mapper, Boolean activated) throws Exception {
+        if (activated == null) {
+            return List.of();
+        }
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getLong("id")).thenReturn(9L);
+        when(rs.getString("username")).thenReturn("squatter");
+        when(rs.getBoolean("activated")).thenReturn(activated);
+        return List.of(mapper.mapRow(rs, 0));
     }
 
     @SuppressWarnings("unchecked")

@@ -4,6 +4,7 @@ import com.faultlens.api.dto.ErrorEnvelope;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
+import java.util.List;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -55,6 +56,16 @@ public class GlobalExceptionHandler {
             com.faultlens.api.account.OwnershipTransferRequiredException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ErrorEnvelope.withWorkspaces(ex.getErrorCode(), ex.getMessage(), ex.getWorkspaces()));
+    }
+
+    /**
+     * Handles an invitation that was sent to another address (409), naming it masked.
+     */
+    @ExceptionHandler(com.faultlens.api.workspace.InvitationEmailMismatchException.class)
+    public ResponseEntity<ErrorEnvelope> handleInvitationEmailMismatch(
+            com.faultlens.api.workspace.InvitationEmailMismatchException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorEnvelope.withDetails(ex.getErrorCode(), ex.getMessage(), List.of(ex.getMaskedEmail())));
     }
 
     /**

@@ -3,6 +3,7 @@ package com.faultlens.api.account;
 import com.faultlens.api.security.RateLimitExceededException;
 import java.time.Duration;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -19,6 +20,9 @@ import org.springframework.stereotype.Component;
  *   <li>3 account e-mails per hour and 10 per day per e-mail address
  *       ({@code faultlens.auth.mail-rate-limit-per-hour-per-email} / {@code ...-per-day-per-email}).
  *       Both are spent before the username/e-mail branching, so the answer never depends on them.</li>
+ *   <li>50 invitation mails per day per workspace and 5 per day per invited address, and 60 uses of an
+ *       invitation link per hour per client IP ({@code faultlens.auth.invitation-rate-limit-...},
+ *       P11 / 19).</li>
  * </ul>
  *
  * <p>Increment and TTL assignment execute atomically in a single Redis Lua script so a crash
@@ -47,6 +51,9 @@ public class AuthRateLimiter {
     static final String STAFF_CREATE_WORKSPACE_PREFIX = "faultlens:auth-rate:staff-create-workspace:";
     static final String MEMBER_RESET_ACTOR_PREFIX = "faultlens:auth-rate:member-reset-actor:";
     static final String MEMBER_RESET_WORKSPACE_PREFIX = "faultlens:auth-rate:member-reset-workspace:";
+    static final String INVITATION_WORKSPACE_DAY_PREFIX = "faultlens:auth-rate:invitation-workspace-day:";
+    static final String INVITATION_EMAIL_DAY_PREFIX = "faultlens:auth-rate:invitation-email-day:";
+    static final String INVITATION_IP_PREFIX = "faultlens:auth-rate:invitation-ip:";
     static final Duration WINDOW = Duration.ofHours(1);
     static final Duration DAY_WINDOW = Duration.ofDays(1);
 
@@ -62,6 +69,36 @@ public class AuthRateLimiter {
             return {count, ttl}
             """,
             List.class);
+
+    /**
+     * Counts one use on every key, or on none when one of them is at its limit ({@code ARGV[1]}: window,
+     * then a limit per key). Answers the position of the first refusing key (0: counted) and its TTL.
+     */
+    @SuppressWarnings("rawtypes")
+    private static final RedisScript<List> ATOMIC_INCREMENT_ALL_OR_NONE = new DefaultRedisScript<>(
+            """
+            for i, key in ipairs(KEYS) do
+                if tonumber(redis.call('GET', key) or '0') >= tonumber(ARGV[i + 1]) then
+                    local ttl = redis.call('TTL', key)
+                    if ttl == -1 then
+                        redis.call('EXPIRE', key, tonumber(ARGV[1]))
+                        ttl = tonumber(ARGV[1])
+                    end
+                    return {i, ttl}
+                end
+            end
+            for _, key in ipairs(KEYS) do
+                if redis.call('INCR', key) == 1 or redis.call('TTL', key) == -1 then
+                    redis.call('EXPIRE', key, tonumber(ARGV[1]))
+                end
+            end
+            return {0, 0}
+            """,
+            List.class);
+
+    /** One of several limits that count together, see {@link #enforceTogether}. */
+    private record Budget(String key, long limit, String message) {
+    }
 
     private final StringRedisTemplate redis;
     private final AuthProperties properties;
@@ -166,6 +203,34 @@ public class AuthRateLimiter {
     }
 
     /**
+     * Enforces the daily limits of invitation mails (P11 / 19), for a new invitation and for one sent
+     * again alike: per workspace and per invited address across all workspaces. The address has a counter
+     * of its own, so invitations never use up the registration and reset mails of
+     * {@link #checkMailForEmail}. Both count together or not at all: a workspace over its limit does not
+     * use up an address, nor retrying a busy address the workspace. Called after the caller was found to
+     * manage the workspace.
+     */
+    public void checkInvitationMail(long workspaceId, String email) {
+        enforceTogether(DAY_WINDOW, List.of(
+                new Budget(INVITATION_WORKSPACE_DAY_PREFIX + workspaceId,
+                        properties.getInvitationRateLimitPerDayPerWorkspace(),
+                        "Too many invitations sent by this workspace; try again later"),
+                new Budget(INVITATION_EMAIL_DAY_PREFIX + identityHasher.pseudonym(email),
+                        properties.getInvitationRateLimitPerDayPerEmail(),
+                        "Too many invitations sent to this address; try again later")));
+    }
+
+    /**
+     * Enforces the hourly per-IP limit that preview, accept and register of an invitation share (IPv4
+     * /32, IPv6 /64).
+     */
+    public void checkInvitationIp(String clientIp) {
+        enforceIfLimited(INVITATION_IP_PREFIX + ClientIpResolver.rateLimitBucket(clientIp),
+                properties.getInvitationRateLimitPerHourPerIp(),
+                "Too many invitation requests from this IP; try again later");
+    }
+
+    /**
      * Enforces the hourly per-IP limit of /api/v1/auth/oauth2/authorize/** (IPv4 /32, IPv6 /64).
      */
     public void checkOAuthAuthorizeIp(String clientIp) {
@@ -201,6 +266,34 @@ public class AuthRateLimiter {
     private void enforceIfLimited(String key, long limit, String message) {
         if (limit > 0) {
             enforce(key, limit, message);
+        }
+    }
+
+    /** Refuses when one of the budgets is spent, and then counts for none of them; a limit of 0 is off. */
+    private void enforceTogether(Duration window, List<Budget> budgets) {
+        List<Budget> limited = budgets.stream().filter(budget -> budget.limit() > 0).toList();
+        if (limited.isEmpty()) {
+            return;
+        }
+        Object[] arguments = Stream.concat(Stream.of(window.toSeconds()), limited.stream().map(Budget::limit))
+                .map(String::valueOf).toArray();
+        try {
+            @SuppressWarnings("unchecked")
+            List<Object> result = redis.execute(
+                    ATOMIC_INCREMENT_ALL_OR_NONE, limited.stream().map(Budget::key).toList(), arguments);
+            if (result == null || result.size() < 2) {
+                return;
+            }
+            int refusing = (int) toLong(result.get(0), 0L);
+            if (refusing > 0) {
+                long ttl = toLong(result.get(1), window.toSeconds());
+                throw new RateLimitExceededException(ttl > 0 ? ttl : window.toSeconds(),
+                        limited.get(refusing - 1).message());
+            }
+        } catch (RateLimitExceededException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            log.warn("Auth rate limiting unavailable (Redis); failing open", ex);
         }
     }
 

@@ -98,11 +98,7 @@ public class AccountController {
             @Valid @RequestBody VerifyEmailRequest request,
             HttpServletRequest httpRequest) {
         AuthSession session = registrationService.verifyEmail(request, clientIpResolver.resolve(httpRequest));
-        ResponseEntity.BodyBuilder response = ResponseEntity.ok();
-        if (session.refreshToken() != null) {
-            response.header(HttpHeaders.SET_COOKIE, refreshCookies.issue(session.refreshToken()));
-        }
-        return response.body(ApiResponse.ok(session.token()));
+        return SessionResponses.signedIn(session, refreshCookies);
     }
 
     /**

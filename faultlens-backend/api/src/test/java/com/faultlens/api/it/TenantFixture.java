@@ -2,6 +2,7 @@ package com.faultlens.api.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.faultlens.api.account.AuthTokenService;
 import com.faultlens.api.security.JwtService;
 import com.faultlens.common.tenant.TenantScope;
 import java.util.ArrayList;
@@ -23,6 +24,10 @@ final class TenantFixture {
 
     /** A signed-in user. The global role of the token is separate from the memberships on purpose. */
     record User(long id, String username, String token) {
+    }
+
+    /** An open invitation and the token of its link. */
+    record Invited(long id, String token) {
     }
 
     /** One row per project-scoped table (and a second entry without source/pod) in one project. */
@@ -93,6 +98,15 @@ final class TenantFixture {
                 + "ON CONFLICT DO NOTHING", project.workspaceId(), user.id());
         jdbc.update("INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)",
                 project.projectId(), user.id(), role);
+    }
+
+    /** An open invitation of a fresh address, sent by {@code inviter}; there is no mail server in most suites. */
+    Invited invitation(long workspaceId, User inviter) {
+        String token = AuthTokenService.newRawToken();
+        long id = jdbc.queryForObject("INSERT INTO workspace_invitations (workspace_id, email, role, token_hash, "
+                + "invited_by, expires_at) VALUES (?, ?, 'MEMBER', ?, ?, now() + interval '7 days') RETURNING id",
+                Long.class, workspaceId, unique("invited") + "@example.test", AuthTokenService.hash(token), inviter.id());
+        return new Invited(id, token);
     }
 
     void removeFromProject(User user, TenantScope project) {
@@ -169,6 +183,10 @@ final class TenantFixture {
                 "select coalesce(jsonb_agg(to_jsonb(t) order by t.project_id, t.user_id)::text, 'none') "
                         + "from project_members t where project_id = ?",
                 String.class, project.projectId()));
+        rows.put("workspace_invitations", jdbc.queryForObject(
+                "select coalesce(jsonb_agg(to_jsonb(t) order by t.id)::text, 'none') "
+                        + "from workspace_invitations t where workspace_id = ?",
+                String.class, project.workspaceId()));
         Long[] userIds = tenantUsers.stream().map(User::id).toArray(Long[]::new);
         rows.put("users", jdbc.queryForObject(
                 "select coalesce(jsonb_agg(to_jsonb(t) order by t.id)::text, 'none') from users t where id = any(?)",

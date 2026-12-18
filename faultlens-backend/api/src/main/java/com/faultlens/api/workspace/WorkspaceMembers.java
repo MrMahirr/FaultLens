@@ -82,6 +82,14 @@ class WorkspaceMembers {
                 + "WHERE workspace_id = ? AND role = 'OWNER' AND user_id <> ?)", Boolean.class, workspaceId, userId));
     }
 
+    /** Whether a live member of the workspace has this (canonical) address, verified or not. */
+    boolean hasMemberWithEmail(long workspaceId, String email) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM workspace_members wm "
+                + "JOIN users u ON u.id = wm.user_id AND u.deleted_at IS NULL "
+                + "WHERE wm.workspace_id = ? AND u.email IS NOT NULL AND lower(u.email) = lower(?))",
+                Boolean.class, workspaceId, email));
+    }
+
     /** Those of the ids that are live projects of the workspace. */
     Set<Long> liveProjects(long workspaceId, Collection<Long> projectIds) {
         if (projectIds.isEmpty()) {

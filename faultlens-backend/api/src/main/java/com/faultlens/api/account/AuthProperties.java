@@ -81,6 +81,15 @@ public class AuthProperties {
     /** Maximum staff password resets in one workspace per hour, whoever makes them. */
     private long memberPasswordResetRateLimitPerHourPerWorkspace = 50;
 
+    /** Maximum invitation mails (new and sent again) one workspace may send per day (P11 / 19). */
+    private long invitationRateLimitPerDayPerWorkspace = 50;
+
+    /** Maximum invitation mails per day to one address, whichever workspaces send them. */
+    private long invitationRateLimitPerDayPerEmail = 5;
+
+    /** Maximum uses of an invitation link (preview, accept, register) per hour per client IP (/64 for IPv6). */
+    private long invitationRateLimitPerHourPerIp = 60;
+
     /**
      * Secret pepper for the HMAC pseudonyms of e-mail addresses and usernames kept in Redis
      * (see IdentityHasher). Blank: derived from JWT_SECRET.

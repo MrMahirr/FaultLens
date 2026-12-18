@@ -22,8 +22,9 @@ public class ErrorEnvelope {
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private String suggestion;
         /**
-         * Only on {@code SOLE_OWNER} (workspace names) and {@code OWNERSHIP_TRANSFER_REQUIRED}
-         * (workspace slugs): what the error is about.
+         * Only on {@code SOLE_OWNER} (workspace names), {@code OWNERSHIP_TRANSFER_REQUIRED}
+         * (workspace slugs) and {@code INVITATION_EMAIL_MISMATCH} (the invited address, masked): what the
+         * error is about.
          */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private List<String> details;

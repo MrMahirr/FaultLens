@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthTokenService {
     private static final int TOKEN_BYTES = 32;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     public enum TokenType {
         EMAIL_VERIFY(Duration.ofHours(24)),
@@ -66,7 +67,6 @@ public class AuthTokenService {
 
     private final JdbcTemplate jdbc;
     private final Clock clock;
-    private final SecureRandom random = new SecureRandom();
 
     @Autowired
     public AuthTokenService(JdbcTemplate jdbc) {
@@ -111,9 +111,7 @@ public class AuthTokenService {
                 "UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND type = ? AND used_at IS NULL",
                 Timestamp.from(now), userId, type.name());
 
-        byte[] bytes = new byte[TOKEN_BYTES];
-        random.nextBytes(bytes);
-        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String rawToken = newRawToken();
         String tokenHash = hash(rawToken);
         Instant expiresAt = now.plus(type.ttl());
         if (notAfter != null && notAfter.isBefore(expiresAt)) {
@@ -273,6 +271,14 @@ public class AuthTokenService {
         return existing.isEmpty() ? new ConsumeResult(ConsumeStatus.NOT_FOUND, null) : existing.getFirst();
     }
 
+    /** 32 random bytes as URL-safe Base64 without padding (43 characters); to be stored only as {@link #hash}. */
+    public static String newRawToken() {
+        byte[] bytes = new byte[TOKEN_BYTES];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** The SHA-256 of a raw token in lower-case hex: the only form in which a token is stored or looked up. */
     public static String hash(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));

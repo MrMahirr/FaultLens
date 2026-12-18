@@ -35,6 +35,14 @@ class EmailPolicyTest {
     }
 
     @Test
+    void masksAllButTheFirstCharacterAndTheDomain() {
+        assertThat(EmailPolicy.maskLocalPart("ayse.dev@acme.com")).isEqualTo("a***@acme.com");
+        assertThat(EmailPolicy.maskLocalPart("a@acme.com")).isEqualTo("a***@acme.com");
+        assertThat(EmailPolicy.maskLocalPart("@acme.com")).isEqualTo("***");
+        assertThat(EmailPolicy.maskLocalPart("no-address")).isEqualTo("***");
+    }
+
+    @Test
     void canonicalNeverThrowsAndIsLenientForStoredLegacyValues() {
         assertThat(EmailPolicy.canonical(" Old@Example.com ")).isEqualTo("old@example.com");
         assertThat(EmailPolicy.canonical("legacy@gümail.com")).isEqualTo("legacy@gümail.com");

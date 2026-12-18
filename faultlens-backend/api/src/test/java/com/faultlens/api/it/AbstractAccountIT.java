@@ -22,6 +22,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +32,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
@@ -63,6 +68,7 @@ import tools.jackson.databind.json.JsonMapper;
  * test, cleared Redis auth state, and HTTP helpers. Subclasses share one Spring context.
  */
 abstract class AbstractAccountIT extends AbstractIntegrationTest {
+    private static final String EXPIRED_DOMAIN = "@expired.test";
     protected static final Pattern EMAIL_CHANGE_LINK =
             Pattern.compile("http://localhost:3000/confirm-email-change#token=([A-Za-z0-9_-]+)");
     protected static final Pattern RESET_LINK =
@@ -156,6 +162,63 @@ abstract class AbstractAccountIT extends AbstractIntegrationTest {
 
 
     /* ── Helpers ────────────────────────────────────────────── */
+
+    /** A request that has to wait for the ones before it, and its answer once they let it go. */
+    protected record Waiting(Supplier<ResponseEntity<JsonNode>> request, HttpStatus answer) {
+    }
+
+    /**
+     * Stops {@code purging}, a request that purges expired registrations, after it has deleted {@code expired}
+     * and before it is done (a younger expired registration is held by the test). Starts the other requests one
+     * after the other, each once the one before it waits for a lock, then lets go: every one has to succeed.
+     */
+    protected void whilePurging(long expired, Supplier<ResponseEntity<JsonNode>> purging, HttpStatus purged,
+                                List<Waiting> others) throws Exception {
+        long held = expiredRegistration(60);
+        try (Connection holder = owner.getDataSource().getConnection(); Statement sql = holder.createStatement()) {
+            holder.setAutoCommit(false);
+            sql.execute("SELECT 1 FROM users WHERE id = " + held + " FOR UPDATE");
+            List<Waiting> all = new ArrayList<>(List.of(new Waiting(purging, purged)));
+            all.addAll(others);
+            List<CompletableFuture<ResponseEntity<JsonNode>>> answers = new ArrayList<>();
+            for (Waiting waiting : all) {
+                answers.add(CompletableFuture.supplyAsync(waiting.request()));
+                awaitWaiting(answers.size(), answers.getLast());
+                assertThat(owner.queryForList("SELECT id FROM users WHERE id = ? FOR UPDATE SKIP LOCKED", Long.class, expired))
+                        .as("the purge holds the registration").isEmpty();
+            }
+            holder.rollback();
+            for (int i = 0; i < all.size(); i++) {
+                ResponseEntity<JsonNode> answer = answers.get(i).get(30, TimeUnit.SECONDS);
+                assertThat(answer.getStatusCode()).as("request %d: %s", i, answer.getBody()).isEqualTo(all.get(i).answer());
+            }
+        }
+    }
+
+    /** Until {@code waiting} requests wait for a lock; the latest of them, {@code request}, must not finish. */
+    protected void awaitWaiting(int waiting, CompletableFuture<?> request) throws InterruptedException {
+        awaitWaitingOrDone(waiting, request);
+        assertThat(request).as("the request must wait for a lock").isNotDone();
+    }
+
+    protected void awaitWaitingOrDone(int waiting, CompletableFuture<?> request) throws InterruptedException {
+        Instant deadline = Instant.now().plusSeconds(20);
+        while (!request.isDone() && owner.queryForObject("SELECT count(*) FROM pg_stat_activity "
+                + "WHERE wait_event_type = 'Lock' AND datname = current_database()", Long.class) < waiting) {
+            assertThat(Instant.now()).as("the request never waited").isBefore(deadline);
+            Thread.sleep(20);
+        }
+    }
+
+    /** A never-confirmed registration whose time is over but which the hourly job has not removed yet. */
+    protected long expiredRegistration(int ageInHours) {
+        String name = "expired-" + shortId();
+        long id = owner.queryForObject("INSERT INTO users (username, email, password, role, created_at) "
+                + "VALUES (?, ?, 'hash', 'VIEWER', now() - make_interval(hours => ?)) RETURNING id", Long.class, name,
+                name + EXPIRED_DOMAIN, ageInHours);
+        createdUsers.add(id);
+        return id;
+    }
 
     protected ProvisionedWorkspace provisionWorkspace(
             long userId, String username, WorkspaceType type, String workspaceName) {

@@ -93,7 +93,15 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("CreateStaffRequest", Set.of("username", "email", "role", "project_roles", "temporary_password")),
             Map.entry("UpdateMemberRequest", Set.of("role", "project_roles")),
             Map.entry("ResetMemberPasswordRequest", Set.of("temporary_password")),
-            Map.entry("TransferOwnershipRequest", Set.of("user_id")));
+            Map.entry("TransferOwnershipRequest", Set.of("user_id")),
+            // P11 / 19: InvitationIT reads these on the wire; no answer has a token.
+            Map.entry("CreateInvitationRequest", Set.of("email", "role", "project_roles", "locale")),
+            Map.entry("InvitationResponse", Set.of("id", "email", "role", "project_roles", "locale", "status",
+                    "invited_by", "created_at", "expires_at")),
+            Map.entry("InvitationTokenRequest", Set.of("token")),
+            Map.entry("InvitationPreviewResponse", Set.of("workspace_name", "workspace_type", "inviter_username",
+                    "email_masked", "role", "expires_at", "account_exists")),
+            Map.entry("RegisterInvitedRequest", Set.of("token", "username", "password", "locale")));
 
     @Test
     void schemasUseTheWireFieldNames() throws IOException {
@@ -200,7 +208,9 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("workspaceMemberCreateStaff", List.of("201")),
             Map.entry("workspaceMemberRemove", List.of("204")),
             Map.entry("workspaceMemberResetPassword", List.of("204")),
-            Map.entry("workspaceMemberTransferOwnership", List.of("204")));
+            Map.entry("workspaceMemberTransferOwnership", List.of("204")),
+            Map.entry("workspaceInvitationCreate", List.of("201")),
+            Map.entry("workspaceInvitationRevoke", List.of("204")));
 
     @Test
     void documentsTheRealSuccessStatus() throws IOException {
@@ -239,7 +249,7 @@ class OpenApiContractIT extends AbstractIntegrationTest {
     /** Written out here rather than taken from the production list, like the paths in the base class. */
     private static final List<String> WITHOUT_PROJECT = List.of(
             "/api/v1/auth/", "/api/v1/account/", "/api/v1/platform", "/api/v1/settings", "/api/v1/workspaces", "/api/v1/projects",
-            "/api/v1/ingest/", "/v1/logs");
+            "/api/v1/invitations/", "/api/v1/ingest/", "/v1/logs");
 
     @Test
     void documentsTheProjectHeaderWhereItIsNeededAndOnlyThere() throws IOException {

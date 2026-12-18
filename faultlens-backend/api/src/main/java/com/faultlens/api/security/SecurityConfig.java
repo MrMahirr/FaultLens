@@ -57,6 +57,8 @@ public class SecurityConfig {
                         .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/ws/**")).permitAll()
                         .requestMatchers("/api/v1/auth/**", "/actuator/health", "/livez", "/readyz", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/account/delete/confirm").permitAll()
+                        // The token of the link is the credential; accepting needs a signed-in account.
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/invitations/preview", "/api/v1/invitations/register").permitAll()
                         .requestMatchers(request -> onManagementPort(request)
                                 && "/actuator/prometheus".equals(request.getRequestURI())).permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")

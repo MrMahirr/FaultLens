@@ -176,10 +176,23 @@ public class EmailChangeService {
 
     /**
      * Makes {@code address} free for {@code userId}: false if an activated account holds it (as
-     * e-mail or legacy username); never-activated registrations holding it are removed.
+     * e-mail or legacy username); never-activated registrations holding it are removed. One that was not
+     * removed here was confirmed meanwhile and keeps the address, or purged meanwhile: who is left counts.
      */
     private boolean releaseAddress(long userId, String address) {
-        List<Holder> holders = jdbc.query(
+        List<Holder> holders = otherHolders(userId, address);
+        if (holders.stream().anyMatch(Holder::activated)) {
+            return false;
+        }
+        boolean allRemoved = true;
+        for (Holder pending : holders) {
+            allRemoved &= pendingAccountCleaner.deletePendingAndReleaseUsername(pending.id(), pending.username());
+        }
+        return allRemoved || otherHolders(userId, address).isEmpty();
+    }
+
+    private List<Holder> otherHolders(long userId, String address) {
+        return jdbc.query(
                 """
                 SELECT id, username, activated_at IS NOT NULL AS activated
                   FROM users
@@ -188,15 +201,6 @@ public class EmailChangeService {
                 """,
                 (rs, row) -> new Holder(rs.getLong("id"), rs.getString("username"), rs.getBoolean("activated")),
                 userId, address, address);
-        if (holders.stream().anyMatch(Holder::activated)) {
-            return false;
-        }
-        for (Holder pending : holders) {
-            if (!pendingAccountCleaner.deletePendingAndReleaseUsername(pending.id(), pending.username())) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** True while the account still waits for the very address {@code rawToken} was sent for. */

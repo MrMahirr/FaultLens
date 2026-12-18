@@ -628,6 +628,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/invitations/accept": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["invitationAccept"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invitations/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["invitationPreview"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invitations/register": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["invitationRegister"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/logs": {
     parameters: {
       query?: never;
@@ -1188,6 +1236,102 @@ export interface paths {
     patch: operations["workspaceUpdate"];
     trace?: never;
   };
+  "/api/v1/workspaces/{id}/invitations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["workspaceInvitationList"];
+    put?: never;
+    post: operations["workspaceInvitationCreate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/invitations/{invitationId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["workspaceInvitationRevoke"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/invitations/{invitationId}/resend": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceInvitationResend"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/members": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["workspaceMemberList"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/members/{userId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["workspaceMemberRemove"];
+    options?: never;
+    head?: never;
+    patch: operations["workspaceMemberUpdate"];
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/members/{userId}/reset-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceMemberResetPassword"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/workspaces/{id}/projects": {
     parameters: {
       query?: never;
@@ -1198,6 +1342,38 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["workspaceCreateProject"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/staff": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceMemberCreateStaff"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/transfer-ownership": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceMemberTransferOwnership"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1463,6 +1639,20 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseInvitationPreviewResponse: {
+      data?: components["schemas"]["InvitationPreviewResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseInvitationResponse: {
+      data?: components["schemas"]["InvitationResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseLinkGoogleResponse: {
       data?: components["schemas"]["LinkGoogleResponse"];
       message?: string;
@@ -1491,6 +1681,13 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseListInvitationResponse: {
+      data?: components["schemas"]["InvitationResponse"][];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseListLogGroupCommentDto: {
       data?: components["schemas"]["LogGroupCommentDto"][];
       message?: string;
@@ -1514,6 +1711,13 @@ export interface components {
     };
     ApiResponseListUserResponse: {
       data?: components["schemas"]["UserResponse"][];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseListWorkspaceMemberResponse: {
+      data?: components["schemas"]["WorkspaceMemberResponse"][];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1684,6 +1888,13 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseWorkspaceMemberResponse: {
+      data?: components["schemas"]["WorkspaceMemberResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseWorkspaceProjectResponse: {
       data?: components["schemas"]["WorkspaceProjectResponse"];
       message?: string;
@@ -1753,9 +1964,24 @@ export interface components {
       /** Format: int64 */
       source_id?: number;
     };
+    CreateInvitationRequest: {
+      /** Format: email */
+      email: string;
+      locale?: string;
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      role: string;
+    };
     CreateProjectRequest: {
       name: string;
       slug?: string;
+    };
+    CreateStaffRequest: {
+      /** Format: email */
+      email?: string;
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      role: string;
+      temporary_password: string;
+      username: string;
     };
     CreateUserRequest: {
       /** Format: email */
@@ -1852,6 +2078,37 @@ export interface components {
        * @example 2026-11-07T10:00:00Z
        */
       timestamp?: string;
+    };
+    InvitationPreviewResponse: {
+      account_exists?: boolean;
+      email_masked?: string;
+      /** Format: date-time */
+      expires_at?: string;
+      inviter_username?: string;
+      /** @enum {string} */
+      role?: "OWNER" | "ADMIN" | "MEMBER";
+      workspace_name?: string;
+      /** @enum {string} */
+      workspace_type?: "COMPANY" | "PERSONAL";
+    };
+    InvitationResponse: {
+      /** Format: date-time */
+      created_at?: string;
+      email?: string;
+      /** Format: date-time */
+      expires_at?: string;
+      /** Format: int64 */
+      id?: number;
+      invited_by?: string;
+      locale?: string;
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      /** @enum {string} */
+      role?: "OWNER" | "ADMIN" | "MEMBER";
+      /** @enum {string} */
+      status?: "PENDING" | "EXPIRED" | "INVITER_REMOVED";
+    };
+    InvitationTokenRequest: {
+      token: string;
     };
     LinkGoogleRequest: {
       password: string;
@@ -2116,6 +2373,17 @@ export interface components {
       token?: string;
       username?: string;
     };
+    ProjectRoleAssignment: {
+      /** Format: int64 */
+      project_id: number;
+      role: string;
+    };
+    RegisterInvitedRequest: {
+      locale?: string;
+      password: string;
+      token: string;
+      username: string;
+    };
     RegisterRequest: {
       /** @enum {string} */
       account_type: "COMPANY" | "PERSONAL";
@@ -2132,6 +2400,9 @@ export interface components {
     ResendVerificationRequest: {
       /** Format: email */
       email: string;
+    };
+    ResetMemberPasswordRequest: {
+      temporary_password: string;
     };
     ResetPasswordRequest: {
       password: string;
@@ -2154,6 +2425,14 @@ export interface components {
       expires_at?: string;
       must_change_password?: boolean;
       token?: string;
+    };
+    TransferOwnershipRequest: {
+      /** Format: int64 */
+      user_id: number;
+    };
+    UpdateMemberRequest: {
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      role?: string;
     };
     UpdateNotificationRequest: {
       email_enabled?: boolean;
@@ -2204,6 +2483,19 @@ export interface components {
     };
     WebhookTestRequest: {
       webhook_url?: string;
+    };
+    WorkspaceMemberResponse: {
+      email?: string;
+      /** Format: date-time */
+      joined_at?: string;
+      managed?: boolean;
+      must_change_password?: boolean;
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      /** @enum {string} */
+      role?: "OWNER" | "ADMIN" | "MEMBER";
+      /** Format: int64 */
+      user_id?: number;
+      username?: string;
     };
     WorkspaceProjectResponse: {
       /** Format: int64 */
@@ -3785,6 +4077,105 @@ export interface operations {
       };
     };
   };
+  invitationAccept: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InvitationTokenRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  invitationPreview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InvitationTokenRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseInvitationPreviewResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  invitationRegister: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RegisterInvitedRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseTokenResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   logList: {
     parameters: {
       query?: {
@@ -5314,6 +5705,265 @@ export interface operations {
       };
     };
   };
+  workspaceInvitationList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseListInvitationResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceInvitationCreate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateInvitationRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseInvitationResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceInvitationRevoke: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        invitationId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceInvitationResend: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        invitationId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseInvitationResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseListWorkspaceMemberResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberRemove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateMemberRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceMemberResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberResetPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResetMemberPasswordRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   workspaceCreateProject: {
     parameters: {
       query?: never;
@@ -5337,6 +5987,74 @@ export interface operations {
         content: {
           "*/*": components["schemas"]["ApiResponseWorkspaceProjectResponse"];
         };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberCreateStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateStaffRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceMemberResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberTransferOwnership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TransferOwnershipRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
       default: {

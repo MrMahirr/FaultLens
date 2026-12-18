@@ -12,10 +12,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.api.account.AccountCreator.NewAccount;
 import com.faultlens.api.account.AccountDeletionService;
 import com.faultlens.api.account.AuthRateLimiter;
 import com.faultlens.api.account.StaffAccounts;
-import com.faultlens.api.account.StaffAccounts.NewStaff;
 import com.faultlens.api.account.TemporaryPassword;
 import com.faultlens.api.dto.WorkspaceMemberDtos.CreateStaffRequest;
 import com.faultlens.api.dto.WorkspaceMemberDtos.ProjectRoleAssignment;
@@ -75,7 +75,8 @@ class WorkspaceMemberServiceTest {
         events = mock(ApplicationEventPublisher.class);
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> new SimpleTransactionStatus());
-        service = new WorkspaceMemberService(catalog, members, policy, defaultWorkspace, staffAccounts, temporaryPassword,
+        service = new WorkspaceMemberService(catalog, members, policy, new ProjectRoleAssignments(members),
+                defaultWorkspace, staffAccounts, temporaryPassword,
                 accountDeletion, users, rateLimiter, new TransactionTemplate(transactions), events);
 
         when(catalog.lockWorkspace(WS)).thenReturn(Optional.of(new WorkspaceRow("acme", "Acme", WorkspaceType.COMPANY)));
@@ -108,7 +109,7 @@ class WorkspaceMemberServiceTest {
 
     @Test
     void staffIsMadeUnderTheWorkspaceLockAfterTheCallerIsKnownToManageIt() {
-        NewStaff prepared = new NewStaff("ayse", null, "hash");
+        NewAccount prepared = new NewAccount("ayse", null, "hash");
         when(staffAccounts.prepare("ayse", null, "temporary-1")).thenReturn(prepared);
         when(staffAccounts.create(prepared, WS)).thenReturn(STAFF);
         List<ProjectRoleAssignment> roles = List.of(new ProjectRoleAssignment(7L, "VIEWER"));

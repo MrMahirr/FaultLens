@@ -69,6 +69,9 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
             // Columns, not tables (V34 + V39): who may create, rename and soft-delete them, and nothing else.
             Map.entry("workspaces", "INSERT(name), INSERT(slug), INSERT(type), SELECT, UPDATE(deleted_at), UPDATE(name), UPDATE(slug)"),
             Map.entry("workspace_members", "DELETE, INSERT, SELECT, UPDATE"),
+            // V44: looked up by token before a workspace is known. Whom it invites, and as what, never changes.
+            Map.entry("workspace_invitations", "DELETE, INSERT, SELECT, UPDATE(accepted_at), UPDATE(accepted_by), "
+                    + "UPDATE(expires_at), UPDATE(invited_by), UPDATE(revoked_at), UPDATE(token_hash)"),
             Map.entry("projects", "INSERT(name), INSERT(slug), INSERT(workspace_id), SELECT, UPDATE(deleted_at), "
                     + "UPDATE(name), UPDATE(slug)"),
             Map.entry("project_members", "DELETE, INSERT, SELECT, UPDATE")));

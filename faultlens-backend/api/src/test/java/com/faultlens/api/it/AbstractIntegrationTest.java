@@ -68,7 +68,7 @@ public abstract class AbstractIntegrationTest {
      * a path that wrongly starts to need a project must fail the ITs.
      */
     private static final List<String> PATHS_WITHOUT_PROJECT = List.of(
-            "/api/v1/auth/", "/api/v1/account/", "/api/v1/platform", "/api/v1/projects", "/api/v1/workspaces", "/api/v1/settings/", "/actuator/", "/livez", "/readyz", "/v3/api-docs",
+            "/api/v1/auth/", "/api/v1/account/", "/api/v1/platform", "/api/v1/projects", "/api/v1/workspaces", "/api/v1/invitations/", "/api/v1/settings/", "/actuator/", "/livez", "/readyz", "/v3/api-docs",
             "/api/v1/ingest/", "/v1/logs");
 
     /** Awkward on purpose: the role script has to quote it. */

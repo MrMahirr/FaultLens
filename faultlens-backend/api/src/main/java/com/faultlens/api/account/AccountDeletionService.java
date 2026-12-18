@@ -72,8 +72,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>Deletion anonymizes {@code users} in place (keeping FKs from comments/events/assignments
  *       valid): the username becomes {@code deleted-<id>} (a reserved name), which also replaces the
  *       former username wherever a row stores it next to the account's id
- *       ({@link AccountNameScrubber}). Identities, tokens, memberships and notification settings are
- *       deleted, all sessions revoked fail-closed, the Redis username reservation released after
+ *       ({@link AccountNameScrubber}). Identities, tokens, memberships, notification settings and the
+ *       invitations the account accepted are deleted, all sessions revoked fail-closed, the Redis
+ *       username reservation released after
  *       commit, and a confirmation mailed to the former address after commit.</li>
  * </ul>
  *
@@ -386,6 +387,8 @@ public class AccountDeletionService {
         jdbc.update("DELETE FROM project_members WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM workspace_members WHERE user_id = ?", userId);
         jdbc.update("DELETE FROM notification_settings WHERE user_id = ?", userId);
+        // They hold the address the person accepted them with. Nothing else writes an accepted invitation.
+        jdbc.update("DELETE FROM workspace_invitations WHERE accepted_by = ?", userId);
 
         // Anonymize the user row in place so FKs from comments/events/assignments stay intact.
         String anonymizedUsername = anonymizedUsername(userId, attempt);

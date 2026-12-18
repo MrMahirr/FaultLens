@@ -13,6 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.api.account.AccountCreator.NewAccount;
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.common.exception.ConflictException;
@@ -46,15 +47,15 @@ class StaffAccountsTest {
             account.setId(50L);
             return account;
         });
-        when(jdbc.queryForObject(contains("FROM users WHERE lower(username)"), eq(Boolean.class), anyString(), anyString()))
+        when(jdbc.queryForObject(contains("FROM users WHERE (lower(username)"), eq(Boolean.class), any(Object[].class)))
                 .thenReturn(false);
-        staff = new StaffAccounts(jdbc, repository, encoder, pendingAccounts, reservations);
+        staff = new StaffAccounts(new AccountCreator(jdbc, repository, encoder, pendingAccounts, reservations));
     }
 
     @Test
     void preparingNormalizesAndChecksLikeRegistration() {
-        StaffAccounts.NewStaff prepared = staff.prepare(" Ayse.Dev ", " AYSE@Corp.Test ", "temporary-1");
-        assertThat(prepared).isEqualTo(new StaffAccounts.NewStaff("ayse.dev", "ayse@corp.test", "hashed:temporary-1"));
+        NewAccount prepared = staff.prepare(" Ayse.Dev ", " AYSE@Corp.Test ", "temporary-1");
+        assertThat(prepared).isEqualTo(new NewAccount("ayse.dev", "ayse@corp.test", "hashed:temporary-1"));
         assertThat(staff.prepare("ayse", "  ", "temporary-1").email()).isNull();
 
         assertThatThrownBy(() -> staff.prepare("support", null, "temporary-1"))
@@ -71,7 +72,7 @@ class StaffAccountsTest {
 
     @Test
     void createsAnActiveManagedAccountThatMustChangeItsPassword() {
-        long id = staff.create(new StaffAccounts.NewStaff("ayse", "ayse@corp.test", "hash"), 20L);
+        long id = staff.create(new NewAccount("ayse", "ayse@corp.test", "hash"), 20L);
 
         assertThat(id).isEqualTo(50L);
         ArgumentCaptor<UserAccount> saved = ArgumentCaptor.forClass(UserAccount.class);
@@ -85,17 +86,18 @@ class StaffAccountsTest {
         assertThat(account.getRole()).isEqualTo("VIEWER");
         assertThat(account.getPassword()).isEqualTo("hash");
 
-        var order = inOrder(pendingAccounts, repository);
-        order.verify(pendingAccounts).purgeExpiredPending();
-        order.verify(repository).saveAndFlush(any());
+        // Under the workspace's lock nobody purges: that is done when the account is prepared.
+        verify(pendingAccounts, never()).purgeExpiredPending();
+        staff.prepare("ayse", null, "temporary-1");
+        verify(pendingAccounts).purgeExpiredPending();
         // Holders of the address are read, never locked: deletions lock live accounts.
         verify(jdbc, never()).query(contains("FOR UPDATE"), any(RowMapper.class), anyString(), anyString());
     }
 
     @Test
     void theNameLocksAreThoseOfRegistrationUsernameFirst() {
-        staff.lockNames(new StaffAccounts.NewStaff("ayse", "ayse@corp.test", "hash"));
-        staff.lockNames(new StaffAccounts.NewStaff("ali", null, "hash"));
+        staff.lockNames(new NewAccount("ayse", "ayse@corp.test", "hash"));
+        staff.lockNames(new NewAccount("ali", null, "hash"));
 
         var order = inOrder(jdbc);
         order.verify(jdbc).queryForList(contains("pg_advisory_xact_lock"), eq(String.class), eq("username:ayse"));
@@ -107,13 +109,14 @@ class StaffAccountsTest {
 
     @Test
     void aTakenOrReservedNameIsRefused() {
-        when(jdbc.queryForObject(contains("FROM users WHERE lower(username)"), eq(Boolean.class), eq("taken"), eq("taken")))
+        when(jdbc.queryForObject(contains("FROM users WHERE (lower(username)"), eq(Boolean.class), eq("taken"), eq("taken"),
+                any()))
                 .thenReturn(true);
-        assertThatThrownBy(() -> staff.create(new StaffAccounts.NewStaff("taken", null, "hash"), 20L))
+        assertThatThrownBy(() -> staff.create(new NewAccount("taken", null, "hash"), 20L))
                 .isInstanceOf(ConflictException.class).extracting("errorCode").isEqualTo("USERNAME_TAKEN");
 
         when(reservations.isReservedByOther("held", null)).thenReturn(true);
-        assertThatThrownBy(() -> staff.create(new StaffAccounts.NewStaff("held", null, "hash"), 20L))
+        assertThatThrownBy(() -> staff.create(new NewAccount("held", null, "hash"), 20L))
                 .isInstanceOf(ConflictException.class).extracting("errorCode").isEqualTo("USERNAME_TAKEN");
         verify(repository, never()).saveAndFlush(any());
     }
@@ -121,13 +124,14 @@ class StaffAccountsTest {
     @Test
     void anActiveHolderKeepsItsAddressAndANeverConfirmedRegistrationGivesWay() {
         stubHolders(new Object[] {7L, "someone", true});
-        assertThatThrownBy(() -> staff.create(new StaffAccounts.NewStaff("ayse", "ayse@corp.test", "hash"), 20L))
+        assertThatThrownBy(() -> staff.create(new NewAccount("ayse", "ayse@corp.test", "hash"), 20L))
                 .isInstanceOf(ConflictException.class).extracting("errorCode").isEqualTo("EMAIL_TAKEN");
         verify(pendingAccounts, never()).deletePendingAndReleaseUsername(anyLong(), anyString());
 
         stubHolders(new Object[] {8L, "pending-one", false});
+        when(pendingAccounts.tryLock(8L)).thenReturn(true);
         when(pendingAccounts.deletePendingAndReleaseUsername(8L, "pending-one")).thenReturn(true);
-        assertThat(staff.create(new StaffAccounts.NewStaff("ayse", "ayse@corp.test", "hash"), 20L)).isEqualTo(50L);
+        assertThat(staff.create(new NewAccount("ayse", "ayse@corp.test", "hash"), 20L)).isEqualTo(50L);
         verify(pendingAccounts).deletePendingAndReleaseUsername(8L, "pending-one");
     }
 

@@ -1,9 +1,9 @@
 package com.faultlens.api.workspace;
 
+import com.faultlens.api.account.AccountCreator.NewAccount;
 import com.faultlens.api.account.AccountDeletionService;
 import com.faultlens.api.account.AuthRateLimiter;
 import com.faultlens.api.account.StaffAccounts;
-import com.faultlens.api.account.StaffAccounts.NewStaff;
 import com.faultlens.api.account.TemporaryPassword;
 import com.faultlens.api.dto.WorkspaceMemberDtos.CreateStaffRequest;
 import com.faultlens.api.dto.WorkspaceMemberDtos.ProjectRoleAssignment;
@@ -17,9 +17,7 @@ import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ForbiddenException;
 import com.faultlens.common.exception.ResourceNotFoundException;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
@@ -65,6 +63,7 @@ public class WorkspaceMemberService {
     private final WorkspaceCatalog catalog;
     private final WorkspaceMembers members;
     private final WorkspaceAccessPolicy policy;
+    private final ProjectRoleAssignments projectRoleRules;
     private final DefaultWorkspaceMembership defaultWorkspace;
     private final StaffAccounts staffAccounts;
     private final TemporaryPassword temporaryPassword;
@@ -84,9 +83,9 @@ public class WorkspaceMemberService {
     public WorkspaceMemberResponse createStaff(long actorId, long workspaceId, CreateStaffRequest request) {
         policy.requireWorkspaceManager(actorId, workspaceId);
         WorkspaceRole role = WorkspaceRole.valueOf(request.role());
-        List<ProjectRoleAssignment> projectRoles = distinctProjects(request.projectRoles());
+        List<ProjectRoleAssignment> projectRoles = ProjectRoleAssignments.distinct(request.projectRoles());
         rateLimiter.checkStaffCreate(workspaceId, actorId);
-        NewStaff staff = staffAccounts.prepare(request.username(), request.email(), request.temporaryPassword());
+        NewAccount staff = staffAccounts.prepare(request.username(), request.email(), request.temporaryPassword());
         long userId = transaction.execute(status -> {
             staffAccounts.lockNames(staff);
             WorkspaceRow workspace = lockWorkspace(workspaceId);
@@ -95,7 +94,7 @@ public class WorkspaceMemberService {
                 throw new ConflictException("Staff accounts are made in company workspaces; invite people to a "
                         + "personal one", "COMPANY_WORKSPACE_REQUIRED");
             }
-            requireLiveProjects(workspaceId, projectRoles);
+            projectRoleRules.requireLive(workspaceId, projectRoles);
             long id = staffAccounts.create(staff, workspaceId);
             members.insert(workspaceId, id, role);
             members.replaceProjectRoles(workspaceId, id, projectRoles);
@@ -111,7 +110,7 @@ public class WorkspaceMemberService {
         }
         policy.requireWorkspaceManager(actorId, workspaceId);
         List<ProjectRoleAssignment> projectRoles =
-                request.projectRoles() == null ? null : distinctProjects(request.projectRoles());
+                request.projectRoles() == null ? null : ProjectRoleAssignments.distinct(request.projectRoles());
         transaction.executeWithoutResult(status -> {
             lockWorkspace(workspaceId);
             WorkspaceRole actorRole = policy.requireWorkspaceManager(actorId, workspaceId);
@@ -125,7 +124,7 @@ public class WorkspaceMemberService {
                 members.setRole(workspaceId, userId, role);
             }
             if (projectRoles != null) {
-                requireLiveProjects(workspaceId, projectRoles);
+                projectRoleRules.requireLive(workspaceId, projectRoles);
                 members.replaceProjectRoles(workspaceId, userId, projectRoles);
             }
             events.publishEvent(new MembershipChangedEvent(userId));
@@ -283,27 +282,6 @@ public class WorkspaceMemberService {
         if (!members.hasOtherOwner(workspaceId, userId)) {
             throw new ConflictException("The workspace needs an owner: hand it over first", "LAST_OWNER");
         }
-    }
-
-    /** Every named project is a live project of this workspace; 404 alike for unknown and foreign ones. */
-    private void requireLiveProjects(long workspaceId, List<ProjectRoleAssignment> projectRoles) {
-        List<Long> ids = projectRoles.stream().map(ProjectRoleAssignment::projectId).toList();
-        if (members.liveProjects(workspaceId, ids).size() != ids.size()) {
-            throw WorkspaceAccessPolicy.projectNotFound();
-        }
-    }
-
-    private static List<ProjectRoleAssignment> distinctProjects(List<ProjectRoleAssignment> projectRoles) {
-        if (projectRoles == null) {
-            return List.of();
-        }
-        Set<Long> seen = new HashSet<>();
-        for (ProjectRoleAssignment assignment : projectRoles) {
-            if (!seen.add(assignment.projectId())) {
-                throw new FaultLensException("A project may be given only once", "DUPLICATE_PROJECT");
-            }
-        }
-        return List.copyOf(projectRoles);
     }
 
     private static ResourceNotFoundException memberNotFound() {

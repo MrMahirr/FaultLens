@@ -68,7 +68,7 @@ class AuthRateLimiterTest {
     @Test
     void failsOpenWhenRedisIsUnavailable() {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
-        when(redis.execute(any(RedisScript.class), anyList(), any()))
+        when(redis.execute(any(RedisScript.class), anyList(), any(Object[].class)))
                 .thenThrow(new RedisConnectionFailureException("down"));
         AuthProperties props = new AuthProperties();
         AuthRateLimiter limiter = new AuthRateLimiter(redis, props, new IdentityHasher("test-pepper"));
@@ -78,6 +78,8 @@ class AuthRateLimiterTest {
         assertThatCode(() -> limiter.checkResetPasswordIp("203.0.113.5")).doesNotThrowAnyException();
         assertThatCode(() -> limiter.checkMailForEmail("alice@example.test")).doesNotThrowAnyException();
         assertThatCode(() -> limiter.checkEmailChangeForUser(7L)).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.checkInvitationMail(7L, "alice@example.test")).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.checkInvitationIp("203.0.113.5")).doesNotThrowAnyException();
     }
 
     @SuppressWarnings("unchecked")
@@ -125,5 +127,47 @@ class AuthRateLimiterTest {
                 .isInstanceOf(RateLimitExceededException.class);
         verify(redis, org.mockito.Mockito.never()).execute(any(RedisScript.class),
                 eq(List.of("faultlens:auth-rate:member-reset-workspace:11")), eq("3600"));
+    }
+
+    /** Both daily counters in one script, so a refusal by either of them spends neither. */
+    @SuppressWarnings("unchecked")
+    @Test
+    void countsAnInvitationMailForTheWorkspaceAndTheAddressTogetherOrNotAtAll() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        IdentityHasher hasher = new IdentityHasher("test-pepper");
+        AuthRateLimiter limiter = new AuthRateLimiter(redis, new AuthProperties(), hasher);
+        List<String> both = List.of("faultlens:auth-rate:invitation-workspace-day:11",
+                "faultlens:auth-rate:invitation-email-day:" + hasher.pseudonym("a@corp.test"));
+        when(redis.execute(any(RedisScript.class), eq(both), eq("86400"), eq("50"), eq("5")))
+                .thenReturn(List.of(0L, 0L))
+                .thenReturn(List.of(1L, 5_000L))
+                .thenReturn(List.of(2L, 700L));
+
+        limiter.checkInvitationMail(11L, "a@corp.test");
+        assertThatThrownBy(() -> limiter.checkInvitationMail(11L, "a@corp.test"))
+                .isInstanceOf(RateLimitExceededException.class).hasMessageContaining("this workspace")
+                .satisfies(ex -> assertThat(((RateLimitExceededException) ex).getRetryAfterSeconds()).isEqualTo(5_000L));
+        assertThatThrownBy(() -> limiter.checkInvitationMail(11L, "a@corp.test"))
+                .isInstanceOf(RateLimitExceededException.class).hasMessageContaining("this address")
+                .satisfies(ex -> assertThat(((RateLimitExceededException) ex).getRetryAfterSeconds()).isEqualTo(700L));
+        org.mockito.Mockito.verifyNoMoreInteractions(org.mockito.Mockito.ignoreStubs(redis));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void aSwitchedOffInvitationLimitIsNotCounted() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        AuthProperties props = new AuthProperties();
+        props.setInvitationRateLimitPerDayPerEmail(0);
+        AuthRateLimiter limiter = new AuthRateLimiter(redis, props, new IdentityHasher("test-pepper"));
+        List<String> workspace = List.of("faultlens:auth-rate:invitation-workspace-day:11");
+        when(redis.execute(any(RedisScript.class), eq(workspace), eq("86400"), eq("50"))).thenReturn(List.of(0L, 0L));
+
+        limiter.checkInvitationMail(11L, "a@corp.test");
+        verify(redis).execute(any(RedisScript.class), eq(workspace), eq("86400"), eq("50"));
+
+        props.setInvitationRateLimitPerDayPerWorkspace(0);
+        limiter.checkInvitationMail(11L, "a@corp.test");
+        org.mockito.Mockito.verifyNoMoreInteractions(redis);
     }
 }

@@ -6,6 +6,7 @@ import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.account.EmailPolicy;
 import com.faultlens.api.account.IdentifierResolver;
 import com.faultlens.api.account.IdentityHasher;
+import com.faultlens.api.account.LocalePolicy;
 import com.faultlens.api.account.PasswordPolicy;
 import com.faultlens.api.account.PendingEmailChange;
 import com.faultlens.api.account.PendingAccountPolicy;
@@ -28,7 +29,6 @@ import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -205,7 +205,7 @@ public class AuthService {
         }
 
         if (request.locale() != null) {
-            user.setLocale(normalizeLocale(request.locale()));
+            user.setLocale(LocalePolicy.normalize(request.locale()));
         }
 
         String oldEmail = user.getEmail();
@@ -388,14 +388,6 @@ public class AuthService {
             log.error("Failed to queue e-mail change requested notification (recipient={}, error={})",
                     AccountMailer.maskEmail(oldEmail), ex.getClass().getSimpleName());
         }
-    }
-
-    private static String normalizeLocale(String raw) {
-        String normalized = raw.trim().toLowerCase(Locale.ROOT);
-        if ("tr".equals(normalized) || "en".equals(normalized)) {
-            return normalized;
-        }
-        throw new FaultLensException("Locale must be 'tr' or 'en'", "INVALID_LOCALE");
     }
 
     private static boolean isOtherUser(Optional<UserAccount> match, long userId) {

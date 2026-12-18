@@ -13,6 +13,8 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
@@ -493,6 +495,38 @@ class AccountRecoveryIT extends AbstractAccountIT {
                 "Upper." + suffix + "@example.test", userId)).isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> owner.update("UPDATE users SET pending_email = ? WHERE id = ?", email, userId))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    /**
+     * A confirmed change holds its own account and waits for the expired registration of the new address. A
+     * request that is purging that registration must not go on to wait for the account ({@code resend} and
+     * {@code register} with its present address do lock it), and the purged address is free, not taken.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void confirmingAnEmailChangeDoesNotDeadlockWithAPurge(boolean registers) throws Exception {
+        authProperties.setRegistrationEnabled(true);
+        String suffix = shortId();
+        String username = "prg-" + suffix;
+        String oldEmail = "prg." + suffix + "@example.test";
+        String newEmail = "prg.new." + suffix + "@example.test";
+        String password = "Purge-Pass-1!";
+        long userId = createActivatedUser(username, oldEmail, password, "en", null, true);
+        PendingChange change = requestEmailChange(tokenForUser(userId), username, oldEmail, newEmail, password);
+        long expired = expiredRegistration(72);
+        owner.update("UPDATE users SET email = ? WHERE id = ?", newEmail, expired);
+        String registering = "prg-reg-" + suffix;
+
+        whilePurging(expired, () -> registers
+                        ? exchange(HttpMethod.POST, "/api/v1/auth/register", null, Map.of("username", registering, "email",
+                                oldEmail, "password", password, "account_type", "PERSONAL", "workspace_name", "", "locale", "en"))
+                        : exchange(HttpMethod.POST, "/api/v1/auth/resend-verification", null, Map.of("email", oldEmail)),
+                HttpStatus.ACCEPTED, List.of(new Waiting(() -> exchange(HttpMethod.POST,
+                        "/api/v1/auth/email/change/confirm", null, Map.of("token", change.confirmToken())), HttpStatus.OK)));
+
+        owner.queryForList("SELECT id FROM users WHERE username = ?", Long.class, registering).forEach(createdUsers::add);
+        assertThat(owner.queryForObject("SELECT email FROM users WHERE id = ?", String.class, userId)).isEqualTo(newEmail);
+        assertThat(owner.queryForObject("SELECT count(*) FROM users WHERE id = ?", Long.class, expired)).isZero();
     }
 
     /* ── Helpers ────────────────────────────────────────────── */
