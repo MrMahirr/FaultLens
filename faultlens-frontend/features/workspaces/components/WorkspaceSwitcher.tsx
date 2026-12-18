@@ -17,9 +17,10 @@ import { SwitcherPopover, type SwitcherOption } from "./SwitcherPopover";
 
 /** Where choosing a workspace leads: the project last used in it, else its first project. */
 function destinationIn(workspace: Workspace, onSettingsPage: boolean): string {
-  if (onSettingsPage || workspace.projects.length === 0) {
-    return `/w/${encodeURIComponent(workspace.slug)}/settings`;
-  }
+  const home = `/w/${encodeURIComponent(workspace.slug)}`;
+  if (onSettingsPage) return `${home}/settings`;
+  // No project to open (a member not given one yet): the workspace's own page explains it.
+  if (workspace.projects.length === 0) return home;
   const last = getLastUsedProject();
   const project =
     (last?.workspaceSlug === workspace.slug &&

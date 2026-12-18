@@ -50,6 +50,12 @@ describe("proxy session check", () => {
     );
   });
 
+  it("lets an invitation link open signed out and signed in", () => {
+    expect(proxy(request("/invite")).headers.get("location")).toBeNull();
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    expect(proxy(request("/invite", session)).headers.get("location")).toBeNull();
+  });
+
   it("protects /w/[workspace]/p/[project] paths and redirects bare project roots to /dashboard", () => {
     const unauth = proxy(request("/w/acme/p/api/logs"));
     expect(unauth.status).toBe(307);

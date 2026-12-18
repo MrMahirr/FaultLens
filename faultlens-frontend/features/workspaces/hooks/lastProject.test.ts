@@ -12,6 +12,7 @@ function workspace(
     name: slug,
     type: "COMPANY",
     role: "MEMBER",
+    managed: false,
     projects: projects.map(([projectSlug, role], index) => ({
       id: index + 1,
       slug: projectSlug,

@@ -66,6 +66,10 @@ class WorkspaceCatalog {
         jdbc.update("UPDATE workspaces SET slug = ?, name = ? WHERE id = ?", slug, name, workspaceId);
     }
 
+    void updateWorkspaceType(long workspaceId, WorkspaceType type) {
+        jdbc.update("UPDATE workspaces SET type = ? WHERE id = ?", type.name(), workspaceId);
+    }
+
     long insertProject(long workspaceId, String slug, String name) {
         return jdbc.queryForObject("INSERT INTO projects (workspace_id, slug, name) VALUES (?, ?, ?) RETURNING id",
                 Long.class, workspaceId, slug, name);

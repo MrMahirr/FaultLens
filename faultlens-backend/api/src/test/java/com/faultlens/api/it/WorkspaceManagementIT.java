@@ -219,6 +219,113 @@ class WorkspaceManagementIT extends AbstractIntegrationTest {
         assertThat(taken.getBody().at("/error/suggestion").asText()).isEqualTo(otherSlug + "-2");
     }
 
+    /* ── Personal workspace to company ──────────────────────── */
+
+    @Test
+    void theOwnerTurnsAPersonalWorkspaceIntoACompanyOnceAndForAll() {
+        long personal = personalWorkspace();
+        User personalOwner = tenants.workspaceMember(personal, "OWNER");
+        String path = "/api/v1/workspaces/" + personal + "/convert-to-company";
+
+        ResponseEntity<JsonNode> converted = send(HttpMethod.POST, path, personalOwner, null);
+
+        assertThat(converted.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(converted.getBody().at("/data/id").asLong()).isEqualTo(personal);
+        assertThat(converted.getBody().at("/data/type").asText()).isEqualTo("COMPANY");
+        assertThat(converted.getBody().at("/data/role").asText()).isEqualTo("OWNER");
+        assertThat(owner.queryForObject("SELECT type FROM workspaces WHERE id = ?", String.class, personal))
+                .isEqualTo("COMPANY");
+
+        assertError(send(HttpMethod.POST, path, personalOwner, null), HttpStatus.CONFLICT, "ALREADY_COMPANY", "again");
+        assertError(send(HttpMethod.POST, "/api/v1/workspaces/" + workspace + "/convert-to-company", workspaceOwner, null),
+                HttpStatus.CONFLICT, "ALREADY_COMPANY", "a company from the start");
+        cleanPersonal(personal);
+    }
+
+    @Test
+    void onlyTheOwnerConvertsAndStrangersLearnNothing() {
+        long personal = personalWorkspace();
+        User personalOwner = tenants.workspaceMember(personal, "OWNER");
+        User personalAdmin = tenants.workspaceMember(personal, "ADMIN");
+        User personalMember = tenants.workspaceMember(personal, "MEMBER");
+        String path = "/api/v1/workspaces/" + personal + "/convert-to-company";
+
+        assertError(send(HttpMethod.POST, path, personalAdmin, null), HttpStatus.FORBIDDEN, "ACCESS_DENIED", "admin");
+        assertError(send(HttpMethod.POST, path, personalMember, null), HttpStatus.FORBIDDEN, "ACCESS_DENIED", "member");
+        assertError(send(HttpMethod.POST, path, outsider, null), HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "stranger");
+        assertError(send(HttpMethod.POST, "/api/v1/workspaces/999999999/convert-to-company", personalOwner, null),
+                HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "unknown");
+        // The global role decides nothing: a platform administrator who is no member is a stranger.
+        assertError(send(HttpMethod.POST, path, tenants.platformAdmin(), null), HttpStatus.NOT_FOUND,
+                "WORKSPACE_NOT_FOUND", "platform administrator");
+        assertThat(owner.queryForObject("SELECT type FROM workspaces WHERE id = ?", String.class, personal))
+                .isEqualTo("PERSONAL");
+        cleanPersonal(personal);
+    }
+
+    @Test
+    void twoConversionsAtOnceHaveOneWinnerAndOneAlreadyCompany() throws Exception {
+        long personal = personalWorkspace();
+        User personalOwner = tenants.workspaceMember(personal, "OWNER");
+        String path = "/api/v1/workspaces/" + personal + "/convert-to-company";
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            List<java.util.concurrent.Future<ResponseEntity<JsonNode>>> calls = new java.util.ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                calls.add(pool.submit(() -> {
+                    start.await();
+                    return send(HttpMethod.POST, path, personalOwner, null);
+                }));
+            }
+            start.countDown();
+            List<ResponseEntity<JsonNode>> answers = new java.util.ArrayList<>();
+            for (var call : calls) answers.add(call.get(30, java.util.concurrent.TimeUnit.SECONDS));
+
+            assertThat(answers.stream().filter(a -> a.getStatusCode() == HttpStatus.OK)).hasSize(1);
+            ResponseEntity<JsonNode> loser = answers.stream().filter(a -> a.getStatusCode() != HttpStatus.OK)
+                    .findFirst().orElseThrow();
+            assertError(loser, HttpStatus.CONFLICT, "ALREADY_COMPANY", "the second conversion");
+            assertThat(owner.queryForObject("SELECT type FROM workspaces WHERE id = ?", String.class, personal))
+                    .isEqualTo("COMPANY");
+        } finally {
+            pool.shutdownNow();
+            cleanPersonal(personal);
+        }
+    }
+
+    @Test
+    void theWorkspaceListSaysWhetherTheCallersAccountIsManagedByThatWorkspace() {
+        User staff = tenants.workspaceMember(workspace, "MEMBER");
+        owner.update("UPDATE users SET managed_by_workspace_id = ? WHERE id = ?", workspace, staff.id());
+
+        ResponseEntity<JsonNode> asStaff = send(HttpMethod.GET, "/api/v1/workspaces", staff, null);
+        ResponseEntity<JsonNode> asOwner = send(HttpMethod.GET, "/api/v1/workspaces", workspaceOwner, null);
+
+        assertThat(managedIn(asStaff, workspace)).as("staff account of this workspace").isTrue();
+        assertThat(managedIn(asOwner, workspace)).as("an owner is never managed").isFalse();
+        // An invited member keeps their own account; the same goes for the one in another workspace.
+        owner.update("UPDATE users SET managed_by_workspace_id = NULL WHERE id = ?", staff.id());
+        assertThat(managedIn(send(HttpMethod.GET, "/api/v1/workspaces", staff, null), workspace)).isFalse();
+    }
+
+    private static boolean managedIn(ResponseEntity<JsonNode> workspaces, long workspaceId) {
+        return workspaces.getBody().at("/data").valueStream()
+                .filter(ws -> ws.at("/id").asLong() == workspaceId).findFirst().orElseThrow()
+                .at("/managed").asBoolean();
+    }
+
+    private long personalWorkspace() {
+        String slug = CREATED + UUID.randomUUID().toString().substring(0, 8);
+        return owner.queryForObject("INSERT INTO workspaces (slug, name, type) VALUES (?, ?, 'PERSONAL') RETURNING id",
+                Long.class, slug, slug);
+    }
+
+    private void cleanPersonal(long personal) {
+        owner.update("DELETE FROM workspace_members WHERE workspace_id = ?", personal);
+        owner.update("DELETE FROM workspaces WHERE id = ?", personal);
+    }
+
     /* ── Projects ───────────────────────────────────────────── */
 
     @Test

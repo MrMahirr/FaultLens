@@ -7,6 +7,7 @@ import { useAuthStore } from "@/features/auth/store/auth.store";
 import { API, fail, ok, server } from "@/test/msw/server";
 import { renderWithQuery, waitForQuerySettled } from "@/test/utils";
 import { LoginForm } from "./LoginForm";
+import { readPendingInvite, savePendingInvite } from "../lib/pendingInvite";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -102,6 +103,29 @@ describe("LoginForm", () => {
       mustChangePassword: false,
     });
     expect(useAuthStore.getState().token).toBe(jwt("42", "mahir", ["ROLE_ADMIN"]));
+  });
+
+  it("returns to the invitation after signing in when one is waiting, by a fixed path", async () => {
+    savePendingInvite("invite-secret");
+    server.use(
+      http.post(`${API}/auth/login`, () =>
+        HttpResponse.json(
+          ok({
+            token: jwt("42", "mahir", ["ROLE_ADMIN"]),
+            expires_at: "x",
+            must_change_password: false,
+          }),
+        ),
+      ),
+    );
+    renderWithQuery(<LoginForm />);
+
+    await submit("mahir", "secret-pass");
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/invite"));
+    // The token stays in sessionStorage, for the invitation page; it is not in the path.
+    expect(readPendingInvite()).toBe("invite-secret");
+    sessionStorage.clear();
   });
 
   it("sends a user with a bootstrap password to /change-password", async () => {

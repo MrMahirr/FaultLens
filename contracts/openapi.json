@@ -3810,6 +3810,43 @@
         "tags" : [ "workspace-controller" ]
       }
     },
+    "/api/v1/workspaces/{id}/convert-to-company" : {
+      "post" : {
+        "operationId" : "workspaceConvertToCompany",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
+      }
+    },
     "/api/v1/workspaces/{id}/invitations" : {
       "get" : {
         "operationId" : "workspaceInvitationList",
@@ -7367,6 +7404,9 @@
           "id" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "managed" : {
+            "type" : "boolean"
           },
           "name" : {
             "type" : "string"

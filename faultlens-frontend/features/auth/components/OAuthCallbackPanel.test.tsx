@@ -6,6 +6,7 @@ import { SESSION_COOKIE, useAuthStore } from "@/features/auth/store/auth.store";
 import { Endpoints } from "@/shared/api/endpoints";
 import { API, fail, ok, server } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/utils";
+import { savePendingInvite } from "../lib/pendingInvite";
 import {
   KNOWN_OAUTH_ERROR_CODES,
   OAuthCallbackPanel,
@@ -161,6 +162,25 @@ describe("OAuthCallbackPanel", () => {
     expect(searchDuringRefresh).toBe("");
     expect(window.location.search).toBe("");
     expect(useAuthStore.getState().user?.username).toBe("new.google");
+  });
+
+  it("returns to a waiting invitation before onboarding, also for a brand-new Google account", async () => {
+    const token = jwt("77", "new.google", ["ROLE_VIEWER"]);
+    savePendingInvite("invite-secret");
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json(
+          ok({ token, expires_at: "2026-12-30T00:00:00Z", must_change_password: false }),
+        ),
+      ),
+    );
+
+    window.history.replaceState(null, "", "/auth/callback?new=1");
+    renderWithQuery(<OAuthCallbackPanel />);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/invite"));
+    expect(replace).not.toHaveBeenCalledWith("/onboarding");
+    sessionStorage.clear();
   });
 
   it("redirects to /change-password when must_change_password is true", async () => {

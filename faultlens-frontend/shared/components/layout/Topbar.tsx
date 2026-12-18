@@ -42,6 +42,9 @@ type Crumb = { label: string; href?: string; mono?: boolean };
 /** `/w/{workspace}/settings…`: no project, so stripProjectPrefix leaves it whole. */
 const WORKSPACE_SETTINGS_RE = /^\/w\/[^/]+\/settings(?:\/|$)/;
 
+/** `/w/{workspace}`: a workspace's own page (where a member without a project lands). */
+const WORKSPACE_HOME_RE = /^\/w\/[^/]+\/?$/;
+
 /* ── Component ─────────────────────────────────────────────── */
 
 function Topbar() {
@@ -60,13 +63,13 @@ function Topbar() {
   const activeAlarms = activeProject ? (alarmStats?.active ?? 0) : 0;
 
   const { sectionPath } = stripProjectPrefix(pathname);
-  const inWorkspaceSettings = WORKSPACE_SETTINGS_RE.test(pathname);
-  const [, section, ...rest] = inWorkspaceSettings
-    ? ["", "workspaceSettings"]
-    : sectionPath.split("/");
-  const sectionKey = inWorkspaceSettings
+  const workspacePage = WORKSPACE_SETTINGS_RE.test(pathname)
     ? "workspaceSettings"
-    : SECTION_KEYS[section as keyof typeof SECTION_KEYS];
+    : WORKSPACE_HOME_RE.test(pathname)
+      ? "workspaceHome"
+      : null;
+  const [, section, ...rest] = workspacePage ? ["", workspacePage] : sectionPath.split("/");
+  const sectionKey = workspacePage ?? SECTION_KEYS[section as keyof typeof SECTION_KEYS];
   const sectionHref = projectPath(`/${section}`);
 
   /** Segments under the section: known ones are translated, ids stay raw (`#3` for groups). */

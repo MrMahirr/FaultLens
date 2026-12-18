@@ -21,8 +21,15 @@ export interface RefreshSessionOptions {
   adopt?: boolean;
 }
 
+/**
+ * How a renewal ended. `expired` is a definitive answer of the server (the refresh cookie is
+ * revoked, expired or unknown: 401/403); anything else that went wrong (the network, a 5xx) says
+ * nothing about the session, which may well still be alive.
+ */
+export type RefreshResult = { token: string } | { token: null; expired: boolean };
+
 interface InFlightRefresh {
-  promise: Promise<string | null>;
+  promise: Promise<RefreshResult>;
   adopt: boolean;
 }
 
@@ -46,6 +53,8 @@ export function isAuthEndpoint(url: string | undefined): boolean {
     Endpoints.AUTH.REFRESH,
     Endpoints.AUTH.LOGOUT,
     Endpoints.ACCOUNT.DELETE_CONFIRM,
+    Endpoints.INVITATIONS.PREVIEW,
+    Endpoints.INVITATIONS.REGISTER,
   ];
   return publicAuthEndpoints.some((endpoint) => url.startsWith(endpoint));
 }
@@ -64,8 +73,18 @@ export function isSessionExpired401(
   return !isAuthEndpoint(url);
 }
 
+function isDefinitiveRefusal(error: unknown): boolean {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  return status === 401 || status === 403;
+}
+
 /** A new access token, or null when the session is over (the store is then logged out). */
-export function refreshSession(options?: RefreshSessionOptions): Promise<string | null> {
+export async function refreshSession(options?: RefreshSessionOptions): Promise<string | null> {
+  return (await refreshSessionResult(options)).token;
+}
+
+/** Like {@link refreshSession}, but also says whether a failure is the server's final word. */
+export function refreshSessionResult(options?: RefreshSessionOptions): Promise<RefreshResult> {
   if (inFlight) {
     if (options?.adopt) {
       inFlight.adopt = true;
@@ -75,7 +94,7 @@ export function refreshSession(options?: RefreshSessionOptions): Promise<string 
 
   const entry: InFlightRefresh = {
     adopt: Boolean(options?.adopt),
-    promise: Promise.resolve(null),
+    promise: Promise.resolve<RefreshResult>({ token: null, expired: false }),
   };
 
   entry.promise = axios
@@ -83,10 +102,10 @@ export function refreshSession(options?: RefreshSessionOptions): Promise<string 
     .then((response) => {
       const data = response.data?.data;
       const token: string | undefined = data?.token;
-      if (!token) return null;
+      if (!token) return { token: null, expired: false };
 
       const { user, login } = useAuthStore.getState();
-      if (!user && !entry.adopt) return null;
+      if (!user && !entry.adopt) return { token: null, expired: false };
 
       if (entry.adopt) {
         const rawMustChange = data?.must_change_password ?? data?.mustChangePassword;
@@ -96,9 +115,12 @@ export function refreshSession(options?: RefreshSessionOptions): Promise<string 
         login(token, user);
       }
 
-      return token;
+      return { token };
     })
-    .catch(() => null)
+    .catch((error: unknown): RefreshResult => ({
+      token: null,
+      expired: isDefinitiveRefusal(error),
+    }))
     .finally(() => {
       if (inFlight === entry) {
         inFlight = null;

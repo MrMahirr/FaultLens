@@ -49,6 +49,37 @@ describe("apiClient interceptors", () => {
     expect(authorization).toBeNull();
   });
 
+  it("leaves the Authorization header out of a request marked skipAuth, even when signed in", async () => {
+    useAuthStore.setState({ token: "jwt-123", user: { username: "admin", role: "ADMIN" } });
+    let authorization: string | null = "unset";
+    server.use(
+      http.post(Endpoints.INVITATIONS.PREVIEW, ({ request }) => {
+        authorization = request.headers.get("authorization");
+        return HttpResponse.json(ok({}));
+      }),
+    );
+
+    await apiClient({ method: "POST", url: Endpoints.INVITATIONS.PREVIEW, skipAuth: true });
+
+    expect(authorization).toBeNull();
+  });
+
+  it("does not treat a 401 of the public invitation endpoints as an expired session", async () => {
+    useAuthStore.setState({ token: "jwt-123", user: { username: "admin", role: "ADMIN" } });
+    server.use(
+      http.post(Endpoints.INVITATIONS.PREVIEW, () =>
+        HttpResponse.json(fail("UNAUTHORIZED", "no"), { status: 401 }),
+      ),
+    );
+
+    await expect(
+      apiClient({ method: "POST", url: Endpoints.INVITATIONS.PREVIEW, skipAuth: true }),
+    ).rejects.toBeDefined();
+
+    expect(useAuthStore.getState().token).toBe("jwt-123");
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
   it("converts request bodies to snake_case and responses to camelCase", async () => {
     let body: unknown;
     server.use(

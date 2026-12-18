@@ -3,7 +3,7 @@
 import { use, type ReactNode } from "react";
 import { AuthGuard, AppShell } from "@/shared/components/layout/AppShell";
 import { WorkspaceSettingsProvider } from "@/features/workspaces/providers/WorkspaceSettingsProvider";
-import { WorkspaceSettingsView } from "@/features/workspaces/components/WorkspaceSettingsView";
+import { MembersAwareSettingsView } from "@/features/members/components/MembersAwareSettingsView";
 import { safeDecodeURIComponent } from "@/features/workspaces/hooks/projectPath";
 
 /** Workspace settings: no project, so no ProjectProvider; the workspace comes from the address. */
@@ -20,7 +20,7 @@ export default function WorkspaceSettingsLayout({
     <AuthGuard>
       <AppShell>
         <WorkspaceSettingsProvider workspaceSlug={safeDecodeURIComponent(workspace)}>
-          <WorkspaceSettingsView>{children}</WorkspaceSettingsView>
+          <MembersAwareSettingsView>{children}</MembersAwareSettingsView>
         </WorkspaceSettingsProvider>
       </AppShell>
     </AuthGuard>

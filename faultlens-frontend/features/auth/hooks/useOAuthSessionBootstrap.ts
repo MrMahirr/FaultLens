@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { refreshSession } from "@/shared/api/session";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { afterSignInPath } from "@/features/auth/lib/pendingInvite";
 import {
   resolveOAuthErrorKey,
   type OAuthErrorMessageKey,
@@ -57,7 +58,9 @@ export function useOAuthSessionBootstrap(): { errorCode: OAuthErrorMessageKey | 
       if (mustChangePassword) {
         router.replace("/change-password");
       } else {
-        router.replace(params.isNew ? "/onboarding" : "/dashboard");
+        // A waiting invitation comes first, also for a brand-new account: onboarding can be skipped,
+        // the invitation link cannot be opened again from here.
+        router.replace(afterSignInPath(params.isNew ? "/onboarding" : "/dashboard"));
       }
     });
 

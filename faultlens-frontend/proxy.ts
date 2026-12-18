@@ -14,6 +14,8 @@ const publicPaths = [
   "/confirm-account-deletion",
   "/forgot-password",
   "/reset-password",
+  /** An invitation link: opened signed out (preview, register) and signed in (accept). */
+  "/invite",
 ];
 
 /** Bare project root (`/w/{workspace}/p/{project}`) lands on its overview. */

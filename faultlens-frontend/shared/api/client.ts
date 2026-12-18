@@ -2,13 +2,28 @@ import axios, { CanceledError } from "axios";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { snakeToCamel, camelToSnake } from "@/shared/lib/caseTransform";
 import { getApiErrorCode } from "@/shared/api/errors";
-import { isSessionExpired401, refreshSession } from "@/shared/api/session";
+import { isSessionExpired401, refreshSessionResult } from "@/shared/api/session";
 import { navigateTo } from "@/shared/lib/navigation";
 
 declare module "axios" {
   interface InternalAxiosRequestConfig {
     /** Set once a 401 has triggered a refresh, so a request is replayed at most once. */
     _retried?: boolean;
+  }
+  interface AxiosRequestConfig {
+    /**
+     * Send the request without the Authorization header, whoever is signed in: public endpoints
+     * (an invitation preview or registration) must not be judged by a session that may be
+     * restricted (a must-change-password token is refused everywhere else with 403).
+     */
+    skipAuth?: boolean;
+    /**
+     * Takes over the end of the session for this request: when the server has definitively ended
+     * it (a 401 that renewing cannot fix), this runs instead of "log out and go to /login", so the
+     * page can end the session itself and stay where it is. A renewal that merely could not reach
+     * the server is not an end: the request fails and the session stays.
+     */
+    onSessionExpired?: () => void;
   }
 }
 
@@ -92,7 +107,7 @@ apiClient.interceptors.request.use(
   (config) => {
     const token = useAuthStore.getState().token;
 
-    if (token) {
+    if (token && !config.skipAuth) {
       config.headers.Authorization = `Bearer ${token}`;
     }
 
@@ -148,16 +163,21 @@ apiClient.interceptors.response.use(
       // Access token expired (15 min): renew once, then replay the request.
       if (!original._retried && useAuthStore.getState().token) {
         original._retried = true;
-        const token = await refreshSession();
-        if (token) {
-          original.headers.Authorization = `Bearer ${token}`;
+        const renewal = await refreshSessionResult();
+        if (renewal.token !== null) {
+          original.headers.Authorization = `Bearer ${renewal.token}`;
           return apiClient(original);
         }
+        if (original.onSessionExpired && !renewal.expired) return Promise.reject(error);
       }
 
-      setActiveProjectId(null);
-      useAuthStore.getState().logout();
-      navigateTo("/login");
+      if (original.onSessionExpired) {
+        original.onSessionExpired();
+      } else {
+        setActiveProjectId(null);
+        useAuthStore.getState().logout();
+        navigateTo("/login");
+      }
     }
     return Promise.reject(error);
   },

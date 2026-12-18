@@ -26,6 +26,7 @@
     "workspaceSelect": "Select workspace",
     "newWorkspace": "Create workspace",
     "goToAccount": "Go to account settings",
+    "openWorkspace": "Open the workspace",
     "roles": {
       "OWNER": "Owner",
       "ADMIN": "Admin",
@@ -92,7 +93,9 @@
       "sections": "Workspace sections",
       "tabs": {
         "general": "General",
-        "projects": "Projects"
+        "projects": "Projects",
+        "members": "Members",
+        "invitations": "Pending invitations"
       },
       "projectCount": "{count, plural, one {# project} other {# projects}}",
       "general": {
@@ -116,7 +119,9 @@
         "delete": "Delete project {name}",
         "lastProject": "The last project of a workspace cannot be deleted.",
         "lastProjectNote": "The last project of a workspace cannot be deleted."
-      }
+      },
+      "memberCount": "{count, plural, one {# member} other {# members}}",
+      "invitationCount": "{count, plural, one {# pending invitation} other {# pending invitations}}"
     },
     "switcherPrefix": "Project:",
     "workspacePrefix": "Workspace:",

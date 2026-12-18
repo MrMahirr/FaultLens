@@ -26,6 +26,7 @@
     "workspaceSelect": "Çalışma alanı seçin",
     "newWorkspace": "Çalışma alanı oluştur",
     "goToAccount": "Hesap ayarlarına git",
+    "openWorkspace": "Çalışma alanını aç",
     "roles": {
       "OWNER": "Sahip",
       "ADMIN": "Yönetici",
@@ -92,7 +93,9 @@
       "sections": "Çalışma alanı bölümleri",
       "tabs": {
         "general": "Genel",
-        "projects": "Projeler"
+        "projects": "Projeler",
+        "members": "Üyeler",
+        "invitations": "Bekleyen davetler"
       },
       "projectCount": "{count, plural, other {# proje}}",
       "general": {
@@ -116,7 +119,9 @@
         "delete": "{name} projesini sil",
         "lastProject": "Çalışma alanının son projesi silinemez.",
         "lastProjectNote": "Çalışma alanının son projesi silinemez."
-      }
+      },
+      "memberCount": "{count, plural, other {# üye}}",
+      "invitationCount": "{count, plural, other {# bekleyen davet}}"
     },
     "switcherPrefix": "Proje:",
     "workspacePrefix": "Çalışma alanı:",

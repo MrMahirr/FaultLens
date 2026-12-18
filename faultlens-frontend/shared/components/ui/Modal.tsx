@@ -18,6 +18,8 @@ interface ModalProps {
   onClose: () => void;
   title?: string;
   description?: string;
+  /** Id of further content that describes the dialog (e.g. the effects list of a confirmation). */
+  describedBy?: string;
   size?: ModalSize;
   showCloseButton?: boolean;
   closeOnBackdrop?: boolean;
@@ -48,6 +50,7 @@ function Modal({
   onClose,
   title,
   description,
+  describedBy,
   size = "md",
   showCloseButton = true,
   closeOnBackdrop = true,
@@ -105,7 +108,10 @@ function Modal({
             role={role}
             aria-modal="true"
             aria-labelledby={title ? titleId : undefined}
-            aria-describedby={description ? descriptionId : undefined}
+            aria-describedby={
+              [description ? descriptionId : null, describedBy ?? null].filter(Boolean).join(" ") ||
+              undefined
+            }
             tabIndex={-1}
             initial={{ opacity: 0, y: 4, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}

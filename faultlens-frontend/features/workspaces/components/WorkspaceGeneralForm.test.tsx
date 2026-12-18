@@ -20,6 +20,7 @@ const workspace = (role: Workspace["role"]): Workspace => ({
   name: "Acme Corp",
   type: "COMPANY",
   role,
+  managed: false,
   projects: [],
 });
 

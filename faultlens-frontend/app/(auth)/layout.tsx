@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { useAuthHydrated } from "@/features/auth/hooks/useAuthHydrated";
 import { AuthShell } from "@/shared/components/layout/AuthShell";
+import { afterSignInPath } from "@/features/auth/lib/pendingInvite";
 
 /** Token confirmation routes that remain accessible even when an access token is in memory. */
 const ALLOW_WHEN_SIGNED_IN = new Set([
@@ -13,6 +14,8 @@ const ALLOW_WHEN_SIGNED_IN = new Set([
   "/cancel-email-change",
   "/confirm-account-deletion",
   "/reset-password",
+  // The invitation is accepted by a signed-in account (or by the one it just registered).
+  "/invite",
 ]);
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -25,7 +28,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     if (token && !bypassRedirect) {
-      router.replace(mustChangePassword ? "/change-password" : "/dashboard");
+      router.replace(mustChangePassword ? "/change-password" : afterSignInPath("/dashboard"));
     }
   }, [token, mustChangePassword, bypassRedirect, router]);
 

@@ -64,9 +64,12 @@ function LegacyProjectRedirectInner({ to, preferRole }: LegacyProjectRedirectPro
         <FolderKanban size={20} className="t3" aria-hidden="true" />
         <h1 className="h2 text-text-primary">{t("noProjectsTitle")}</h1>
         <p className="small t2">{t("noProjectsDescription")}</p>
-        <Link href="/account" className="btn btn-sm mt-3">
+        <Link
+          href={workspaces?.[0] ? `/w/${encodeURIComponent(workspaces[0].slug)}` : "/account"}
+          className="btn btn-sm mt-3"
+        >
           <Settings size={14} aria-hidden="true" />
-          {t("goToAccount")}
+          {workspaces?.[0] ? t("openWorkspace") : t("goToAccount")}
         </Link>
       </div>
     </main>

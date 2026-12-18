@@ -41,6 +41,20 @@ import type {
   AlarmStats,
   AlarmStatus,
 } from "@/features/alarms/types/alarm.types";
+import type {
+  CreateInvitationInput,
+  CreateStaffInput,
+  Invitation,
+  InvitationPreview,
+  InvitationStatus,
+  InvitationTokenInput,
+  ProjectRoleAssignment,
+  RegisterInvitedInput,
+  ResetMemberPasswordInput,
+  TransferOwnershipInput,
+  UpdateMemberInput,
+  WorkspaceMember,
+} from "@/features/members/types/member.types";
 import type { AnalysisResultDto } from "@/features/analyses/types/analysis.types";
 import type {
   ApiKey,
@@ -163,6 +177,17 @@ export type FieldChecks = [
   Expect<SameKeys<CreateProjectInput, "CreateProjectRequest">>,
   Expect<SameKeys<UpdateProjectInput, "UpdateProjectRequest">>,
   Expect<SameKeys<DefaultLanguageDto, "DefaultLanguageResponse">>,
+  Expect<SameKeys<WorkspaceMember, "WorkspaceMemberResponse">>,
+  Expect<SameKeys<ProjectRoleAssignment, "ProjectRoleAssignment">>,
+  Expect<SameKeys<CreateStaffInput, "CreateStaffRequest">>,
+  Expect<SameKeys<UpdateMemberInput, "UpdateMemberRequest">>,
+  Expect<SameKeys<ResetMemberPasswordInput, "ResetMemberPasswordRequest">>,
+  Expect<SameKeys<TransferOwnershipInput, "TransferOwnershipRequest">>,
+  Expect<SameKeys<Invitation, "InvitationResponse">>,
+  Expect<SameKeys<CreateInvitationInput, "CreateInvitationRequest">>,
+  Expect<SameKeys<InvitationTokenInput, "InvitationTokenRequest">>,
+  Expect<SameKeys<InvitationPreview, "InvitationPreviewResponse">>,
+  Expect<SameKeys<RegisterInvitedInput, "RegisterInvitedRequest">>,
 ];
 
 /* ── Enum values ───────────────────────────────────────────── */
@@ -178,6 +203,10 @@ export type EnumChecks = [
   Expect<SameValues<`${AlarmChannel}`, Item<ApiField<"AlarmRuleResponse", "channels">>>>,
   Expect<SameValues<WorkspaceType, ApiField<"WorkspaceResponse", "type">>>,
   Expect<SameValues<WorkspaceRole, ApiField<"WorkspaceResponse", "role">>>,
+  Expect<SameValues<WorkspaceRole, ApiField<"WorkspaceMemberResponse", "role">>>,
+  Expect<SameValues<WorkspaceRole, ApiField<"InvitationResponse", "role">>>,
+  Expect<SameValues<InvitationStatus, ApiField<"InvitationResponse", "status">>>,
+  Expect<SameValues<WorkspaceType, ApiField<"InvitationPreviewResponse", "workspaceType">>>,
 ];
 
 /**

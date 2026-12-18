@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { decodeJwt } from "@/shared/lib/jwt";
 import { resetProfileLocaleClaims } from "@/shared/lib/locale";
+import { clearPendingInvite } from "@/features/auth/lib/pendingInvite";
 /**
  * Session marker read by proxy.ts. Its value is the epoch second the refresh cookie expires; it
  * is not a credential. The access token itself is never written to a cookie or localStorage
@@ -61,6 +62,8 @@ export const useAuthStore = create<AuthStore>()(
         clearSessionCookies();
         // Every sign-out path ends here: the next sign-in applies the stored language again.
         resetProfileLocaleClaims();
+        // An invitation opened before is not for whoever signs in next in this tab.
+        clearPendingInvite();
         set({ token: null, user: null });
       },
 

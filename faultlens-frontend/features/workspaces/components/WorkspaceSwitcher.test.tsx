@@ -123,4 +123,24 @@ describe("WorkspaceSwitcher", () => {
     expect(trigger).toHaveAccessibleName("Çalışma alanı: Acme Corp");
     expect(trigger.parentElement?.className ?? "").not.toMatch(/\bhidden\b/);
   });
+
+  it("opens the workspace's own page when the member has no project there yet", async () => {
+    server.use(
+      http.get(`${API}/workspaces`, () =>
+        HttpResponse.json(
+          ok([
+            ...WORKSPACES_WIRE,
+            { id: 30, slug: "gamma", name: "Gamma", type: "COMPANY", role: "MEMBER", projects: [] },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderInProject();
+
+    await user.click(await screen.findByRole("button", { name: /^Çalışma alanı:/ }));
+    await user.click(screen.getByRole("option", { name: /Gamma/ }));
+
+    expect(push).toHaveBeenCalledWith("/w/gamma");
+  });
 });

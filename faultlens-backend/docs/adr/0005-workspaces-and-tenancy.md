@@ -82,6 +82,10 @@ Workspace invitations (P11 / 19, V44):
   - *Sent but refused.* The limits are counted before the transaction, so a request that loses a race (`INVITATION_EXISTS`) still uses one of the budget.
   - *An invited member has no workspace of their own* and cannot make one until quotas arrive (P11 / 22).
 
+Personal to company (P11 / 20, V45):
+
+- **`POST /workspaces/{id}/convert-to-company`** (no body, no project header) turns a `PERSONAL` workspace into a `COMPANY` one, once and never back, so that it can have staff accounts. Only an owner of the workspace may (`403 ACCESS_DENIED` for an admin or member, `404 WORKSPACE_NOT_FOUND` for a stranger and an unknown id, the global role decides nothing); a company already answers `409 ALREADY_COMPANY`. The role is read from the membership, the workspace row is locked and the rule is checked again under that lock, like the other workspace writes. It answers the `WorkspaceResponse`. V45 grants `UPDATE (type)` on `workspaces` to the application role, no other column.
+
 ## Known limits
 
 - Old slugs do not redirect: after a rename the previous address answers `404`, and bookmarks and links to the old `/w/{workspace}/p/{project}` path break.

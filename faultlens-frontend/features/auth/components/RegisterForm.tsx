@@ -24,12 +24,11 @@ import { PasswordStrength } from "@/features/auth/components/PasswordStrength";
 import { AuthHeading } from "@/features/auth/components/AuthHeading";
 import { CheckEmailPanel } from "@/features/auth/components/CheckEmailPanel";
 import {
-  MAX_PASSWORD_BYTES,
-  MIN_PASSWORD_LENGTH,
-  isReservedUsername,
-  USERNAME_PATTERN,
-  utf8ByteLength,
-} from "@/features/auth/lib/validation";
+  newPasswordSchema,
+  passwordsMatch,
+  passwordsMismatch,
+  usernameSchema,
+} from "@/features/auth/lib/credentialSchemas";
 import type { WorkspaceType } from "@/features/workspaces/types/workspace.types";
 
 /* ── Validation Schema (messages are "validation" keys) ────── */
@@ -38,24 +37,12 @@ const registerSchema = z
   .object({
     accountType: z.enum(["PERSONAL", "COMPANY"]),
     workspaceName: z.string().trim().max(100, "max100"),
-    username: z
-      .string()
-      .trim()
-      .min(1, "usernameRequired")
-      .transform((val) => val.toLowerCase())
-      .refine((val) => USERNAME_PATTERN.test(val), "usernameInvalid")
-      .refine((val) => !isReservedUsername(val), "usernameReserved"),
+    username: usernameSchema,
     email: z.string().trim().email("emailInvalid"),
-    password: z
-      .string()
-      .min(MIN_PASSWORD_LENGTH, "passwordMin")
-      .refine((val) => utf8ByteLength(val) <= MAX_PASSWORD_BYTES, "passwordMaxBytes"),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "passwordMismatch",
-    path: ["confirmPassword"],
-  })
+  .refine(passwordsMatch, passwordsMismatch)
   .superRefine((data, ctx) => {
     if (data.accountType === "COMPANY" && data.workspaceName.length < 2) {
       ctx.addIssue({

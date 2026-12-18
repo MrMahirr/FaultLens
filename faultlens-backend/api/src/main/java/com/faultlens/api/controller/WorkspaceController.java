@@ -65,6 +65,12 @@ public class WorkspaceController {
         return ResponseEntity.ok(ApiResponse.ok(workspaces.update(CurrentUser.require(principal).id(), id, request)));
     }
 
+    /** Owner only, personal to company, once and for all; there is no way back. */
+    @PostMapping("/{id}/convert-to-company")
+    public ResponseEntity<ApiResponse<WorkspaceResponse>> convertToCompany(@PathVariable long id, Principal principal) {
+        return ResponseEntity.ok(ApiResponse.ok(workspaces.convertToCompany(CurrentUser.require(principal).id(), id)));
+    }
+
     @PostMapping("/{id}/projects")
     @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<ApiResponse<WorkspaceProjectResponse>> createProject(

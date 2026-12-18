@@ -4,15 +4,17 @@ import com.faultlens.api.dto.WorkspaceDtos.CreateWorkspaceRequest;
 import com.faultlens.api.dto.WorkspaceDtos.UpdateWorkspaceRequest;
 import com.faultlens.api.dto.WorkspaceDtos.WorkspaceResponse;
 import com.faultlens.api.workspace.WorkspaceCatalog.WorkspaceRow;
+import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Creates and changes workspaces (P11 / 11). Deleting one and handing it over belong to task 23.
+ * Creates and changes workspaces (P11 / 11, 20). Deleting one and handing it over belong to task 23.
  *
  * <p>Two requests may pick the same slug: the database decides, and the loser is answered like
  * somebody who chose a taken slug (409 with the next free one), not with a server error.
@@ -73,6 +75,32 @@ public class WorkspaceService {
             throw race;
         }
         return memberships.workspaceOf(userId, workspaceId).orElseThrow();
+    }
+
+    /**
+     * Turns a personal workspace into a company workspace, once and never back: only then can it have
+     * staff accounts. Only an owner does it; the type is read and written under the workspace's row
+     * lock, so two requests cannot both succeed.
+     */
+    public WorkspaceResponse convertToCompany(long userId, long workspaceId) {
+        requireOwner(userId, workspaceId);
+        transaction.executeWithoutResult(status -> {
+            WorkspaceRow current = catalog.lockWorkspace(workspaceId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Workspace not found", "WORKSPACE_NOT_FOUND"));
+            requireOwner(userId, workspaceId);
+            if (current.type() == WorkspaceType.COMPANY) {
+                throw new ConflictException("The workspace is a company workspace already", "ALREADY_COMPANY");
+            }
+            catalog.updateWorkspaceType(workspaceId, WorkspaceType.COMPANY);
+        });
+        return memberships.workspaceOf(userId, workspaceId).orElseThrow();
+    }
+
+    /** The caller must be an owner: 403 for a member or an admin, 404 for everybody else. */
+    private void requireOwner(long userId, long workspaceId) {
+        if (policy.requireMember(userId, workspaceId) != WorkspaceRole.OWNER) {
+            throw new AccessDeniedException("Only an owner can change the type of the workspace");
+        }
     }
 
     static void requireChange(String name, String slug) {

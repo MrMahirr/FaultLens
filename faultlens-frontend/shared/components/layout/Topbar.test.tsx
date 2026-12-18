@@ -42,6 +42,16 @@ describe("Topbar breadcrumb", () => {
     expect(screen.getByRole("navigation", { name: "Konum" })).toHaveTextContent(label);
   });
 
+  it("names a workspace's own page, not the route prefix", () => {
+    mockPath = "/w/acme";
+    renderWithQuery(<Topbar />);
+
+    const trail = screen.getByRole("navigation", { name: "Konum" });
+    expect(trail).toHaveTextContent("Çalışma alanı");
+    expect(trail).not.toHaveTextContent(/(^|\/)w(\/|$)/);
+    expect(trail).not.toHaveTextContent("ayarları");
+  });
+
   it.each([
     ["/w/acme/p/api/logs/groups", "Loglar/Hata grupları"],
     ["/w/acme/p/api/logs/groups/3", "Loglar/Hata grupları/#3"],

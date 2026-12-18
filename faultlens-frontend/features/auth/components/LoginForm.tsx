@@ -18,6 +18,7 @@ import { useAuthConfig } from "@/features/auth/api/useAuthConfig";
 import { useLoginMutation } from "@/features/auth/api/useAuthMutation";
 import { AuthDivider } from "@/features/auth/components/AuthDivider";
 import { GoogleButton } from "@/features/auth/components/GoogleButton";
+import { afterSignInPath } from "@/features/auth/lib/pendingInvite";
 
 /* ── Validation Schema (messages are "validation" keys) ────── */
 
@@ -74,7 +75,9 @@ function LoginForm() {
     if (locked) return;
     loginMutation.mutate(data, {
       onSuccess: (response) => {
-        router.push(response.mustChangePassword ? "/change-password" : "/dashboard");
+        router.push(
+          response.mustChangePassword ? "/change-password" : afterSignInPath("/dashboard"),
+        );
       },
       onError: () => {
         const next = failures + 1;

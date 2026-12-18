@@ -17,6 +17,8 @@ export interface Workspace {
   name: string;
   type: WorkspaceType;
   role: WorkspaceRole;
+  /** The caller's own account is a staff account of this workspace: the company ends it, not they. */
+  managed: boolean;
   projects: WorkspaceProject[];
 }
 

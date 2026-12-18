@@ -20,6 +20,7 @@ const workspace: Workspace = {
   name: "Acme Corp",
   type: "COMPANY",
   role: "OWNER",
+  managed: false,
   projects: [{ id: 101, slug: "api", name: "API", role: "ADMIN" }],
 };
 

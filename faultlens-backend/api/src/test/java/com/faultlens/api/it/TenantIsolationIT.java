@@ -415,6 +415,10 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 d -> "/api/v1/workspaces/" + d.project().workspaceId(),
                 f -> Map.of("name", "hijack-" + UUID.randomUUID()),
                 TenantIsolationIT::assertOwnWorkspaceManagement));
+        put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/convert-to-company", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/convert-to-company",
+                f -> null,
+                TenantIsolationIT::assertOwnConversionToCompany));
         put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/projects", EndpointSpec.management(
                 d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/projects",
                 f -> Map.of("name", "hijack-" + UUID.randomUUID()),
@@ -1172,6 +1176,15 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         assertThat(renamed.getBody().at("/data/name").asText()).isEqualTo(name);
         assertError(exchange(HttpMethod.PATCH, path, fixtures.editorA().token(), Map.of("name", "nope")),
                 HttpStatus.FORBIDDEN, "ACCESS_DENIED", "PATCH " + path + " as editor");
+    }
+
+    /** A's workspace is a company already (the owner is told so); a member of A may not even ask. */
+    private void assertOwnConversionToCompany(JsonNode ignored) {
+        String path = "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/convert-to-company";
+        assertError(exchange(HttpMethod.POST, path, fixtures.ownerA().token(), null), HttpStatus.CONFLICT,
+                "ALREADY_COMPANY", "POST " + path + " as owner");
+        assertError(exchange(HttpMethod.POST, path, fixtures.editorA().token(), null), HttpStatus.FORBIDDEN,
+                "ACCESS_DENIED", "POST " + path + " as editor");
     }
 
     private void assertOwnProjectCreation(JsonNode ignored) {

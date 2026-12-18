@@ -1236,6 +1236,22 @@ export interface paths {
     patch: operations["workspaceUpdate"];
     trace?: never;
   };
+  "/api/v1/workspaces/{id}/convert-to-company": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceConvertToCompany"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/workspaces/{id}/invitations": {
     parameters: {
       query?: never;
@@ -2511,6 +2527,7 @@ export interface components {
     WorkspaceResponse: {
       /** Format: int64 */
       id?: number;
+      managed?: boolean;
       name?: string;
       projects?: components["schemas"]["WorkspaceProjectResponse"][];
       /** @enum {string} */
@@ -5684,6 +5701,37 @@ export interface operations {
         "application/json": components["schemas"]["UpdateWorkspaceRequest"];
       };
     };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceConvertToCompany: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       /** @description OK */
       200: {

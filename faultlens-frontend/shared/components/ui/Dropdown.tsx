@@ -54,10 +54,10 @@ function Dropdown({ trigger, items, onSelect, align = "right", label, className 
   const motionAllowed = useMotionAllowed();
   const hasChecks = items.some((i) => i.checked !== undefined);
 
+  // A disabled item stays in the list (aria-disabled, not `disabled`): the keyboard reaches it, so
+  // its reason (the hint) can be read, and a menu with only disabled items still takes focus and Esc.
   const itemEls = () =>
-    Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]") ?? [],
-    ).filter((el) => !el.disabled);
+    Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]") ?? []);
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -138,8 +138,9 @@ function Dropdown({ trigger, items, onSelect, align = "right", label, className 
                   role={hasChecks ? "menuitemradio" : "menuitem"}
                   aria-checked={hasChecks ? !!item.checked : undefined}
                   tabIndex={-1}
-                  disabled={item.disabled}
+                  aria-disabled={item.disabled ? true : undefined}
                   onClick={() => {
+                    if (item.disabled) return;
                     onSelect(item.value);
                     close(true);
                   }}

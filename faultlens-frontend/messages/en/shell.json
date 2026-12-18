@@ -18,6 +18,7 @@
     "close": "Close menu",
     "apiKeys": "API keys",
     "workspaceSettings": "Workspace settings",
+    "workspaceHome": "Workspace",
     "account": "My account",
     "platform": "Platform"
   },

@@ -47,6 +47,29 @@ export const Endpoints = {
     LIST: `${BASE}/workspaces`,
     DETAIL: (id: number) => `${BASE}/workspaces/${id}`,
     PROJECTS: (id: number) => `${BASE}/workspaces/${id}/projects`,
+    /** Owner only, personal to company, once and for all (P11 / 20). */
+    CONVERT_TO_COMPANY: (id: number) => `${BASE}/workspaces/${id}/convert-to-company`,
+    MEMBERS: (id: number) => `${BASE}/workspaces/${id}/members`,
+    MEMBER: (id: number, userId: number) => `${BASE}/workspaces/${id}/members/${userId}`,
+    MEMBER_RESET_PASSWORD: (id: number, userId: number) =>
+      `${BASE}/workspaces/${id}/members/${userId}/reset-password`,
+    STAFF: (id: number) => `${BASE}/workspaces/${id}/staff`,
+    TRANSFER_OWNERSHIP: (id: number) => `${BASE}/workspaces/${id}/transfer-ownership`,
+    INVITATIONS: (id: number) => `${BASE}/workspaces/${id}/invitations`,
+    INVITATION: (id: number, invitationId: number) =>
+      `${BASE}/workspaces/${id}/invitations/${invitationId}`,
+    INVITATION_RESEND: (id: number, invitationId: number) =>
+      `${BASE}/workspaces/${id}/invitations/${invitationId}/resend`,
+  },
+
+  // ── Invitation links (the token travels in the body only; P11 / 19) ──
+  INVITATIONS: {
+    /** Public: what the link is for. */
+    PREVIEW: `${BASE}/invitations/preview`,
+    /** Signed in: the account whose verified address was invited joins. */
+    ACCEPT: `${BASE}/invitations/accept`,
+    /** Public: makes the account of the invited address and signs it in. */
+    REGISTER: `${BASE}/invitations/register`,
   },
 
   // ── Projects (workspace OWNER/ADMIN manage them) ──────────

@@ -6,7 +6,12 @@ import { API, fail, ok, server } from "@/test/msw/server";
 import { fakeToken, signInAs } from "@/test/utils";
 import { apiClient } from "./client";
 import { Endpoints } from "./endpoints";
-import { isAuthEndpoint, isSessionExpired401, refreshSession } from "./session";
+import {
+  isAuthEndpoint,
+  isSessionExpired401,
+  refreshSession,
+  refreshSessionResult,
+} from "./session";
 
 vi.mock("@/shared/lib/navigation", () => ({ navigateTo: vi.fn() }));
 
@@ -273,6 +278,29 @@ describe("401 → refresh → replay", () => {
       mustChangePassword: false,
     });
     expect(document.cookie).toContain(`${SESSION_COOKIE}=`);
+  });
+});
+
+describe("refreshSessionResult", () => {
+  it.each([401, 403])("calls a %i from the server the end of the session", async (status) => {
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json(fail("AUTH_FAILED", "Session expired"), { status }),
+      ),
+    );
+    expect(await refreshSessionResult()).toEqual({ token: null, expired: true });
+  });
+
+  it("does not call a network error or a server fault the end of the session", async () => {
+    server.use(http.post(`${API}/auth/refresh`, () => HttpResponse.error()));
+    expect(await refreshSessionResult()).toEqual({ token: null, expired: false });
+
+    server.use(
+      http.post(`${API}/auth/refresh`, () =>
+        HttpResponse.json(fail("INTERNAL_ERROR", "boom"), { status: 500 }),
+      ),
+    );
+    expect(await refreshSessionResult()).toEqual({ token: null, expired: false });
   });
 });
 

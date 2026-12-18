@@ -27,10 +27,14 @@ public final class WorkspaceDtos {
     public record WorkspaceProjectResponse(Long id, String slug, String name, String role) {
     }
 
-    /** A workspace the caller is a member of, together with the projects they can access inside it. */
+    /**
+     * A workspace the caller is a member of, together with the projects they can access inside it.
+     * {@code managed} is true when the caller's own account is a staff account of this workspace: it
+     * cannot leave (the company ends it), which the screens say instead of offering a button.
+     */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record WorkspaceResponse(Long id, String slug, String name, WorkspaceType type,
-                                    WorkspaceRole role, List<WorkspaceProjectResponse> projects) {
+                                    WorkspaceRole role, boolean managed, List<WorkspaceProjectResponse> projects) {
     }
 
     /** A new company workspace; the caller becomes its owner. Without a slug one is made from the name. */

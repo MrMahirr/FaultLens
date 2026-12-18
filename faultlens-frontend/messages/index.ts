@@ -15,6 +15,7 @@ import trLanding from "./tr/landing.json";
 import trWorkspaces from "./tr/workspaces.json";
 import trAccount from "./tr/account.json";
 import trPlatform from "./tr/platform.json";
+import trMembers from "./tr/members.json";
 
 import enCommon from "./en/common.json";
 import enShell from "./en/shell.json";
@@ -31,6 +32,7 @@ import enLanding from "./en/landing.json";
 import enWorkspaces from "./en/workspaces.json";
 import enAccount from "./en/account.json";
 import enPlatform from "./en/platform.json";
+import enMembers from "./en/members.json";
 
 /**
  * UI messages per locale, one JSON file per area (messages/<locale>/<area>.json); each file
@@ -53,6 +55,7 @@ const tr = {
   ...trWorkspaces,
   ...trAccount,
   ...trPlatform,
+  ...trMembers,
 };
 const en = {
   ...enCommon,
@@ -70,6 +73,7 @@ const en = {
   ...enWorkspaces,
   ...enAccount,
   ...enPlatform,
+  ...enMembers,
 };
 
 export type Messages = typeof tr;
