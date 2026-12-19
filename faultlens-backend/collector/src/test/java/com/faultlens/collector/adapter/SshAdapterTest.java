@@ -2,6 +2,7 @@ package com.faultlens.collector.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.faultlens.collector.config.CollectorProperties;
 import com.faultlens.collector.model.LogSource;
@@ -9,8 +10,12 @@ import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.exception.CollectorException;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -157,7 +162,7 @@ class SshAdapterTest {
 
             SshAdapter failingAdapter = new SshAdapter(properties, new SshTargetPolicy(properties), sleeps::add) {
                 @Override
-                void streamOnce(LogSource src, SshSourceConfig cfg, SourceSink onEvent, Runnable onConnected) {
+                void streamOnce(StreamRuns.Run run, LogSource src, SshSourceConfig cfg, SourceSink onEvent, Runnable onConnected) {
                     attempts.incrementAndGet();
                     throw new CollectorException("raw sensitive detail", terminalCode);
                 }
@@ -180,6 +185,44 @@ class SshAdapterTest {
         }
     }
 
+    /** Regression: the cleanup of an old stream that ends late removed the id of the new one. */
+    @Test
+    void anOldStreamThatEndsLateDoesNotEndTheNewOne() throws Exception {
+        LogSource source = LogSource.builder()
+                .id(17L)
+                .name("edited-ssh")
+                .type(LogSourceType.SSH)
+                .config("{\"host\":\"93.184.216.34\",\"username\":\"ops\",\"password\":\"pw\","
+                        + "\"hostKeyFingerprint\":\"" + FP + "\",\"logFilePath\":\"/var/log/app.log\"}")
+                .build();
+        List<StreamRuns.Run> started = new CopyOnWriteArrayList<>();
+        List<CountDownLatch> ends = List.of(new CountDownLatch(1), new CountDownLatch(1));
+        SshAdapter blocking = new SshAdapter(properties, new SshTargetPolicy(properties)) {
+            @Override
+            void streamOnce(StreamRuns.Run run, LogSource src, SshSourceConfig cfg, SourceSink onEvent,
+                            Runnable onConnected) throws Exception {
+                started.add(run);
+                ends.get(started.size() - 1).await();
+            }
+        };
+        Thread old = Thread.ofPlatform().daemon().start(() -> blocking.startStreaming(source, event -> { }));
+        await().atMost(Duration.ofSeconds(5)).until(() -> started.size() == 1);
+        blocking.stopStreaming("17");
+        Thread next = Thread.ofPlatform().daemon().start(() -> blocking.startStreaming(source, event -> { }));
+        await().atMost(Duration.ofSeconds(5)).until(() -> started.size() == 2);
+
+        ends.getFirst().countDown();
+        old.join(TimeUnit.SECONDS.toMillis(5));
+
+        assertThat(old.isAlive()).as("the old stream does not connect again").isFalse();
+        assertThat(started).hasSize(2);
+        assertThat(started.get(1).isActive()).isTrue();
+        blocking.stopStreaming("17");
+        ends.getLast().countDown();
+        next.join(TimeUnit.SECONDS.toMillis(5));
+        assertThat(next.isAlive()).as("a stop still finds the new stream").isFalse();
+    }
+
     @Test
     void usesCappedExponentialBackoffAndGenericHealthErrorsForConnectionFailures() {
         LogSource source = LogSource.builder()
@@ -196,7 +239,7 @@ class SshAdapterTest {
 
         SshAdapter flakyAdapter = new SshAdapter(properties, new SshTargetPolicy(properties), sleeps::add) {
             @Override
-            void streamOnce(LogSource src, SshSourceConfig cfg, SourceSink onEvent, Runnable onConnected)
+            void streamOnce(StreamRuns.Run run, LogSource src, SshSourceConfig cfg, SourceSink onEvent, Runnable onConnected)
                     throws Exception {
                 int attempt = attempts.incrementAndGet();
                 if (attempt >= 8) {

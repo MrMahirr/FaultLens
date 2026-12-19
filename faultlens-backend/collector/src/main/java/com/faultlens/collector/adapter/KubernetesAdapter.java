@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.resilience.annotation.Retryable;
@@ -36,7 +35,7 @@ import org.springframework.stereotype.Component;
 public class KubernetesAdapter implements LogSourceAdapter {
     private final CollectorProperties properties;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final Set<String> running = ConcurrentHashMap.newKeySet();
+    private final StreamRuns runs = new StreamRuns();
 
     /**
      * Returns Kubernetes source type.
@@ -59,13 +58,12 @@ public class KubernetesAdapter implements LogSourceAdapter {
     // 3 attempts in total, as with spring-retry's default maxAttempts before the Framework 7 move.
     @Retryable(includes = CollectorException.class, maxRetries = 2, delay = 5000, multiplier = 2.0)
     public void startStreaming(LogSource source, SourceSink onEvent) {
-        String sourceId = String.valueOf(source.getId());
-        running.add(sourceId);
         Map<String, String> config = parseConfig(source.getConfig());
         String namespace = config.getOrDefault("namespace", "default");
         Map<String, Instant> lastEmittedByPod = new HashMap<>();
+        StreamRuns.Run run = runs.begin(String.valueOf(source.getId()));
         try (KubernetesClient client = createClient(config)) {
-            while (running.contains(sourceId) && !Thread.currentThread().isInterrupted()) {
+            while (run.isActive() && !Thread.currentThread().isInterrupted()) {
                 Set<String> seenPods = new HashSet<>();
                 for (Pod pod : client.pods().inNamespace(namespace).list().getItems()) {
                     String podName = pod.getMetadata().getName();
@@ -75,6 +73,9 @@ public class KubernetesAdapter implements LogSourceAdapter {
                     // Always send sinceTime (epoch = whole log) so every poll is the same plain request.
                     String logs = podLog.sinceTime((since == null ? Instant.EPOCH : since).toString()).getLog();
                     for (TimedLine line : newLines(logs, since)) {
+                        if (!run.isActive()) {
+                            return; // stopped during the request; the next run reads these lines
+                        }
                         onEvent.accept(toEvent(source, config, pod, line));
                         if (line.timestamp() != null) {
                             lastEmittedByPod.merge(podName, line.timestamp(),
@@ -88,10 +89,13 @@ public class KubernetesAdapter implements LogSourceAdapter {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         } catch (Exception ex) {
+            if (!run.isActive()) {
+                return; // the interrupt of a stop ends a request like an error
+            }
             onEvent.error(ex);
             throw new CollectorException("Kubernetes log streaming failed", "K8S_STREAM_FAILED", ex);
         } finally {
-            running.remove(sourceId);
+            run.close();
         }
     }
 
@@ -100,7 +104,7 @@ public class KubernetesAdapter implements LogSourceAdapter {
      */
     @Override
     public void stopStreaming(String sourceId) {
-        running.remove(sourceId);
+        runs.stop(sourceId);
     }
 
     /**

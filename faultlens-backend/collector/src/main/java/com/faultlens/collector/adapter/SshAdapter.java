@@ -23,7 +23,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongConsumer;
 import lombok.extern.slf4j.Slf4j;
@@ -50,9 +49,7 @@ public class SshAdapter implements LogSourceAdapter {
     private final CollectorProperties properties;
     private final SshTargetPolicy targetPolicy;
     private final LongConsumer sleeper;
-    private final Set<String> running = ConcurrentHashMap.newKeySet();
-    private final Map<String, Session> activeSessions = new ConcurrentHashMap<>();
-    private final Map<String, ChannelExec> activeChannels = new ConcurrentHashMap<>();
+    private final StreamRuns runs = new StreamRuns();
 
     @Autowired
     public SshAdapter(CollectorProperties properties, SshTargetPolicy targetPolicy) {
@@ -98,8 +95,6 @@ public class SshAdapter implements LogSourceAdapter {
     @Override
     public void startStreaming(LogSource source, SourceSink onEvent) {
         String sourceId = String.valueOf(source.getId());
-        running.add(sourceId);
-
         SshSourceConfig config;
         try {
             config = SshSourceConfig.parseForStreaming(source.getConfig());
@@ -107,7 +102,6 @@ public class SshAdapter implements LogSourceAdapter {
             log.warn("SSH source {} has invalid or unverified config ({}): {}",
                     sourceId, ex.getErrorCode(), ex.getMessage());
             onEvent.error(ex.getMessage());
-            running.remove(sourceId);
             return;
         }
 
@@ -115,17 +109,17 @@ public class SshAdapter implements LogSourceAdapter {
         long maxDelay = Math.max(baseDelay, properties.getSsh().getMaxRetryIntervalSeconds());
         long retryDelay = baseDelay;
 
-        try {
-            while (running.contains(sourceId) && !Thread.currentThread().isInterrupted()) {
+        try (StreamRuns.Run run = runs.begin(sourceId)) {
+            while (run.isActive() && !Thread.currentThread().isInterrupted()) {
                 AtomicBoolean connected = new AtomicBoolean(false);
                 try {
-                    streamOnce(source, config, onEvent, () -> connected.set(true));
+                    streamOnce(run, source, config, onEvent, () -> connected.set(true));
                     retryDelay = baseDelay;
-                    if (running.contains(sourceId) && !Thread.currentThread().isInterrupted()) {
+                    if (run.isActive() && !Thread.currentThread().isInterrupted()) {
                         sleeper.accept(baseDelay);
                     }
                 } catch (CollectorException ex) {
-                    if (!running.contains(sourceId) || Thread.currentThread().isInterrupted()) {
+                    if (!run.isActive() || Thread.currentThread().isInterrupted()) {
                         break;
                     }
                     String code = ex.getErrorCode();
@@ -145,7 +139,7 @@ public class SshAdapter implements LogSourceAdapter {
                     sleeper.accept(retryDelay);
                     retryDelay = nextBackoff(retryDelay, maxDelay);
                 } catch (Exception ex) {
-                    if (!running.contains(sourceId) || Thread.currentThread().isInterrupted()) {
+                    if (!run.isActive() || Thread.currentThread().isInterrupted()) {
                         break;
                     }
                     if (connected.get()) {
@@ -158,8 +152,6 @@ public class SshAdapter implements LogSourceAdapter {
                     retryDelay = nextBackoff(retryDelay, maxDelay);
                 }
             }
-        } finally {
-            running.remove(sourceId);
         }
     }
 
@@ -168,15 +160,7 @@ public class SshAdapter implements LogSourceAdapter {
      */
     @Override
     public void stopStreaming(String sourceId) {
-        running.remove(sourceId);
-        ChannelExec channel = activeChannels.remove(sourceId);
-        if (channel != null) {
-            channel.disconnect();
-        }
-        Session session = activeSessions.remove(sourceId);
-        if (session != null) {
-            session.disconnect();
-        }
+        runs.stop(sourceId);
     }
 
     /**
@@ -294,8 +278,8 @@ public class SshAdapter implements LogSourceAdapter {
         }
     }
 
-    void streamOnce(LogSource source, SshSourceConfig config, SourceSink onEvent, Runnable onConnected)
-            throws Exception {
+    void streamOnce(StreamRuns.Run run, LogSource source, SshSourceConfig config, SourceSink onEvent,
+                    Runnable onConnected) throws Exception {
         InetAddress resolved = targetPolicy.resolveAndRequireAllowed(config.host());
         SshHostKeyVerifier verifier = SshHostKeyVerifier.verify(config.hostKeyFingerprint());
         Session session;
@@ -323,9 +307,8 @@ public class SshAdapter implements LogSourceAdapter {
         }
 
         String sourceId = String.valueOf(source.getId());
-        activeSessions.put(sourceId, session);
+        run.attach(session::disconnect); // also ends its channel
         ChannelExec channel = (ChannelExec) session.openChannel("exec");
-        activeChannels.put(sourceId, channel);
         channel.setCommand(config.buildCommand());
         channel.setInputStream(null);
         InputStream errStream = channel.getErrStream();
@@ -335,10 +318,10 @@ public class SshAdapter implements LogSourceAdapter {
             channel.connect(properties.getSsh().getConnectTimeoutMs());
             onConnected.run();
             String line;
-            while (running.contains(sourceId) && (line = reader.readLine()) != null) {
+            while (run.isActive() && (line = reader.readLine()) != null) {
                 onEvent.accept(toEvent(source, config, line));
             }
-            if (running.contains(sourceId) && !Thread.currentThread().isInterrupted()) {
+            if (run.isActive() && !Thread.currentThread().isInterrupted()) {
                 String stderr = readBounded(errStream);
                 int exitStatus = channel.getExitStatus();
                 if (exitStatus != 0 || !stderr.isBlank()) {
@@ -350,8 +333,6 @@ public class SshAdapter implements LogSourceAdapter {
                 }
             }
         } finally {
-            activeChannels.remove(sourceId);
-            activeSessions.remove(sourceId);
             if (channel.isConnected()) {
                 channel.disconnect();
             }

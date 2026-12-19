@@ -274,10 +274,7 @@ public class LogSourceService {
     private LogSource saveAndRestart(LogSource source) {
         validate(source);
         LogSource saved = repository.save(source);
-        orchestrator.stopSource(saved);
-        if (saved.isEnabled()) {
-            orchestrator.startSource(saved);
-        }
+        orchestrator.restartSource(saved);
         return saved;
     }
 

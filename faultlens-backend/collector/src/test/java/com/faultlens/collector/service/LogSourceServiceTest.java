@@ -206,6 +206,20 @@ class LogSourceServiceTest {
         verify(orchestrator).stopSource(source);
     }
 
+    /** Not a stop and a start: those would lose the lines in between. */
+    @Test
+    void anEditRestartsTheSource() {
+        LogSource source = LogSource.builder().id(1L).name("app").type(LogSourceType.HTTP).config("{}").enabled(true).build();
+        when(repository.findByIdAndProjectId(1L, 6L)).thenReturn(Optional.of(source));
+        when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        inProject(() -> service.update(1L, LogSourceUpdateRequest.builder()
+                .name("renamed").type(LogSourceType.HTTP).config("{}").enabled(true).build()));
+
+        verify(orchestrator).restartSource(source);
+        verifyNoMoreInteractions(orchestrator);
+    }
+
     @Test
     void testConnectionLoadsInReadOnlyTransactionAndRunsNetworkTestOutsideIt() {
         LogSource source = new LogSource();

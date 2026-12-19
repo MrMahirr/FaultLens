@@ -15,14 +15,10 @@ import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.exception.CollectorException;
-import java.io.Closeable;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -30,8 +26,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DockerAdapter implements LogSourceAdapter {
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final Set<String> running = ConcurrentHashMap.newKeySet();
-    private final Map<String, Closeable> activeStreams = new ConcurrentHashMap<>();
+    private final StreamRuns runs = new StreamRuns();
 
     /**
      * Returns Docker source type.
@@ -46,15 +41,14 @@ public class DockerAdapter implements LogSourceAdapter {
      */
     @Override
     public void startStreaming(LogSource source, SourceSink onEvent) {
-        String sourceId = String.valueOf(source.getId());
-        running.add(sourceId);
         Map<String, String> config = parseConfig(source.getConfig());
         String containerId = config.get("containerId");
+        StreamRuns.Run run = runs.begin(String.valueOf(source.getId()));
         try (DockerClient client = createClient(config)) {
             ResultCallback.Adapter<Frame> callback = new ResultCallback.Adapter<>() {
                 @Override
                 public void onNext(Frame frame) {
-                    if (running.contains(sourceId)) {
+                    if (run.isActive()) {
                         String line = new String(frame.getPayload(), StandardCharsets.UTF_8).strip();
                         if (!line.isBlank()) {
                             onEvent.accept(toEvent(source, config, line));
@@ -62,7 +56,6 @@ public class DockerAdapter implements LogSourceAdapter {
                     }
                 }
             };
-            activeStreams.put(sourceId, callback);
             var command = client.logContainerCmd(containerId)
                     .withFollowStream(true)
                     .withStdOut(true)
@@ -71,15 +64,19 @@ public class DockerAdapter implements LogSourceAdapter {
             if (since != null) {
                 command = command.withSince(since);
             }
-            command.exec(callback).awaitCompletion();
+            command.exec(callback);
+            run.attach(callback);
+            callback.awaitCompletion();
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         } catch (Exception ex) {
+            if (!run.isActive()) {
+                return; // closing the stream from outside ends it like an error
+            }
             onEvent.error(ex);
             throw new CollectorException("Docker log streaming failed", "DOCKER_STREAM_FAILED", ex);
         } finally {
-            closeActiveStream(sourceId);
-            running.remove(sourceId);
+            run.close();
         }
     }
 
@@ -101,8 +98,7 @@ public class DockerAdapter implements LogSourceAdapter {
      */
     @Override
     public void stopStreaming(String sourceId) {
-        running.remove(sourceId);
-        closeActiveStream(sourceId);
+        runs.stop(sourceId);
     }
 
     /**
@@ -157,18 +153,6 @@ public class DockerAdapter implements LogSourceAdapter {
             return objectMapper.readValue(json, new TypeReference<>() {});
         } catch (Exception ex) {
             throw new CollectorException("Invalid Docker source config", "INVALID_SOURCE_CONFIG", ex);
-        }
-    }
-
-    private void closeActiveStream(String sourceId) {
-        Closeable closeable = activeStreams.remove(sourceId);
-        if (closeable == null) {
-            return;
-        }
-        try {
-            closeable.close();
-        } catch (IOException ex) {
-            log.warn("Failed to close Docker log stream for source {}", sourceId, ex);
         }
     }
 }

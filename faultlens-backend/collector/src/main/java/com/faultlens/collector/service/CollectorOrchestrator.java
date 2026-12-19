@@ -2,6 +2,8 @@ package com.faultlens.collector.service;
 
 import com.faultlens.collector.adapter.ConnectionTestResult;
 import com.faultlens.collector.adapter.LogSourceAdapter;
+import com.faultlens.collector.adapter.ReadPosition;
+import com.faultlens.collector.adapter.ResumableLogSourceAdapter;
 import com.faultlens.collector.adapter.SourceSink;
 import com.faultlens.collector.adapter.SshAdapter;
 import com.faultlens.collector.kafka.LogEventProducer;
@@ -82,7 +84,7 @@ public class CollectorOrchestrator {
      * A started source with the adapter that runs it. Kept in memory, so stopping needs no lookup of
      * the source: it may be deleted by now, or edited to another type (and so another adapter).
      */
-    private record RunningTask(LogSource source, LogSourceAdapter adapter, Future<?> future) {
+    private record RunningTask(LogSource source, LogSourceAdapter adapter, Future<?> future, ReadPosition position) {
     }
 
     /** Latest delivery of a source, with the project its row is updated in. */
@@ -138,7 +140,7 @@ public class CollectorOrchestrator {
                 continue; // halted on a non-retryable error; resume only after update/re-test
             }
             if (!isStreaming(source.getId()) && leases.tryAcquire(source.getId())) {
-                startLocal(source);
+                startLocal(source, null);
             }
         }
     }
@@ -160,12 +162,16 @@ public class CollectorOrchestrator {
      * lease from whoever holds it, so the new configuration is used from now on.
      */
     public void startSource(LogSource source) {
+        startSource(source, null);
+    }
+
+    private void startSource(LogSource source, RunningTask replaced) {
         if (source.getId() == null || !source.isEnabled() || isPushed(source)) {
             return;
         }
         haltedSources.remove(source.getId());
         leases.takeOver(source.getId());
-        startLocal(source);
+        startLocal(source, replaced);
     }
 
     /**
@@ -179,6 +185,17 @@ public class CollectorOrchestrator {
         if (wasHalted && !isStreaming(source.getId())) {
             startSource(source);
         }
+    }
+
+    /**
+     * Applies an edit: stops the source and, if it is enabled, starts it with the new configuration. A
+     * run that reads the same target as before continues where the old one ends, unlike after a
+     * {@link #stopSource} and a later {@link #startSource}, which skips what was written in between.
+     */
+    public void restartSource(LogSource source) {
+        RunningTask replaced = source.getId() == null ? null : runningTasks.get(source.getId());
+        stopSource(source);
+        startSource(source, replaced);
     }
 
     /** Stops a source everywhere (it was disabled or deleted). */
@@ -202,7 +219,8 @@ public class CollectorOrchestrator {
                 && SshAdapter.isNonRetryableError(source.getLastError());
     }
 
-    private void startLocal(LogSource source) {
+    /** Starts a source here. {@code replaced} is the stopped task it takes over from after an edit, if any. */
+    private void startLocal(LogSource source, RunningTask replaced) {
         RunningTask existing = runningTasks.get(source.getId());
         if (existing != null && !existing.future().isDone()) {
             return;
@@ -255,26 +273,55 @@ public class CollectorOrchestrator {
                 }
             }
         };
+        ReadPosition position = positionFor(source, adapter, replaced);
         aggregators.put(sourceId, aggregator);
         stopping.remove(sourceId);
         health.connected(source);
         Future<?> future = executorService.submit(() -> {
+            if (position != null && !position.claim()) {
+                return; // replaced before it began
+            }
             try {
-                adapter.startStreaming(source, sink);
+                stream(adapter, source, sink, position);
             } catch (RuntimeException ex) {
                 if (!stopping.contains(sourceId)) {
                     log.warn("Collector for source {} failed", sourceId, ex);
                     health.error(source, ex);
                 }
             } finally {
-                aggregator.flush();
+                try {
+                    aggregator.flush();
+                } finally {
+                    if (position != null) {
+                        position.end(); // after the flush, so the next run's lines come after these
+                    }
+                }
                 aggregators.remove(sourceId, aggregator);
                 if (haltedSources.contains(sourceId)) {
                     leases.release(sourceId);
                 }
             }
         });
-        runningTasks.put(sourceId, new RunningTask(source, adapter, future));
+        runningTasks.put(sourceId, new RunningTask(source, adapter, future, position));
+    }
+
+    private static void stream(LogSourceAdapter adapter, LogSource source, SourceSink sink, ReadPosition position) {
+        if (adapter instanceof ResumableLogSourceAdapter resumable) {
+            resumable.startStreaming(source, sink, position);
+        } else {
+            adapter.startStreaming(source, sink);
+        }
+    }
+
+    /** Null for an adapter that does not know how far it has read. */
+    private static ReadPosition positionFor(LogSource source, LogSourceAdapter adapter, RunningTask replaced) {
+        if (!(adapter instanceof ResumableLogSourceAdapter resumable)) {
+            return null;
+        }
+        String target = resumable.readTarget(source);
+        return replaced != null && replaced.adapter() == adapter
+                ? replaced.position().replacedBy(target)
+                : new ReadPosition(target);
     }
 
     private void stopLocal(Long sourceId) {
