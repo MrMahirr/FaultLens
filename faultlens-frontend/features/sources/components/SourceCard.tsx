@@ -22,6 +22,9 @@ import { SourceDetailModal } from "./SourceDetailModal";
 import { SourceStatus } from "./SourceStatus";
 import { IngestSetup } from "./IngestSetup";
 import { AddSourceModal } from "./AddSourceModal";
+import { SourceBlockedNotice } from "./SourceBlockedNotice";
+import { useHostSourcePolicy } from "../hooks/useHostSourcePolicy";
+import { isHostSourceBlocked, sourceErrorCodeIn } from "../lib/hostSources";
 
 /* ── Props ─────────────────────────────────────────────────── */
 
@@ -44,6 +47,7 @@ function parseConfig(raw?: string): Record<string, string> {
 function SourceCard({ source, index }: SourceCardProps) {
   const t = useTranslations("sources");
   const tToast = useTranslations("sources.toast");
+  const tErrors = useTranslations("sources.errors");
   const dates = useDateFormat();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -55,15 +59,20 @@ function SourceCard({ source, index }: SourceCardProps) {
   const canDelete = useCan("delete");
   const { confirm, dialog } = useConfirm();
   const config = parseConfig(source.config);
+  const blocked = isHostSourceBlocked(source, useHostSourcePolicy());
+  const refusedCode = sourceErrorCodeIn(source.lastError);
 
   // The API enforces the same rules (EDITOR: toggle/edit/test, ADMIN: delete); hiding avoids 403s.
   const menuItems: DropdownItem[] = [];
-  if (canEdit) {
+  // A blocked source can only be disabled or deleted: editing, enabling and testing would fail.
+  if (canEdit && !blocked) {
     menuItems.push({
       label: t("edit"),
       value: "edit",
       icon: <Pencil size={14} />,
     });
+  }
+  if (canEdit && (!blocked || source.enabled)) {
     menuItems.push({
       label: source.enabled ? t("disable") : t("enable"),
       value: "toggle",
@@ -94,7 +103,9 @@ function SourceCard({ source, index }: SourceCardProps) {
     }
   };
 
-  const failing = source.enabled && source.health === "ERROR" && source.lastError;
+  const failing = !blocked && source.enabled && source.health === "ERROR" && source.lastError;
+  // The collector's own text for a refused source is a code; show ours instead.
+  const errorText = refusedCode ? tErrors(refusedCode) : source.lastError;
 
   return (
     <li className={`list-none in d${Math.min(index + 1, 8)}`}>
@@ -154,6 +165,7 @@ function SourceCard({ source, index }: SourceCardProps) {
             </div>
           )}
           <div>{t("lastLog", { time: dates.relative(source.lastSeenAt) })}</div>
+          {blocked && <SourceBlockedNotice className="break-words" />}
           {failing && (
             <p
               className="text-error break-words"
@@ -164,9 +176,9 @@ function SourceCard({ source, index }: SourceCardProps) {
               {source.lastErrorAt
                 ? t("lastError", {
                     time: dates.relative(source.lastErrorAt),
-                    error: source.lastError!,
+                    error: errorText!,
                   })
-                : t("lastErrorNoTime", { error: source.lastError! })}
+                : t("lastErrorNoTime", { error: errorText! })}
             </p>
           )}
           {source.enabled && source.collectorInstance && (
@@ -192,7 +204,8 @@ function SourceCard({ source, index }: SourceCardProps) {
             </Button>
           </div>
         ) : (
-          canEdit && (
+          canEdit &&
+          !blocked && (
             <div className="mt-auto pt-1">
               <Button
                 variant="secondary"
@@ -233,7 +246,7 @@ function SourceCard({ source, index }: SourceCardProps) {
         onClose={() => setIsModalOpen(false)}
         source={source}
       />
-      {canEdit && (
+      {canEdit && !blocked && (
         <AddSourceModal
           isOpen={isEditOpen}
           onClose={() => setIsEditOpen(false)}

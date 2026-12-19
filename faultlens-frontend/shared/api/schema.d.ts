@@ -2525,6 +2525,7 @@ export interface components {
       slug?: string;
     };
     WorkspaceResponse: {
+      allow_host_sources?: boolean;
       /** Format: int64 */
       id?: number;
       managed?: boolean;

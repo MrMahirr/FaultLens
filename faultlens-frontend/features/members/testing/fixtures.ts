@@ -26,6 +26,7 @@ export function workspace(overrides: Partial<Workspace> = {}): Workspace {
     type: "COMPANY",
     role: "OWNER",
     managed: false,
+    allowHostSources: true,
     projects: [
       { id: 101, slug: "api", name: "API Service", role: "ADMIN" },
       { id: 102, slug: "web", name: "Web App", role: "ADMIN" },

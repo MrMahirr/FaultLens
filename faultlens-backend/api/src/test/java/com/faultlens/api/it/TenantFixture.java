@@ -54,6 +54,11 @@ final class TenantFixture {
                 Long.class, slug, slug);
     }
 
+    /** The permission for sources that read the server's own resources; off in a new workspace. */
+    void allowHostSources(long workspaceId, boolean allowed) {
+        jdbc.update("UPDATE workspaces SET allow_host_sources = ? WHERE id = ?", allowed, workspaceId);
+    }
+
     TenantScope project(long workspaceId) {
         String slug = unique("p");
         long id = jdbc.queryForObject("INSERT INTO projects (workspace_id, slug, name) VALUES (?, ?, ?) RETURNING id",

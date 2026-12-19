@@ -153,7 +153,8 @@
           "invalidKey": "Could not load the private key. Check key format and passphrase.",
           "connectionFailed": "Could not connect to the SSH server. Check host, port, and firewall."
         }
-      }
+      },
+      "limitedTypes": "Other source types are not available in this workspace."
     },
     "ingest": {
       "title": "Send your logs",
@@ -169,6 +170,16 @@
       "done": "Done",
       "endpoint": "Endpoint"
     },
-    "ingestUrl": "Ingest endpoint"
+    "ingestUrl": "Ingest endpoint",
+    "subtitleLimited": "The SSH and HTTP sources logs are collected from.",
+    "errors": {
+      "SOURCE_TYPE_NOT_ALLOWED": "This source type is not available in this workspace.",
+      "SSH_TARGET_NOT_ALLOWED": "This SSH address was not found or is not allowed. Check the address; private network addresses cannot be used here.",
+      "SOURCE_CHANGED": "The source was changed by someone else in the meantime; nothing was saved. Refresh the page and try again."
+    },
+    "blocked": {
+      "title": "Not available in this workspace.",
+      "body": "This source type cannot run here, so nothing is collected. You can disable or delete it."
+    }
   }
 }

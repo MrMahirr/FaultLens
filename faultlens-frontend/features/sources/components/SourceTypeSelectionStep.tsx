@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Server, Terminal, Container, FileText, Send } from "lucide-react";
 import { LogSourceType } from "@/shared/types/common.types";
 import { cn } from "@/shared/lib/utils";
+import { selectableSourceTypes } from "../lib/hostSources";
 
 const SOURCE_TYPES = [
   { type: LogSourceType.KUBERNETES, icon: <Server size={20} /> },
@@ -16,15 +17,25 @@ const SOURCE_TYPES = [
 interface SourceTypeSelectionStepProps {
   selectedType: LogSourceType | null;
   onSelect: (type: LogSourceType) => void;
+  /** Whether Docker, local file and Kubernetes sources may be added in this workspace. */
+  hostSourcesAllowed: boolean;
 }
 
-export function SourceTypeSelectionStep({ selectedType, onSelect }: SourceTypeSelectionStepProps) {
+export function SourceTypeSelectionStep({
+  selectedType,
+  onSelect,
+  hostSourcesAllowed,
+}: SourceTypeSelectionStepProps) {
   const t = useTranslations("sources");
+  const offered = selectableSourceTypes(
+    SOURCE_TYPES.map((item) => item.type),
+    hostSourcesAllowed,
+  );
   return (
     <fieldset className="swA">
       <legend className="label mb-2">{t("wizard.chooseType")}</legend>
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
-        {SOURCE_TYPES.map((item) => {
+        {SOURCE_TYPES.filter((item) => offered.includes(item.type)).map((item) => {
           const selected = selectedType === item.type;
           return (
             <button
@@ -50,6 +61,11 @@ export function SourceTypeSelectionStep({ selectedType, onSelect }: SourceTypeSe
           );
         })}
       </div>
+      {!hostSourcesAllowed && (
+        <p className="xs t3 mt-3 m-0" data-testid="source-types-limited">
+          {t("wizard.limitedTypes")}
+        </p>
+      )}
     </fieldset>
   );
 }

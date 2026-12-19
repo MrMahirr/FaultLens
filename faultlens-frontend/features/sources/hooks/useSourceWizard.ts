@@ -24,6 +24,8 @@ import {
   validateSshPrivateKey,
   validateSshUsername,
 } from "@/features/sources/lib/sshValidation";
+import { sourceErrorCode, sourceErrorMessage } from "@/features/sources/lib/sourceErrors";
+import { useSourceErrorMessages } from "./useSourceErrorMessages";
 
 export type TestOutcome = "success" | "needs_confirmation" | "mismatch" | "error" | null;
 
@@ -127,6 +129,7 @@ function deriveInitialValues(editingSource?: LogSourceDto | null): InitialValues
 
 export function useSourceWizard(onClose: () => void, editingSource?: LogSourceDto | null) {
   const t = useTranslations("sources.toast");
+  const errorMessages = useSourceErrorMessages();
   const isEditing = Boolean(editingSource);
   const init = deriveInitialValues(editingSource);
 
@@ -342,6 +345,7 @@ export function useSourceWizard(onClose: () => void, editingSource?: LogSourceDt
       }
     } catch (err) {
       setTestResult("error");
+      setTestErrorCode(sourceErrorCode(err) ?? null);
       setTestErrorMessage(err instanceof Error ? err.message : null);
     }
   };
@@ -378,10 +382,8 @@ export function useSourceWizard(onClose: () => void, editingSource?: LogSourceDt
       toast.success(t("saved"));
       onClose();
     } catch (error) {
-      // e.g. LOCAL_FILE_PATH_NOT_ALLOWED or SSH validation errors
-      const apiError = (error as { response?: { data?: { error?: { message?: string } } } })
-        ?.response?.data?.error;
-      toast.error(apiError?.message ?? t("saveFailed"));
+      // e.g. SOURCE_TYPE_NOT_ALLOWED, LOCAL_FILE_PATH_NOT_ALLOWED or SSH validation errors
+      toast.error(sourceErrorMessage(error, errorMessages, t("saveFailed")));
     }
   };
 

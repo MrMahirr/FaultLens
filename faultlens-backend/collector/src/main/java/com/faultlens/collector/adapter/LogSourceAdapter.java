@@ -21,6 +21,14 @@ public interface LogSourceAdapter {
     void stopStreaming(String sourceId);
 
     /**
+     * True while the running source may be connected to an address that only a workspace with
+     * {@link com.faultlens.common.tenant.HostSourcePermissions the permission} may reach.
+     */
+    default boolean mayReachInternalNetwork(String sourceId) {
+        return false;
+    }
+
+    /**
      * Tests whether the source can be reached.
      */
     boolean testConnection(LogSource source);

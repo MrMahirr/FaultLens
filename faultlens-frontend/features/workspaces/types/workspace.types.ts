@@ -19,6 +19,8 @@ export interface Workspace {
   role: WorkspaceRole;
   /** The caller's own account is a staff account of this workspace: the company ends it, not they. */
   managed: boolean;
+  /** Whether this workspace may collect from the host: Docker, local files and Kubernetes. */
+  allowHostSources: boolean;
   projects: WorkspaceProject[];
 }
 

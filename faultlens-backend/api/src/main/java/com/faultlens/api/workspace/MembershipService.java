@@ -36,7 +36,7 @@ public class MembershipService {
              WHERE access.project_id = ?
             """.formatted(PROJECT_ACCESS);
     private static final String USER_WORKSPACES = """
-            SELECT w.id, w.slug, w.name, w.type, wm.role,
+            SELECT w.id, w.slug, w.name, w.type, w.allow_host_sources, wm.role,
                    u.managed_by_workspace_id IS NOT NULL AND u.managed_by_workspace_id = w.id AS managed
               FROM workspace_members wm
               JOIN users u ON u.id = wm.user_id
@@ -109,6 +109,7 @@ public class MembershipService {
                     WorkspaceType.valueOf(rs.getString("type")),
                     WorkspaceRole.valueOf(rs.getString("role")),
                     rs.getBoolean("managed"),
+                    rs.getBoolean("allow_host_sources"),
                     List.copyOf(projectsByWorkspace.getOrDefault(workspaceId, List.of())));
         }, userId);
     }

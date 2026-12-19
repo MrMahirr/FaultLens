@@ -23,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongConsumer;
 import lombok.extern.slf4j.Slf4j;
@@ -50,6 +51,8 @@ public class SshAdapter implements LogSourceAdapter {
     private final SshTargetPolicy targetPolicy;
     private final LongConsumer sleeper;
     private final StreamRuns runs = new StreamRuns();
+    /** Runs (with their source id) connected without a check, as the workspace may reach every address. */
+    private final Map<StreamRuns.Run, String> uncheckedTargets = new ConcurrentHashMap<>();
 
     @Autowired
     public SshAdapter(CollectorProperties properties, SshTargetPolicy targetPolicy) {
@@ -150,6 +153,8 @@ public class SshAdapter implements LogSourceAdapter {
                     onEvent.error(genericHealthMessage(CODE_SSH_CONNECTION_FAILED));
                     sleeper.accept(retryDelay);
                     retryDelay = nextBackoff(retryDelay, maxDelay);
+                } finally {
+                    uncheckedTargets.remove(run);
                 }
             }
         }
@@ -161,6 +166,11 @@ public class SshAdapter implements LogSourceAdapter {
     @Override
     public void stopStreaming(String sourceId) {
         runs.stop(sourceId);
+    }
+
+    @Override
+    public boolean mayReachInternalNetwork(String sourceId) {
+        return uncheckedTargets.containsValue(sourceId);
     }
 
     /**
@@ -182,7 +192,7 @@ public class SshAdapter implements LogSourceAdapter {
     @Override
     public ConnectionTestResult testConnectionDetailed(LogSource source) {
         SshSourceConfig config = SshSourceConfig.parseForTest(source.getConfig());
-        InetAddress resolved = targetPolicy.resolveAndRequireAllowed(config.host());
+        InetAddress resolved = targetPolicy.resolveAndRequireAllowed(config.host(), source.getWorkspaceId());
         if (!config.hasHostKeyFingerprint()) {
             return probeHostKey(config, resolved);
         }
@@ -280,7 +290,10 @@ public class SshAdapter implements LogSourceAdapter {
 
     void streamOnce(StreamRuns.Run run, LogSource source, SshSourceConfig config, SourceSink onEvent,
                     Runnable onConnected) throws Exception {
-        InetAddress resolved = targetPolicy.resolveAndRequireAllowed(config.host());
+        InetAddress resolved = resolveForStreaming(config, source);
+        if (resolved == null) {
+            uncheckedTargets.put(run, String.valueOf(source.getId()));
+        }
         SshHostKeyVerifier verifier = SshHostKeyVerifier.verify(config.hostKeyFingerprint());
         Session session;
         try {
@@ -339,6 +352,19 @@ public class SshAdapter implements LogSourceAdapter {
             if (session.isConnected()) {
                 session.disconnect();
             }
+        }
+    }
+
+    /**
+     * The name could be resolved when the source was saved, so one that cannot be now is a failed
+     * connection and tried again. An address that is not allowed still ends the stream.
+     */
+    private InetAddress resolveForStreaming(SshSourceConfig config, LogSource source) {
+        try {
+            return targetPolicy.resolveAndRequireAllowed(config.host(), source.getWorkspaceId());
+        } catch (SshTargetPolicy.UnresolvedTargetException ex) {
+            throw new CollectorException(
+                    genericHealthMessage(CODE_SSH_CONNECTION_FAILED), CODE_SSH_CONNECTION_FAILED, ex);
         }
     }
 
@@ -410,7 +436,7 @@ public class SshAdapter implements LogSourceAdapter {
             case CODE_SSH_INVALID_KEY ->
                     CODE_SSH_INVALID_KEY + ": Invalid SSH private key or passphrase";
             case SshTargetPolicy.CODE_TARGET_NOT_ALLOWED ->
-                    SshTargetPolicy.CODE_TARGET_NOT_ALLOWED + ": SSH target address is not allowed";
+                    SshTargetPolicy.CODE_TARGET_NOT_ALLOWED + ": " + SshTargetPolicy.MESSAGE_TARGET_NOT_ALLOWED;
             case CODE_SSH_STREAM_FAILED ->
                     CODE_SSH_STREAM_FAILED + ": Remote log stream ended unexpectedly";
             default ->

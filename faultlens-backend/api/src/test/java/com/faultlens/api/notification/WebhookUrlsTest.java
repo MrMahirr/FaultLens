@@ -2,7 +2,6 @@ package com.faultlens.api.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.net.InetAddress;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -23,6 +22,8 @@ class WebhookUrlsTest {
             "https://[::1]/hook",
             "https://[fd00::1]/hook",
             "https://[::ffff:127.0.0.1]/hook",
+            "https://[64:ff9b::10.0.0.5]/hook", // NAT64
+            "https://[2002:a9fe:a9fe::1]/hook", // 6to4
             "https:///nohost",
             "not a url"})
     void rejectsNonPublicOrNonHttpsTargets(String url) {
@@ -41,11 +42,5 @@ class WebhookUrlsTest {
         assertThat(WebhookUrls.isAllowed(url, true)).isTrue();
         // ...but never plain http
         assertThat(WebhookUrls.isAllowed(url.replace("https", "http"), true)).isFalse();
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"8.8.8.8", "1.1.1.1"})
-    void publicAddressesArePublic(String ip) throws Exception {
-        assertThat(WebhookUrls.isPublic(InetAddress.getByName(ip))).isTrue();
     }
 }

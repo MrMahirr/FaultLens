@@ -3,6 +3,8 @@ package com.faultlens.api.it;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.faultlens.collector.adapter.ConnectionTestResult;
 import com.faultlens.collector.adapter.SourceSink;
@@ -13,6 +15,7 @@ import com.faultlens.collector.model.LogSource;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.exception.CollectorException;
+import com.faultlens.common.tenant.HostSourcePermissions;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +43,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Testcontainers
 class SshAdapterIT {
+    private static final long WORKSPACE = 4L;
     private static final String SSH_USER = "logreader";
     private static final String KEY_PASSPHRASE = "test-passphrase-42";
     private static final String LOG_FILE = "/var/log/testapp.log";
@@ -102,7 +106,9 @@ class SshAdapterIT {
         props.getSsh().setConnectTimeoutMs(5000);
         props.getSsh().setRetryIntervalSeconds(1);
         props.getSsh().setAllowPrivateTargets(true);
-        adapter = new SshAdapter(props, new SshTargetPolicy(props));
+        HostSourcePermissions permissions = mock(HostSourcePermissions.class);
+        when(permissions.allowed(WORKSPACE)).thenReturn(true); // the container is a private target
+        adapter = new SshAdapter(props, new SshTargetPolicy(props, permissions));
     }
 
     @AfterEach
@@ -226,7 +232,7 @@ class SshAdapterIT {
     @Test
     void rejectsLocalhostContainerWhenAllowPrivateTargetsIsFalse() throws Exception {
         CollectorProperties strictProps = new CollectorProperties();
-        SshAdapter strictAdapter = new SshAdapter(strictProps, new SshTargetPolicy(strictProps));
+        SshAdapter strictAdapter = new SshAdapter(strictProps, new SshTargetPolicy(strictProps, mock(HostSourcePermissions.class)));
         LogSource source = sshSource(Map.of(
                 "host", SSHD.getHost(),
                 "port", String.valueOf(SSHD.getMappedPort(22)),
@@ -272,6 +278,7 @@ class SshAdapterIT {
     private static LogSource sshSource(Map<String, String> config) throws Exception {
         return LogSource.builder()
                 .id(101L)
+                .workspaceId(WORKSPACE)
                 .name("ssh-it-box")
                 .type(LogSourceType.SSH)
                 .config(JSON.writeValueAsString(config))

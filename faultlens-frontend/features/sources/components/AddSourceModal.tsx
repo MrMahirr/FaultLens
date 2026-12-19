@@ -9,6 +9,8 @@ import { SourceTestResultStep } from "./SourceTestResultStep";
 import { IngestSetup } from "./IngestSetup";
 import { Button } from "@/shared/components/ui/Button";
 import { LogSourceType } from "@/shared/types/common.types";
+import { useHostSourcePolicy } from "../hooks/useHostSourcePolicy";
+import { hostSourcesAllowed } from "../lib/hostSources";
 import type { LogSourceDto } from "../types/source.types";
 
 interface AddSourceModalProps {
@@ -28,6 +30,7 @@ function AddSourceModalContent({
   const t = useTranslations("sources.wizard");
   const tIngest = useTranslations("sources.ingest");
   const wizard = useSourceWizard(onClose, editingSource);
+  const hostAllowed = hostSourcesAllowed(useHostSourcePolicy());
 
   const steps = wizard.isEditing
     ? [2, 3]
@@ -56,6 +59,7 @@ function AddSourceModalContent({
         <SourceTypeSelectionStep
           selectedType={wizard.selectedType}
           onSelect={wizard.handleTypeSelect}
+          hostSourcesAllowed={hostAllowed}
         />
       )}
 

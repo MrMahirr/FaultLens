@@ -20,7 +20,16 @@ function workspaceWith(
     { id: 102, slug: "web", name: "Web App", role: "EDITOR" },
   ],
 ): Workspace {
-  return { id: 10, slug: "acme", name: "Acme", type: "COMPANY", role, managed: false, projects };
+  return {
+    id: 10,
+    slug: "acme",
+    name: "Acme",
+    type: "COMPANY",
+    role,
+    managed: false,
+    allowHostSources: true,
+    projects,
+  };
 }
 
 describe("ProjectsPanel", () => {

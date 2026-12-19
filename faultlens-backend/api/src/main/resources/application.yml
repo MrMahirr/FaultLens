@@ -197,7 +197,8 @@ faultlens:
       retry-interval-seconds: 10
       max-retry-interval-seconds: 300
       # SSH sources may only connect to public addresses by default (SSRF guard).
-      # Set true for local development or on-prem private networks.
+      # Set true for local development or on-prem private networks. Only workspaces with
+      # allow_host_sources get private targets then; all others stay limited to public addresses.
       allow-private-targets: ${SSH_ALLOW_PRIVATE_TARGETS:false}
   sources:
     test-rate-limit-per-minute: ${SOURCE_TEST_RATE_LIMIT_PER_MINUTE:20}

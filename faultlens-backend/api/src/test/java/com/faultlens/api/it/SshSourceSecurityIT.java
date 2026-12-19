@@ -58,6 +58,8 @@ class SshSourceSecurityIT extends AbstractIntegrationTest {
 
     @Test
     void editorCannotExfiltrateStoredPasswordByRetargetingUpdateOrTestOverride() throws Exception {
+        // Otherwise the attempts with type DOCKER end at the type (SourceGuardIT) and not at the secret.
+        tenants.allowHostSources(project.workspaceId(), true);
         String initialConfig = JSON.writeValueAsString(Map.of(
                 "host", "93.184.216.34",
                 "port", "22",

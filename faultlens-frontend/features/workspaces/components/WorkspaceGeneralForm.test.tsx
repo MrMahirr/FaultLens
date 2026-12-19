@@ -21,6 +21,7 @@ const workspace = (role: Workspace["role"]): Workspace => ({
   type: "COMPANY",
   role,
   managed: false,
+  allowHostSources: true,
   projects: [],
 });
 

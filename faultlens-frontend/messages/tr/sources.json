@@ -153,7 +153,8 @@
           "invalidKey": "Özel anahtar yüklenemedi. Anahtar biçimini ve parolasını kontrol edin.",
           "connectionFailed": "SSH sunucusuna bağlanılamadı. Host, port ve güvenlik duvarını kontrol edin."
         }
-      }
+      },
+      "limitedTypes": "Diğer kaynak türleri bu çalışma alanında kullanılamıyor."
     },
     "ingest": {
       "title": "Logları gönderin",
@@ -169,6 +170,16 @@
       "done": "Bitti",
       "endpoint": "Uç nokta"
     },
-    "ingestUrl": "Ingest uç noktası"
+    "ingestUrl": "Ingest uç noktası",
+    "subtitleLimited": "Logların toplandığı SSH ve HTTP kaynakları.",
+    "errors": {
+      "SOURCE_TYPE_NOT_ALLOWED": "Bu kaynak türü bu çalışma alanında kullanılamıyor.",
+      "SSH_TARGET_NOT_ALLOWED": "Bu SSH adresi bulunamadı veya kullanılmasına izin verilmiyor. Adresi kontrol edin; özel ağ adresleri burada kullanılamaz.",
+      "SOURCE_CHANGED": "Kaynak bu sırada başka biri tarafından değiştirildi; kaydedilmedi. Sayfayı yenileyip tekrar deneyin."
+    },
+    "blocked": {
+      "title": "Bu çalışma alanında kullanılamıyor.",
+      "body": "Bu kaynak türü burada çalışamaz, bu yüzden log toplanmıyor. Devre dışı bırakabilir veya silebilirsiniz."
+    }
   }
 }

@@ -5,6 +5,19 @@ import { SourceApi } from "./sourceApi";
 import { sourceKeys } from "./useSourceQuery";
 import type { ConnectionTestResponse, LogSourceDto } from "@/features/sources/types/source.types";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import {
+  isSourceChanged,
+  sourceErrorCode,
+  sourceErrorMessage,
+} from "@/features/sources/lib/sourceErrors";
+import { useSourceErrorMessages } from "@/features/sources/hooks/useSourceErrorMessages";
+
+/** An Error with the server's message that keeps the source error code for the caller. */
+function testFailure(error: unknown, fallback: string): Error {
+  return Object.assign(new Error(getApiErrorMessage(error, fallback)), {
+    code: sourceErrorCode(error),
+  });
+}
 
 export const useTestConnectionMutation = () => {
   const t = useTranslations("sources.toast");
@@ -18,7 +31,7 @@ export const useTestConnectionMutation = () => {
       try {
         return await SourceApi.testConnection(id, override);
       } catch (error) {
-        throw new Error(getApiErrorMessage(error, t("connectFailed")));
+        throw testFailure(error, t("connectFailed"));
       }
     },
   });
@@ -44,6 +57,10 @@ export const useUpdateSourceMutation = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
     },
+    // Changed by someone else meanwhile: nothing was saved; show what is there now.
+    onError: (error) => {
+      if (isSourceChanged(error)) queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
+    },
   });
 };
 
@@ -55,7 +72,7 @@ export const useTestConfigMutation = () => {
       try {
         return await SourceApi.testConfig(data);
       } catch (error) {
-        throw new Error(getApiErrorMessage(error, t("connectFailed")));
+        throw testFailure(error, t("connectFailed"));
       }
     },
   });
@@ -64,6 +81,7 @@ export const useTestConfigMutation = () => {
 export const useToggleSourceMutation = () => {
   const queryClient = useQueryClient();
   const t = useTranslations("sources.toast");
+  const errors = useSourceErrorMessages();
   return useMutation({
     mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) =>
       SourceApi.setEnabled(id, enabled),
@@ -71,7 +89,10 @@ export const useToggleSourceMutation = () => {
       queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
       toast.success(enabled ? t("enabled") : t("disabled"));
     },
-    onError: (error) => toast.error(getApiErrorMessage(error, t("updateFailed"))),
+    onError: (error) => {
+      if (isSourceChanged(error)) queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
+      toast.error(sourceErrorMessage(error, errors, t("updateFailed")));
+    },
   });
 };
 

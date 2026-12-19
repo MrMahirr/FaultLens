@@ -1,6 +1,7 @@
 package com.faultlens.collector.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
@@ -11,13 +12,18 @@ import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.dto.LogEventDto;
+import com.faultlens.common.tenant.HostSourcePermissions;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 class CollectorOrchestratorTest {
     private LogSourceRepository repository;
@@ -26,6 +32,7 @@ class CollectorOrchestratorTest {
     private CollectorOrchestrator orchestrator;
     private SourceLeaseManager leases;
     private SourceHealthReporter health;
+    private HostSourcePermissions permissions;
 
     @BeforeEach
     void setUp() {
@@ -38,7 +45,8 @@ class CollectorOrchestratorTest {
         health = mock(SourceHealthReporter.class);
         when(leases.tryAcquire(anyLong())).thenReturn(true);
         when(leases.renew(anyLong())).thenReturn(true);
-        orchestrator = new CollectorOrchestrator(repository, producer, List.of(mockAdapter), leases, health);
+        permissions = mock(HostSourcePermissions.class);
+        orchestrator = new CollectorOrchestrator(repository, producer, List.of(mockAdapter), leases, health, permissions);
     }
 
     @Test
@@ -275,6 +283,250 @@ class CollectorOrchestratorTest {
         adapterBlocksUntilStopped();
         orchestrator.resumeIfHalted(source);
         verify(mockAdapter, timeout(1000).times(2)).startStreaming(eq(source), any());
+        orchestrator.shutdown();
+    }
+
+    // ── P11 / 21: host sources run only in workspaces that may have them ──
+
+    private static final long WORKSPACE = 4L;
+
+    /** The collector with an adapter for {@code type} only; it blocks like a real stream. */
+    private void collectorFor(LogSourceType type) {
+        when(mockAdapter.getType()).thenReturn(type);
+        adapterBlocksUntilStopped();
+        orchestrator = new CollectorOrchestrator(repository, producer, List.of(mockAdapter), leases, health, permissions);
+    }
+
+    private LogSource enabledSource(Long id, LogSourceType type) {
+        LogSource source = enabledSource(id);
+        source.setType(type);
+        return source;
+    }
+
+    private void permit(Long... workspaces) {
+        reset(permissions);
+        when(permissions.permittedWorkspaceIds()).thenReturn(Set.of(workspaces));
+        when(permissions.allowed(any())).thenAnswer(inv -> Set.of(workspaces).contains(
+                inv.<Long>getArgument(0) == null ? -1L : inv.<Long>getArgument(0)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = LogSourceType.class, names = {"DOCKER", "LOCAL_FILE", "KUBERNETES"})
+    void aHostSourceOfAWorkspaceWithoutPermissionNeverStarts(LogSourceType type) {
+        collectorFor(type);
+        permit(5L); // another workspace
+        LogSource source = enabledSource(1L, type);
+        LogSource orphan = enabledSource(2L, type);
+        orphan.setWorkspaceId(null);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source, orphan));
+
+        orchestrator.onReady();
+        orchestrator.startSource(source);
+        orchestrator.startSource(orphan);
+        source.setStatus(SourceHealthReporter.ERROR);
+        source.setLastError("HOST_KEY_MISMATCH: an older terminal error");
+        orchestrator.resumeIfHalted(source);
+
+        verify(mockAdapter, after(150).never()).startStreaming(any(), any());
+        assertThat(orchestrator.isStreaming(1L)).isFalse();
+        verify(leases, never()).tryAcquire(anyLong());
+        verify(leases, never()).takeOver(anyLong());
+        verify(health, atLeastOnce()).error(source, CollectorOrchestrator.TYPE_NOT_ALLOWED_MESSAGE);
+        assertThat(CollectorOrchestrator.TYPE_NOT_ALLOWED_MESSAGE).startsWith("SOURCE_TYPE_NOT_ALLOWED:");
+    }
+
+    @Test
+    void theRefusalIsWrittenOnceAndTheSourceStartsByItselfOncePermitted() {
+        collectorFor(LogSourceType.LOCAL_FILE);
+        permit();
+        LogSource source = enabledSource(1L, LogSourceType.LOCAL_FILE);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+
+        orchestrator.reconcile();
+        // what the row says from now on
+        source.setStatus(SourceHealthReporter.ERROR);
+        source.setLastError(CollectorOrchestrator.TYPE_NOT_ALLOWED_MESSAGE);
+        orchestrator.reconcile();
+        orchestrator.reconcile();
+
+        verify(health, times(1)).error(source, CollectorOrchestrator.TYPE_NOT_ALLOWED_MESSAGE);
+        verify(mockAdapter, never()).startStreaming(any(), any());
+
+        permit(WORKSPACE);
+        orchestrator.reconcile();
+
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());
+        orchestrator.shutdown();
+    }
+
+    @Test
+    void aRunningHostSourceStopsWhenThePermissionIsTakenAway() {
+        collectorFor(LogSourceType.DOCKER);
+        permit(WORKSPACE);
+        LogSource source = enabledSource(1L, LogSourceType.DOCKER);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+        orchestrator.startSource(source);
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());
+        orchestrator.reconcile();
+        assertThat(orchestrator.isStreaming(1L)).as("permitted").isTrue();
+
+        permit();
+        orchestrator.reconcile();
+
+        verify(mockAdapter).stopStreaming("1");
+        assertThat(orchestrator.isStreaming(1L)).isFalse();
+        verify(leases).release(1L);
+        verify(health).error(source, CollectorOrchestrator.TYPE_NOT_ALLOWED_MESSAGE);
+    }
+
+    @Test
+    void whilePermissionsCannotBeReadNoHostSourceStartsButRunningOnesGoOn() {
+        collectorFor(LogSourceType.DOCKER);
+        permit(WORKSPACE);
+        LogSource running = enabledSource(1L, LogSourceType.DOCKER);
+        LogSource waiting = enabledSource(2L, LogSourceType.DOCKER);
+        orchestrator.startSource(running);
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(running), any());
+
+        reset(permissions);
+        when(permissions.permittedWorkspaceIds()).thenThrow(new DataAccessResourceFailureException("db down"));
+        when(repository.findByEnabledTrue()).thenReturn(List.of(running, waiting));
+        orchestrator.reconcile();
+
+        verify(mockAdapter, after(150).never()).startStreaming(eq(waiting), any());
+        assertThat(orchestrator.isStreaming(1L)).isTrue();
+        verify(mockAdapter, never()).stopStreaming(any());
+        verify(health, never()).error(any(), anyString());
+
+        permit(WORKSPACE);
+        orchestrator.reconcile();
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(waiting), any());
+        orchestrator.shutdown();
+    }
+
+    @Test
+    void thePermissionsAreLoadedOncePerReconcile() {
+        collectorFor(LogSourceType.DOCKER);
+        when(permissions.permittedWorkspaceIds()).thenReturn(Set.of(WORKSPACE));
+        when(repository.findByEnabledTrue()).thenReturn(List.of(enabledSource(1L, LogSourceType.DOCKER),
+                enabledSource(2L, LogSourceType.DOCKER), enabledSource(3L, LogSourceType.DOCKER)));
+
+        orchestrator.reconcile();
+
+        verify(mockAdapter, timeout(1000).times(3)).startStreaming(any(), any());
+        verify(permissions, times(1)).permittedWorkspaceIds();
+        verify(permissions, never()).allowed(any());
+        orchestrator.shutdown();
+    }
+
+    /** Not while the permission is unknown: nothing starts, and the caller learns that it failed. */
+    @Test
+    void startingAHostSourceFailsWhenThePermissionCannotBeRead() {
+        collectorFor(LogSourceType.DOCKER);
+        when(permissions.allowed(WORKSPACE)).thenThrow(new DataAccessResourceFailureException("db down"));
+
+        assertThatThrownBy(() -> orchestrator.startSource(enabledSource(1L, LogSourceType.DOCKER)))
+                .isInstanceOf(DataAccessResourceFailureException.class);
+
+        verify(mockAdapter, after(150).never()).startStreaming(any(), any());
+        assertThat(orchestrator.isStreaming(1L)).isFalse();
+        verify(leases, never()).takeOver(anyLong());
+        verify(health, never()).connected(any());
+    }
+
+    /** Other sources do not need the permission to start; SSH targets are checked by their adapter. */
+    @Test
+    void startingAnSshSourceDoesNotAskForThePermission() {
+        adapterBlocksUntilStopped();
+        when(permissions.allowed(any())).thenThrow(new DataAccessResourceFailureException("db down"));
+
+        orchestrator.startSource(enabledSource(1L));
+
+        verify(mockAdapter, timeout(1000)).startStreaming(any(), any());
+        orchestrator.shutdown();
+    }
+
+    /**
+     * Granted, connected and withdrawn between two reconciles: no reconcile ever saw the permission, only
+     * the adapter knows that the target was not checked.
+     */
+    @Test
+    void anSshSourceWithAnUncheckedTargetReconnectsWhenItsWorkspaceHasNoPermission() {
+        adapterBlocksUntilStopped();
+        permit();
+        LogSource source = enabledSource(1L);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+        orchestrator.startSource(source);
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());
+        when(mockAdapter.mayReachInternalNetwork("1")).thenReturn(true);
+
+        orchestrator.reconcile();
+        verify(mockAdapter).stopStreaming("1");
+        verify(leases).release(1L);
+        assertThat(orchestrator.isStreaming(1L)).isFalse();
+
+        when(mockAdapter.mayReachInternalNetwork("1")).thenReturn(false);
+        orchestrator.reconcile();
+        verify(mockAdapter, timeout(1000).times(2)).startStreaming(eq(source), any());
+        orchestrator.reconcile();
+        verify(mockAdapter, times(1)).stopStreaming("1");
+        assertThat(orchestrator.isStreaming(1L)).isTrue();
+        verify(health, never()).error(any(), anyString());
+        orchestrator.shutdown();
+    }
+
+    @Test
+    void anSshSourceWithAnUncheckedTargetGoesOnWhilePermittedOrWhileThatIsUnknown() {
+        adapterBlocksUntilStopped();
+        permit(WORKSPACE);
+        LogSource source = enabledSource(1L);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+        when(mockAdapter.mayReachInternalNetwork("1")).thenReturn(true);
+        orchestrator.reconcile();
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());
+
+        orchestrator.reconcile();
+        reset(permissions);
+        when(permissions.permittedWorkspaceIds()).thenThrow(new DataAccessResourceFailureException("db down"));
+        orchestrator.reconcile();
+
+        verify(mockAdapter, never()).stopStreaming(any());
+        orchestrator.shutdown();
+    }
+
+    /** With checked targets only (always so without the global flag) a withdrawal interrupts nothing. */
+    @Test
+    void anSshSourceWithACheckedTargetGoesOnWhenThePermissionIsTakenAway() {
+        adapterBlocksUntilStopped();
+        permit(WORKSPACE);
+        LogSource source = enabledSource(1L);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+        orchestrator.reconcile();
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());
+
+        permit();
+        orchestrator.reconcile();
+
+        verify(mockAdapter, never()).stopStreaming(any());
+        assertThat(orchestrator.isStreaming(1L)).isTrue();
+        orchestrator.shutdown();
+    }
+
+    /** Reconcile read the row before an edit that turned the source from DOCKER into SSH. */
+    @Test
+    void aStaleRowDoesNotStopASourceThatWasJustChangedToAnAllowedType() {
+        adapterBlocksUntilStopped(); // an SSH adapter
+        permit();
+        LogSource edited = enabledSource(1L);
+        orchestrator.startSource(edited);
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(edited), any());
+        when(repository.findByEnabledTrue()).thenReturn(List.of(enabledSource(1L, LogSourceType.DOCKER)));
+
+        orchestrator.reconcile();
+
+        verify(mockAdapter, never()).stopStreaming(any());
+        assertThat(orchestrator.isStreaming(1L)).isTrue();
+        verify(health, never()).error(any(), anyString());
         orchestrator.shutdown();
     }
 

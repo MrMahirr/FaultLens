@@ -47,6 +47,7 @@ export function SourceTestResultStep({
   const t = useTranslations("sources.wizard");
   const tSsh = useTranslations("sources.wizard.ssh");
   const tSources = useTranslations("sources");
+  const tErrors = useTranslations("sources.errors");
 
   const isSsh = selectedType === LogSourceType.SSH;
   const showHostKeyPanel = isSsh && Boolean(observedFingerprint);
@@ -59,6 +60,8 @@ export function SourceTestResultStep({
     if (testErrorCode === "SSH_AUTH_FAILED") return tSsh("errors.authFailed");
     if (testErrorCode === "SSH_INVALID_KEY") return tSsh("errors.invalidKey");
     if (testErrorCode === "SSH_CONNECTION_FAILED") return tSsh("errors.connectionFailed");
+    if (testErrorCode === "SOURCE_TYPE_NOT_ALLOWED") return tErrors("SOURCE_TYPE_NOT_ALLOWED");
+    if (testErrorCode === "SSH_TARGET_NOT_ALLOWED") return tErrors("SSH_TARGET_NOT_ALLOWED");
     return testErrorMessage || t("testFailed");
   })();
 

@@ -17,18 +17,25 @@ import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.exception.CollectorException;
+import com.faultlens.common.exception.ConflictException;
+import com.faultlens.common.exception.ForbiddenException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.HostSourcePermissions;
 import com.faultlens.common.tenant.TenantContext;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.SimpleTransactionStatus;
-import org.springframework.transaction.support.TransactionCallback;
-import org.springframework.transaction.support.TransactionOperations;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class LogSourceServiceTest {
     private static final String VALID_FP = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU";
@@ -42,7 +49,7 @@ class LogSourceServiceTest {
     private LogSourceService service;
     private LocalFilePathPolicy pathPolicy;
     private SshTargetPolicy sshTargetPolicy;
-    private AtomicBoolean insideReadOnlyTx;
+    private HostSourcePermissions permissions;
 
     @BeforeEach
     void setUp() {
@@ -51,19 +58,9 @@ class LogSourceServiceTest {
         mapper = mock(LogSourceMapper.class);
         pathPolicy = mock(LocalFilePathPolicy.class);
         sshTargetPolicy = mock(SshTargetPolicy.class);
-        insideReadOnlyTx = new AtomicBoolean(false);
-        TransactionOperations trackingTx = new TransactionOperations() {
-            @Override
-            public <T> T execute(TransactionCallback<T> action) {
-                insideReadOnlyTx.set(true);
-                try {
-                    return action.doInTransaction(new SimpleTransactionStatus());
-                } finally {
-                    insideReadOnlyTx.set(false);
-                }
-            }
-        };
-        service = new LogSourceService(repository, orchestrator, mapper, pathPolicy, sshTargetPolicy, trackingTx, projectId -> { });
+        permissions = mock(HostSourcePermissions.class);
+        service = new LogSourceService(repository, orchestrator, mapper, pathPolicy, sshTargetPolicy,
+                new NoDatabaseTransactionManager(), projectId -> { }, permissions);
     }
 
     @Test
@@ -229,11 +226,11 @@ class LogSourceServiceTest {
         AtomicBoolean testCalledInTx = new AtomicBoolean(true);
 
         when(repository.findByIdAndProjectId(1L, 6L)).thenAnswer(inv -> {
-            repoCalledInTx.set(insideReadOnlyTx.get());
+            repoCalledInTx.set(TransactionSynchronizationManager.isActualTransactionActive());
             return Optional.of(source);
         });
         when(orchestrator.testSource(source)).thenAnswer(inv -> {
-            testCalledInTx.set(insideReadOnlyTx.get());
+            testCalledInTx.set(TransactionSynchronizationManager.isActualTransactionActive());
             return true;
         });
 
@@ -267,8 +264,9 @@ class LogSourceServiceTest {
 
     @Test
     void updateRejectsMaskedSecretWhenTargetChanges() {
+        when(permissions.allowed(4L)).thenReturn(true);
         LogSource existing = LogSource.builder()
-                .id(7L).name("ssh").type(LogSourceType.SSH)
+                .id(7L).workspaceId(4L).projectId(6L).name("ssh").type(LogSourceType.SSH)
                 .config("{\"host\":\"93.184.216.34\",\"port\":\"22\",\"username\":\"deploy\",\"password\":\"s3cret!\","
                         + "\"hostKeyFingerprint\":\"" + VALID_FP + "\",\"mode\":\"file\",\"logFilePath\":\"/var/log/app.log\"}")
                 .enabled(false).build();
@@ -356,7 +354,7 @@ class LogSourceServiceTest {
 
     @Test
     void createRejectsDisallowedPrivateSshTarget() {
-        when(sshTargetPolicy.resolveAndRequireAllowed("169.254.169.254"))
+        when(sshTargetPolicy.resolveAndRequireAllowed("169.254.169.254", 4L))
                 .thenThrow(new CollectorException("not allowed", SshTargetPolicy.CODE_TARGET_NOT_ALLOWED));
         LogSource source = LogSource.builder()
                 .name("ssh").type(LogSourceType.SSH)
@@ -435,14 +433,14 @@ class LogSourceServiceTest {
                 "HOST_KEY_UNVERIFIED", "unverified", VALID_FP, "ssh-ed25519");
         when(orchestrator.testSourceDetailed(any(LogSource.class))).thenReturn(probeResult);
 
-        ConnectionTestResult result = service.testConnectionDetailed(validProbe);
+        ConnectionTestResult result = inProject(() -> service.testConnectionDetailed(validProbe));
         assertThat(result).isEqualTo(probeResult);
 
         LogSourceCreateRequest injected = LogSourceCreateRequest.builder()
                 .name("ssh").type(LogSourceType.SSH)
                 .config("{\"host\":\"93.184.216.34\",\"username\":\"deploy\",\"password\":\"pw\",\"logFilePath\":\"/var/log/$(id)\"}")
                 .build();
-        assertThatThrownBy(() -> service.testConnectionDetailed(injected))
+        assertThatThrownBy(() -> inProject(() -> service.testConnectionDetailed(injected)))
                 .isInstanceOf(CollectorException.class)
                 .hasFieldOrPropertyWithValue("errorCode", SshSourceConfig.CODE_INVALID_CONFIG);
     }
@@ -458,7 +456,7 @@ class LogSourceServiceTest {
         when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(existing));
         AtomicBoolean testCalledInTx = new AtomicBoolean(true);
         when(orchestrator.testSourceDetailed(any(LogSource.class))).thenAnswer(inv -> {
-            testCalledInTx.set(insideReadOnlyTx.get());
+            testCalledInTx.set(TransactionSynchronizationManager.isActualTransactionActive());
             return ConnectionTestResult.connected(VALID_FP, "ssh-ed25519");
         });
 
@@ -479,8 +477,9 @@ class LogSourceServiceTest {
 
     @Test
     void testConnectionWithOverrideRejectsTypeMismatchAndRetargetingWithMaskedSecrets() {
+        when(permissions.allowed(4L)).thenReturn(true);
         LogSource existing = LogSource.builder()
-                .id(7L).name("ssh").type(LogSourceType.SSH)
+                .id(7L).workspaceId(4L).projectId(6L).name("ssh").type(LogSourceType.SSH)
                 .config("{\"host\":\"93.184.216.34\",\"port\":\"22\",\"username\":\"deploy\","
                         + "\"password\":\"s3cret\",\"hostKeyFingerprint\":\"" + VALID_FP + "\","
                         + "\"logFilePath\":\"/var/log/app.log\"}")
@@ -512,13 +511,14 @@ class LogSourceServiceTest {
 
     @Test
     void createRejectsLocalFileOutsideAllowedDirectories() {
+        when(permissions.allowed(4L)).thenReturn(true);
         when(pathPolicy.requireAllowed("/etc/passwd"))
                 .thenThrow(new CollectorException("outside", "LOCAL_FILE_PATH_NOT_ALLOWED"));
         LogSource source = LogSource.builder()
                 .name("passwd").type(LogSourceType.LOCAL_FILE)
                 .config("{\"logFilePath\":\"/etc/passwd\"}").enabled(true).build();
 
-        assertThatThrownBy(() -> service.create(source))
+        assertThatThrownBy(() -> inProject(() -> service.create(source)))
                 .isInstanceOf(CollectorException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "LOCAL_FILE_PATH_NOT_ALLOWED");
         verify(repository, never()).save(any());
@@ -527,6 +527,7 @@ class LogSourceServiceTest {
 
     @Test
     void createDoesNotCheckPathPolicyForOtherSourceTypes() {
+        when(permissions.allowed(4L)).thenReturn(true);
         LogSource source = LogSource.builder()
                 .name("docker").type(LogSourceType.DOCKER).config("{}").enabled(false).build();
         when(repository.save(source)).thenReturn(source);
@@ -534,6 +535,273 @@ class LogSourceServiceTest {
         TenantContext.runAs(4L, 6L, () -> service.create(source));
 
         verifyNoInteractions(pathPolicy);
+    }
+
+    // ── P11 / 21: types that read the server's own resources ──
+
+    /** The configs are invalid or forbidden on purpose: the answer must be about the type. */
+    @ParameterizedTest
+    @EnumSource(value = LogSourceType.class, names = {"DOCKER", "LOCAL_FILE", "KUBERNETES"})
+    void aWorkspaceWithoutPermissionCannotUseHostSourceTypesOnAnyPath(LogSourceType type) {
+        String config = "{\"logFilePath\":\"/etc/passwd\",\"password\":\"" + SourceConfigSecrets.MASK + "\"}";
+        LogSource stored = LogSource.builder().id(7L).workspaceId(4L).projectId(6L).name("old").type(type)
+                .config("{}").enabled(false).build();
+        LogSource http = LogSource.builder().id(8L).workspaceId(4L).projectId(6L).name("http").type(LogSourceType.HTTP)
+                .config("{}").enabled(false).build();
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(stored));
+        when(repository.findByIdAndProjectId(8L, 6L)).thenReturn(Optional.of(http));
+        LogSourceUpdateRequest request = LogSourceUpdateRequest.builder().name("x").type(type).config(config).build();
+        LogSourceUpdateRequest otherType = LogSourceUpdateRequest.builder().name("x").type(LogSourceType.SSH)
+                .config("{}").build();
+
+        assertTypeRefused(() -> service.create(LogSource.builder().name("x").type(type).config(config).build()));
+        assertTypeRefused(() -> service.update(7L, request));
+        assertTypeRefused(() -> service.update(8L, request));
+        assertTypeRefused(() -> service.update(8L, LogSource.builder().name("x").type(type).config(config).build()));
+        assertTypeRefused(() -> service.enable(7L));
+        assertTypeRefused(() -> service.testConnectionDetailed(
+                LogSourceCreateRequest.builder().name("x").type(type).config(config).build()));
+        assertTypeRefused(() -> service.testConnectionDetailed(7L));
+        assertTypeRefused(() -> service.testConnectionDetailed(7L, request));
+        assertTypeRefused(() -> service.testConnectionDetailed(7L, otherType));
+        assertTypeRefused(() -> service.testConnectionDetailed(8L, request));
+
+        verify(repository, never()).save(any());
+        verifyNoInteractions(orchestrator, pathPolicy, sshTargetPolicy);
+        assertThat(stored.isEnabled()).isFalse();
+    }
+
+    @Test
+    void aSourceWithoutAWorkspaceHasNoPermission() {
+        LogSource stored = LogSource.builder().id(7L).name("old").type(LogSourceType.LOCAL_FILE).config("{}").build();
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(stored));
+        when(permissions.allowed(4L)).thenReturn(true);
+
+        assertTypeRefused(() -> service.enable(7L));
+        verify(permissions).allowed(null);
+    }
+
+    @Test
+    void aForbiddenSourceCanStillBeListedDisabledAndDeleted() {
+        LogSource stored = LogSource.builder().id(7L).workspaceId(4L).projectId(6L).name("old")
+                .type(LogSourceType.DOCKER).config("{}").enabled(true).build();
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(stored));
+        when(repository.findByProjectId(6L)).thenReturn(List.of(stored));
+        when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(inProject(() -> service.findAll())).containsExactly(stored);
+        assertThat(inProject(() -> service.disable(7L)).isEnabled()).isFalse();
+        inProject(() -> {
+            service.delete(7L);
+            return null;
+        });
+
+        verify(repository).deleteByIdAndProjectId(7L, 6L);
+    }
+
+    /** The way out of a forbidden type; only what the source becomes counts. */
+    @Test
+    void aForbiddenSourceCanBecomeAnAllowedType() {
+        doCallRealMethod().when(mapper).updateEntity(any(LogSource.class), any(LogSourceUpdateRequest.class));
+        LogSource stored = LogSource.builder().id(7L).workspaceId(4L).projectId(6L).name("old")
+                .type(LogSourceType.DOCKER).config("{}").enabled(false).build();
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(stored));
+        when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        LogSource updated = inProject(() -> service.update(7L,
+                LogSource.builder().name("http").type(LogSourceType.HTTP).config("{}").enabled(false).build()));
+
+        assertThat(updated.getType()).isEqualTo(LogSourceType.HTTP);
+    }
+
+    @Test
+    void enableChecksTheSshTargetAgainInTheWorkspaceOfTheSource() {
+        LogSource stored = sshSource("10.0.0.5");
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(stored));
+        when(sshTargetPolicy.resolveAndRequireAllowed("10.0.0.5", 4L))
+                .thenThrow(new CollectorException("not allowed", SshTargetPolicy.CODE_TARGET_NOT_ALLOWED));
+
+        assertThatThrownBy(() -> inProject(() -> service.enable(7L)))
+                .isInstanceOf(CollectorException.class)
+                .hasFieldOrPropertyWithValue("errorCode", SshTargetPolicy.CODE_TARGET_NOT_ALLOWED);
+
+        assertThat(stored.isEnabled()).isFalse();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(orchestrator);
+    }
+
+    /** The adapter asks for the permission of the source's workspace, so a test must name it. */
+    @Test
+    void connectionTestsCarryTheWorkspaceAndProject() {
+        LogSource stored = sshSource("93.184.216.34");
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(stored));
+        when(orchestrator.testSourceDetailed(any(LogSource.class))).thenReturn(ConnectionTestResult.of(false));
+
+        inProject(() -> service.testConnectionDetailed(LogSourceCreateRequest.builder()
+                .name("new").type(LogSourceType.SSH).config(stored.getConfig()).build()));
+        inProject(() -> service.testConnectionDetailed(7L, LogSourceUpdateRequest.builder()
+                .name("edited").type(LogSourceType.SSH).config(stored.getConfig()).build()));
+
+        for (String name : List.of("new", "edited")) {
+            verify(orchestrator).testSourceDetailed(argThat(tested -> tested.getName().equals(name)
+                    && tested.getWorkspaceId() == 4L && tested.getProjectId() == 6L));
+        }
+    }
+
+    // ── A slow name server must not hold a database connection ──
+
+    @Test
+    void theSshTargetIsResolvedOutsideAnyTransactionAndTheRowIsWrittenInsideOne() {
+        doCallRealMethod().when(mapper).updateEntity(any(LogSource.class), any(LogSourceUpdateRequest.class));
+        LogSource stored = sshSource("93.184.216.34");
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(stored));
+        List<Boolean> resolvedInTransaction = new ArrayList<>();
+        List<Boolean> savedInTransaction = new ArrayList<>();
+        when(sshTargetPolicy.resolveAndRequireAllowed(any(), any())).thenAnswer(inv -> {
+            resolvedInTransaction.add(TransactionSynchronizationManager.isActualTransactionActive()
+                    || TransactionSynchronizationManager.isSynchronizationActive());
+            return null;
+        });
+        when(repository.save(any(LogSource.class))).thenAnswer(inv -> {
+            savedInTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
+            return inv.getArgument(0);
+        });
+
+        inProject(() -> service.create(sshSource("93.184.216.34")));
+        inProject(() -> service.update(7L, sshUpdate("93.184.216.34", "pw")));
+        inProject(() -> service.enable(7L));
+
+        assertThat(resolvedInTransaction).containsExactly(false, false, false);
+        assertThat(savedInTransaction).containsExactly(true, true, true);
+    }
+
+    /** It would stay open while the name server is asked, whatever this class does. */
+    @Test
+    void aTransactionOfTheCallerIsRefused() {
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(sshSource("93.184.216.34")));
+        TransactionTemplate outer = new TransactionTemplate(new NoDatabaseTransactionManager());
+
+        for (Supplier<?> work : List.<Supplier<?>>of(
+                () -> service.create(sshSource("93.184.216.34")),
+                () -> service.update(7L, sshUpdate("93.184.216.34", "pw")),
+                () -> service.enable(7L),
+                () -> service.testConnectionDetailed(7L))) {
+            assertThatThrownBy(() -> inProject(() -> outer.execute(status -> work.get())))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+        verifyNoInteractions(sshTargetPolicy, orchestrator);
+        verify(repository, never()).save(any());
+    }
+
+    /** The masked password stands for another one by now, so the result was never validated. */
+    @Test
+    void anUpdateIsRefusedWhenTheRowItWasMergedWithHasChanged() {
+        LogSource read = sshSource("93.184.216.34");
+        LogSource changed = sshSource("93.184.216.34");
+        changed.setConfig(changed.getConfig().replace("\"pw\"", "\"rotated\""));
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(read), Optional.of(changed));
+
+        assertThatThrownBy(() -> inProject(() ->
+                service.update(7L, sshUpdate("93.184.216.34", SourceConfigSecrets.MASK))))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "SOURCE_CHANGED");
+
+        verify(repository, never()).save(any());
+        verifyNoInteractions(orchestrator);
+    }
+
+    @Test
+    void enableIsRefusedWhenTheTargetChangedAfterItWasValidated() {
+        LogSource changed = sshSource("10.0.0.5");
+        when(repository.findByIdAndProjectId(7L, 6L))
+                .thenReturn(Optional.of(sshSource("93.184.216.34")), Optional.of(changed));
+
+        assertThatThrownBy(() -> inProject(() -> service.enable(7L)))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "SOURCE_CHANGED");
+
+        assertThat(changed.isEnabled()).isFalse();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(orchestrator);
+    }
+
+    @Test
+    void aPermissionTakenAwayDuringTheValidationCountsWhenTheRowIsWritten() {
+        LogSource stored = LogSource.builder().id(7L).workspaceId(4L).projectId(6L).name("files")
+                .type(LogSourceType.LOCAL_FILE).config("{\"logFilePath\":\"/var/log/a.log\"}").enabled(false).build();
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(stored));
+        LogSourceUpdateRequest request = LogSourceUpdateRequest.builder().name("files").type(LogSourceType.LOCAL_FILE)
+                .config(stored.getConfig()).build();
+
+        for (Supplier<?> work : List.<Supplier<?>>of(
+                () -> service.create(LogSource.builder().name("files").type(LogSourceType.LOCAL_FILE)
+                        .config(stored.getConfig()).build()),
+                () -> service.update(7L, request),
+                () -> service.enable(7L))) {
+            reset(permissions);
+            when(permissions.allowed(4L)).thenReturn(true, false);
+            assertTypeRefused(work);
+        }
+        verify(repository, never()).save(any());
+        verifyNoInteractions(orchestrator);
+    }
+
+    private static LogSourceUpdateRequest sshUpdate(String host, String password) {
+        return LogSourceUpdateRequest.builder().name("ssh").type(LogSourceType.SSH)
+                .config(sshSource(host).getConfig().replace("\"pw\"", "\"" + password + "\"")).enabled(false).build();
+    }
+
+    /** Real transaction bookkeeping of Spring, with nothing behind it. */
+    private static final class NoDatabaseTransactionManager extends AbstractPlatformTransactionManager {
+        private static final ThreadLocal<Boolean> OPEN = ThreadLocal.withInitial(() -> false);
+
+        @Override
+        protected Object doGetTransaction() {
+            return this;
+        }
+
+        @Override
+        protected boolean isExistingTransaction(Object transaction) {
+            return OPEN.get();
+        }
+
+        @Override
+        protected void doBegin(Object transaction, TransactionDefinition definition) {
+            OPEN.set(true);
+        }
+
+        @Override
+        protected void doCommit(DefaultTransactionStatus status) {
+            // nothing to write
+        }
+
+        @Override
+        protected void doRollback(DefaultTransactionStatus status) {
+            // nothing to undo
+        }
+
+        @Override
+        protected void doSetRollbackOnly(DefaultTransactionStatus status) {
+            // the outer transaction of the test is rolled back by the exception itself
+        }
+
+        @Override
+        protected void doCleanupAfterCompletion(Object transaction) {
+            OPEN.remove();
+        }
+    }
+
+    private static LogSource sshSource(String host) {
+        return LogSource.builder().id(7L).workspaceId(4L).projectId(6L).name("ssh").type(LogSourceType.SSH)
+                .config("{\"host\":\"" + host + "\",\"username\":\"deploy\",\"password\":\"pw\","
+                        + "\"hostKeyFingerprint\":\"" + VALID_FP + "\",\"logFilePath\":\"/var/log/app.log\"}")
+                .enabled(false).build();
+    }
+
+    private static void assertTypeRefused(Supplier<?> work) {
+        assertThatThrownBy(() -> inProject(work))
+                .isInstanceOf(ForbiddenException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "SOURCE_TYPE_NOT_ALLOWED");
     }
 
     /** As a request of project 6 runs it. */

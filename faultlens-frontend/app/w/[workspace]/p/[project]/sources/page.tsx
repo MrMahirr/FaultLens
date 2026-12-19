@@ -11,6 +11,8 @@ import { ErrorState } from "@/shared/components/feedback/ErrorState";
 import { SkeletonCard } from "@/shared/components/ui/Skeleton";
 import { SourceCard } from "@/features/sources/components/SourceCard";
 import { useSourcesQuery } from "@/features/sources/api/useSourceQuery";
+import { useHostSourcePolicy } from "@/features/sources/hooks/useHostSourcePolicy";
+import { hostSourcesAllowed } from "@/features/sources/lib/hostSources";
 import { AddSourceModal } from "@/features/sources/components/AddSourceModal";
 
 export default function SourcesPage() {
@@ -18,12 +20,13 @@ export default function SourcesPage() {
   const { data: sources, isLoading, error, refetch } = useSourcesQuery();
   const [showModal, setShowModal] = useState(false);
   const canEdit = useCan("edit");
+  const hostAllowed = hostSourcesAllowed(useHostSourcePolicy());
 
   return (
     <>
       <PageHeader
         title={t("title")}
-        description={t("subtitle")}
+        description={hostAllowed ? t("subtitle") : t("subtitleLimited")}
         action={
           canEdit && (
             <Button

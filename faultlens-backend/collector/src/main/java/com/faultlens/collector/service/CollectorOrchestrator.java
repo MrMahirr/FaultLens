@@ -10,6 +10,7 @@ import com.faultlens.collector.kafka.LogEventProducer;
 import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.dto.LogEventDto;
+import com.faultlens.common.tenant.HostSourcePermissions;
 import com.faultlens.common.tenant.TenantContext;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
@@ -17,6 +18,8 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -37,14 +40,22 @@ import org.springframework.stereotype.Service;
  * (also those of a crashed instance, once its lease expired) and stops local ones that were
  * disabled or deleted elsewhere; {@link #heartbeat()} renews our leases and stops any source
  * whose lease another instance took over (it was edited there).
+ *
+ * <p>P11 / 21: a source that reads the server's own resources runs only while its workspace has
+ * {@link HostSourcePermissions the permission}. The API refuses such sources too, but rows can be
+ * older than that check, and the permission can be taken away while a source runs.
  */
 @Slf4j
 @Service
 public class CollectorOrchestrator {
+    static final String TYPE_NOT_ALLOWED_MESSAGE = HostSourcePermissions.CODE_SOURCE_TYPE_NOT_ALLOWED
+            + ": this workspace may not use sources of this type";
+
     private final LogSourceRepository repository;
     private final LogEventProducer producer;
     private final SourceLeaseManager leases;
     private final SourceHealthReporter health;
+    private final HostSourcePermissions permissions;
     private final Map<com.faultlens.common.enums.LogSourceType, LogSourceAdapter> adapters;
     private final Map<Long, RunningTask> runningTasks = new ConcurrentHashMap<>();
     /** Sources stopped on purpose; their task ending is not an error. */
@@ -62,11 +73,13 @@ public class CollectorOrchestrator {
     });
 
     public CollectorOrchestrator(LogSourceRepository repository, LogEventProducer producer, List<LogSourceAdapter> adapters,
-                                 SourceLeaseManager leases, SourceHealthReporter health) {
+                                 SourceLeaseManager leases, SourceHealthReporter health,
+                                 HostSourcePermissions permissions) {
         this.repository = repository;
         this.producer = producer;
         this.leases = leases;
         this.health = health;
+        this.permissions = permissions;
         this.adapters = new EnumMap<>(com.faultlens.common.enums.LogSourceType.class);
         adapters.forEach(adapter -> this.adapters.put(adapter.getType(), adapter));
     }
@@ -103,6 +116,10 @@ public class CollectorOrchestrator {
         return source.getType() != null && source.getType().isPushed();
     }
 
+    private static boolean usesHostResources(LogSource source) {
+        return source.getType() != null && source.getType().usesHostResources();
+    }
+
     @EventListener(ApplicationReadyEvent.class)
     public void onReady() {
         reconcile();
@@ -110,7 +127,7 @@ public class CollectorOrchestrator {
 
     /**
      * Claims enabled sources that nobody collects, and stops local sources that are no longer
-     * enabled (changed by another instance).
+     * enabled (changed by another instance) or no longer permitted.
      */
     @Scheduled(initialDelayString = "${faultlens.collector.lease.reconcile-ms:15000}",
             fixedDelayString = "${faultlens.collector.lease.reconcile-ms:15000}")
@@ -126,15 +143,18 @@ public class CollectorOrchestrator {
         Set<Long> enabledIds = enabled.stream().map(LogSource::getId).collect(Collectors.toSet());
         for (Long running : List.copyOf(runningTasks.keySet())) {
             if (!enabledIds.contains(running)) {
-                stopLocal(running);
+                handBack(running);
                 haltedSources.remove(running);
-                leases.release(running);
             }
         }
         haltedSources.retainAll(enabledIds);
+        Optional<Set<Long>> permitted = loadPermittedWorkspaces();
         for (LogSource source : enabled) {
             if (isPushed(source)) {
                 continue; // HTTP sources push their logs; nothing to collect or lease
+            }
+            if (!mayRun(source, permitted)) {
+                continue;
             }
             if (isHalted(source)) {
                 continue; // halted on a non-retryable error; resume only after update/re-test
@@ -143,6 +163,73 @@ public class CollectorOrchestrator {
                 startLocal(source, null);
             }
         }
+    }
+
+    /**
+     * One query for all sources; empty when it failed, so nobody's permission is known. Workspaces are
+     * readable without a scope, so this needs no system scope.
+     */
+    private Optional<Set<Long>> loadPermittedWorkspaces() {
+        try {
+            return Optional.of(permissions.permittedWorkspaceIds());
+        } catch (RuntimeException ex) {
+            log.warn("Could not load which workspaces may use host sources; starting none of them now", ex);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Whether reconcile may start the source now. Stops it if it runs here without the permission.
+     * While the permissions are unknown nothing that needs them starts, but what runs goes on: a
+     * short database error must not interrupt the collection.
+     */
+    private boolean mayRun(LogSource source, Optional<Set<Long>> permitted) {
+        if (permitted.isEmpty()) {
+            return !usesHostResources(source);
+        }
+        // A source without a workspace has no permission (and an immutable set does not take null).
+        if (source.getWorkspaceId() != null && permitted.get().contains(source.getWorkspaceId())) {
+            return true;
+        }
+        if (usesHostResources(source)) {
+            refuse(source);
+            return false;
+        }
+        RunningTask task = runningTasks.get(source.getId());
+        if (task != null && task.adapter().mayReachInternalNetwork(String.valueOf(source.getId()))) {
+            // Connected when the workspace had the permission, so nobody checked the target. The next
+            // reconcile connects it again, now with the check.
+            handBack(source.getId());
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Stops a source whose workspace may not have it and says so in its health, unless the row says
+     * so already. Not a halt: it starts by itself once the workspace has the permission.
+     */
+    private void refuse(LogSource source) {
+        RunningTask task = runningTasks.get(source.getId());
+        if (task != null) {
+            if (!task.adapter().getType().usesHostResources()) {
+                return; // edited to an allowed type since this row was read
+            }
+            log.info("Workspace {} may not use {} sources; stopping source {}",
+                    source.getWorkspaceId(), source.getType(), source.getId());
+            handBack(source.getId());
+        }
+        if (!SourceHealthReporter.ERROR.equals(source.getStatus())
+                || !Objects.equals(TYPE_NOT_ALLOWED_MESSAGE, source.getLastError())) {
+            health.forget(source.getId()); // the row may have been written by another instance since
+            health.error(source, TYPE_NOT_ALLOWED_MESSAGE);
+        }
+    }
+
+    /** Stops a source here and gives its lease back. */
+    private void handBack(Long sourceId) {
+        stopLocal(sourceId);
+        leases.release(sourceId);
     }
 
     /** Renews our leases; a source whose lease we lost is now collected elsewhere. */
@@ -159,7 +246,8 @@ public class CollectorOrchestrator {
 
     /**
      * (Re)starts a source after it was created, enabled or edited on this instance: takes its
-     * lease from whoever holds it, so the new configuration is used from now on.
+     * lease from whoever holds it, so the new configuration is used from now on. A source whose
+     * workspace may not have it does not start.
      */
     public void startSource(LogSource source) {
         startSource(source, null);
@@ -167,6 +255,10 @@ public class CollectorOrchestrator {
 
     private void startSource(LogSource source, RunningTask replaced) {
         if (source.getId() == null || !source.isEnabled() || isPushed(source)) {
+            return;
+        }
+        if (usesHostResources(source) && !permissions.allowed(source.getWorkspaceId())) {
+            refuse(source);
             return;
         }
         haltedSources.remove(source.getId());

@@ -12,35 +12,48 @@ import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.exception.CollectorException;
+import com.faultlens.common.exception.ConflictException;
+import com.faultlens.common.exception.ForbiddenException;
 import com.faultlens.common.exception.ResourceNotFoundException;
+import com.faultlens.common.tenant.HostSourcePermissions;
 import com.faultlens.common.tenant.ProjectLiveness;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * The sources of the current project.
+ *
+ * <p>What is saved or enabled is validated first, and that can wait for a name server: a short read,
+ * the validation without any transaction or database connection, then the write in a transaction of its
+ * own, which repeats the checks that cost nothing and refuses a config other than the validated one.
+ */
 @Service
 public class LogSourceService {
     private final ProjectLiveness projects;
     public static final String CODE_SOURCE_TYPE_MISMATCH = "SOURCE_TYPE_MISMATCH";
+    public static final String CODE_SOURCE_CHANGED = "SOURCE_CHANGED";
 
     private final LogSourceRepository repository;
     private final CollectorOrchestrator orchestrator;
     private final LogSourceMapper mapper;
     private final LocalFilePathPolicy localFilePathPolicy;
     private final SshTargetPolicy sshTargetPolicy;
+    private final HostSourcePermissions permissions;
     private final TransactionOperations readOnlyTransaction;
+    private final TransactionOperations writeTransaction;
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    @Autowired
     public LogSourceService(
             LogSourceRepository repository,
             CollectorOrchestrator orchestrator,
@@ -48,26 +61,17 @@ public class LogSourceService {
             LocalFilePathPolicy localFilePathPolicy,
             SshTargetPolicy sshTargetPolicy,
             PlatformTransactionManager transactionManager,
-            ProjectLiveness projects) {
-        this(repository, orchestrator, mapper, localFilePathPolicy, sshTargetPolicy,
-                readOnlyTemplate(transactionManager), projects);
-    }
-
-    LogSourceService(
-            LogSourceRepository repository,
-            CollectorOrchestrator orchestrator,
-            LogSourceMapper mapper,
-            LocalFilePathPolicy localFilePathPolicy,
-            SshTargetPolicy sshTargetPolicy,
-            TransactionOperations readOnlyTransaction,
-            ProjectLiveness projects) {
+            ProjectLiveness projects,
+            HostSourcePermissions permissions) {
         this.projects = projects;
         this.repository = repository;
         this.orchestrator = orchestrator;
         this.mapper = mapper;
         this.localFilePathPolicy = localFilePathPolicy;
         this.sshTargetPolicy = sshTargetPolicy;
-        this.readOnlyTransaction = readOnlyTransaction;
+        this.permissions = permissions;
+        this.readOnlyTransaction = readOnlyTemplate(transactionManager);
+        this.writeTransaction = new TransactionTemplate(transactionManager);
     }
 
     private static TransactionTemplate readOnlyTemplate(PlatformTransactionManager transactionManager) {
@@ -79,7 +83,6 @@ public class LogSourceService {
     /**
      * Creates a log source from a request and starts streaming when enabled.
      */
-    @Transactional
     public LogSource create(LogSourceCreateRequest request) {
         return create(mapper.toEntity(request));
     }
@@ -87,48 +90,52 @@ public class LogSourceService {
     /**
      * Creates a log source in the current project and starts streaming when enabled.
      */
-    @Transactional
     public LogSource create(LogSource source) {
-        validate(source);
+        requireNoTransaction();
         TenantScope tenant = TenantContext.requireProjectScope();
-        projects.requireLive(tenant.projectId());
         source.setWorkspaceId(tenant.workspaceId());
         source.setProjectId(tenant.projectId());
-        LogSource saved = repository.save(source);
-        if (saved.isEnabled()) {
-            orchestrator.startSource(saved);
-        }
-        return saved;
+        requireTypeAllowed(source.getType(), source.getWorkspaceId());
+        validate(source);
+        return writeTransaction.execute(status -> {
+            requireTypeAllowed(source.getType(), source.getWorkspaceId());
+            projects.requireLive(tenant.projectId());
+            LogSource saved = repository.save(source);
+            if (saved.isEnabled()) {
+                orchestrator.startSource(saved);
+            }
+            return saved;
+        });
     }
 
     /**
      * Updates a log source from a request and restarts streaming when needed.
      */
-    @Transactional
     public LogSource update(Long id, LogSourceUpdateRequest request) {
-        LogSource existing = get(id);
-        projects.requireLive(TenantContext.requireProjectId());
-        // Clients receive secrets masked; restoring is only allowed when target identity is unchanged.
-        request.setConfig(SourceConfigSecrets.restoreMasked(
-                request.getType(), request.getConfig(), existing.getType(), existing.getConfig()));
-        mapper.updateEntity(existing, request);
-        return saveAndRestart(existing);
+        LogSource stored = load(id);
+        requireTypeAllowed(request.getType(), stored.getWorkspaceId());
+        LogSource candidate = candidate(stored, request);
+        validate(candidate);
+        return writeTransaction.execute(status -> {
+            LogSource existing = get(id);
+            requireTypeAllowed(request.getType(), existing.getWorkspaceId());
+            projects.requireLive(TenantContext.requireProjectId());
+            // Restored again: the secrets in the row may be newer than those that were validated.
+            request.setConfig(restoreMasked(existing, request));
+            requireValidated(candidate, request.getType(), request.getConfig());
+            mapper.updateEntity(existing, request);
+            LogSource saved = repository.save(existing);
+            orchestrator.restartSource(saved);
+            return saved;
+        });
     }
 
     /**
      * Updates a log source and restarts streaming when needed.
      */
-    @Transactional
     public LogSource update(Long id, LogSource source) {
-        LogSource existing = get(id);
-        projects.requireLive(TenantContext.requireProjectId());
-        String restoredConfig = SourceConfigSecrets.restoreMasked(
-                source.getType(), source.getConfig(), existing.getType(), existing.getConfig());
-        existing.setName(source.getName());
-        existing.setType(source.getType());
-        existing.setConfig(restoredConfig);
-        existing.setEnabled(source.isEnabled());
-        return saveAndRestart(existing);
+        return update(id, LogSourceUpdateRequest.builder().name(source.getName()).type(source.getType())
+                .config(source.getConfig()).enabled(source.isEnabled()).build());
     }
 
     /**
@@ -175,16 +182,23 @@ public class LogSourceService {
     }
 
     /**
-     * Enables a source and starts streaming.
+     * Enables a source and starts streaming. Checked like a new one: it may be older than the rules
+     * that apply now.
      */
-    @Transactional
     public LogSource enable(Long id) {
-        LogSource source = get(id);
-        projects.requireLive(TenantContext.requireProjectId());
-        source.setEnabled(true);
-        LogSource saved = repository.save(source);
-        orchestrator.startSource(saved);
-        return saved;
+        LogSource stored = load(id);
+        requireTypeAllowed(stored.getType(), stored.getWorkspaceId());
+        validate(stored);
+        return writeTransaction.execute(status -> {
+            LogSource source = get(id);
+            requireTypeAllowed(source.getType(), source.getWorkspaceId());
+            projects.requireLive(TenantContext.requireProjectId());
+            requireValidated(stored, source.getType(), source.getConfig());
+            source.setEnabled(true);
+            LogSource saved = repository.save(source);
+            orchestrator.startSource(saved);
+            return saved;
+        });
     }
 
     /**
@@ -210,7 +224,8 @@ public class LogSourceService {
      * Loads the source inside a short read-only transaction and executes network I/O outside it.
      */
     public ConnectionTestResult testConnectionDetailed(Long id) {
-        LogSource source = loadForTest(id);
+        LogSource source = load(id);
+        requireTypeAllowed(source.getType(), source.getWorkspaceId());
         validateForTest(source);
         ConnectionTestResult result = testDetailed(source);
         if (result.connected()) {
@@ -225,20 +240,14 @@ public class LogSourceService {
      * are restored only when the type and target identity match the stored source.
      */
     public ConnectionTestResult testConnectionDetailed(Long id, LogSourceUpdateRequest override) {
-        LogSource existing = loadForTest(id);
-        String mergedConfig = SourceConfigSecrets.restoreMasked(
-                override.getType(), override.getConfig(), existing.getType(), existing.getConfig());
+        LogSource existing = load(id);
+        requireTypeAllowed(existing.getType(), existing.getWorkspaceId());
+        requireTypeAllowed(override.getType(), existing.getWorkspaceId());
+        LogSource candidate = candidate(existing, override);
         if (override.getType() != existing.getType()) {
             throw new CollectorException(
                     "Override source type must match existing source type", CODE_SOURCE_TYPE_MISMATCH);
         }
-        LogSource candidate = LogSource.builder()
-                .id(existing.getId())
-                .name(override.getName())
-                .type(override.getType())
-                .config(mergedConfig)
-                .enabled(override.isEnabled())
-                .build();
         validateForTest(candidate);
         return testDetailed(candidate);
     }
@@ -254,7 +263,11 @@ public class LogSourceService {
      * Tests source connectivity before saving and returns detailed diagnostics.
      */
     public ConnectionTestResult testConnectionDetailed(LogSourceCreateRequest request) {
+        TenantScope tenant = TenantContext.requireProjectScope();
+        requireTypeAllowed(request.getType(), tenant.workspaceId());
         LogSource tempSource = new LogSource();
+        tempSource.setWorkspaceId(tenant.workspaceId());
+        tempSource.setProjectId(tenant.projectId());
         tempSource.setName(request.getName());
         tempSource.setType(request.getType());
         tempSource.setConfig(request.getConfig());
@@ -262,8 +275,48 @@ public class LogSourceService {
         return testDetailed(tempSource);
     }
 
-    private LogSource loadForTest(Long id) {
+    /** The row for work that waits for the network: read shortly, with no connection held afterwards. */
+    private LogSource load(Long id) {
+        requireNoTransaction();
         return readOnlyTransaction.execute(status -> get(id));
+    }
+
+    /** The stored source as the request would leave it. */
+    private static LogSource candidate(LogSource stored, LogSourceUpdateRequest request) {
+        return LogSource.builder()
+                .id(stored.getId())
+                .workspaceId(stored.getWorkspaceId())
+                .projectId(stored.getProjectId())
+                .name(request.getName())
+                .type(request.getType())
+                .config(restoreMasked(stored, request))
+                .enabled(request.isEnabled())
+                .build();
+    }
+
+    /** Clients receive secrets masked; restoring is only allowed when the target identity is unchanged. */
+    private static String restoreMasked(LogSource stored, LogSourceUpdateRequest request) {
+        return SourceConfigSecrets.restoreMasked(
+                request.getType(), request.getConfig(), stored.getType(), stored.getConfig());
+    }
+
+    /**
+     * Validating and testing resolve the SSH host. In a transaction, also one of the caller, that would
+     * hold a database connection for as long as a dead name server takes to answer, and a few requests
+     * would use up the pool.
+     */
+    private static void requireNoTransaction() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("A source must not be validated or tested inside a transaction");
+        }
+    }
+
+    /** Somebody else changed the row after it was read for the validation: nothing unvalidated is saved. */
+    private static void requireValidated(LogSource validated, LogSourceType type, String config) {
+        if (validated.getType() != type || !Objects.equals(validated.getConfig(), config)) {
+            throw new ConflictException("The source was changed in the meantime. Load it again and retry.",
+                    CODE_SOURCE_CHANGED);
+        }
     }
 
     private ConnectionTestResult testDetailed(LogSource source) {
@@ -271,15 +324,19 @@ public class LogSourceService {
         return result != null ? result : ConnectionTestResult.of(orchestrator.testSource(source));
     }
 
-    private LogSource saveAndRestart(LogSource source) {
-        validate(source);
-        LogSource saved = repository.save(source);
-        orchestrator.restartSource(saved);
-        return saved;
+    /**
+     * Refuses types that read with the server's own access in a workspace that may not (403). Comes
+     * before any look at the config, so the answer says nothing about the server.
+     */
+    private void requireTypeAllowed(LogSourceType type, Long workspaceId) {
+        if (type != null && type.usesHostResources() && !permissions.allowed(workspaceId)) {
+            throw new ForbiddenException("This workspace may not use sources of type " + type,
+                    HostSourcePermissions.CODE_SOURCE_TYPE_NOT_ALLOWED);
+        }
     }
 
     /**
-     * Validates source config before persisting:
+     * Validates source config before persisting or enabling:
      * - LOCAL_FILE paths must lie inside the configured allow-list (400 LOCAL_FILE_PATH_NOT_ALLOWED);
      * - SSH configs must have a confirmed hostKeyFingerprint, valid mode/path/containerId, no
      *   privateKeyPath, and an allowed target address (400 SSH_TARGET_NOT_ALLOWED).
@@ -289,7 +346,7 @@ public class LogSourceService {
             localFilePathPolicy.requireAllowed(configValue(source.getConfig(), "logFilePath"));
         } else if (source.getType() == LogSourceType.SSH) {
             SshSourceConfig sshConfig = SshSourceConfig.parseForPersistence(source.getConfig());
-            sshTargetPolicy.resolveAndRequireAllowed(sshConfig.host());
+            sshTargetPolicy.resolveAndRequireAllowed(sshConfig.host(), source.getWorkspaceId());
         }
     }
 

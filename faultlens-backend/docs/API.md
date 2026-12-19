@@ -86,6 +86,10 @@ not part of this API yet (P11 / 23).
 | `PATCH /api/v1/projects/{id}` | Renames a project or changes its slug | `200` |
 | `DELETE /api/v1/projects/{id}?confirm_name=<name>` | Deletes a project; the name must be typed back | `204` |
 
+Each workspace of `GET /api/v1/workspaces` has `id`, `slug`, `name`, `type`, `role` (the caller's),
+`managed` (the caller's account is a staff account of this workspace), `allow_host_sources` (its sources
+may read the server's own resources, see Host sources) and `projects`.
+
 **Slugs** match `^[a-z0-9][a-z0-9-]{2,39}$` and are never one of `api`, `w`, `login`, `register`,
 `platform`, `account`, `invite`. Without a `slug` one is made from the name (`Ödeme Servisi` becomes
 `odeme-servisi`). Workspace slugs are unique among workspaces, project slugs within their workspace
@@ -345,6 +349,27 @@ All source endpoints require **ADMIN** or **USER** authentication.
 - **Path:** `/api/v1/sources/{id}`
 - **Response (`204 No Content`):** Empty body.
 
+### Host sources (P11 / 21)
+
+`DOCKER`, `LOCAL_FILE` and `KUBERNETES` read with the server's own access: its files, its Docker
+daemon, the cluster its own credentials open. Only a workspace with `allow_host_sources` may have them
+(see `GET /api/v1/workspaces`). It is on for the default workspace and off for every workspace created
+later; only the operator changes it, in the database (`UPDATE workspaces SET allow_host_sources = true
+WHERE slug = '...'`).
+
+- Without it, create, update, enable and both connection tests answer `403 SOURCE_TYPE_NOT_ALLOWED`,
+  before the config is looked at. Listing, disabling and deleting keep working, and an update may turn
+  the source into another type.
+- The collector follows the permission at its next reconcile (15 s): it stops a running source and sets
+  its status to `ERROR` with `last_error` `SOURCE_TYPE_NOT_ALLOWED: …`. The source starts again by itself
+  once the workspace has the permission.
+- SSH sources are for everybody, but reach private addresses only with this permission (see below).
+- Enabling checks a source like saving it does, so an SSH target or a file path that is no longer
+  allowed answers `400` instead of failing later.
+- Create, update and enable validate first and write afterwards. If somebody else changed the source in
+  between, so that what would be stored is not what was validated, update and enable answer
+  `409 SOURCE_CHANGED` and change nothing; load the source again and retry.
+
 ### E. Test Source Connection
 - **Methods & Paths:**
   - `POST /api/v1/sources/{id}/test` (optional `LogSourceUpdateRequest` body to test edits while restoring stored masked secrets)
@@ -366,9 +391,9 @@ All source endpoints require **ADMIN** or **USER** authentication.
   - Config accepts `host`, optional `port` (default `22`), `username`, `privateKey` (PEM/OpenSSH key content, ed25519/RSA/ECDSA) + optional `passphrase` or `password`, `hostKeyFingerprint` (OpenSSH `SHA256:<base64>`, required on create/update), and `mode` (`file` with safe absolute `logFilePath`, or `docker` with `containerId` matching `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`). `privateKeyPath` is rejected (`400`).
   - Testing an SSH config without `hostKeyFingerprint` probes the server host key without authenticating and returns `connected: false`, `error_code: "HOST_KEY_UNVERIFIED"`, `host_key_fingerprint`, and `host_key_type`. On mismatch, returns `connected: false`, `error_code: "HOST_KEY_MISMATCH"`, and the server's actual fingerprint/key type.
   - `privateKey`, `passphrase`, and `password` are masked as `••••••••` in API responses; sending `••••••••` back on update or `POST /{id}/test` preserves the stored secret **only** when `type`, `host`, `port`, `username`, and `hostKeyFingerprint` are unchanged (otherwise `400 SSH_CREDENTIALS_REQUIRED`).
-  - Private/internal target addresses (loopback, link-local including `169.254.169.254`, RFC 1918, CGNAT `100.64.0.0/10`, IPv6 ULA `fc00::/7`, multicast, unspecified, and names resolving to them) are rejected by default (`400 SSH_TARGET_NOT_ALLOWED`; set `SSH_ALLOW_PRIVATE_TARGETS=true` to allow private networks).
+  - Private/internal target addresses (loopback, link-local including `169.254.169.254`, RFC 1918, CGNAT `100.64.0.0/10`, multicast, unspecified, every IPv6 address outside `2000::/3`, Teredo, IPv6 forms that carry such an IPv4 address, and names resolving to them) and names that cannot be resolved are rejected (`400 SSH_TARGET_NOT_ALLOWED`) on create, update, enable and both tests, unless **both** `SSH_ALLOW_PRIVATE_TARGETS=true` is set for the installation and the workspace has `allow_host_sources`. The message is the same for every reason, so it does not tell which internal names exist; the server log has the reason. A running source whose host cannot be resolved for a moment reports `SSH_CONNECTION_FAILED` in its health and is retried; one whose host now resolves to such an address reports `SSH_TARGET_NOT_ALLOWED` and stays halted.
   - `POST /api/v1/sources/test-config` and `POST /api/v1/sources/{id}/test` are rate-limited per user and project (`429 RATE_LIMITED` with `Retry-After`).
-  - **TODO (P11 task 21):** SSH private keys, passphrases, and passwords in `log_sources.config` are currently stored unencrypted at rest in PostgreSQL (masked on API responses); encryption at rest is planned for P11 task 21.
+  - **TODO:** SSH private keys, passphrases, and passwords in `log_sources.config` are stored unencrypted at rest in PostgreSQL (masked on API responses). Encryption at rest is not implemented yet; it must be done before public registration opens.
 
 ---
 

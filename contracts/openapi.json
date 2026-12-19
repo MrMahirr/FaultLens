@@ -7401,6 +7401,9 @@
       "WorkspaceResponse" : {
         "type" : "object",
         "properties" : {
+          "allow_host_sources" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int64"
