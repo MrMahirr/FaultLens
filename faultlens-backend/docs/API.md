@@ -127,6 +127,15 @@ else gets `403`. These endpoints take no project.
 Deleting an account that is the only OWNER of a workspace answers `409 SOLE_OWNER` with the workspace
 names in `error.details` (an array of strings); hand the workspace over first.
 
+**Super owners (P11 / 22).** An account with a row in `platform_owners` (granted only with
+`deploy/super-owner.sh`) is changed by nobody else: changing its role, resetting its password and
+deleting it answer `403 SUPER_OWNER_PROTECTED` and change nothing. The same code answers its own
+deletion (`POST /api/v1/account/delete` and the confirmation link; the right has to be revoked first,
+a mailed link stays valid), a workspace owner's reset of its password or removal of the
+account (`POST|DELETE /api/v1/workspaces/{id}/members/{userId}`), changing or removing it as an OWNER
+of a workspace, and `POST /api/v1/workspaces/{id}/transfer-ownership` to it. As a plain member or admin
+of somebody else's workspace it can still be changed or removed there by that workspace's owner.
+
 `GET /api/v1/settings/language` (any signed-in user) returns only `{ "language": "tr" }`, the
 installation's default language. The old `/api/v1/users` and `/api/v1/settings/system` are removed.
 

@@ -12,6 +12,7 @@ import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.security.Roles;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
+import com.faultlens.api.workspace.SuperOwners;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
@@ -35,6 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>A platform role change of a staff account that a company workspace manages is refused with
  * {@code 409 ACCOUNT_MANAGED}: the account belongs to its company alone (P11 / 18).
  *
+ * <p>A super owner's account ({@link SuperOwners}) is changed by nobody else: role change and password
+ * reset are refused with {@code 403 SUPER_OWNER_PROTECTED}, and so is deletion.
+ *
  * <p>Every write locks the default workspace first ({@code lockAndVerifyActingAdmin}) and then the
  * target account's row until it commits (the lock order of {@link DefaultWorkspaceMembership}), so a
  * full-row write can never bring back an account that was deleted meanwhile; a deleted account is
@@ -49,6 +53,7 @@ public class UserService {
     private final DefaultWorkspaceMembership workspaceMembership;
     private final AccountDeletionService accountDeletion;
     private final TemporaryPassword temporaryPassword;
+    private final SuperOwners superOwners;
 
     public List<UserResponse> list() {
         return repository.findAllByDeletedAtIsNullOrderByUsernameAsc().stream().map(UserService::toResponse).toList();
@@ -104,6 +109,7 @@ public class UserService {
         if (user.getId().equals(actingUserId)) {
             throw new FaultLensException("You cannot change your own role", "CANNOT_CHANGE_OWN_ROLE");
         }
+        superOwners.requireMayActOn(actingUserId, user.getId());
         requireNotManagedByACompany(user);
         if (Roles.ADMIN.equals(user.getRole()) && !Roles.ADMIN.equals(role)) {
             requireAnotherAdmin();
@@ -122,6 +128,7 @@ public class UserService {
     public UserResponse resetPassword(Long id, String password, long actingUserId) {
         workspaceMembership.lockAndVerifyActingAdmin(actingUserId);
         UserAccount user = lockLive(id);
+        superOwners.requireMayActOn(actingUserId, user.getId());
         return toResponse(temporaryPassword.apply(user, temporaryPassword.hash(password)));
     }
 

@@ -44,6 +44,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * the new owner's account its own, and an account another workspace manages cannot become the owner
  * ({@code 409 ACCOUNT_MANAGED}), as that workspace's managers could reset its password.
  *
+ * <p><b>Super owners</b> ({@link SuperOwners}) are protected against everybody else ({@code 403
+ * SUPER_OWNER_PROTECTED}): in their own workspace, as a staff account that would be closed, and always
+ * when a password is reset; nobody may hand a workspace over to one. As a plain member or admin of
+ * somebody else's workspace they can still be changed or removed there, which does not touch the account.
+ *
  * <p><b>Locks.</b> Every change of a workspace's memberships holds the workspace's row lock, and the
  * rules are checked again once it is held, so two managers (or a transfer and a removal) take turns
  * and each sees what the other did. Changes of an account (its password, its existence, who manages
@@ -72,6 +77,7 @@ public class WorkspaceMemberService {
     private final AuthRateLimiter rateLimiter;
     private final TransactionTemplate transaction;
     private final ApplicationEventPublisher events;
+    private final SuperOwners superOwners;
 
     /** Every member of the workspace, for its owners and admins. */
     public List<WorkspaceMemberResponse> list(long actorId, long workspaceId) {
@@ -116,6 +122,9 @@ public class WorkspaceMemberService {
             WorkspaceRole actorRole = policy.requireWorkspaceManager(actorId, workspaceId);
             Membership target = requireTarget(workspaceId, userId);
             requireMayActOn(actorId, actorRole, target);
+            if (target.role() == WorkspaceRole.OWNER) {
+                superOwners.requireMayActOn(actorId, userId);
+            }
             if (request.role() != null) {
                 WorkspaceRole role = WorkspaceRole.valueOf(request.role());
                 if (target.role() == WorkspaceRole.OWNER && role != WorkspaceRole.OWNER) {
@@ -173,6 +182,7 @@ public class WorkspaceMemberService {
                         "NOT_MANAGED");
             }
             requireMayActOn(actorId, actorRole, target);
+            superOwners.requireMayActOn(actorId, userId);
             temporaryPassword.apply(account, hash);
         });
     }
@@ -193,6 +203,8 @@ public class WorkspaceMemberService {
             lockWorkspace(workspaceId);
             requireOwner(policy.requireMember(actorId, workspaceId));
             Membership target = requireTarget(workspaceId, userId);
+            superOwners.requireNotSuperOwner(userId,
+                    "A super owner's account cannot be handed a workspace: they have to create their own");
             if (target.managedByWorkspaceId() != null && !target.managedBy(workspaceId)) {
                 throw new ConflictException("An account another workspace manages cannot own this one",
                         "ACCOUNT_MANAGED");
@@ -236,6 +248,9 @@ public class WorkspaceMemberService {
         }
         if (!leaving) {
             requireMayActOn(actorId, actorRole, target);
+            if (target.role() == WorkspaceRole.OWNER) {
+                superOwners.requireMayActOn(actorId, userId);
+            }
         }
         if (target.role() == WorkspaceRole.OWNER) {
             requireAnotherOwner(workspaceId, userId);

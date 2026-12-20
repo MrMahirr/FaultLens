@@ -17,6 +17,7 @@ import com.faultlens.api.service.AuthService;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import com.faultlens.api.workspace.MembershipChangedEvent;
 import com.faultlens.api.workspace.SoleOwnerException;
+import com.faultlens.api.workspace.SuperOwners;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ForbiddenException;
@@ -78,6 +79,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       commit, and a confirmation mailed to the former address after commit.</li>
  * </ul>
  *
+ * <p>A super owner's account ({@link SuperOwners}) is deleted by nobody, itself included, until the right
+ * is revoked with {@code deploy/super-owner.sh}: {@code 403 SUPER_OWNER_PROTECTED}, before anything is
+ * written and without using up a deletion link.
+ *
  * <p>Every deleting transaction takes its locks in the order of {@link DefaultWorkspaceMembership}:
  * the default workspace, then the account's row, then the account's other workspaces by id.
  */
@@ -107,6 +112,10 @@ public class AccountDeletionService {
     private final AccountNameScrubber nameScrubber;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    private final SuperOwners superOwners;
+
+    private static final String SELF_DELETION_REFUSED = "A super owner cannot delete the account: revoke the right "
+            + "first with deploy/super-owner.sh";
 
     /**
      * Initiates self-service account deletion for {@code userId}. Deletes immediately when the
@@ -118,6 +127,7 @@ public class AccountDeletionService {
                 .filter(account -> !account.isDeleted())
                 .orElseThrow(() -> new BadCredentialsException("User not found"));
         requireSelfManaged(user);
+        superOwners.requireNotSuperOwner(userId, SELF_DELETION_REFUSED); // early: before a mail is sent
 
         if (user.hasPassword()) {
             // Verify password outside any DB transaction so BCrypt never holds a DB lock.
@@ -174,6 +184,8 @@ public class AccountDeletionService {
         if (peek.status() != ConsumeStatus.VALID || peek.userId() == null) {
             throw invalidLink();
         }
+        // Refused before the attempt is counted: the link stays valid for after the right is revoked.
+        superOwners.requireNotSuperOwner(peek.userId(), SELF_DELETION_REFUSED);
 
         int maxAttempts = properties.getVerifyMaxAttemptsPerToken();
         OptionalInt reserved = tokenService.reserveAttempt(rawToken, TokenType.ACCOUNT_DELETE, maxAttempts);
@@ -224,6 +236,7 @@ public class AccountDeletionService {
                 if (locked.getId().equals(actingAdminId)) {
                     throw new FaultLensException("You cannot delete your own account", "CANNOT_DELETE_SELF");
                 }
+                superOwners.requireMayActOn(actingAdminId, targetUserId);
                 List<WorkspaceMembership> workspaces = lockDeletableWorkspaces(locked, actingAdminId);
                 defaultWorkspace.transferOwnershipIfNeeded(targetUserId, actingAdminId);
                 anonymize(locked, workspaces, attempt);
@@ -255,6 +268,8 @@ public class AccountDeletionService {
             }
             List<WorkspaceMembership> workspaces = lockUserWorkspaces(targetUserId);
             underLocks.run();
+            superOwners.requireNotSuperOwner(targetUserId,
+                    "A super owner's account cannot be closed: revoke the right first with deploy/super-owner.sh");
             requireNotLastPlatformAdmin(locked, true);
             requireNoOrphanedWorkspace(targetUserId, workspaces, true, false);
             anonymize(locked, workspaces, attempt);
@@ -300,6 +315,8 @@ public class AccountDeletionService {
         defaultWorkspace.lockDefaultWorkspace();
         Optional<UserAccount> locked = userRepository.findByIdForUpdate(userId).filter(account -> !account.isDeleted());
         locked.ifPresent(AccountDeletionService::requireSelfManaged);
+        // Still under the account's lock; a refusal rolls the transaction back and leaves a link untouched.
+        locked.ifPresent(account -> superOwners.requireNotSuperOwner(account.getId(), SELF_DELETION_REFUSED));
         return locked;
     }
 

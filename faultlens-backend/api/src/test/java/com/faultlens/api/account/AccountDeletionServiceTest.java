@@ -23,6 +23,7 @@ import com.faultlens.api.service.AccountNameScrubber;
 import com.faultlens.api.service.AuthService;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import com.faultlens.api.workspace.SoleOwnerException;
+import com.faultlens.api.workspace.SuperOwners;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
@@ -81,7 +82,8 @@ class AccountDeletionServiceTest {
                 defaultWorkspace,
                 nameScrubber,
                 jdbc,
-                new TransactionTemplate(txManager));
+                new TransactionTemplate(txManager),
+                mock(SuperOwners.class));
     }
 
     @Test

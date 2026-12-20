@@ -77,7 +77,8 @@ class WorkspaceMemberServiceTest {
         when(transactions.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> new SimpleTransactionStatus());
         service = new WorkspaceMemberService(catalog, members, policy, new ProjectRoleAssignments(members),
                 defaultWorkspace, staffAccounts, temporaryPassword,
-                accountDeletion, users, rateLimiter, new TransactionTemplate(transactions), events);
+                accountDeletion, users, rateLimiter, new TransactionTemplate(transactions), events,
+                mock(SuperOwners.class));
 
         when(catalog.lockWorkspace(WS)).thenReturn(Optional.of(new WorkspaceRow("acme", "Acme", WorkspaceType.COMPANY)));
         role(OWNER, WorkspaceRole.OWNER);

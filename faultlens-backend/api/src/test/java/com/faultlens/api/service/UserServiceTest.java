@@ -24,6 +24,7 @@ import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
+import com.faultlens.api.workspace.SuperOwners;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,8 @@ class UserServiceTest {
         tokenService = mock(AuthTokenService.class);
         pendingEmailChange = mock(PendingEmailChange.class);
         service = new UserService(repository, encoder, workspaceMembership, accountDeletion,
-                new TemporaryPassword(repository, encoder, tokenService, pendingEmailChange, refreshTokens));
+                new TemporaryPassword(repository, encoder, tokenService, pendingEmailChange, refreshTokens),
+                mock(SuperOwners.class));
     }
 
     private static UserAccount user(long id, String username, String role) {
