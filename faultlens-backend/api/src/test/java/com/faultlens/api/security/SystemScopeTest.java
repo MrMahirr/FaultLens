@@ -29,7 +29,7 @@ class SystemScopeTest {
             "SourceProjectResolver.resolve", "finds the project of an old message by its source",
             "AccountGroupLocks.lockGroupsOf", "an account has groups in several projects, all locked before it is deleted",
             "AccountNameScrubber.replaceStoredNames", "a deleted account's former name is stored in all projects",
-            "JdbcSourceQuota.requireRoom", "the sources of a workspace in all its projects count against its limit");
+            "QuotaService.sourcesOf", "the sources of a workspace in all its projects count against its limit");
 
     @ArchTest
     static void onlyTheseMethodsUseTheSystemScope(JavaClasses classes) {

@@ -76,14 +76,17 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
                     + "UPDATE(name), UPDATE(slug)"),
             Map.entry("project_members", "DELETE, INSERT, SELECT, UPDATE"),
             // V46: the right that lifts every quota is given by hand, as the schema owner; the application only reads it.
-            Map.entry("platform_owners", "SELECT")));
+            Map.entry("platform_owners", "SELECT"),
+            // V47: the notices about the daily lines are claimed once per day and threshold, and old ones are deleted.
+            Map.entry("workspace_quota_notices", "DELETE, INSERT, SELECT")));
 
     /** Has a project_id, but no data of the project: it says who may use one, and is read to decide that. */
     private static final List<String> REVIEWED_WITHOUT_POLICY = List.of("project_members");
 
     /** Tables with INSERT rights whose primary key is a foreign key rather than a BIGSERIAL sequence. */
     private static final List<String> WITHOUT_ID_SEQUENCE = List.of(
-            "workspace_members", "project_members", "pending_registrations");
+            "workspace_members", "project_members", "pending_registrations",
+            "workspace_quota_notices");
 
     @Autowired
     private JdbcTemplate app;

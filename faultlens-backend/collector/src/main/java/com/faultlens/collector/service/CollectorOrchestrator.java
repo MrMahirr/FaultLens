@@ -177,7 +177,7 @@ public class CollectorOrchestrator {
                 continue; // halted on a non-retryable error; resume only after update/re-test
             }
             if (isIn(exhausted, source.getWorkspaceId())) {
-                refuseQuota(source);
+                refuseQuotaAtReconcile(source);
                 continue;
             }
             if (!isStreaming(source.getId()) && leases.tryAcquire(source.getId())) {
@@ -249,17 +249,42 @@ public class CollectorOrchestrator {
         refuse(source, TYPE_NOT_ALLOWED_MESSAGE, "may not use " + source.getType() + " sources");
     }
 
-    /** Same for a workspace that has used up its daily lines: it starts again by itself when they count again. */
+    /**
+     * Same for a workspace that has used up its daily lines: it starts again by itself when they count
+     * again. Written every time ({@code SourceHealthReporter} does not repeat what it already wrote): the
+     * entity of a running source still says what it said when it was started.
+     */
     private void refuseQuota(LogSource source) {
-        refuse(source, QUOTA_EXCEEDED_MESSAGE, "has used up its daily log lines");
+        refuse(source, QUOTA_EXCEEDED_MESSAGE, "has used up its daily log lines", true);
+    }
+
+    /**
+     * Reconcile looks at every source, also at those another instance runs: that one stops them and writes
+     * the error, and a status written from here could hide its "connected" after the limit was raised. So
+     * only a source that runs here, or that nobody holds, is written; the row says what is written already.
+     */
+    private void refuseQuotaAtReconcile(LogSource source) {
+        Optional<String> holder = leases.ownerOf(source.getId());
+        boolean elsewhere = holder.isPresent() && !holder.get().equals(leases.instanceId());
+        if (!runningTasks.containsKey(source.getId()) && elsewhere) {
+            return;
+        }
+        refuse(source, QUOTA_EXCEEDED_MESSAGE, "has used up its daily log lines", false);
     }
 
     private void refuse(LogSource source, String message, String reason) {
+        refuse(source, message, reason, false);
+    }
+
+    private void refuse(LogSource source, String message, String reason, boolean always) {
         if (runningTasks.containsKey(source.getId())) {
             log.info("Workspace {} {}; stopping source {}", source.getWorkspaceId(), reason, source.getId());
             handBack(source.getId());
         }
-        if (!SourceHealthReporter.ERROR.equals(source.getStatus()) || !Objects.equals(message, source.getLastError())) {
+        if (always) {
+            health.error(source, message);
+        } else if (!SourceHealthReporter.ERROR.equals(source.getStatus())
+                || !Objects.equals(message, source.getLastError())) {
             health.forget(source.getId()); // the row may have been written by another instance since
             health.error(source, message);
         }
@@ -382,8 +407,12 @@ public class CollectorOrchestrator {
             // In memory for the adapter (resume point on retry); persisted by flushLastSeen().
             source.setLastSeenAt(now);
             seen(source, now);
-            producer.send(event);
-            usage.count(source.getWorkspaceId());
+            // A line that Kafka did not take is not used up; the callback only bumps a counter.
+            producer.send(event).whenComplete((result, error) -> {
+                if (error == null) {
+                    usage.count(source.getWorkspaceId());
+                }
+            });
         });
         SourceSink sink = new SourceSink() {
             @Override
@@ -527,13 +556,16 @@ public class CollectorOrchestrator {
     @Scheduled(fixedDelayString = "${faultlens.collector.quota-flush-ms:2000}")
     public void enforceQuota() {
         usage.flush();
-        Set<Long> workspaces = runningTasks.values().stream().map(task -> task.source().getWorkspaceId())
+        // Not the halted ones (their error stays in the row) and not those whose task has ended.
+        List<RunningTask> running = runningTasks.values().stream()
+                .filter(task -> !task.future().isDone() && !haltedSources.contains(task.source().getId())).toList();
+        Set<Long> workspaces = running.stream().map(task -> task.source().getWorkspaceId())
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Set<Long> exhausted = usage.exhaustedAmong(workspaces);
         if (exhausted.isEmpty()) {
             return;
         }
-        for (RunningTask task : List.copyOf(runningTasks.values())) {
+        for (RunningTask task : running) {
             if (isIn(exhausted, task.source().getWorkspaceId())) {
                 refuseQuota(task.source());
             }

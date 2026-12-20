@@ -101,7 +101,11 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("InvitationTokenRequest", Set.of("token")),
             Map.entry("InvitationPreviewResponse", Set.of("workspace_name", "workspace_type", "inviter_username",
                     "email_masked", "role", "expires_at", "account_exists")),
-            Map.entry("RegisterInvitedRequest", Set.of("token", "username", "password", "locale")));
+            Map.entry("RegisterInvitedRequest", Set.of("token", "username", "password", "locale")),
+            // P11 / 22: WorkspaceUsageIT reads these on the wire.
+            Map.entry("WorkspaceUsageResponse", Set.of("unlimited", "resets_at", "daily_lines", "projects",
+                    "members", "sources")),
+            Map.entry("Usage", Set.of("used", "limit")));
 
     @Test
     void schemasUseTheWireFieldNames() throws IOException {

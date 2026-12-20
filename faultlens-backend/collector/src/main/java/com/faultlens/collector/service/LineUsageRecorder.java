@@ -1,55 +1,90 @@
 package com.faultlens.collector.service;
 
 import com.faultlens.common.tenant.DailyLineQuota;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Counts the lines this instance has delivered per workspace (P11 / 22): in memory per event, and added
- * to the {@link DailyLineQuota} in batches by {@link #flush()}, instead of one Redis call per line.
- * A batch whose adding fails goes back into the counter, so nothing is lost; one that succeeded is
- * taken out first, so nothing is counted twice.
+ * Counts the lines this instance has delivered per workspace and UTC day (P11 / 22): in memory per event,
+ * and added to the {@link DailyLineQuota} in batches by {@link #flush()}, instead of one Redis call per
+ * line. A batch whose adding fails goes back into the counter, so nothing is lost; one that succeeded is
+ * taken out first, so nothing is counted twice. The day is part of the key: a backlog that built up while
+ * Redis was down is added to the day it was delivered on, and dropped once that counter is gone.
  */
 @Slf4j
 @Component
 class LineUsageRecorder {
     private static final long WARN_EVERY_MS = 60_000;
 
+    private record Day(long workspaceId, LocalDate day) {
+    }
+
     private final DailyLineQuota quota;
-    private final Map<Long, AtomicLong> pending = new ConcurrentHashMap<>();
+    private final Clock clock;
+    private final Map<Day, AtomicLong> pending = new ConcurrentHashMap<>();
     private final AtomicLong lastWarningAt = new AtomicLong(Long.MIN_VALUE);
 
+    @Autowired
     LineUsageRecorder(DailyLineQuota quota) {
+        this(quota, Clock.systemUTC());
+    }
+
+    LineUsageRecorder(DailyLineQuota quota, Clock clock) {
         this.quota = quota;
+        this.clock = clock;
     }
 
     /** One delivered event (a multi-line event is one line). */
     void count(Long workspaceId) {
         if (workspaceId != null) {
-            pending.computeIfAbsent(workspaceId, id -> new AtomicLong()).incrementAndGet();
+            pending.computeIfAbsent(new Day(workspaceId, today()), key -> new AtomicLong()).incrementAndGet();
         }
     }
 
-    /** Adds the counted lines to the quota; what cannot be added stays for the next call. */
+    /**
+     * Adds the counted lines to the quota; what cannot be added stays for the next call. Stops at the
+     * first failure: with Redis down every further add would wait for its timeout too.
+     */
     void flush() {
-        for (Long workspaceId : List.copyOf(pending.keySet())) {
-            AtomicLong counter = pending.get(workspaceId);
+        LocalDate oldest = today().minusDays(DailyLineQuota.RETENTION.toDays());
+        for (Day key : List.copyOf(pending.keySet())) {
+            AtomicLong counter = pending.get(key);
             long lines = counter == null ? 0 : counter.getAndSet(0);
+            if (key.day().isBefore(oldest)) {
+                pending.remove(key, counter);
+                if (lines > 0) {
+                    log.warn("Dropping {} delivered lines of workspace {} from {}: too old to be counted", lines,
+                            key.workspaceId(), key.day());
+                }
+                continue;
+            }
             if (lines == 0) {
+                if (key.day().isBefore(today())) {
+                    pending.remove(key, counter); // a past day with nothing left
+                }
                 continue;
             }
             try {
-                quota.add(workspaceId, lines);
+                quota.add(key.workspaceId(), key.day(), lines);
             } catch (RuntimeException ex) {
                 counter.addAndGet(lines);
                 warn("Delivered lines could not be added to the daily quota; keeping them for the next try", ex);
+                return;
             }
         }
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(ZoneOffset.UTC));
     }
 
     /** The workspaces among {@code workspaceIds} that have used up today's lines; empty when that is unknown. */

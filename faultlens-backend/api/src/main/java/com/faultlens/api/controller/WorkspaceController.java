@@ -5,11 +5,13 @@ import com.faultlens.api.dto.WorkspaceDtos.CreateWorkspaceRequest;
 import com.faultlens.api.dto.WorkspaceDtos.UpdateWorkspaceRequest;
 import com.faultlens.api.dto.WorkspaceDtos.WorkspaceProjectResponse;
 import com.faultlens.api.dto.WorkspaceDtos.WorkspaceResponse;
+import com.faultlens.api.dto.WorkspaceDtos.WorkspaceUsageResponse;
 import com.faultlens.api.security.CurrentUser;
 import com.faultlens.api.security.Roles;
 import com.faultlens.api.workspace.MembershipService;
 import com.faultlens.api.workspace.ProjectService;
 import com.faultlens.api.workspace.WorkspaceService;
+import com.faultlens.api.workspace.WorkspaceUsageService;
 import com.faultlens.common.dto.ApiResponse;
 import jakarta.validation.Valid;
 import java.security.Principal;
@@ -39,6 +41,7 @@ public class WorkspaceController {
     private final MembershipService memberships;
     private final WorkspaceService workspaces;
     private final ProjectService projects;
+    private final WorkspaceUsageService usage;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<WorkspaceResponse>>> list(Principal principal) {
@@ -69,6 +72,12 @@ public class WorkspaceController {
     @PostMapping("/{id}/convert-to-company")
     public ResponseEntity<ApiResponse<WorkspaceResponse>> convertToCompany(@PathVariable long id, Principal principal) {
         return ResponseEntity.ok(ApiResponse.ok(workspaces.convertToCompany(CurrentUser.require(principal).id(), id)));
+    }
+
+    /** Owners and admins: what the workspace holds against its limits (P11 / 22). */
+    @GetMapping("/{id}/usage")
+    public ResponseEntity<ApiResponse<WorkspaceUsageResponse>> usage(@PathVariable long id, Principal principal) {
+        return ResponseEntity.ok(ApiResponse.ok(usage.usageOf(CurrentUser.require(principal).id(), id)));
     }
 
     @PostMapping("/{id}/projects")

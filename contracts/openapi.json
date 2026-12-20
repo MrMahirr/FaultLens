@@ -4322,6 +4322,43 @@
         "tags" : [ "workspace-member-controller" ]
       }
     },
+    "/api/v1/workspaces/{id}/usage" : {
+      "get" : {
+        "operationId" : "workspaceUsage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceUsageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
+      }
+    },
     "/v1/logs" : {
       "post" : {
         "operationId" : "ingestOtlpLogs",
@@ -5732,6 +5769,24 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/WorkspaceResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseWorkspaceUsageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/WorkspaceUsageResponse"
           },
           "message" : {
             "type" : "string"
@@ -7359,6 +7414,19 @@
           }
         }
       },
+      "Usage" : {
+        "type" : "object",
+        "properties" : {
+          "limit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "UserResponse" : {
         "type" : "object",
         "properties" : {
@@ -7504,6 +7572,30 @@
           "type" : {
             "type" : "string",
             "enum" : [ "COMPANY", "PERSONAL" ]
+          }
+        }
+      },
+      "WorkspaceUsageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "daily_lines" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "members" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "projects" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "resets_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sources" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "unlimited" : {
+            "type" : "boolean"
           }
         }
       }

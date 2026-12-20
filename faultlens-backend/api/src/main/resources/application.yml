@@ -69,6 +69,10 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # A Redis that does not answer must not hold a request or the scheduler for Lettuce's default minute.
+      # Nothing here uses a blocking Redis command; the subscriptions are not commands.
+      timeout: ${REDIS_TIMEOUT:2s}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
 
 server:
   port: ${PORT:3500}
@@ -186,6 +190,9 @@ faultlens:
     # How often every open live session is checked against the project memberships. Changes are
     # announced on Redis at once; this bounds the time when such a message is lost.
     access-recheck-ms: 5000
+  quota:
+    # How often the workspaces are checked for the 80 % and 100 % notices of their daily lines.
+    notice-interval: ${QUOTA_NOTICE_INTERVAL:PT1M}
   collector:
     file:
       # Comma-separated directories LOCAL_FILE sources may read; anything else is rejected.

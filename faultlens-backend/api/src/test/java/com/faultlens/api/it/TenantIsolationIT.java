@@ -432,6 +432,12 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 f -> null,
                 TenantIsolationIT::assertOwnProjectDeletion));
 
+        // Usage against the limits (P11 / 22): by id, for owners and admins.
+        put(table, HttpMethod.GET, "/api/v1/workspaces/{id}/usage", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/usage",
+                f -> null,
+                TenantIsolationIT::assertOwnUsage));
+
         // Workspace members and staff accounts (P11 / 18): by id, without a project header
         put(table, HttpMethod.GET, "/api/v1/workspaces/{id}/members", EndpointSpec.management(
                 d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/members",
@@ -1322,6 +1328,16 @@ class TenantIsolationIT extends AbstractIntegrationTest {
 
     private String ownInvitationsPath() {
         return "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/invitations";
+    }
+
+    /** A's owner reads the usage of A (the fixture workspace has two projects at most), a member of A may not. */
+    private void assertOwnUsage(JsonNode ignored) {
+        String path = "/api/v1/workspaces/" + fixtures.own().project().workspaceId() + "/usage";
+        ResponseEntity<JsonNode> usage = exchange(HttpMethod.GET, path, fixtures.ownerA().token(), null);
+        assertThat(usage.getStatusCode()).as("GET usage as owner").isEqualTo(HttpStatus.OK);
+        assertThat(usage.getBody().at("/data/projects/used").asLong()).isPositive();
+        assertError(exchange(HttpMethod.GET, path, fixtures.editorA().token(), null),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "GET usage as a member");
     }
 
     /** A's owner lists A's invitation, not B's; a member of A may not. */

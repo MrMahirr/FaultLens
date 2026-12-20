@@ -42,6 +42,7 @@ class CollectorOrchestratorTest {
         repository = mock(LogSourceRepository.class);
         producer = mock(LogEventProducer.class);
         mockAdapter = mock(LogSourceAdapter.class);
+        when(producer.send(any())).thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
         when(mockAdapter.getType()).thenReturn(LogSourceType.SSH);
         
         leases = mock(SourceLeaseManager.class);
@@ -608,7 +609,7 @@ class CollectorOrchestratorTest {
         verify(mockAdapter, after(150).never()).startStreaming(any(), any());
         verify(leases, never()).tryAcquire(anyLong());
         verify(leases, never()).takeOver(anyLong());
-        verify(health, times(1)).error(first, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+        verify(health, times(2)).error(first, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE); // reconcile, and the start that was asked for
         verify(health, times(1)).error(second, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
         orchestrator.shutdown();
     }
@@ -672,7 +673,7 @@ class CollectorOrchestratorTest {
         orchestrator.flushIdleEvents();
         orchestrator.shutdown(); // flushes the counts too
 
-        verify(quota, timeout(2000)).add(eq(WORKSPACE), anyLong());
+        verify(quota, timeout(2000)).add(eq(WORKSPACE), any(java.time.LocalDate.class), anyLong());
     }
 
     @Test
@@ -683,5 +684,92 @@ class CollectorOrchestratorTest {
         assertThat(orchestrator.testSource(sourceOf(1L, WORKSPACE))).isTrue();
 
         verifyNoInteractions(quota);
+    }
+
+    @Test
+    void aHaltedSourceKeepsItsOwnErrorAndIsNotTouchedByTheQuota() {
+        doAnswer(inv -> {
+            com.faultlens.collector.adapter.SourceSink sink = inv.getArgument(1);
+            sink.error("HOST_KEY_MISMATCH: server host key does not match the confirmed fingerprint");
+            return null;
+        }).when(mockAdapter).startStreaming(any(), any());
+        LogSource source = sourceOf(1L, WORKSPACE);
+        orchestrator.startSource(source);
+        verify(leases, timeout(1000)).release(1L);
+        exhausted(WORKSPACE);
+
+        orchestrator.enforceQuota();
+
+        verify(health, never()).error(source, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+    }
+
+    @Test
+    void everyExhaustionIsWrittenAgainAfterAResume() {
+        adapterBlocksUntilStopped();
+        LogSource source = sourceOf(1L, WORKSPACE);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+        orchestrator.startSource(source);
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());
+        exhausted(WORKSPACE);
+        orchestrator.enforceQuota();
+        exhausted();
+        orchestrator.reconcile();
+        verify(mockAdapter, timeout(1000).times(2)).startStreaming(eq(source), any());
+        exhausted(WORKSPACE);
+
+        orchestrator.enforceQuota();
+
+        // The entity still says what it said at the first start; the second stop is written all the same.
+        verify(health, times(2)).error(source, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+        orchestrator.shutdown();
+    }
+
+    @Test
+    void editingAPausedSourceWritesTheQuotaErrorAgain() {
+        exhausted(WORKSPACE);
+        LogSource source = sourceOf(1L, WORKSPACE);
+        source.setStatus(SourceHealthReporter.IDLE);
+
+        orchestrator.restartSource(source);
+
+        verify(health).error(source, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+    }
+
+    @Test
+    void aSourceAnotherInstanceHoldsIsLeftToThatInstanceAtReconcile() {
+        adapterBlocksUntilStopped();
+        exhausted(WORKSPACE);
+        when(leases.instanceId()).thenReturn("me");
+        when(leases.ownerOf(1L)).thenReturn(java.util.Optional.of("someone-else"));
+        when(leases.ownerOf(2L)).thenReturn(java.util.Optional.empty());
+        LogSource elsewhere = sourceOf(1L, WORKSPACE);
+        LogSource nobodys = sourceOf(2L, WORKSPACE);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(elsewhere, nobodys));
+
+        orchestrator.reconcile();
+
+        verify(health, never()).error(eq(elsewhere), anyString());
+        verify(health).error(nobodys, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+    }
+
+    @Test
+    void lineKafkaDidNotTakeIsNotCounted() {
+        when(producer.send(any())).thenReturn(java.util.concurrent.CompletableFuture
+                .failedFuture(new IllegalStateException("kafka down")));
+        doAnswer(inv -> {
+            com.faultlens.collector.adapter.SourceSink sink = inv.getArgument(1);
+            for (int i = 0; i < 3; i++) {
+                sink.accept(LogEventDto.builder().message("line " + i).rawLine("line " + i)
+                        .timestamp(Instant.now()).build());
+            }
+            return null;
+        }).when(mockAdapter).startStreaming(any(), any());
+
+        orchestrator.startSource(sourceOf(1L, WORKSPACE));
+        verify(producer, timeout(2000).atLeast(2)).send(any());
+        orchestrator.flushIdleEvents();
+        orchestrator.shutdown();
+
+        verify(quota, never()).add(anyLong(), any(), anyLong());
     }
 }

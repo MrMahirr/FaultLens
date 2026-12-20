@@ -5,6 +5,7 @@ import com.faultlens.api.workspace.WorkspaceType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 import java.util.List;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
@@ -62,5 +63,20 @@ public final class WorkspaceDtos {
     public record UpdateProjectRequest(
             @Size(max = NAME_MAX) @Pattern(regexp = NOT_BLANK, message = "must not be blank") String name,
             @Size(max = 64) String slug) {
+    }
+
+    /**
+     * What a workspace holds against its limits (P11 / 22). {@code unlimited} is true for a super owner's
+     * workspace, whose limits are all null. {@code resets_at} is when the daily lines start again, the
+     * next UTC midnight.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record WorkspaceUsageResponse(boolean unlimited, Instant resetsAt, Usage dailyLines, Usage projects,
+                                         Usage members, Usage sources) {
+    }
+
+    /** {@code used} is null when it is not known (the counter of the day cannot be read); {@code limit} is null without limits. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Usage(Long used, Long limit) {
     }
 }

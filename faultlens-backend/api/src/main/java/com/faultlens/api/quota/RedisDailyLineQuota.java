@@ -6,8 +6,10 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
@@ -27,15 +29,23 @@ import org.springframework.stereotype.Component;
 @Component
 public class RedisDailyLineQuota implements DailyLineQuota {
     static final String KEY_PREFIX = "faultlens:quota-lines:";
-    static final Duration TTL = Duration.ofDays(3);
+    /** Set when a request was refused, for the notices; it does not count as used ({@code exhausted} ignores it). */
+    static final String REFUSED_PREFIX = "faultlens:quota-refused:";
+    static final Duration TTL = RETENTION;
     private static final long WARN_EVERY_MS = 60_000;
 
-    /** KEYS[1] counter; ARGV: lines, limit (-1 = none), ttl seconds. Returns 1 when counted, 0 when refused. */
+    /**
+     * KEYS[1] counter, KEYS[2] refusal mark; ARGV: lines, limit (-1 = none), ttl seconds. Returns 1 when
+     * counted, 0 when refused (and marks the refusal for the rest of the day).
+     */
     private static final DefaultRedisScript<Long> RESERVE = new DefaultRedisScript<>("""
             local used = tonumber(redis.call('GET', KEYS[1]) or '0')
             local lines = tonumber(ARGV[1])
             local limit = tonumber(ARGV[2])
-            if limit >= 0 and used + lines > limit then return 0 end
+            if limit >= 0 and used + lines > limit then
+              redis.call('SET', KEYS[2], 1, 'EX', ARGV[3])
+              return 0
+            end
             redis.call('INCRBY', KEYS[1], lines)
             redis.call('EXPIRE', KEYS[1], ARGV[3])
             return 1
@@ -79,8 +89,8 @@ public class RedisDailyLineQuota implements DailyLineQuota {
         long retryAfter = secondsToMidnight();
         try {
             long limit = quota.limitsOf(workspaceId).map(WorkspaceLimits::dailyLines).orElse(-1L);
-            Long counted = redis.execute(RESERVE, List.of(key(workspaceId, day)), Long.toString(lines),
-                    Long.toString(limit), Long.toString(TTL.toSeconds()));
+            Long counted = redis.execute(RESERVE, List.of(key(workspaceId, day), refusedKey(workspaceId, day)),
+                    Long.toString(lines), Long.toString(limit), Long.toString(TTL.toSeconds()));
             boolean accepted = counted != null && counted == 1L;
             return new Reservation(accepted, workspaceId, lines, accepted ? day : null, retryAfter);
         } catch (RuntimeException ex) {
@@ -103,8 +113,13 @@ public class RedisDailyLineQuota implements DailyLineQuota {
     }
 
     @Override
+    public void add(long workspaceId, LocalDate day, long lines) {
+        redis.execute(ADD, List.of(key(workspaceId, day)), Long.toString(lines), Long.toString(TTL.toSeconds()));
+    }
+
+    /** Lines delivered today. */
     public void add(long workspaceId, long lines) {
-        redis.execute(ADD, List.of(key(workspaceId, today())), Long.toString(lines), Long.toString(TTL.toSeconds()));
+        add(workspaceId, today(), lines);
     }
 
     @Override
@@ -119,15 +134,23 @@ public class RedisDailyLineQuota implements DailyLineQuota {
             if (counts == null) {
                 return Set.of();
             }
-            Set<Long> used = new HashSet<>();
+            Map<Long, Long> counted = new HashMap<>();
             for (int i = 0; i < ids.size(); i++) {
-                String count = counts.get(i);
-                // The limits are read only for workspaces that have lines counted at all.
-                if (count != null && quota.limitsOf(ids.get(i))
-                        .map(limits -> Long.parseLong(count) >= limits.dailyLines()).orElse(false)) {
-                    used.add(ids.get(i));
+                if (counts.get(i) != null) {
+                    counted.put(ids.get(i), Long.parseLong(counts.get(i)));
                 }
             }
+            if (counted.isEmpty()) {
+                return Set.of(); // no limit is read when nothing was counted
+            }
+            Map<Long, Long> limits = quota.dailyLineLimits(); // one query for all workspaces
+            Set<Long> used = new HashSet<>();
+            counted.forEach((id, lines) -> {
+                Long limit = limits.get(id);
+                if (limit != null && lines >= limit) {
+                    used.add(id);
+                }
+            });
             return used;
         } catch (RuntimeException ex) {
             warn("Exhausted daily line quotas could not be determined; no source is stopped", ex);
@@ -146,8 +169,42 @@ public class RedisDailyLineQuota implements DailyLineQuota {
         }
     }
 
+    @Override
+    public Map<Long, LineUsage> usageToday(Set<Long> workspaceIds) {
+        if (workspaceIds.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            LocalDate day = today();
+            List<Long> ids = new ArrayList<>(workspaceIds);
+            List<String> keys = new ArrayList<>(ids.size() * 2);
+            ids.forEach(id -> keys.add(key(id, day)));
+            ids.forEach(id -> keys.add(refusedKey(id, day)));
+            List<String> values = redis.opsForValue().multiGet(keys);
+            if (values == null) {
+                return Map.of();
+            }
+            Map<Long, LineUsage> usage = new HashMap<>();
+            for (int i = 0; i < ids.size(); i++) {
+                String lines = values.get(i);
+                boolean refused = values.get(ids.size() + i) != null;
+                if (lines != null || refused) {
+                    usage.put(ids.get(i), new LineUsage(lines == null ? 0 : Long.parseLong(lines), refused));
+                }
+            }
+            return usage;
+        } catch (RuntimeException ex) {
+            warn("The daily line usage could not be read; no notice is sent", ex);
+            return Map.of();
+        }
+    }
+
     static String key(long workspaceId, LocalDate day) {
         return KEY_PREFIX + workspaceId + ":" + day;
+    }
+
+    static String refusedKey(long workspaceId, LocalDate day) {
+        return REFUSED_PREFIX + workspaceId + ":" + day;
     }
 
     private LocalDate today() {

@@ -154,4 +154,10 @@ public class SmtpAccountMailer implements AccountMailer {
         eventPublisher.publishEvent(
                 AccountMailEvent.invitation(email, workspaceName, inviterUsername, token, locale));
     }
+
+    @Override
+    public void sendQuotaNotice(
+            String email, String workspaceName, AccountMailEvent.QuotaFigures figures, String locale) {
+        eventPublisher.publishEvent(AccountMailEvent.quotaNotice(email, workspaceName, figures, locale));
+    }
 }

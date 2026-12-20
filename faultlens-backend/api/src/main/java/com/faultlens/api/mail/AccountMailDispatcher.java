@@ -138,6 +138,7 @@ public class AccountMailDispatcher {
             case ACCOUNT_DELETED -> templates.accountDeleted(event.username(), locale);
             case INVITATION -> templates.invitation(
                     event.workspaceName(), event.inviterUsername(), event.token(), locale);
+            case QUOTA_NOTICE -> templates.quotaNotice(event.workspaceName(), event.quota(), locale);
         };
     }
 }

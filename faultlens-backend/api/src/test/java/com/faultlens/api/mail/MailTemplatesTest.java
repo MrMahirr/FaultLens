@@ -254,4 +254,25 @@ class MailTemplatesTest {
         assertThat(rendered.html()).contains("lang=\"tr\"");
         assertThat(rendered.subject()).contains("sıfırlayın");
     }
+
+    @Test
+    void quotaNoticesNameTheWorkspaceTheNumbersAndWhatStopsInBothLanguages() {
+        var warning = new AccountMailEvent.QuotaFigures(80, 80_000, 100_000);
+        var full = new AccountMailEvent.QuotaFigures(100, 1_000_000, 1_000_000);
+
+        RenderedMail warnEn = templates.quotaNotice("<b>Acme</b>\r\nBcc: x", warning, "en");
+        assertThat(warnEn.subject()).contains("80 %").doesNotContain("\r").doesNotContain("\n");
+        assertThat(warnEn.text()).contains("80,000 of 100,000").contains("00:00 UTC");
+        assertThat(warnEn.html()).contains("&lt;b&gt;Acme&lt;/b&gt;").doesNotContain("<b>Acme</b>")
+                .contains("80,000").contains("100,000").contains("00:00 UTC");
+
+        RenderedMail fullTr = templates.quotaNotice("Acme", full, "tr");
+        assertThat(fullTr.subject()).contains("doldurdu");
+        assertThat(fullTr.text()).contains("1.000.000 / 1.000.000").contains("reddedilir").contains("duraklatılır");
+        assertThat(fullTr.html()).contains("1.000.000").contains("reddedilir");
+
+        RenderedMail fullEn = templates.quotaNotice("Acme", full, "en");
+        assertThat(fullEn.text()).contains("refused").contains("paused");
+        assertThat(templates.quotaNotice("Acme", warning, "tr").subject()).contains("%80");
+    }
 }

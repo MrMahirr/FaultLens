@@ -17,6 +17,9 @@ faultlens:
   collector:
     file:
       allowed-dirs: ${java.io.tmpdir}
+  quota:
+    # Off in practice: WorkspaceQuotaNoticeIT runs the job itself, at the moment it chooses.
+    notice-interval: PT24H
   cors:
     allowed-origins: http://localhost:3000
   ws:

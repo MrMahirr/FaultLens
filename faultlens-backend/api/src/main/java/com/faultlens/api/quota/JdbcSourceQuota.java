@@ -1,6 +1,5 @@
 package com.faultlens.api.quota;
 
-import com.faultlens.api.config.TenantAwareDataSource;
 import com.faultlens.common.exception.ResourceNotFoundException;
 import com.faultlens.common.tenant.SourceQuota;
 import java.util.Optional;
@@ -10,8 +9,8 @@ import org.springframework.stereotype.Component;
 /**
  * Locks the workspace row, then counts all its sources, enabled or not, in live projects. The
  * workspace lock makes two creates of the last free source take turns. {@code log_sources} has row
- * level security per project, so the count runs in the system scope, as one query and only when the
- * workspace has limits.
+ * level security per project, so {@link QuotaService#sourcesOf} counts in the system scope, and only
+ * when the workspace has limits.
  */
 @Component
 class JdbcSourceQuota implements SourceQuota {
@@ -35,13 +34,7 @@ class JdbcSourceQuota implements SourceQuota {
         if (limits.isEmpty()) {
             return;
         }
-        long used = TenantAwareDataSource.queryAsSystemInTransaction(jdbc,
-                "the sources of a workspace are counted over all its projects against its limit",
-                """
-                SELECT count(*) FROM log_sources ls
-                  JOIN projects p ON p.id = ls.project_id AND p.deleted_at IS NULL
-                 WHERE ls.workspace_id = ?
-                """, Long.class, workspaceId).get(0);
+        long used = quota.sourcesOf(workspaceId);
         QuotaService.require(limits.get().sources(), "sources", used);
     }
 }

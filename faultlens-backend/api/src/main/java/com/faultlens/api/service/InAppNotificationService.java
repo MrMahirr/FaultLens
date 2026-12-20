@@ -36,10 +36,22 @@ public class InAppNotificationService {
 
     /** Shows a test notification to the user who asked for it, in all their open dashboards. */
     public void sendTest(long userId, String title, String message) {
+        sendToUser(userId, title, message, "Failed to send the in-app test notification");
+    }
+
+    /**
+     * Tells a workspace manager that the workspace has used its daily lines (P11 / 22), in all their open
+     * dashboards, whichever project they are on. Best effort: the notice is also sent by e-mail.
+     */
+    public void notifyQuota(long userId, String title, String message) {
+        sendToUser(userId, title, message, "Failed to send the in-app quota notification");
+    }
+
+    private void sendToUser(long userId, String title, String message, String failure) {
         try {
             logWebSocketHandler.sendToUser(userId, alarmPayload(title, message));
         } catch (Exception e) {
-            log.error("Failed to send the in-app test notification", e);
+            log.error(failure, e);
         }
     }
 

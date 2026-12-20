@@ -83,6 +83,7 @@ not part of this API yet (P11 / 23).
 | `POST /api/v1/workspaces` | Platform administrators only (`403` otherwise: the limits are per workspace, so free creation would bypass them). Creates a company workspace; the caller becomes its OWNER and it starts with the project `default`. Body: `name`, optional `slug` | `201` |
 | `PATCH /api/v1/workspaces/{id}` | Renames it or changes its slug. Body: `name` and/or `slug` | `200` |
 | `POST /api/v1/workspaces/{id}/projects` | Creates a project. Body: `name`, optional `slug` | `201` |
+| `GET /api/v1/workspaces/{id}/usage` | Owners and admins (`403` for a member, `404` for a stranger): what the workspace holds against its limits (see *Limits per workspace*) | `200` |
 | `PATCH /api/v1/projects/{id}` | Renames a project or changes its slug | `200` |
 | `DELETE /api/v1/projects/{id}?confirm_name=<name>` | Deletes a project; the name must be typed back | `204` |
 
@@ -154,6 +155,29 @@ super owner has no limits, and is limited again once the ownership moves on. Not
 operator does it: platform user creation, `POST /api/v1/workspaces` with its first project, the
 personal workspace made at registration. `409 QUOTA_EXCEEDED` is therefore also among the general
 error codes of these endpoints.
+
+`GET /api/v1/workspaces/{id}/usage` answers, for owners and admins:
+
+```json
+{ "data": { "unlimited": false, "resets_at": "2026-12-21T00:00:00Z",
+            "daily_lines": { "used": 80000, "limit": 100000 },
+            "projects": { "used": 2, "limit": 3 },
+            "members": { "used": 4, "limit": 5 },
+            "sources": { "used": 1, "limit": 5 } } }
+```
+
+`members.used` is the number the limit for invitations is held against (members plus open, unexpired
+invitations). `daily_lines.used` is `null` while the counter cannot be read; every `limit` is `null` and
+`unlimited` is `true` for a super owner's workspace. `resets_at` is the next UTC midnight.
+
+**Notices.** When a workspace has used 80 % and when it has used up 100 % of its daily lines, its live
+owners and admins are told once per UTC day and threshold: by e-mail (verified addresses only, in the
+person's language, nothing when mail is not configured) and in their open dashboards. A request that is
+refused because its batch does not fit counts as full, although something is left. A workspace that goes
+from below 80 % to full gets only the full notice. Super owners' workspaces get none.
+The in-app notice reaches only the dashboards open on the instance that sent the notice (there is no bus between
+instances); the e-mail is the reliable way. A person who never chose a language is told in the installation's
+default one.
 
 `GET /api/v1/settings/language` (any signed-in user) returns only `{ "language": "tr" }`, the
 installation's default language. The old `/api/v1/users` and `/api/v1/settings/system` are removed.

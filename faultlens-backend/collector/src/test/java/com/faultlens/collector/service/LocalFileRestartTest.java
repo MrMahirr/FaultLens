@@ -60,7 +60,7 @@ class LocalFileRestartTest {
                 awaitUninterruptibly(release);
             }
             delivered.add(message);
-            return null;
+            return java.util.concurrent.CompletableFuture.completedFuture(null);
         });
         SourceLeaseManager leases = mock(SourceLeaseManager.class);
         when(leases.tryAcquire(anyLong())).thenReturn(true);

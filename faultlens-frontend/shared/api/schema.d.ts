@@ -1396,6 +1396,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/workspaces/{id}/usage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["workspaceUsage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/logs": {
     parameters: {
       query?: never;
@@ -1920,6 +1936,13 @@ export interface components {
     };
     ApiResponseWorkspaceResponse: {
       data?: components["schemas"]["WorkspaceResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseWorkspaceUsageResponse: {
+      data?: components["schemas"]["WorkspaceUsageResponse"];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -2513,6 +2536,12 @@ export interface components {
       name?: string;
       slug?: string;
     };
+    Usage: {
+      /** Format: int64 */
+      limit?: number;
+      /** Format: int64 */
+      used?: number;
+    };
     UserResponse: {
       /** Format: date-time */
       created_at?: string;
@@ -2566,6 +2595,15 @@ export interface components {
       slug?: string;
       /** @enum {string} */
       type?: "COMPANY" | "PERSONAL";
+    };
+    WorkspaceUsageResponse: {
+      daily_lines?: components["schemas"]["Usage"];
+      members?: components["schemas"]["Usage"];
+      projects?: components["schemas"]["Usage"];
+      /** Format: date-time */
+      resets_at?: string;
+      sources?: components["schemas"]["Usage"];
+      unlimited?: boolean;
     };
   };
   responses: never;
@@ -6134,6 +6172,37 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceUsage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceUsageResponse"];
+        };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
       default: {

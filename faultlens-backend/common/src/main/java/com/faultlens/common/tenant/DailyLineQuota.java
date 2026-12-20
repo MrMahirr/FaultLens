@@ -1,6 +1,8 @@
 package com.faultlens.common.tenant;
 
+import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 
@@ -13,6 +15,8 @@ import java.util.Set;
  */
 public interface DailyLineQuota {
     String CODE = "QUOTA_EXCEEDED";
+    /** How long a day's counter lives; lines of an older day can no longer be added. */
+    Duration RETENTION = Duration.ofDays(3);
 
     /**
      * Counts {@code lines} for the workspace today, unless that would pass its limit; then nothing is
@@ -24,16 +28,31 @@ public interface DailyLineQuota {
     void release(Reservation reservation);
 
     /**
-     * Counts lines that are already delivered, without refusing. Throws when they could not be counted:
-     * the caller keeps them and adds them again, so nothing is lost and nothing is counted twice.
+     * Counts lines that are already delivered on {@code day} (the UTC day they were delivered on, which
+     * is not today after an outage over midnight), without refusing. Throws when they could not be
+     * counted: the caller keeps them and adds them again, so nothing is lost and nothing is counted twice.
      */
-    void add(long workspaceId, long lines);
+    void add(long workspaceId, LocalDate day, long lines);
 
     /** The workspaces among {@code workspaceIds} that have used up their limit today; unlimited ones never. Empty when unknown. */
     Set<Long> exhausted(Set<Long> workspaceIds);
 
     /** The lines counted today; empty when the counter cannot be read. */
     OptionalLong used(long workspaceId);
+
+    /**
+     * What today's counters say about the given workspaces, read in one step; a workspace without a
+     * counter is missing from the answer. Empty when the counters cannot be read.
+     */
+    Map<Long, LineUsage> usageToday(Set<Long> workspaceIds);
+
+    /**
+     * @param lines   the lines counted today
+     * @param refused true when a request was refused today because its lines did not fit in what was
+     *                left, which can happen while {@code lines} is still below the limit
+     */
+    record LineUsage(long lines, boolean refused) {
+    }
 
     /**
      * The answer of {@link #reserve}.

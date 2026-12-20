@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.faultlens.common.tenant.DailyLineQuota.Reservation;
@@ -12,7 +15,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import org.springframework.data.redis.core.ValueOperations;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -65,5 +71,29 @@ class RedisDailyLineQuotaTest {
     void theCounterIsPerWorkspaceAndUtcDay() {
         assertThat(RedisDailyLineQuota.key(7L, LocalDate.of(2026, 3, 10)))
                 .isEqualTo("faultlens:quota-lines:7:2026-03-10");
+    }
+    @Test
+    void oneQueryAnswersForManyWorkspaces() {
+        ValueOperations<String, String> values = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.multiGet(anyList())).thenAnswer(inv -> ((List<String>) inv.getArgument(0)).stream()
+                .map(key -> key.contains(":1:") ? "10" : key.contains(":2:") ? "3" : null).toList());
+        when(limits.dailyLineLimits()).thenReturn(Map.of(1L, 10L, 2L, 10L));
+
+        assertThat(quota.exhausted(Set.of(1L, 2L, 3L))).containsExactly(1L);
+
+        verify(limits, times(1)).dailyLineLimits();
+        verify(limits, never()).limitsOf(org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    void noLimitIsReadWhenNothingWasCounted() {
+        ValueOperations<String, String> values = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.multiGet(anyList())).thenReturn(java.util.Arrays.asList(null, null));
+
+        assertThat(quota.exhausted(Set.of(1L, 2L))).isEmpty();
+
+        verify(limits, never()).dailyLineLimits();
     }
 }

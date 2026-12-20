@@ -195,9 +195,9 @@ class DailyLineQuotaIT extends AbstractIntegrationTest {
         long workspace = tenants.workspace();
         workspaces.add(workspace);
 
-        quota.add(workspace, 4);
+        quota.add(workspace, java.time.LocalDate.now(ZoneOffset.UTC), 4);
         assertThat(quota.exhausted(Set.of(workspace))).isEmpty();
-        quota.add(workspace, 9);
+        quota.add(workspace, java.time.LocalDate.now(ZoneOffset.UTC), 9);
 
         assertThat(quota.used(workspace).orElseThrow()).isEqualTo(13);
         assertThat(quota.exhausted(Set.of(workspace))).containsExactly(workspace);

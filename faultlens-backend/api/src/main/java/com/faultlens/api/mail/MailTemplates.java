@@ -1,6 +1,7 @@
 package com.faultlens.api.mail;
 
 import java.nio.charset.StandardCharsets;
+import java.text.NumberFormat;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -229,6 +230,52 @@ public class MailTemplates {
                 Bu davet bağlantısı 7 gün boyunca geçerlidir.
                 Bu daveti beklemiyorsanız bu e-postayı yok sayabilirsiniz.
                 """.formatted(safeInviter, safeWorkspace, link);
+        return new RenderedMail(subject, html, text);
+    }
+
+    /** The workspace has used {@code figures.threshold()} % of its daily log lines (80), or all of them (100). */
+    public RenderedMail quotaNotice(String workspaceName, AccountMailEvent.QuotaFigures figures, String locale) {
+        String lang = normalizeLocale(locale);
+        String safeWorkspace = safeText(workspaceName);
+        boolean full = figures.threshold() >= 100;
+        NumberFormat numbers = NumberFormat.getIntegerInstance(Locale.forLanguageTag(lang));
+        String used = numbers.format(figures.used());
+        String limit = numbers.format(figures.limit());
+
+        Context ctx = context(lang);
+        ctx.setVariable("workspaceName", safeWorkspace);
+        ctx.setVariable("used", used);
+        ctx.setVariable("limit", limit);
+        ctx.setVariable("full", full);
+
+        String html = htmlEngine.process("quota-notice_" + lang, ctx);
+        if ("en".equals(lang)) {
+            String subject = oneLine(full
+                    ? "FaultLens — " + safeWorkspace + " has used up its daily log lines"
+                    : "FaultLens — " + safeWorkspace + " has used 80 % of its daily log lines");
+            String text = """
+                    The %s workspace has %s: %s of %s log lines today.
+
+                    %s
+                    The count starts again at 00:00 UTC.
+                    """.formatted(safeWorkspace, full ? "used up its daily log lines" : "used 80 % of its daily log lines",
+                    used, limit, full
+                            ? "Until then, log requests over HTTP are refused and collected sources are paused."
+                            : "When all of them are used, log requests over HTTP are refused and collected sources are paused until then.");
+            return new RenderedMail(subject, html, text);
+        }
+        String subject = oneLine(full
+                ? "FaultLens — " + safeWorkspace + " günlük log satırlarını doldurdu"
+                : "FaultLens — " + safeWorkspace + " günlük log satırlarının %80'ini kullandı");
+        String text = """
+                %s çalışma alanı %s: bugün %s / %s log satırı.
+
+                %s
+                Sayaç 00:00 UTC'de yeniden başlar.
+                """.formatted(safeWorkspace, full ? "günlük log satırlarını doldurdu" : "günlük log satırlarının %80'ini kullandı",
+                used, limit, full
+                        ? "O zamana kadar HTTP ile gelen log istekleri reddedilir ve toplanan kaynaklar duraklatılır."
+                        : "Hepsi kullanıldığında HTTP ile gelen log istekleri reddedilir ve toplanan kaynaklar o zamana kadar duraklatılır.");
         return new RenderedMail(subject, html, text);
     }
 

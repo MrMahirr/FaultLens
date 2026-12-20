@@ -83,6 +83,12 @@ public interface AccountMailer {
      */
     void sendInvitation(String email, String workspaceName, String inviterUsername, String token, String locale);
 
+    /**
+     * Tells an owner or admin that their workspace has used 80 % or all (100 %) of its daily log lines
+     * (P11 / 22).
+     */
+    void sendQuotaNotice(String email, String workspaceName, AccountMailEvent.QuotaFigures figures, String locale);
+
     /** Masks an e-mail address for safe operational logging (never exposes full local/domain). */
     static String maskEmail(String email) {
         if (email == null || email.isBlank()) {
