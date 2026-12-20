@@ -205,6 +205,33 @@ SELECT set_config('app.workspace_id', '1', false), set_config('app.project_id', 
 SELECT count(*) FROM log_groups;                         -- the groups of project 1 only
 ```
 
+## The super owner (platform_owners)
+
+A user in the table `platform_owners` (V46) is a super owner: no quota applies to the workspaces of
+that user. The table is empty after the installation. `faultlens_app` may only read it, so the right
+cannot be given through the application: the owner of the installation gives it by hand, as the
+schema owner, with `deploy/super-owner.sh`:
+
+```bash
+sh deploy/super-owner.sh grant <username>    # live, activated account with a verified e-mail
+sh deploy/super-owner.sh revoke <username>
+sh deploy/super-owner.sh list
+```
+
+It reads the connection from `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`; `PGUSER` is
+the schema owner (`DB_OWNER_USER`). Usernames match regardless of case. Granting twice or revoking
+what is not there changes nothing and exits with 1.
+
+**Development volume:** the script is not mounted into the container, so pipe it in. Inside the
+container the owner is `faultlens` (`POSTGRES_USER`), the database `faultlens`; passing them is needed
+because only `01-app-role.sh` takes them from the image's variables:
+
+```bash
+docker compose exec -T -e PGUSER=faultlens -e PGDATABASE=faultlens postgres sh -s grant <username> < deploy/super-owner.sh
+```
+
+`sh -s` takes the arguments after it (`grant <username>`, `revoke <username>`, `list`).
+
 ## Backup and restore
 
 - Back up as the owner. As `faultlens_app`, `pg_dump` fails.

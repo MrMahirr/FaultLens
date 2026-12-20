@@ -74,7 +74,9 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
                     + "UPDATE(expires_at), UPDATE(invited_by), UPDATE(revoked_at), UPDATE(token_hash)"),
             Map.entry("projects", "INSERT(name), INSERT(slug), INSERT(workspace_id), SELECT, UPDATE(deleted_at), "
                     + "UPDATE(name), UPDATE(slug)"),
-            Map.entry("project_members", "DELETE, INSERT, SELECT, UPDATE")));
+            Map.entry("project_members", "DELETE, INSERT, SELECT, UPDATE"),
+            // V46: the right that lifts every quota is given by hand, as the schema owner; the application only reads it.
+            Map.entry("platform_owners", "SELECT")));
 
     /** Has a project_id, but no data of the project: it says who may use one, and is read to decide that. */
     private static final List<String> REVIEWED_WITHOUT_POLICY = List.of("project_members");

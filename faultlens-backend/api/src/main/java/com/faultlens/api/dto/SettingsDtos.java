@@ -1,5 +1,6 @@
 package com.faultlens.api.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -49,7 +50,16 @@ public final class SettingsDtos {
             Integer logRetentionDays,
             String defaultEngine,
             String language,
-            boolean aiAvailable) {
+            boolean aiAvailable,
+            QuotasResponse quotas) {
+    }
+
+    /** The limits of a workspace, per type (V46). */
+    public record QuotasResponse(QuotaLimitsResponse personal, QuotaLimitsResponse company) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record QuotaLimitsResponse(long dailyLines, int projects, int members, int sources) {
     }
 
     /** What any signed-in user may know of the system settings. */
@@ -61,6 +71,23 @@ public final class SettingsDtos {
     public record UpdateSystemSettingsRequest(
             @NotNull @Min(0) @Max(3650) Integer logRetentionDays,
             @NotNull @Pattern(regexp = "ai|rule", message = "must be 'ai' or 'rule'") String defaultEngine,
-            @NotNull @Pattern(regexp = "tr|en", message = "must be 'tr' or 'en'") String language) {
+            @NotNull @Pattern(regexp = "tr|en", message = "must be 'tr' or 'en'") String language,
+            @Valid QuotasRequest quotas) {
+        /** Without limits: the stored ones stay. */
+        public UpdateSystemSettingsRequest(Integer logRetentionDays, String defaultEngine, String language) {
+            this(logRetentionDays, defaultEngine, language, null);
+        }
+    }
+
+    /** A missing group or value keeps the stored limit. */
+    public record QuotasRequest(@Valid QuotaLimitsRequest personal, @Valid QuotaLimitsRequest company) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record QuotaLimitsRequest(
+            @Min(1) Long dailyLines,
+            @Min(1) Integer projects,
+            @Min(1) Integer members,
+            @Min(1) Integer sources) {
     }
 }

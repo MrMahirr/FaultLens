@@ -6988,6 +6988,74 @@
         },
         "required" : [ "project_id", "role" ]
       },
+      "QuotaLimitsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "daily_lines" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "members" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "projects" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "sources" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }
+      },
+      "QuotaLimitsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "daily_lines" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "members" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "projects" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sources" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "QuotasRequest" : {
+        "type" : "object",
+        "properties" : {
+          "company" : {
+            "$ref" : "#/components/schemas/QuotaLimitsRequest"
+          },
+          "personal" : {
+            "$ref" : "#/components/schemas/QuotaLimitsRequest"
+          }
+        }
+      },
+      "QuotasResponse" : {
+        "type" : "object",
+        "properties" : {
+          "company" : {
+            "$ref" : "#/components/schemas/QuotaLimitsResponse"
+          },
+          "personal" : {
+            "$ref" : "#/components/schemas/QuotaLimitsResponse"
+          }
+        }
+      },
       "RegisterInvitedRequest" : {
         "type" : "object",
         "properties" : {
@@ -7121,6 +7189,9 @@
           "log_retention_days" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "quotas" : {
+            "$ref" : "#/components/schemas/QuotasResponse"
           }
         }
       },
@@ -7265,6 +7336,9 @@
             "format" : "int32",
             "maximum" : 3650,
             "minimum" : 0
+          },
+          "quotas" : {
+            "$ref" : "#/components/schemas/QuotasRequest"
           }
         },
         "required" : [ "default_engine", "language", "log_retention_days" ]

@@ -2394,6 +2394,34 @@ export interface components {
       project_id: number;
       role: string;
     };
+    QuotaLimitsRequest: {
+      /** Format: int64 */
+      daily_lines?: number;
+      /** Format: int32 */
+      members?: number;
+      /** Format: int32 */
+      projects?: number;
+      /** Format: int32 */
+      sources?: number;
+    };
+    QuotaLimitsResponse: {
+      /** Format: int64 */
+      daily_lines?: number;
+      /** Format: int32 */
+      members?: number;
+      /** Format: int32 */
+      projects?: number;
+      /** Format: int32 */
+      sources?: number;
+    };
+    QuotasRequest: {
+      company?: components["schemas"]["QuotaLimitsRequest"];
+      personal?: components["schemas"]["QuotaLimitsRequest"];
+    };
+    QuotasResponse: {
+      company?: components["schemas"]["QuotaLimitsResponse"];
+      personal?: components["schemas"]["QuotaLimitsResponse"];
+    };
     RegisterInvitedRequest: {
       locale?: string;
       password: string;
@@ -2435,6 +2463,7 @@ export interface components {
       language?: string;
       /** Format: int32 */
       log_retention_days?: number;
+      quotas?: components["schemas"]["QuotasResponse"];
     };
     TokenResponse: {
       /** Format: date-time */
@@ -2478,6 +2507,7 @@ export interface components {
       language: string;
       /** Format: int32 */
       log_retention_days: number;
+      quotas?: components["schemas"]["QuotasRequest"];
     };
     UpdateWorkspaceRequest: {
       name?: string;
