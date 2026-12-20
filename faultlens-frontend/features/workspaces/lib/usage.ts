@@ -17,7 +17,8 @@ export function usageLevel(meter: UsageMeter, unlimited: boolean): UsageLevel {
 /** Whole percent of the limit, never above 100: a lowered limit leaves `used` over it. */
 export function usagePercent(meter: UsageMeter): number {
   if (meter.used === null || meter.limit === null || meter.limit <= 0) return 0;
-  return Math.min(100, Math.floor((meter.used / meter.limit) * 100));
+  // Multiplied first: 29 / 100 * 100 is 28.999… in floating point.
+  return Math.min(100, Math.floor((meter.used * 100) / meter.limit));
 }
 
 /** More used than the limit allows (the limit was lowered below what exists). */

@@ -15,7 +15,7 @@ const ssh = {
   type: "SSH",
   config: "{}",
   enabled: true,
-  status: "ERROR",
+  status: "WARNING", // what the API says of an enabled source that does not run
   health: "ERROR",
   lastError: "QUOTA_EXCEEDED: daily log line quota used up",
   lastErrorAt: new Date().toISOString(),

@@ -26,3 +26,9 @@ describe("usagePercent / isOverLimit", () => {
     expect(isOverLimit({ used: 10, limit: 10 })).toBe(false);
   });
 });
+
+describe("usagePercent rounding", () => {
+  it.each([29, 57, 58])("shows %i of 100 as it is", (used) =>
+    expect(usagePercent({ used, limit: 100 })).toBe(used),
+  );
+});

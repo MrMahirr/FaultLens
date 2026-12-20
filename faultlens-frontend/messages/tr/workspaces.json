@@ -179,7 +179,7 @@
         "unlimited": "Sınırsız",
         "unknown": "Sayaç şu an okunamıyor"
       },
-      "resetsAt": "Sıfırlanma: {time}",
+      "resetsAt": "Sıfırlanma: {time} (00:00 UTC)",
       "membersHint": "Bekleyen davetler de sayılır.",
       "linesFull": "Bugünkü log satırı hakkı doldu: log istekleri reddediliyor ve kaynaklar sıfırlanmaya kadar duraklıyor. Toplanan SSH ve dosya kaynakları bu arada yazılanları atlar.",
       "error": "Kullanım yüklenemedi.",

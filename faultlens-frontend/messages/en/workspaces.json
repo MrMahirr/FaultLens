@@ -179,7 +179,7 @@
         "unlimited": "Unlimited",
         "unknown": "Count unavailable right now"
       },
-      "resetsAt": "Resets {time}",
+      "resetsAt": "Resets {time} (00:00 UTC)",
       "membersHint": "Open invitations count too.",
       "linesFull": "Today's log lines are used up: log requests are refused and sources pause until the reset. SSH and file sources that are collected skip what is written in the meantime.",
       "error": "Usage could not be loaded.",

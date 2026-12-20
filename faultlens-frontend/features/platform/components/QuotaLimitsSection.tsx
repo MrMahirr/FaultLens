@@ -46,7 +46,7 @@ export function QuotaLimitsSection({ draft, onChange, disabled }: QuotaLimitsSec
             >
               <legend className="small font-medium mb-1">{t(`kinds.${kind}`)}</legend>
               {QUOTA_FIELDS.map((field) => {
-                const error = quotaFieldError(draft[kind][field]);
+                const error = quotaFieldError(field, draft[kind][field]);
                 return (
                   <Input
                     key={field}

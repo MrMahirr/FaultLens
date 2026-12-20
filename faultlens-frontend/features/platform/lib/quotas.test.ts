@@ -24,7 +24,14 @@ describe("quotaFieldError", () => {
     ["-4", "min"],
     ["1", undefined],
     [" 25 ", undefined],
-  ])("%j -> %s", (text, error) => expect(quotaFieldError(text)).toBe(error));
+    ["2147483647", undefined],
+    ["2147483648", "max"],
+  ])("%j -> %s", (text, error) => expect(quotaFieldError("projects", text)).toBe(error));
+
+  it("takes more daily lines than a count can be", () => {
+    expect(quotaFieldError("dailyLines", "3000000000")).toBeUndefined();
+    expect(quotaFieldError("dailyLines", "99999999999999999999")).toBe("max");
+  });
 });
 
 describe("quota drafts", () => {
@@ -32,6 +39,13 @@ describe("quota drafts", () => {
     const draft = draftOf(stored);
     expect(quotaDraftDirty(stored, draft)).toBe(false);
     expect(quotaDraftValid(draft)).toBe(true);
+    expect(quotaChanges(stored, draft)).toBeUndefined();
+  });
+
+  it("does not take a leading zero for a change", () => {
+    const draft = draftOf(stored);
+    draft.company.projects = "020";
+    expect(quotaDraftDirty(stored, draft)).toBe(false);
     expect(quotaChanges(stored, draft)).toBeUndefined();
   });
 

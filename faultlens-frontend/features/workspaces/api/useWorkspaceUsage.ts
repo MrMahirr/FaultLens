@@ -14,6 +14,7 @@ export const useWorkspaceUsage = (workspaceId: number, enabled = true) => {
     queryFn: () => WorkspaceApi.usage(workspaceId),
     enabled: enabled && userId !== null,
     refetchInterval: USAGE_REFETCH_MS,
-    staleTime: 30_000,
+    // Sources and the platform limits change in other query clients: read again whenever the card opens.
+    staleTime: 0,
   });
 };

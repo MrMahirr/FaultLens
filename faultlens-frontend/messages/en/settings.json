@@ -245,7 +245,8 @@
         "errors": {
           "required": "Enter a number.",
           "whole": "Enter a whole number.",
-          "min": "It must be at least 1."
+          "min": "It must be at least 1.",
+          "max": "This value is too large."
         }
       }
     },

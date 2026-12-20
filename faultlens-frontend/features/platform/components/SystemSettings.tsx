@@ -204,6 +204,7 @@ function SystemSettingsForm({ initial }: { initial: SystemSettingsDto }) {
 
         <QuotaLimitsSection
           draft={quotas}
+          disabled={isSaving}
           onChange={(kind, field, value) =>
             setQuotas((prev) => ({ ...prev, [kind]: { ...prev[kind], [field]: value } }))
           }

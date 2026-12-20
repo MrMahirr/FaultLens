@@ -245,7 +245,8 @@
         "errors": {
           "required": "Bir sayı girin.",
           "whole": "Tam sayı girin.",
-          "min": "En az 1 olmalı."
+          "min": "En az 1 olmalı.",
+          "max": "Bu değer çok büyük."
         }
       }
     },
