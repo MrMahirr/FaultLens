@@ -10,6 +10,7 @@ const KNOWN_CODES = [
   "EMPTY_UPDATE",
   "WORKSPACE_NOT_FOUND",
   "PROJECT_NOT_FOUND",
+  "QUOTA_EXCEEDED",
 ] as const;
 
 export type WorkspaceErrorCode = (typeof KNOWN_CODES)[number];

@@ -6,6 +6,9 @@ export const workspaceKeys = {
   all: ["workspaces"] as const,
   /** Per user: a cache entry left behind by someone else in this tab can never be served. */
   list: (userId: string) => [...workspaceKeys.all, userId] as const,
+  /** Under the list's key: whatever refreshes the workspaces refreshes the usage too. */
+  usage: (userId: string, workspaceId: number) =>
+    [...workspaceKeys.all, userId, "usage", workspaceId] as const,
 };
 
 export const useWorkspacesQuery = (options?: { enabled?: boolean }) => {

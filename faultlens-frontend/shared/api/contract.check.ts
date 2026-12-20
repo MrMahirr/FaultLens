@@ -92,6 +92,8 @@ import type {
   WorkspaceProject,
   WorkspaceRole,
   WorkspaceType,
+  WorkspaceUsage,
+  UsageMeter,
 } from "@/features/workspaces/types/workspace.types";
 
 /* ── Helpers ───────────────────────────────────────────────── */
@@ -172,6 +174,8 @@ export type FieldChecks = [
   Expect<SameKeys<SystemSettingsDto, "SystemSettingsResponse">>,
   Expect<SameKeys<Workspace, "WorkspaceResponse">>,
   Expect<SameKeys<WorkspaceProject, "WorkspaceProjectResponse">>,
+  Expect<SameKeys<WorkspaceUsage, "WorkspaceUsageResponse">>,
+  Expect<SameKeys<UsageMeter, "Usage">>,
   Expect<SameKeys<CreateWorkspaceInput, "CreateWorkspaceRequest">>,
   Expect<SameKeys<UpdateWorkspaceInput, "UpdateWorkspaceRequest">>,
   Expect<SameKeys<CreateProjectInput, "CreateProjectRequest">>,

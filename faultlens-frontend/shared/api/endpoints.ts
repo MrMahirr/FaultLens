@@ -47,6 +47,8 @@ export const Endpoints = {
     LIST: `${BASE}/workspaces`,
     DETAIL: (id: number) => `${BASE}/workspaces/${id}`,
     PROJECTS: (id: number) => `${BASE}/workspaces/${id}/projects`,
+    /** Owners and admins: usage of the workspace's limits (P11 / 22). */
+    USAGE: (id: number) => `${BASE}/workspaces/${id}/usage`,
     /** Owner only, personal to company, once and for all (P11 / 20). */
     CONVERT_TO_COMPANY: (id: number) => `${BASE}/workspaces/${id}/convert-to-company`,
     MEMBERS: (id: number) => `${BASE}/workspaces/${id}/members`,

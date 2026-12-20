@@ -90,6 +90,10 @@ export function ConfirmAccountDeletionPanel({ initialToken }: ConfirmAccountDele
             setBannerError(t("errors.rateLimited"));
             return;
           }
+          if (code === "SUPER_OWNER_PROTECTED") {
+            setBannerError(t("errors.superOwnerProtected"));
+            return;
+          }
           setBannerError(t("errors.retry"));
         },
       },

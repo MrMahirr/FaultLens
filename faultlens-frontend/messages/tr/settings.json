@@ -153,7 +153,8 @@
           "emailDisabled": "Sunucuda e-posta gönderimi yapılandırılmamış.",
           "failed": "Hesap silme işlemi tamamlanamadı. Lütfen tekrar deneyin.",
           "defaultWorkspaceOwner": "Varsayılan çalışma alanınızın sahibisiniz ve başka bir üye yok. Hesabınızı silmeden önce alana bir üye ekleyip sahipliği ona devredin.",
-          "lastPlatformAdmin": "Bu hesap platformun son yöneticisi. Silmeden önce başka bir kullanıcıya platform yöneticiliği verin."
+          "lastPlatformAdmin": "Bu hesap platformun son yöneticisi. Silmeden önce başka bir kullanıcıya platform yöneticiliği verin.",
+          "superOwnerProtected": "Bir süper sahip kendi hesabını silemez."
         }
       },
       "emailChangeRateLimited": "Çok fazla e-posta değişikliği denemesi yapıldı. Lütfen daha sonra tekrar deneyin.",
@@ -227,7 +228,26 @@
       "aiOffSelected": "Seçim AI olsa da analizler kural tabanlı motorla yapılıyor.",
       "aiPrivacy": "AI seçildiğinde hata mesajı ve stack trace analiz için OpenAI'ye (ABD) gönderilir. Kişisel veri içerebilecek loglar için KVKK kapsamında açık rıza gerekebilir.",
       "language": "Varsayılan dil",
-      "languageHint": "Kendi dilini seçmemiş kullanıcılar arayüzü bu dilde görür."
+      "languageHint": "Kendi dilini seçmemiş kullanıcılar arayüzü bu dilde görür.",
+      "limits": {
+        "title": "Çalışma alanı başına limitler",
+        "hint": "Bir çalışma alanının türüne göre taşıyabileceği en çok değerler. Bir limiti düşürmek hiçbir şeyi silmez: var olanlar kalır, kullanım limitin altına inene kadar yalnızca yeni eklemeler reddedilir.",
+        "kinds": {
+          "personal": "Kişisel çalışma alanları",
+          "company": "Firma çalışma alanları"
+        },
+        "fields": {
+          "dailyLines": "Günlük log satırı",
+          "projects": "Proje",
+          "members": "Üye (bekleyen davetlerle)",
+          "sources": "Kaynak"
+        },
+        "errors": {
+          "required": "Bir sayı girin.",
+          "whole": "Tam sayı girin.",
+          "min": "En az 1 olmalı."
+        }
+      }
     },
     "users": {
       "title": "Kullanıcılar",
@@ -277,7 +297,8 @@
         "resetFailed": "Şifre sıfırlanamadı.",
         "deleted": "Kullanıcı silindi.",
         "deleteFailed": "Kullanıcı silinemedi.",
-        "soleOwner": "Bu kullanıcı şu çalışma alanlarının tek sahibi: {workspaces}. Silmeden önce sahipliği başka birine devredin."
+        "soleOwner": "Bu kullanıcı şu çalışma alanlarının tek sahibi: {workspaces}. Silmeden önce sahipliği başka birine devredin.",
+        "superOwnerProtected": "Bir süper sahibin hesabını başkası değiştiremez, sıfırlayamaz ya da silemez."
       }
     }
   }

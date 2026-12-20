@@ -9,6 +9,7 @@ import type {
   UpdateWorkspaceInput,
   Workspace,
   WorkspaceProject,
+  WorkspaceUsage,
 } from "../types/workspace.types";
 
 /**
@@ -38,6 +39,14 @@ export const WorkspaceApi = {
       method: HttpMethod.PATCH,
       url: Endpoints.WORKSPACES.DETAIL(id),
       data: input,
+    });
+    return response.data.data;
+  },
+
+  usage: async (id: number): Promise<WorkspaceUsage> => {
+    const response = await apiClient<ApiResponse<WorkspaceUsage>>({
+      method: HttpMethod.GET,
+      url: Endpoints.WORKSPACES.USAGE(id),
     });
     return response.data.data;
   },

@@ -40,6 +40,8 @@ export const MEMBER_ERROR_CODES = [
   "PROJECT_NOT_FOUND",
   "VALIDATION_FAILED",
   "PASSWORD_CHANGE_REQUIRED",
+  "QUOTA_EXCEEDED",
+  "SUPER_OWNER_PROTECTED",
 ] as const;
 
 export type MemberErrorCode = (typeof MEMBER_ERROR_CODES)[number];
@@ -73,6 +75,7 @@ export interface MemberErrorInfo {
   /** The message key under `members.errors`; unknown codes use `generic`, no answer `network`. */
   key:
     | MemberErrorCode
+    | "QUOTA_EXCEEDED_INVITEE"
     | "generic"
     | "network"
     | "rateLimitedWait"
@@ -102,9 +105,13 @@ function waitOf(seconds: number): Pick<MemberErrorInfo, "key" | "values"> {
 
 /**
  * Turns an API error into the key of one of our own texts: never the server's English message,
- * and an unknown code gets the generic text.
+ * and an unknown code gets the generic text. `invitee`: the caller is the invited person (accepting
+ * or registering), not a manager.
  */
-export function describeMemberError(error: unknown): MemberErrorInfo {
+export function describeMemberError(
+  error: unknown,
+  options?: { invitee?: boolean },
+): MemberErrorInfo {
   const code = memberErrorCode(error);
   const base = { code, retryable: false, needsVerifiedEmail: false, values: {} };
 
@@ -122,6 +129,10 @@ export function describeMemberError(error: unknown): MemberErrorInfo {
     return masked
       ? { ...base, key: code, values: { email: masked } }
       : { ...base, key: "invitationEmailMismatchUnknown" };
+  }
+  // The invited person cannot lift the limit: they are told whom to ask, not what to remove.
+  if (code === "QUOTA_EXCEEDED" && options?.invitee) {
+    return { ...base, key: "QUOTA_EXCEEDED_INVITEE" };
   }
   return {
     ...base,

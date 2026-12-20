@@ -53,3 +53,22 @@ export function isHostSourceBlocked(
   if (workspace != null) return !hostSourcesAllowed(workspace);
   return sourceErrorCodeIn(source.lastError) === "SOURCE_TYPE_NOT_ALLOWED";
 }
+
+/**
+ * A source the daily log quota stopped: status ERROR and a last_error that starts with
+ * "QUOTA_EXCEEDED". It ends by itself at the reset (00:00 UTC), so nothing the user does (a test,
+ * a retry) helps. A lingering text on a healthy source does not count.
+ */
+export function isQuotaPaused(source: {
+  enabled?: boolean;
+  status?: string;
+  health?: string;
+  lastError?: string | null;
+}): boolean {
+  const failing = source.status === "ERROR" || source.health === "ERROR";
+  return (
+    source.enabled !== false &&
+    failing &&
+    Boolean(source.lastError?.trimStart().startsWith("QUOTA_EXCEEDED"))
+  );
+}

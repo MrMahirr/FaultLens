@@ -88,6 +88,11 @@ interface WriteCase {
   reloads: (readonly unknown[])[];
 }
 
+/** The usage of the limits is reloaded after every write (members and invitations count). */
+const USAGE = ["workspaces", "1", "usage", 10];
+const withoutUsage = (keys: (readonly unknown[] | undefined)[]) =>
+  keys.filter((key) => JSON.stringify(key) !== JSON.stringify(USAGE));
+
 describe("the lists a successful write reloads", () => {
   beforeEach(() => signInAccount(1, "alice"));
 
@@ -192,7 +197,9 @@ describe("the lists a successful write reloads", () => {
         await result.current.mutateAsync(variables as never);
       });
 
-      expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(reloads);
+      const reloaded = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+      expect(withoutUsage(reloaded)).toEqual(reloads);
+      expect(reloaded).toContainEqual(USAGE);
     },
   );
 
@@ -222,6 +229,8 @@ describe("the lists a successful write reloads", () => {
         .catch(() => undefined);
     });
 
-    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(reloads);
+    const reloaded = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(withoutUsage(reloaded)).toEqual(reloads);
+    expect(reloaded).toContainEqual(USAGE);
   });
 });

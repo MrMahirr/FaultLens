@@ -87,9 +87,11 @@ function useWorkspaceWrite<TVariables extends { workspaceId: number }, TResult>(
       invitations: memberKeys.invitations(userId, workspaceId),
       workspaces: workspaceKeys.all,
     };
-    await Promise.all(
-      wanted.map((scope) => client.invalidateQueries({ queryKey: queryKeys[scope] })),
-    );
+    await Promise.all([
+      ...wanted.map((scope) => client.invalidateQueries({ queryKey: queryKeys[scope] })),
+      // Members and invitations both count toward the member limit.
+      client.invalidateQueries({ queryKey: workspaceKeys.usage(userId, workspaceId) }),
+    ]);
   };
   return useMutation(
     {

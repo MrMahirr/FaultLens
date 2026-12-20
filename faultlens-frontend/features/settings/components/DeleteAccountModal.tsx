@@ -32,7 +32,7 @@ interface DeleteAccountModalProps {
  * - Passwordless accounts post without password (202 → e-mail confirmation sent state).
  * - Handles 409 `OWNERSHIP_TRANSFER_REQUIRED` (lists blocking workspaces with links to settings),
  *   409 `DEFAULT_WORKSPACE_OWNER` / `LAST_PLATFORM_ADMIN` (one explanation each), 403
- *   `ACCOUNT_MANAGED`, and 401 `INVALID_CREDENTIALS` (field error, never logs out).
+ *   `ACCOUNT_MANAGED`, 403 `SUPER_OWNER_PROTECTED`, and 401 `INVALID_CREDENTIALS` (field error, never logs out).
  */
 export function DeleteAccountModal({
   isOpen,
@@ -104,6 +104,8 @@ export function DeleteAccountModal({
         setBannerError(t("defaultWorkspaceOwner"));
       } else if (code === "LAST_PLATFORM_ADMIN") {
         setBannerError(t("lastPlatformAdmin"));
+      } else if (code === "SUPER_OWNER_PROTECTED") {
+        setBannerError(t("superOwnerProtected"));
       } else if (code === "ACCOUNT_MANAGED") {
         setBannerError(t("managed"));
       } else if (code === "LOGIN_LOCKED" || code === "RATE_LIMITED") {

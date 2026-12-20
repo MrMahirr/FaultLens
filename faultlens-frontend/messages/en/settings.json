@@ -153,7 +153,8 @@
           "emailDisabled": "E-mail delivery is not configured on this server.",
           "failed": "Account deletion could not be completed. Please try again.",
           "defaultWorkspaceOwner": "You own your default workspace and it has no other member. Add a member and hand the ownership over before deleting your account.",
-          "lastPlatformAdmin": "This account is the platform's last administrator. Grant platform admin rights to another user before deleting it."
+          "lastPlatformAdmin": "This account is the platform's last administrator. Grant platform admin rights to another user before deleting it.",
+          "superOwnerProtected": "A super owner cannot delete their own account."
         }
       },
       "emailChangeRateLimited": "Too many e-mail change attempts. Please try again later.",
@@ -227,7 +228,26 @@
       "aiOffSelected": "Although AI is selected, analyses run on the rule-based engine.",
       "aiPrivacy": "With AI selected, error messages and stack traces are sent to OpenAI (USA) for analysis. Logs that may contain personal data can require explicit consent under KVKK/GDPR.",
       "language": "Default language",
-      "languageHint": "Users who have not picked a language see the interface in this one."
+      "languageHint": "Users who have not picked a language see the interface in this one.",
+      "limits": {
+        "title": "Limits per workspace",
+        "hint": "What one workspace may hold, by type. Lowering a limit deletes nothing: what exists stays, and only new additions are refused until usage is below the limit.",
+        "kinds": {
+          "personal": "Personal workspaces",
+          "company": "Company workspaces"
+        },
+        "fields": {
+          "dailyLines": "Log lines per day",
+          "projects": "Projects",
+          "members": "Members (with open invitations)",
+          "sources": "Sources"
+        },
+        "errors": {
+          "required": "Enter a number.",
+          "whole": "Enter a whole number.",
+          "min": "It must be at least 1."
+        }
+      }
     },
     "users": {
       "title": "Users",
@@ -277,7 +297,8 @@
         "resetFailed": "The password could not be reset.",
         "deleted": "User deleted.",
         "deleteFailed": "The user could not be deleted.",
-        "soleOwner": "This user is the only owner of: {workspaces}. Hand the ownership over before deleting."
+        "soleOwner": "This user is the only owner of: {workspaces}. Hand the ownership over before deleting.",
+        "superOwnerProtected": "The account of a super owner cannot be changed, reset or deleted by anyone else."
       }
     }
   }

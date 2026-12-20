@@ -2,6 +2,7 @@
 
 import { ConvertToCompanyCard } from "@/features/members/components/ConvertToCompanyCard";
 import { LeaveWorkspaceCard } from "@/features/members/components/LeaveWorkspaceCard";
+import { WorkspaceUsageCard } from "@/features/workspaces/components/usage/WorkspaceUsageCard";
 import { WorkspaceGeneralForm } from "@/features/workspaces/components/WorkspaceGeneralForm";
 import { useSettingsWorkspace } from "@/features/workspaces/providers/WorkspaceSettingsProvider";
 
@@ -10,6 +11,7 @@ export default function WorkspaceGeneralPage() {
   return (
     <div className="stack gap-6">
       <WorkspaceGeneralForm workspace={workspace} />
+      <WorkspaceUsageCard workspace={workspace} />
       <ConvertToCompanyCard workspace={workspace} />
       <LeaveWorkspaceCard workspace={workspace} />
     </div>

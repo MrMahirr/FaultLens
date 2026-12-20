@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@/test/rtl";
-import { API, ok, server } from "@/test/msw/server";
+import { API, fail, ok, server } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/utils";
 import { accountToken, signInAccount } from "../testing/fixtures";
 import { InviteRegisterForm } from "./InviteRegisterForm";
@@ -39,5 +39,32 @@ describe("InviteRegisterForm", () => {
 
     await waitFor(() => expect(onRegistered).toHaveBeenCalled());
     expect(authorization).toBeNull();
+  });
+
+  it("tells the invited person that the workspace is full and whom to ask (QUOTA_EXCEEDED)", async () => {
+    server.use(
+      http.post(`${API}/invitations/register`, () =>
+        HttpResponse.json(fail("QUOTA_EXCEEDED", "English server text"), { status: 409 }),
+      ),
+    );
+    renderWithQuery(
+      <InviteRegisterForm
+        token="invite-token"
+        emailMasked="n***@acme.com"
+        onRegistered={vi.fn()}
+        onFailed={() => false}
+      />,
+    );
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/Kullanıcı adı/), "newbie");
+    await user.type(screen.getByLabelText("Şifre"), "Str0ng!Passw0rd");
+    await user.type(screen.getByLabelText("Şifre (tekrar)"), "Str0ng!Passw0rd");
+    await user.click(screen.getByRole("button", { name: "Hesap oluştur ve katıl" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Bu çalışma alanı dolu");
+    expect(alert).toHaveTextContent("Sizi davet eden kişiden");
+    expect(alert).not.toHaveTextContent("English server text");
   });
 });

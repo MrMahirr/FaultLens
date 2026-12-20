@@ -35,6 +35,7 @@ export function CreateProjectModal({ workspace, isOpen, onClose }: CreateProject
           slugLabel: t("slug"),
           slugHint: (slug) => t("slugHint", { path: `/w/${workspace.slug}/p/${slug}` }),
           submit: t("submit"),
+          errors: { QUOTA_EXCEEDED: t("errors.QUOTA_EXCEEDED") },
         }}
         onCancel={onClose}
         onSubmit={async (values) => {

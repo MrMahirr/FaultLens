@@ -4,9 +4,16 @@ import { SOURCE_ERROR_CODES, type SourceErrorCode } from "./hostSources";
 /** Answered to an update or enable when someone else changed the source meanwhile (409). */
 export const SOURCE_CHANGED = "SOURCE_CHANGED";
 
+/** Answered to creating a source past the workspace's source limit (409). */
+export const QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
+
 /** Every code of the source endpoints that has a text of its own. */
-export type SourceMessageCode = SourceErrorCode | typeof SOURCE_CHANGED;
-const MESSAGE_CODES: readonly SourceMessageCode[] = [...SOURCE_ERROR_CODES, SOURCE_CHANGED];
+export type SourceMessageCode = SourceErrorCode | typeof SOURCE_CHANGED | typeof QUOTA_EXCEEDED;
+const MESSAGE_CODES: readonly SourceMessageCode[] = [
+  ...SOURCE_ERROR_CODES,
+  SOURCE_CHANGED,
+  QUOTA_EXCEEDED,
+];
 
 /** The known source error code of a failed call (read from the API body, or kept on an Error). */
 export function sourceErrorCode(error: unknown): SourceMessageCode | undefined {

@@ -11,6 +11,8 @@ interface MemberErrorBannerProps {
   error: unknown;
   /** Tries the same call again; offered only where the error says a retry can work. */
   onRetry?: () => void;
+  /** The invited person is reading it (accepting or registering), not a manager. */
+  invitee?: boolean;
 }
 
 /**
@@ -18,10 +20,10 @@ interface MemberErrorBannerProps {
  * button for CONCURRENT_CHANGE, a link to the account page for EMAIL_NOT_VERIFIED, the wait for
  * RATE_LIMITED. An unknown code gets the generic text.
  */
-export function MemberErrorBanner({ error, onRetry }: MemberErrorBannerProps) {
+export function MemberErrorBanner({ error, onRetry, invitee }: MemberErrorBannerProps) {
   const t = useTranslations("members.errors");
   if (error === null || error === undefined) return null;
-  const info = describeMemberError(error);
+  const info = describeMemberError(error, { invitee });
 
   return (
     <div className="banner c-crit" role="alert">

@@ -69,7 +69,7 @@ function SignedInActions({
   return (
     <div className="stack gap-3">
       <p className="small t3">{t("description")}</p>
-      <MemberErrorBanner error={acceptError} onRetry={onAccept} />
+      <MemberErrorBanner error={acceptError} onRetry={onAccept} invitee />
       <Button
         variant="primary"
         size="lg"

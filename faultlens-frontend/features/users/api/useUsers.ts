@@ -22,7 +22,8 @@ type ToastKey =
   | "resetFailed"
   | "deleted"
   | "deleteFailed"
-  | "soleOwner";
+  | "soleOwner"
+  | "superOwnerProtected";
 
 function useUserMutation<TVariables>(
   mutationFn: (variables: TVariables) => Promise<unknown>,
@@ -41,7 +42,11 @@ function useUserMutation<TVariables>(
       toast.success(t(successKey));
     },
     onError: (error) => {
-      const own = describe?.(error, say);
+      // The account of a super owner is changed, reset or deleted by no one else (403).
+      const own =
+        getApiErrorCode(error) === "SUPER_OWNER_PROTECTED"
+          ? t("superOwnerProtected")
+          : describe?.(error, say);
       if (own) toast.error(own, { duration: 8000 });
       else toast.error(getApiErrorMessage(error, t(errorKey)));
     },

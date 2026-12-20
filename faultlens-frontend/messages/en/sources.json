@@ -175,11 +175,16 @@
     "errors": {
       "SOURCE_TYPE_NOT_ALLOWED": "This source type is not available in this workspace.",
       "SSH_TARGET_NOT_ALLOWED": "This SSH address was not found or is not allowed. Check the address; private network addresses cannot be used here.",
-      "SOURCE_CHANGED": "The source was changed by someone else in the meantime; nothing was saved. Refresh the page and try again."
+      "SOURCE_CHANGED": "The source was changed by someone else in the meantime; nothing was saved. Refresh the page and try again.",
+      "QUOTA_EXCEEDED": "This workspace has reached its source limit. Delete a source you no longer need, or ask the platform administrator to raise the limit."
     },
     "blocked": {
       "title": "Not available in this workspace.",
       "body": "This source type cannot run here, so nothing is collected. You can disable or delete it."
+    },
+    "quotaPaused": {
+      "title": "Daily log lines used up.",
+      "body": "Nothing is collected until the quota resets after 00:00 UTC; it then continues by itself."
     }
   }
 }

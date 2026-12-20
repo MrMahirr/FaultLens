@@ -186,6 +186,22 @@ describe("AccountDangerZoneCard delete flow", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("son yöneticisi");
   });
 
+  it("says a super owner cannot delete their own account (403)", async () => {
+    server.use(
+      http.post(`${API}/account/delete`, () =>
+        HttpResponse.json(fail("SUPER_OWNER_PROTECTED", "English"), { status: 403 }),
+      ),
+    );
+    renderCard();
+    const { user, dialog } = await openDialog();
+
+    await fillAndSubmit(user, dialog, "Secret-1!");
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "süper sahip kendi hesabını silemez",
+    );
+  });
+
   it("explains the default-workspace owner block (409) with its own message and no list", async () => {
     server.use(
       http.post(`${API}/account/delete`, () =>

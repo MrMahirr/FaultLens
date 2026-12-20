@@ -84,27 +84,27 @@ describe("InviteModal", () => {
     expect(field).toHaveFocus();
   });
 
-  it.each([["MAIL_NOT_CONFIGURED", /e-posta sunucusu ayarlı değil/i]])(
-    "explains %s in our own words and keeps the dialog open",
-    async (code, text) => {
-      server.use(
-        http.post(`${API}/workspaces/10/invitations`, () =>
-          HttpResponse.json(fail(code, "English server text"), { status: 409 }),
-        ),
-      );
-      const onClose = vi.fn();
-      renderWithQuery(<InviteModal workspace={workspace()} isOpen onClose={onClose} />);
-      const user = userEvent.setup();
+  it.each([
+    ["MAIL_NOT_CONFIGURED", /e-posta sunucusu ayarlı değil/i],
+    ["QUOTA_EXCEEDED", /üye limitine ulaştı; bekleyen davetler de sayılır/],
+  ])("explains %s in our own words and keeps the dialog open", async (code, text) => {
+    server.use(
+      http.post(`${API}/workspaces/10/invitations`, () =>
+        HttpResponse.json(fail(code, "English server text"), { status: 409 }),
+      ),
+    );
+    const onClose = vi.fn();
+    renderWithQuery(<InviteModal workspace={workspace()} isOpen onClose={onClose} />);
+    const user = userEvent.setup();
 
-      await user.type(screen.getByLabelText(/E-posta adresi/), "new@acme.com");
-      await user.click(screen.getByRole("button", { name: "Daveti gönder" }));
+    await user.type(screen.getByLabelText(/E-posta adresi/), "new@acme.com");
+    await user.click(screen.getByRole("button", { name: "Daveti gönder" }));
 
-      const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent(text);
-      expect(alert).not.toHaveTextContent("English server text");
-      expect(onClose).not.toHaveBeenCalled();
-    },
-  );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).not.toHaveTextContent("English server text");
+    expect(onClose).not.toHaveBeenCalled();
+  });
 
   it("offers a retry on a concurrent change", async () => {
     let calls = 0;

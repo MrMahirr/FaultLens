@@ -1,5 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import toast from "react-hot-toast";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@/test/rtl";
 import { API, fail, ok, server } from "@/test/msw/server";
@@ -193,5 +194,21 @@ describe("CreateProjectModal", () => {
     await waitFor(() => expect(screen.getByLabelText("Proje adı")).toHaveValue("Payments"));
     expect(onClose).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("says the project limit is reached (QUOTA_EXCEEDED) and stays open", async () => {
+    const error = vi.spyOn(toast, "error").mockImplementation(() => "");
+    captureCreate(() =>
+      HttpResponse.json(fail("QUOTA_EXCEEDED", "English server text"), { status: 409 }),
+    );
+    const { user, onClose } = renderModal();
+
+    await user.type(screen.getByLabelText("Proje adı"), "Payments");
+    await user.click(screen.getByRole("button", { name: "Projeyi oluştur" }));
+
+    await waitFor(() =>
+      expect(error).toHaveBeenCalledWith(expect.stringContaining("proje limitine ulaştı")),
+    );
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

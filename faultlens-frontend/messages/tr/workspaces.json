@@ -54,7 +54,10 @@
       "namePlaceholder": "Ödeme servisi",
       "slug": "Kısa ad (slug)",
       "slugHint": "Adres: {path}",
-      "submit": "Projeyi oluştur"
+      "submit": "Projeyi oluştur",
+      "errors": {
+        "QUOTA_EXCEEDED": "Bu çalışma alanı proje limitine ulaştı. İhtiyacınız olmayan bir projeyi silin ya da platform yöneticisinden limiti artırmasını isteyin."
+      }
     },
     "createWorkspace": {
       "title": "Çalışma alanı oluştur",
@@ -154,6 +157,33 @@
         "reservedUsername": "Bu kullanıcı adı sistem için ayrılmış.",
         "generic": "Değişiklikler kaydedilemedi. Tekrar deneyin."
       }
+    },
+    "usage": {
+      "title": "Kullanım",
+      "subtitle": "Bu çalışma alanının limitlerinin ne kadarının kullanıldığı. Yaklaşık dakikada bir yenilenir.",
+      "meters": {
+        "dailyLines": "Bugünkü log satırı",
+        "projects": "Projeler",
+        "members": "Üyeler",
+        "sources": "Kaynaklar"
+      },
+      "numbers": "{used} / {limit}",
+      "numbersUnlimited": "{used}",
+      "numbersUnknown": "— / {limit}",
+      "valueText": "{limit} içinde {used}, {status}",
+      "status": {
+        "calm": "%{percent} kullanıldı",
+        "warning": "%{percent} kullanıldı, dolmak üzere",
+        "full": "Limit doldu",
+        "over": "Limitin üzerinde",
+        "unlimited": "Sınırsız",
+        "unknown": "Sayaç şu an okunamıyor"
+      },
+      "resetsAt": "Sıfırlanma: {time}",
+      "membersHint": "Bekleyen davetler de sayılır.",
+      "linesFull": "Bugünkü log satırı hakkı doldu: log istekleri reddediliyor ve kaynaklar sıfırlanmaya kadar duraklıyor. Toplanan SSH ve dosya kaynakları bu arada yazılanları atlar.",
+      "error": "Kullanım yüklenemedi.",
+      "retry": "Tekrar dene"
     }
   }
 }

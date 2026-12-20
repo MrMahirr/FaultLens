@@ -44,3 +44,20 @@ export interface UpdateWorkspaceInput {
 }
 
 export type UpdateProjectInput = UpdateWorkspaceInput;
+
+/** One counted limit. `limit` is null without a limit; `used` is null when it cannot be read. */
+export interface UsageMeter {
+  used: number | null;
+  limit: number | null;
+}
+
+/** GET /workspaces/{id}/usage (owners and admins): what the workspace used of its limits (P11 / 22). */
+export interface WorkspaceUsage {
+  unlimited: boolean;
+  /** When the daily lines count starts again (an instant; shown in the viewer's time). */
+  resetsAt: string;
+  dailyLines: UsageMeter;
+  projects: UsageMeter;
+  members: UsageMeter;
+  sources: UsageMeter;
+}

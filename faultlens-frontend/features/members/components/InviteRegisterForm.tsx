@@ -91,7 +91,7 @@ export function InviteRegisterForm({
       // The variables carried the password: do not keep the failed mutation for it either.
       register.reset();
       if (onFailed(error)) return;
-      const info = describeMemberError(error);
+      const info = describeMemberError(error, { invitee: true });
       const message = tErrors(info.key, info.values);
       if (
         info.code === "USERNAME_TAKEN" ||
@@ -153,7 +153,7 @@ export function InviteRegisterForm({
         {...field("confirmPassword")}
       />
 
-      <MemberErrorBanner error={failure} onRetry={() => void submit()} />
+      <MemberErrorBanner error={failure} onRetry={() => void submit()} invitee />
 
       <Button
         type="submit"

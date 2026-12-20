@@ -41,7 +41,10 @@
       "VALIDATION_FAILED": "Girdiğiniz bilgilerden biri geçerli değil. Alanları kontrol edin.",
       "PASSWORD_CHANGE_REQUIRED": "Önce geçici şifrenizi değiştirmelisiniz.",
       "rateLimitedWaitMinutes": "Çok fazla deneme yapıldı. Yaklaşık {minutes, plural, other {# dakika}} sonra tekrar deneyin.",
-      "rateLimitedWaitHours": "Çok fazla deneme yapıldı. Yaklaşık {hours, plural, other {# saat}} sonra tekrar deneyin."
+      "rateLimitedWaitHours": "Çok fazla deneme yapıldı. Yaklaşık {hours, plural, other {# saat}} sonra tekrar deneyin.",
+      "QUOTA_EXCEEDED": "Bu çalışma alanı üye limitine ulaştı; bekleyen davetler de sayılır. Bir üyeyi çıkarın ya da bir daveti iptal edin, veya platform yöneticisinden limiti artırmasını isteyin.",
+      "QUOTA_EXCEEDED_INVITEE": "Bu çalışma alanı dolu, şu an katılamazsınız. Sizi davet eden kişiden yer açmasını isteyin.",
+      "SUPER_OWNER_PROTECTED": "Bir süper sahibin hesabını başkası değiştiremez, sıfırlayamaz ya da çıkaramaz; çalışma alanı da bir süper sahibe devredilemez."
     },
     "access": {
       "legend": "Proje erişimi",

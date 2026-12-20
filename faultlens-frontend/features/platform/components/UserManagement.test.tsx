@@ -87,6 +87,27 @@ describe("UserManagement", () => {
     );
   });
 
+  it("says a super owner's account is protected (403) when deleting it", async () => {
+    server.use(
+      http.delete(`${API}/platform/users/2`, () =>
+        HttpResponse.json(fail("SUPER_OWNER_PROTECTED", "English"), { status: 403 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithQuery(<UserManagement />);
+
+    const row = (await screen.findByText("ayse")).closest("tr")!;
+    await user.click(within(row).getByRole("button", { name: "Sil" }));
+    await user.click(await screen.findByRole("button", { name: "Kullanıcıyı sil" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining("süper sahibin hesabını"),
+        expect.anything(),
+      ),
+    );
+  });
+
   it("says which workspaces to hand over when the user is their only owner", async () => {
     server.use(
       http.delete(`${API}/platform/users/2`, () =>

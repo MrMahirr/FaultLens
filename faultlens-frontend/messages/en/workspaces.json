@@ -54,7 +54,10 @@
       "namePlaceholder": "Payments service",
       "slug": "Short name (slug)",
       "slugHint": "Address: {path}",
-      "submit": "Create project"
+      "submit": "Create project",
+      "errors": {
+        "QUOTA_EXCEEDED": "This workspace has reached its project limit. Delete a project you no longer need, or ask the platform administrator to raise the limit."
+      }
     },
     "createWorkspace": {
       "title": "Create workspace",
@@ -154,6 +157,33 @@
         "reservedUsername": "This username is reserved for the system.",
         "generic": "Could not save changes. Try again."
       }
+    },
+    "usage": {
+      "title": "Usage",
+      "subtitle": "How much of this workspace's limits is used. It refreshes about once a minute.",
+      "meters": {
+        "dailyLines": "Log lines today",
+        "projects": "Projects",
+        "members": "Members",
+        "sources": "Sources"
+      },
+      "numbers": "{used} / {limit}",
+      "numbersUnlimited": "{used}",
+      "numbersUnknown": "— / {limit}",
+      "valueText": "{used} of {limit}, {status}",
+      "status": {
+        "calm": "{percent}% used",
+        "warning": "{percent}% used, nearly full",
+        "full": "Limit reached",
+        "over": "Over the limit",
+        "unlimited": "Unlimited",
+        "unknown": "Count unavailable right now"
+      },
+      "resetsAt": "Resets {time}",
+      "membersHint": "Open invitations count too.",
+      "linesFull": "Today's log lines are used up: log requests are refused and sources pause until the reset. SSH and file sources that are collected skip what is written in the meantime.",
+      "error": "Usage could not be loaded.",
+      "retry": "Try again"
     }
   }
 }

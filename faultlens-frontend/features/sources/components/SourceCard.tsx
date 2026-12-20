@@ -23,8 +23,9 @@ import { SourceStatus } from "./SourceStatus";
 import { IngestSetup } from "./IngestSetup";
 import { AddSourceModal } from "./AddSourceModal";
 import { SourceBlockedNotice } from "./SourceBlockedNotice";
+import { SourceQuotaNotice } from "./SourceQuotaNotice";
 import { useHostSourcePolicy } from "../hooks/useHostSourcePolicy";
-import { isHostSourceBlocked, sourceErrorCodeIn } from "../lib/hostSources";
+import { isHostSourceBlocked, isQuotaPaused, sourceErrorCodeIn } from "../lib/hostSources";
 
 /* ── Props ─────────────────────────────────────────────────── */
 
@@ -61,6 +62,8 @@ function SourceCard({ source, index }: SourceCardProps) {
   const config = parseConfig(source.config);
   const blocked = isHostSourceBlocked(source, useHostSourcePolicy());
   const refusedCode = sourceErrorCodeIn(source.lastError);
+  // The daily quota stopped it: it resumes after 00:00 UTC, so a connection test cannot help.
+  const quotaPaused = !blocked && isQuotaPaused(source);
 
   // The API enforces the same rules (EDITOR: toggle/edit/test, ADMIN: delete); hiding avoids 403s.
   const menuItems: DropdownItem[] = [];
@@ -103,7 +106,8 @@ function SourceCard({ source, index }: SourceCardProps) {
     }
   };
 
-  const failing = !blocked && source.enabled && source.health === "ERROR" && source.lastError;
+  const failing =
+    !blocked && !quotaPaused && source.enabled && source.health === "ERROR" && source.lastError;
   // The collector's own text for a refused source is a code; show ours instead.
   const errorText = refusedCode ? tErrors(refusedCode) : source.lastError;
 
@@ -166,6 +170,7 @@ function SourceCard({ source, index }: SourceCardProps) {
           )}
           <div>{t("lastLog", { time: dates.relative(source.lastSeenAt) })}</div>
           {blocked && <SourceBlockedNotice className="break-words" />}
+          {quotaPaused && <SourceQuotaNotice className="break-words" />}
           {failing && (
             <p
               className="text-error break-words"
@@ -205,7 +210,8 @@ function SourceCard({ source, index }: SourceCardProps) {
           </div>
         ) : (
           canEdit &&
-          !blocked && (
+          !blocked &&
+          !quotaPaused && (
             <div className="mt-auto pt-1">
               <Button
                 variant="secondary"

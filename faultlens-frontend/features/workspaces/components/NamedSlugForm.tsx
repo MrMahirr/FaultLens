@@ -8,7 +8,12 @@ import toast from "react-hot-toast";
 import { Button } from "@/shared/components/ui/Button";
 import { getApiErrorSuggestion } from "@/shared/api/errors";
 import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
-import { isSlugErrorCode, workspaceErrorCode, workspaceErrorMessage } from "../lib/errors";
+import {
+  isSlugErrorCode,
+  workspaceErrorCode,
+  workspaceErrorMessage,
+  type WorkspaceErrorCode,
+} from "../lib/errors";
 import { namedSlugSchema, type NamedSlugValues } from "../lib/schemas";
 import { NamedSlugFields } from "./NamedSlugFields";
 
@@ -25,6 +30,8 @@ interface NamedSlugFormProps {
     submit: string;
     /** Said when an existing slug is edited: what breaks. */
     slugChangeWarning?: string;
+    /** Texts of refusals that belong to this form only (e.g. the project limit). */
+    errors?: Partial<Record<WorkspaceErrorCode, string>>;
   };
   /** Sends the values; rejects with the API error, which this form turns into field messages. */
   onSubmit: (values: NamedSlugValues) => Promise<unknown>;
@@ -102,7 +109,7 @@ export function NamedSlugForm({
         );
         setSuggestion(getApiErrorSuggestion(error));
       } else {
-        toast.error(workspaceErrorMessage(error, {}, t("errors.generic")));
+        toast.error(workspaceErrorMessage(error, copy.errors ?? {}, t("errors.generic")));
       }
     }
   });

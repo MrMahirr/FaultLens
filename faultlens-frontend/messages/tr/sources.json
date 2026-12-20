@@ -175,11 +175,16 @@
     "errors": {
       "SOURCE_TYPE_NOT_ALLOWED": "Bu kaynak türü bu çalışma alanında kullanılamıyor.",
       "SSH_TARGET_NOT_ALLOWED": "Bu SSH adresi bulunamadı veya kullanılmasına izin verilmiyor. Adresi kontrol edin; özel ağ adresleri burada kullanılamaz.",
-      "SOURCE_CHANGED": "Kaynak bu sırada başka biri tarafından değiştirildi; kaydedilmedi. Sayfayı yenileyip tekrar deneyin."
+      "SOURCE_CHANGED": "Kaynak bu sırada başka biri tarafından değiştirildi; kaydedilmedi. Sayfayı yenileyip tekrar deneyin.",
+      "QUOTA_EXCEEDED": "Bu çalışma alanı kaynak limitine ulaştı. İhtiyacınız olmayan bir kaynağı silin ya da platform yöneticisinden limiti artırmasını isteyin."
     },
     "blocked": {
       "title": "Bu çalışma alanında kullanılamıyor.",
       "body": "Bu kaynak türü burada çalışamaz, bu yüzden log toplanmıyor. Devre dışı bırakabilir veya silebilirsiniz."
+    },
+    "quotaPaused": {
+      "title": "Günlük log satırı hakkı doldu.",
+      "body": "Kota 00:00 UTC sonrasında sıfırlanana kadar hiçbir şey toplanmaz; sonra kendiliğinden devam eder."
     }
   }
 }

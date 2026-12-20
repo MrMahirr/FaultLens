@@ -5,6 +5,7 @@ const MESSAGES = {
   SOURCE_TYPE_NOT_ALLOWED: "type text",
   SSH_TARGET_NOT_ALLOWED: "ssh text",
   SOURCE_CHANGED: "changed text",
+  QUOTA_EXCEEDED: "quota text",
 };
 const api = (code: string, message = "server text") => ({
   response: { data: { error: { code, message } } },
@@ -30,6 +31,7 @@ describe("sourceErrorMessage", () => {
       "ssh text",
     );
     expect(sourceErrorMessage(api("SOURCE_CHANGED"), MESSAGES, "fallback")).toBe("changed text");
+    expect(sourceErrorMessage(api("QUOTA_EXCEEDED"), MESSAGES, "fallback")).toBe("quota text");
     expect(sourceErrorMessage(api("OTHER"), MESSAGES, "fallback")).toBe("server text");
     expect(sourceErrorMessage(new Error("x"), MESSAGES, "fallback")).toBe("fallback");
   });

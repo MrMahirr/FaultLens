@@ -130,4 +130,19 @@ describe("ConfirmAccountDeletionPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Bağlantınız hâlâ geçerli");
     expect(screen.getByRole("button", { name: DELETE })).toBeEnabled();
   });
+
+  it("says a super owner cannot delete their own account (403)", async () => {
+    server.use(
+      http.post(`${API}/account/delete/confirm`, () =>
+        HttpResponse.json(fail("SUPER_OWNER_PROTECTED", "English"), { status: 403 }),
+      ),
+    );
+    renderWithQuery(<ConfirmAccountDeletionPanel initialToken="tok" />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: DELETE }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "süper sahip kendi hesabını silemez",
+    );
+  });
 });

@@ -41,7 +41,10 @@
       "VALIDATION_FAILED": "Some of what you entered isn't valid. Check the fields.",
       "PASSWORD_CHANGE_REQUIRED": "Change your temporary password first.",
       "rateLimitedWaitMinutes": "Too many attempts. Try again in about {minutes, plural, one {# minute} other {# minutes}}.",
-      "rateLimitedWaitHours": "Too many attempts. Try again in about {hours, plural, one {# hour} other {# hours}}."
+      "rateLimitedWaitHours": "Too many attempts. Try again in about {hours, plural, one {# hour} other {# hours}}.",
+      "QUOTA_EXCEEDED": "This workspace has reached its member limit; open invitations count too. Remove a member or cancel an invitation, or ask the platform administrator to raise the limit.",
+      "QUOTA_EXCEEDED_INVITEE": "This workspace is full, so you cannot join it right now. Ask the person who invited you to make room.",
+      "SUPER_OWNER_PROTECTED": "The account of a super owner cannot be changed, reset or removed by anyone else, and a workspace cannot be handed to one."
     },
     "access": {
       "legend": "Project access",

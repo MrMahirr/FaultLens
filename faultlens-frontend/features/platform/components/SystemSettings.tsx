@@ -17,6 +17,14 @@ import {
   type SystemSettingsDto,
 } from "@/features/platform/api/usePlatformSettings";
 import { defaultLanguageKey } from "@/features/settings/api/useDefaultLanguage";
+import {
+  draftOf,
+  quotaChanges,
+  quotaDraftDirty,
+  quotaDraftValid,
+  type QuotaDraft,
+} from "@/features/platform/lib/quotas";
+import { QuotaLimitsSection } from "./QuotaLimitsSection";
 
 const RETENTION_DAYS = [7, 15, 30, 90, 120, 0];
 
@@ -60,21 +68,27 @@ function SystemSettingsForm({ initial }: { initial: SystemSettingsDto }) {
   const [retention, setRetention] = useState(String(initial.logRetentionDays ?? 30));
   const [engine, setEngine] = useState(initial.defaultEngine ?? "ai");
   const [language, setLanguage] = useState(isLocale(initial.language) ? initial.language : "tr");
+  const [quotas, setQuotas] = useState<QuotaDraft>(() => draftOf(initial.quotas));
   const [isSaving, setIsSaving] = useState(false);
   const aiAvailable = Boolean(initial.aiAvailable);
 
   const dirty =
     retention !== String(initial.logRetentionDays) ||
     engine !== initial.defaultEngine ||
-    language !== initial.language;
+    language !== initial.language ||
+    quotaDraftDirty(initial.quotas, quotas);
+  const valid = quotaDraftValid(quotas);
 
   const handleSave = async () => {
     setIsSaving(true);
+    const changedQuotas = quotaChanges(initial.quotas, quotas);
     try {
       const response = await apiClient.put(Endpoints.PLATFORM.SETTINGS, {
         logRetentionDays: parseInt(retention, 10),
         defaultEngine: engine,
         language,
+        // Only what changed; the server keeps the stored value of what is left out.
+        ...(changedQuotas && { quotas: changedQuotas }),
       });
       const data = response.data?.data as SystemSettingsDto | undefined;
       if (data) {
@@ -101,7 +115,7 @@ function SystemSettingsForm({ initial }: { initial: SystemSettingsDto }) {
           size="sm"
           onClick={handleSave}
           loading={isSaving}
-          disabled={!dirty}
+          disabled={!dirty || !valid}
         >
           {tSettings("saveChanges")}
         </Button>
@@ -187,6 +201,13 @@ function SystemSettingsForm({ initial }: { initial: SystemSettingsDto }) {
             ))}
           </select>
         </Section>
+
+        <QuotaLimitsSection
+          draft={quotas}
+          onChange={(kind, field, value) =>
+            setQuotas((prev) => ({ ...prev, [kind]: { ...prev[kind], [field]: value } }))
+          }
+        />
       </div>
 
       {dirty && (
@@ -220,7 +241,7 @@ export function SystemSettings() {
   // Keyed on the stored values: after a save the form restarts from the saved state.
   return (
     <SystemSettingsForm
-      key={`${data.logRetentionDays}-${data.defaultEngine}-${data.language}`}
+      key={`${data.logRetentionDays}-${data.defaultEngine}-${data.language}-${JSON.stringify(data.quotas)}`}
       initial={data}
     />
   );
