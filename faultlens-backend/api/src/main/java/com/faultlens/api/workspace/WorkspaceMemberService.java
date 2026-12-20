@@ -10,6 +10,7 @@ import com.faultlens.api.dto.WorkspaceMemberDtos.ProjectRoleAssignment;
 import com.faultlens.api.dto.WorkspaceMemberDtos.UpdateMemberRequest;
 import com.faultlens.api.dto.WorkspaceMemberDtos.WorkspaceMemberResponse;
 import com.faultlens.api.model.UserAccount;
+import com.faultlens.api.quota.QuotaService;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.workspace.WorkspaceCatalog.WorkspaceRow;
 import com.faultlens.api.workspace.WorkspaceMembers.Membership;
@@ -78,6 +79,7 @@ public class WorkspaceMemberService {
     private final TransactionTemplate transaction;
     private final ApplicationEventPublisher events;
     private final SuperOwners superOwners;
+    private final QuotaService quota;
 
     /** Every member of the workspace, for its owners and admins. */
     public List<WorkspaceMemberResponse> list(long actorId, long workspaceId) {
@@ -100,6 +102,8 @@ public class WorkspaceMemberService {
                 throw new ConflictException("Staff accounts are made in company workspaces; invite people to a "
                         + "personal one", "COMPANY_WORKSPACE_REQUIRED");
             }
+            // Counted like an invitation: an open invitation has reserved its place.
+            quota.requireRoomForInvitation(workspaceId);
             projectRoleRules.requireLive(workspaceId, projectRoles);
             long id = staffAccounts.create(staff, workspaceId);
             members.insert(workspaceId, id, role);

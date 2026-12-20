@@ -9,6 +9,7 @@ import com.faultlens.api.dto.InvitationDtos.InvitationResponse;
 import com.faultlens.api.dto.WorkspaceMemberDtos.ProjectRoleAssignment;
 import com.faultlens.api.mail.AccountMailer;
 import com.faultlens.api.model.UserAccount;
+import com.faultlens.api.quota.QuotaService;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.workspace.WorkspaceCatalog.WorkspaceRow;
 import com.faultlens.common.exception.ConflictException;
@@ -50,6 +51,7 @@ public class WorkspaceInvitationService {
     private final AuthRateLimiter rateLimiter;
     private final AccountMailer mailer;
     private final TransactionTemplate transaction;
+    private final QuotaService quota;
 
     /** The open invitations of the workspace, with those that expired or lost their inviter. */
     public List<InvitationResponse> list(long actorId, long workspaceId) {
@@ -67,11 +69,13 @@ public class WorkspaceInvitationService {
         List<ProjectRoleAssignment> projectRoles = ProjectRoleAssignments.distinct(request.projectRoles());
         // Asked before as well, so that a request that cannot succeed does not use up the limits.
         requireInvitable(workspaceId, email, projectRoles);
+        quota.requireRoomForInvitation(workspaceId);
         rateLimiter.checkInvitationMail(workspaceId, email);
         return transaction.execute(status -> {
             WorkspaceRow workspace = lockWorkspace(workspaceId);
             policy.requireWorkspaceManager(actorId, workspaceId);
             requireInvitable(workspaceId, email, projectRoles);
+            quota.requireRoomForInvitation(workspaceId);
             invitations.findOpenByEmail(workspaceId, email).ifPresent(expired -> invitations.revoke(expired.id()));
 
             UserAccount inviter = inviter(actorId);
@@ -87,14 +91,17 @@ public class WorkspaceInvitationService {
     public InvitationResponse resend(long actorId, long workspaceId, long invitationId) {
         policy.requireWorkspaceManager(actorId, workspaceId);
         requireMail();
-        String email = requireOpen(workspaceId, invitationId).email();
+        Invitation open = requireOpen(workspaceId, invitationId);
+        String email = open.email();
         requireNoMember(workspaceId, email);
+        requireRoomIfExpired(workspaceId, open);
         rateLimiter.checkInvitationMail(workspaceId, email);
         return transaction.execute(status -> {
             WorkspaceRow workspace = lockWorkspace(workspaceId);
             policy.requireWorkspaceManager(actorId, workspaceId);
             Invitation invitation = requireOpen(workspaceId, invitationId);
             requireNoMember(workspaceId, email);
+            requireRoomIfExpired(workspaceId, invitation);
 
             String token = AuthTokenService.newRawToken();
             invitations.renew(invitationId, token, actorId, newExpiry());
@@ -111,6 +118,13 @@ public class WorkspaceInvitationService {
             policy.requireWorkspaceManager(actorId, workspaceId);
             invitations.revoke(requireOpen(workspaceId, invitationId).id());
         });
+    }
+
+    /** An expired invitation does not count against the limit; renewed, it reserves a place again. */
+    private void requireRoomIfExpired(long workspaceId, Invitation invitation) {
+        if (invitation.isExpired(Instant.now())) {
+            quota.requireRoomForInvitation(workspaceId);
+        }
     }
 
     private void requireMail() {

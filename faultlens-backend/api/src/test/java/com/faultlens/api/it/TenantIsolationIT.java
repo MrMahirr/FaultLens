@@ -533,7 +533,7 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 "/api/v1/settings/notifications/test/push", f -> null, HttpStatus.OK));
         put(table, HttpMethod.GET, "/api/v1/workspaces", EndpointSpec.selfAccount(
                 "/api/v1/workspaces", f -> null, HttpStatus.OK, TenantIsolationIT::assertWorkspacesIsolated));
-        // Creating a workspace is for platform administrators only (until quotas, P11 / 22): a
+        // Creating a workspace is for platform administrators only (P11 / 22): a
         // workspace owner is refused whatever project header is sent. WorkspaceManagementIT covers 201.
         put(table, HttpMethod.POST, "/api/v1/workspaces", EndpointSpec.globalAdmin(
                 f -> "/api/v1/workspaces", f -> Map.of("name", CREATED_PREFIX + UUID.randomUUID())));

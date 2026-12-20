@@ -80,7 +80,7 @@ not part of this API yet (P11 / 23).
 | Endpoint | Does | Success |
 |---|---|---|
 | `GET /api/v1/workspaces` | The user's workspaces with the projects they can open | `200` |
-| `POST /api/v1/workspaces` | Platform administrators only (`403` otherwise, until quotas in P11 / 22). Creates a company workspace; the caller becomes its OWNER and it starts with the project `default`. Body: `name`, optional `slug` | `201` |
+| `POST /api/v1/workspaces` | Platform administrators only (`403` otherwise: the limits are per workspace, so free creation would bypass them). Creates a company workspace; the caller becomes its OWNER and it starts with the project `default`. Body: `name`, optional `slug` | `201` |
 | `PATCH /api/v1/workspaces/{id}` | Renames it or changes its slug. Body: `name` and/or `slug` | `200` |
 | `POST /api/v1/workspaces/{id}/projects` | Creates a project. Body: `name`, optional `slug` | `201` |
 | `PATCH /api/v1/projects/{id}` | Renames a project or changes its slug | `200` |
@@ -102,6 +102,7 @@ may read the server's own resources, see Host sources) and `projects`.
 | `400 CONFIRMATION_MISMATCH` | `confirm_name` is not the project's name (compared after trimming, case sensitive) |
 | `409 SLUG_TAKEN` | The slug is in use. `error.suggestion` holds the next free one (`acme-2`) |
 | `409 LAST_PROJECT` | The project is the last live one of its workspace |
+| `409 QUOTA_EXCEEDED` | `POST /workspaces/{id}/projects`: the workspace has reached its limit of projects (see *Limits per workspace* below) |
 | `403` | A workspace member who can open the project but does not manage it |
 | `404 WORKSPACE_NOT_FOUND` / `404 PROJECT_NOT_FOUND` | Missing **or** not the caller's: the same answer |
 | `422 VALIDATION_FAILED` | A blank or over-long (100) name |
@@ -120,7 +121,7 @@ else gets `403`. These endpoints take no project.
 
 | Endpoint | Does |
 |---|---|
-| `GET /api/v1/platform/settings`, `PUT /api/v1/platform/settings` | Retention, default engine, default language |
+| `GET /api/v1/platform/settings`, `PUT /api/v1/platform/settings` | Retention, default engine, default language, and the limits per workspace type (`quotas.personal` / `quotas.company`: `daily_lines`, `projects`, `members`, `sources`; a missing group or value keeps the stored one, each is at least 1) |
 | `GET/POST /api/v1/platform/users`, `DELETE /api/v1/platform/users/{id}` | List, create, delete accounts |
 | `PUT /api/v1/platform/users/{id}/role`, `POST /api/v1/platform/users/{id}/reset-password` | Change a global role, reset a password |
 
@@ -135,6 +136,24 @@ a mailed link stays valid), a workspace owner's reset of its password or removal
 account (`POST|DELETE /api/v1/workspaces/{id}/members/{userId}`), changing or removing it as an OWNER
 of a workspace, and `POST /api/v1/workspaces/{id}/transfer-ownership` to it. As a plain member or admin
 of somebody else's workspace it can still be changed or removed there by that workspace's owner.
+
+**Limits per workspace (P11 / 22).** A workspace may have only as many projects, members and sources
+as the limits of its type (`PERSONAL` or `COMPANY`) in the platform settings. A changed limit counts
+at once. At the limit these answer `409 QUOTA_EXCEEDED`, with a message that names the kind and the
+limit ("This workspace has reached its limit of 3 projects"), and write nothing:
+
+| Endpoint | What counts |
+|---|---|
+| `POST /api/v1/workspaces/{id}/projects` | Live projects of the workspace |
+| `POST /api/v1/workspaces/{id}/staff`, `POST /api/v1/workspaces/{id}/invitations`, and the resend of an invitation that had expired | Members plus open, unexpired invitations (an invitation has reserved its place) |
+| `POST /api/v1/invitations/accept` and `/register` | Members only; accepting again as a member still succeeds |
+| `POST /api/v1/sources` | All sources of the workspace in live projects, enabled or not |
+
+A workspace that is over a lowered limit keeps everything and only cannot add. A workspace owned by a
+super owner has no limits, and is limited again once the ownership moves on. Not limited, because the
+operator does it: platform user creation, `POST /api/v1/workspaces` with its first project, the
+personal workspace made at registration. `409 QUOTA_EXCEEDED` is therefore also among the general
+error codes of these endpoints.
 
 `GET /api/v1/settings/language` (any signed-in user) returns only `{ "language": "tr" }`, the
 installation's default language. The old `/api/v1/users` and `/api/v1/settings/system` are removed.

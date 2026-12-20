@@ -22,6 +22,7 @@ import com.faultlens.api.dto.WorkspaceMemberDtos.ProjectRoleAssignment;
 import com.faultlens.api.dto.WorkspaceMemberDtos.UpdateMemberRequest;
 import com.faultlens.api.dto.WorkspaceMemberDtos.WorkspaceMemberResponse;
 import com.faultlens.api.model.UserAccount;
+import com.faultlens.api.quota.QuotaService;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.workspace.WorkspaceCatalog.WorkspaceRow;
 import com.faultlens.api.workspace.WorkspaceMembers.Membership;
@@ -78,7 +79,7 @@ class WorkspaceMemberServiceTest {
         service = new WorkspaceMemberService(catalog, members, policy, new ProjectRoleAssignments(members),
                 defaultWorkspace, staffAccounts, temporaryPassword,
                 accountDeletion, users, rateLimiter, new TransactionTemplate(transactions), events,
-                mock(SuperOwners.class));
+                mock(SuperOwners.class), mock(QuotaService.class));
 
         when(catalog.lockWorkspace(WS)).thenReturn(Optional.of(new WorkspaceRow("acme", "Acme", WorkspaceType.COMPANY)));
         role(OWNER, WorkspaceRole.OWNER);

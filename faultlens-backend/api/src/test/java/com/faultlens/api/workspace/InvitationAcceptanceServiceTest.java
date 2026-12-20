@@ -14,6 +14,7 @@ import com.faultlens.api.account.AuthRateLimiter;
 import com.faultlens.api.dto.InvitationDtos.RegisterInvitedRequest;
 import com.faultlens.api.dto.WorkspaceDtos.WorkspaceResponse;
 import com.faultlens.api.model.UserAccount;
+import com.faultlens.api.quota.QuotaService;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.service.AuthService;
 import com.faultlens.api.workspace.WorkspaceCatalog.WorkspaceRow;
@@ -49,7 +50,7 @@ class InvitationAcceptanceServiceTest {
         when(transactions.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> new SimpleTransactionStatus());
         service = new InvitationAcceptanceService(invitations, catalog, members, new ProjectRoleAssignments(members),
                 memberships, mock(DefaultWorkspaceMembership.class), users, accounts, mock(AuthService.class),
-                mock(AuthRateLimiter.class), new TransactionTemplate(transactions), events);
+                mock(AuthRateLimiter.class), new TransactionTemplate(transactions), events, mock(QuotaService.class));
         when(catalog.lockWorkspace(WS)).thenReturn(Optional.of(new WorkspaceRow("acme", "Acme", WorkspaceType.COMPANY)));
         when(memberships.workspaceOf(USER, WS)).thenReturn(Optional.of(mock(WorkspaceResponse.class)));
         when(invitations.findByToken("token")).thenReturn(Optional.of(invitation(null)));

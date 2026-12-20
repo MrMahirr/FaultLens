@@ -17,6 +17,7 @@ import com.faultlens.common.exception.ForbiddenException;
 import com.faultlens.common.exception.ResourceNotFoundException;
 import com.faultlens.common.tenant.HostSourcePermissions;
 import com.faultlens.common.tenant.ProjectLiveness;
+import com.faultlens.common.tenant.SourceQuota;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.util.List;
@@ -49,6 +50,7 @@ public class LogSourceService {
     private final LocalFilePathPolicy localFilePathPolicy;
     private final SshTargetPolicy sshTargetPolicy;
     private final HostSourcePermissions permissions;
+    private final SourceQuota sourceQuota;
     private final TransactionOperations readOnlyTransaction;
     private final TransactionOperations writeTransaction;
 
@@ -62,8 +64,10 @@ public class LogSourceService {
             SshTargetPolicy sshTargetPolicy,
             PlatformTransactionManager transactionManager,
             ProjectLiveness projects,
-            HostSourcePermissions permissions) {
+            HostSourcePermissions permissions,
+            SourceQuota sourceQuota) {
         this.projects = projects;
+        this.sourceQuota = sourceQuota;
         this.repository = repository;
         this.orchestrator = orchestrator;
         this.mapper = mapper;
@@ -99,6 +103,9 @@ public class LogSourceService {
         validate(source);
         return writeTransaction.execute(status -> {
             requireTypeAllowed(source.getType(), source.getWorkspaceId());
+            // Before requireLive: that takes a share lock on the workspace row, and the quota's FOR UPDATE
+            // after it would let two parallel creates deadlock on the lock upgrade.
+            sourceQuota.requireRoom(tenant.workspaceId());
             projects.requireLive(tenant.projectId());
             LogSource saved = repository.save(source);
             if (saved.isEnabled()) {

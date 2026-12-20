@@ -60,7 +60,7 @@ class LogSourceServiceTest {
         sshTargetPolicy = mock(SshTargetPolicy.class);
         permissions = mock(HostSourcePermissions.class);
         service = new LogSourceService(repository, orchestrator, mapper, pathPolicy, sshTargetPolicy,
-                new NoDatabaseTransactionManager(), projectId -> { }, permissions);
+                new NoDatabaseTransactionManager(), projectId -> { }, permissions, workspaceId -> { });
     }
 
     @Test

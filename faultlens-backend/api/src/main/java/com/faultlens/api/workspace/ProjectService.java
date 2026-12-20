@@ -4,6 +4,7 @@ import com.faultlens.api.alarm.AlarmRulesChangedEvent;
 import com.faultlens.api.dto.WorkspaceDtos.CreateProjectRequest;
 import com.faultlens.api.dto.WorkspaceDtos.UpdateProjectRequest;
 import com.faultlens.api.dto.WorkspaceDtos.WorkspaceProjectResponse;
+import com.faultlens.api.quota.QuotaService;
 import com.faultlens.api.workspace.WorkspaceCatalog.ProjectRow;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
@@ -34,6 +35,7 @@ public class ProjectService {
     private final WorkspaceAccessPolicy policy;
     private final TransactionTemplate transaction;
     private final ApplicationEventPublisher events;
+    private final QuotaService quota;
 
     public WorkspaceProjectResponse create(long userId, long workspaceId, CreateProjectRequest request) {
         policy.requireWorkspaceManager(userId, workspaceId);
@@ -43,6 +45,7 @@ public class ProjectService {
                 catalog.lockWorkspace(workspaceId)
                         .orElseThrow(() -> new ResourceNotFoundException("Workspace not found", "WORKSPACE_NOT_FOUND"));
                 policy.requireWorkspaceManager(userId, workspaceId);
+                quota.requireRoomForProject(workspaceId);
                 String slug = SlugPolicy.claim(request.slug(), name, taken -> catalog.projectSlugTaken(workspaceId, taken));
                 long id = catalog.insertProject(workspaceId, slug, name);
                 return new WorkspaceProjectResponse(id, slug, name, MANAGER_ROLE);

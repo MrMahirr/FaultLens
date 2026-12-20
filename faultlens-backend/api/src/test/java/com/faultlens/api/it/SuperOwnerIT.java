@@ -2,6 +2,8 @@ package com.faultlens.api.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.faultlens.api.account.AuthTokenService;
+import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.it.TenantFixture.User;
 import com.faultlens.api.security.JwtService;
 import com.faultlens.api.workspace.SuperOwners;
@@ -35,6 +37,8 @@ class SuperOwnerIT extends AbstractIntegrationTest {
     private PasswordEncoder passwordEncoder;
     @Autowired
     private SuperOwners superOwners;
+    @Autowired
+    private AuthTokenService tokens;
 
     private final JdbcTemplate owner = ownerJdbc();
     private final List<Long> granted = new ArrayList<>();
@@ -134,6 +138,30 @@ class SuperOwnerIT extends AbstractIntegrationTest {
         owner.update("DELETE FROM platform_owners WHERE user_id = ?", superOwner.id());
         assertThat(exchange(HttpMethod.POST, "/api/v1/account/delete", superOwner.token(),
                 Map.of("password", "owner-pass-123")).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(owner.queryForObject("SELECT deleted_at IS NOT NULL FROM users WHERE id = ?", Boolean.class,
+                superOwner.id())).isTrue();
+    }
+
+    @Test
+    void theDeletionLinkOfAPasswordlessSuperOwnerIsRefusedAndNotUsedUp() {
+        User superOwner = tenants.user("VIEWER");
+        owner.update("UPDATE users SET password = NULL, activated_at = now() WHERE id = ?", superOwner.id());
+        grant(superOwner);
+        String link = tokens.issue(superOwner.id(), TokenType.ACCOUNT_DELETE);
+        String before = row(superOwner.id());
+
+        assertError(exchange(HttpMethod.POST, "/api/v1/account/delete/confirm", null, Map.of("token", link)),
+                "deletion link");
+
+        assertThat(row(superOwner.id())).isEqualTo(before);
+        assertThat(owner.queryForObject("SELECT used_at IS NULL AND failed_attempts = 0 FROM auth_tokens "
+                + "WHERE token_hash = ?", Boolean.class, AuthTokenService.hash(link))).isTrue();
+
+        // Once the right is revoked the same link works.
+        owner.update("DELETE FROM platform_owners WHERE user_id = ?", superOwner.id());
+        ResponseEntity<JsonNode> confirmed = exchange(HttpMethod.POST, "/api/v1/account/delete/confirm", null,
+                Map.of("token", link));
+        assertThat(confirmed.getStatusCode().is2xxSuccessful()).as("%s", confirmed.getBody()).isTrue();
         assertThat(owner.queryForObject("SELECT deleted_at IS NOT NULL FROM users WHERE id = ?", Boolean.class,
                 superOwner.id())).isTrue();
     }

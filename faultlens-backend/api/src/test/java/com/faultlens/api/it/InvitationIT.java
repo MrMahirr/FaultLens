@@ -582,6 +582,73 @@ class InvitationIT extends AbstractAccountIT {
         trackUser(username);
     }
 
+    /* ── Limits (P11 / 22) ──────────────────────────────────── */
+
+    @Test
+    void aFullWorkspaceInvitesNobodyAndUsesUpNoMailBudget() throws Exception {
+        authProperties.setInvitationRateLimitPerDayPerEmail(1);
+        String waiting = email("waiting");
+        long expired = invite(workspace, ownerToken, waiting, "MEMBER", List.of()).getBody().at("/data/id").asLong();
+        expire(expired);
+        String address = email("full");
+        try {
+            memberLimit(1); // the owner
+            assertError(invite(workspace, ownerToken, address, "MEMBER", List.of()), HttpStatus.CONFLICT, "QUOTA_EXCEEDED");
+            authProperties.setInvitationRateLimitPerDayPerEmail(2);
+            assertError(resend(workspace, expired, ownerToken), HttpStatus.CONFLICT, "QUOTA_EXCEEDED");
+            assertThat(openInvitations(workspace, address)).isZero();
+
+            // Neither refusal counted: there is still exactly one mail left for each address.
+            memberLimit(3);
+            assertThat(resend(workspace, expired, ownerToken).getStatusCode()).isEqualTo(HttpStatus.OK);
+            authProperties.setInvitationRateLimitPerDayPerEmail(1);
+            assertThat(invite(workspace, ownerToken, address, "MEMBER", List.of()).getStatusCode())
+                    .isEqualTo(HttpStatus.CREATED);
+        } finally {
+            memberLimit(50);
+        }
+    }
+
+    @Test
+    void registeringForAFullWorkspaceLeavesNoAccountBehind() throws Exception {
+        String token = inviteAndReadToken(email("late"), "MEMBER");
+        String username = "inv-late-" + shortId();
+        try {
+            memberLimit(1);
+            assertError(register(token, username, PASSWORD), HttpStatus.CONFLICT, "QUOTA_EXCEEDED");
+            assertThat(usersNamed(username)).isZero();
+        } finally {
+            memberLimit(50);
+        }
+        assertThat(register(token, username, PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
+        trackUser(username);
+    }
+
+    @Test
+    void twoPeopleAcceptingForTheLastFreePlaceGiveOneMember() throws Exception {
+        String firstAddress = email("last-a");
+        String secondAddress = email("last-b");
+        String firstToken = inviteAndReadToken(firstAddress, "MEMBER");
+        String secondToken = inviteAndReadToken(secondAddress, "MEMBER");
+        String first = tokenForUser(account("last-a", firstAddress, true, null));
+        String second = tokenForUser(account("last-b", secondAddress, true, null));
+        try {
+            memberLimit(2);
+            List<ResponseEntity<JsonNode>> answers = race(() -> accept(firstToken, first), () -> accept(secondToken, second));
+
+            assertThat(answers).extracting(answer -> answer.getStatusCode().value()).containsExactlyInAnyOrder(200, 409);
+            answers.stream().filter(answer -> answer.getStatusCode().value() == 409)
+                    .forEach(answer -> assertError(answer, HttpStatus.CONFLICT, "QUOTA_EXCEEDED"));
+        } finally {
+            memberLimit(50);
+        }
+    }
+
+    /** The members a company workspace may have; 50 is the default of V46. */
+    private static void memberLimit(int members) {
+        ownerJdbc().update("UPDATE system_settings SET quota_company_members = ?", members);
+    }
+
     /* ── Races ──────────────────────────────────────────────── */
 
     @Test

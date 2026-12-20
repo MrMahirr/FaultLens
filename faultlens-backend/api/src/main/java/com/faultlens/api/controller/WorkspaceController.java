@@ -46,8 +46,8 @@ public class WorkspaceController {
     }
 
     /**
-     * Platform administrators only, until quotas (P11 / 22) let everyone create a few: nothing
-     * else limits how many workspaces an account could make.
+     * Platform administrators only: the limits (P11 / 22) are per workspace, so free creation of
+     * workspaces would bypass them.
      */
     @PostMapping
     @PreAuthorize(Roles.PLATFORM_ADMIN_ONLY)

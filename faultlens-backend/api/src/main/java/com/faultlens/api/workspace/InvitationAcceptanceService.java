@@ -9,6 +9,7 @@ import com.faultlens.api.dto.InvitationDtos.InvitationPreviewResponse;
 import com.faultlens.api.dto.InvitationDtos.RegisterInvitedRequest;
 import com.faultlens.api.dto.WorkspaceDtos.WorkspaceResponse;
 import com.faultlens.api.model.UserAccount;
+import com.faultlens.api.quota.QuotaService;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.service.AuthService;
 import com.faultlens.api.service.AuthService.AuthSession;
@@ -53,6 +54,7 @@ public class InvitationAcceptanceService {
     private final AuthRateLimiter rateLimiter;
     private final TransactionTemplate transaction;
     private final ApplicationEventPublisher events;
+    private final QuotaService quota;
 
     /** Shows what the link is for, without using it. */
     public InvitationPreviewResponse preview(String token, String clientIp) {
@@ -149,6 +151,7 @@ public class InvitationAcceptanceService {
     /** Makes the membership with the projects that still exist and uses the invitation up. */
     private void join(Invitation invitation, long userId) {
         long workspaceId = invitation.workspaceId();
+        quota.requireRoomForMember(workspaceId);
         members.insert(workspaceId, userId, invitation.role());
         members.replaceProjectRoles(workspaceId, userId, projectRoleRules.live(workspaceId, invitation.projectRoles()));
         invitations.markAccepted(invitation.id(), userId);
