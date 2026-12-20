@@ -585,6 +585,7 @@ ms), `severity`, `stack_trace`, `service_name`, `namespace`, `pod_name`, `contai
 | `409 SOURCE_DISABLED` | the source is disabled |
 | `413 TOO_MANY_RECORDS` / `PAYLOAD_TOO_LARGE` | > `faultlens.ingest.max-records` (5000) / > `faultlens.ingest.max-body-bytes` (5 MB) |
 | `503 INGEST_UNAVAILABLE` + `Retry-After` | Kafka did not acknowledge within `faultlens.ingest.kafka-timeout-ms` (5 s); retry |
+| `429 QUOTA_EXCEEDED` + `Retry-After` | The workspace's daily log line limit (set per workspace type in the platform settings) would be passed by this request. The whole request is refused and nothing is counted, so a smaller one may still fit; `Retry-After` is the time until the next UTC midnight, when the count starts again. A workspace owned by a super owner has no limit but is counted. If Redis is down the logs are accepted |
 
 Metric: `faultlens_ingest_records_total{source, format=json|otlp, result=accepted|rejected}`.
 

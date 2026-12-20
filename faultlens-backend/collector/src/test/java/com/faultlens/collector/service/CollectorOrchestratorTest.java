@@ -12,6 +12,7 @@ import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.dto.LogEventDto;
+import com.faultlens.common.tenant.DailyLineQuota;
 import com.faultlens.common.tenant.HostSourcePermissions;
 import java.time.Instant;
 import java.util.List;
@@ -33,6 +34,8 @@ class CollectorOrchestratorTest {
     private SourceLeaseManager leases;
     private SourceHealthReporter health;
     private HostSourcePermissions permissions;
+    private DailyLineQuota quota;
+    private LineUsageRecorder usage;
 
     @BeforeEach
     void setUp() {
@@ -46,7 +49,9 @@ class CollectorOrchestratorTest {
         when(leases.tryAcquire(anyLong())).thenReturn(true);
         when(leases.renew(anyLong())).thenReturn(true);
         permissions = mock(HostSourcePermissions.class);
-        orchestrator = new CollectorOrchestrator(repository, producer, List.of(mockAdapter), leases, health, permissions);
+        quota = mock(DailyLineQuota.class);
+        usage = new LineUsageRecorder(quota);
+        orchestrator = new CollectorOrchestrator(repository, producer, List.of(mockAdapter), leases, health, permissions, usage);
     }
 
     @Test
@@ -294,7 +299,7 @@ class CollectorOrchestratorTest {
     private void collectorFor(LogSourceType type) {
         when(mockAdapter.getType()).thenReturn(type);
         adapterBlocksUntilStopped();
-        orchestrator = new CollectorOrchestrator(repository, producer, List.of(mockAdapter), leases, health, permissions);
+        orchestrator = new CollectorOrchestrator(repository, producer, List.of(mockAdapter), leases, health, permissions, usage);
     }
 
     private LogSource enabledSource(Long id, LogSourceType type) {
@@ -538,5 +543,145 @@ class CollectorOrchestratorTest {
         source.setEnabled(true);
         source.setType(LogSourceType.SSH);
         return source;
+    }
+
+    // ── P11 / 22: sources of a workspace stop when its daily lines are used up ──
+
+    private static final long OTHER_WORKSPACE = 9L;
+
+    /** Which workspaces the quota calls used up, whatever the caller asks about. */
+    private void exhausted(Long... workspaces) {
+        reset(quota);
+        when(quota.exhausted(any())).thenAnswer(inv -> {
+            Set<Long> asked = new java.util.HashSet<>(inv.<Set<Long>>getArgument(0));
+            asked.retainAll(Set.of(workspaces));
+            return asked;
+        });
+    }
+
+    private LogSource sourceOf(Long id, long workspace) {
+        LogSource source = enabledSource(id);
+        source.setWorkspaceId(workspace);
+        return source;
+    }
+
+    @Test
+    void aWorkspaceWithoutLinesLeftLosesItsRunningSourcesAndNobodyElse() {
+        adapterBlocksUntilStopped();
+        LogSource used = sourceOf(1L, WORKSPACE);
+        LogSource other = sourceOf(2L, OTHER_WORKSPACE);
+        orchestrator.startSource(used);
+        orchestrator.startSource(other);
+        verify(mockAdapter, timeout(1000).times(2)).startStreaming(any(), any());
+
+        exhausted(WORKSPACE);
+        orchestrator.enforceQuota();
+
+        verify(mockAdapter).stopStreaming("1");
+        verify(mockAdapter, never()).stopStreaming("2");
+        assertThat(orchestrator.isStreaming(1L)).isFalse();
+        assertThat(orchestrator.isStreaming(2L)).isTrue();
+        verify(leases).release(1L);
+        verify(health).error(used, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+        assertThat(CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE).startsWith("QUOTA_EXCEEDED:");
+        orchestrator.shutdown();
+    }
+
+    @Test
+    void noSourceOfAWorkspaceWithoutLinesLeftStartsAndTheErrorIsWrittenOnce() {
+        adapterBlocksUntilStopped();
+        exhausted(WORKSPACE);
+        LogSource first = sourceOf(1L, WORKSPACE);
+        LogSource second = sourceOf(2L, WORKSPACE);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(first, second));
+
+        orchestrator.reconcile();
+        for (LogSource source : List.of(first, second)) {
+            source.setStatus(SourceHealthReporter.ERROR); // what the row says from now on
+            source.setLastError(CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+        }
+        orchestrator.reconcile();
+        // One lookup per reconcile for all workspaces, not one per source.
+        verify(quota, times(2)).exhausted(Set.of(WORKSPACE));
+        orchestrator.startSource(first);
+
+        verify(mockAdapter, after(150).never()).startStreaming(any(), any());
+        verify(leases, never()).tryAcquire(anyLong());
+        verify(leases, never()).takeOver(anyLong());
+        verify(health, times(1)).error(first, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+        verify(health, times(1)).error(second, CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+        orchestrator.shutdown();
+    }
+
+    @Test
+    void aStoppedSourceStartsByItselfWhenTheDayChangesOrTheLimitIsRaised() {
+        adapterBlocksUntilStopped();
+        LogSource source = sourceOf(1L, WORKSPACE);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+        orchestrator.startSource(source);
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());
+        exhausted(WORKSPACE);
+        orchestrator.enforceQuota();
+        assertThat(orchestrator.isStreaming(1L)).isFalse();
+        source.setStatus(SourceHealthReporter.ERROR);
+        source.setLastError(CollectorOrchestrator.QUOTA_EXCEEDED_MESSAGE);
+
+        orchestrator.reconcile();
+        verify(mockAdapter, times(1)).startStreaming(any(), any());
+
+        exhausted(); // a new day, or a higher limit
+        orchestrator.reconcile();
+
+        verify(mockAdapter, timeout(1000).times(2)).startStreaming(eq(source), any());
+        assertThat(orchestrator.isStreaming(1L)).isTrue();
+        orchestrator.shutdown();
+    }
+
+    @Test
+    void whenTheQuotaCannotBeReadEverySourceKeepsRunning() {
+        adapterBlocksUntilStopped();
+        when(quota.exhausted(any())).thenThrow(new IllegalStateException("redis down"));
+        LogSource source = sourceOf(1L, WORKSPACE);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(source));
+        orchestrator.startSource(source);
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(source), any());
+
+        orchestrator.enforceQuota();
+        orchestrator.reconcile();
+
+        assertThat(orchestrator.isStreaming(1L)).isTrue();
+        verify(mockAdapter, never()).stopStreaming(any());
+        verify(health, never()).error(any(), anyString());
+        orchestrator.shutdown();
+    }
+
+    @Test
+    void deliveredEventsAreCountedPerWorkspaceAndAddedByTheFlush() {
+        LogSource source = sourceOf(1L, WORKSPACE);
+        doAnswer(inv -> {
+            com.faultlens.collector.adapter.SourceSink sink = inv.getArgument(1);
+            for (int i = 0; i < 3; i++) {
+                sink.accept(LogEventDto.builder().message("line " + i).rawLine("line " + i)
+                        .timestamp(Instant.now()).build());
+            }
+            return null;
+        }).when(mockAdapter).startStreaming(any(), any());
+
+        orchestrator.startSource(source);
+        verify(producer, timeout(2000).atLeast(2)).send(any());
+        orchestrator.flushIdleEvents();
+        orchestrator.shutdown(); // flushes the counts too
+
+        verify(quota, timeout(2000)).add(eq(WORKSPACE), anyLong());
+    }
+
+    @Test
+    void manualConnectionTestsDoNotAskTheQuota() {
+        exhausted(WORKSPACE);
+        when(mockAdapter.testConnection(any())).thenReturn(true);
+
+        assertThat(orchestrator.testSource(sourceOf(1L, WORKSPACE))).isTrue();
+
+        verifyNoInteractions(quota);
     }
 }

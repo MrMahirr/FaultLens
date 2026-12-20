@@ -15,6 +15,7 @@ import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
+import com.faultlens.common.tenant.DailyLineQuota;
 import com.faultlens.common.tenant.HostSourcePermissions;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,7 +80,8 @@ class LocalFileRestartTest {
             }
         };
         orchestrator = new CollectorOrchestrator(mock(LogSourceRepository.class), producer,
-                List.of(new LocalFileAdapter(policy)), leases, mock(SourceHealthReporter.class), permissions);
+                List.of(new LocalFileAdapter(policy)), leases, mock(SourceHealthReporter.class), permissions,
+                new LineUsageRecorder(mock(DailyLineQuota.class)));
         file = Files.writeString(dir.resolve("app.log"), "history\n");
     }
 

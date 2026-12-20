@@ -10,6 +10,7 @@ import com.faultlens.collector.kafka.LogEventProducer;
 import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.dto.LogEventDto;
+import com.faultlens.common.tenant.DailyLineQuota;
 import com.faultlens.common.tenant.HostSourcePermissions;
 import com.faultlens.common.tenant.TenantContext;
 import jakarta.annotation.PreDestroy;
@@ -44,18 +45,32 @@ import org.springframework.stereotype.Service;
  * <p>P11 / 21: a source that reads the server's own resources runs only while its workspace has
  * {@link HostSourcePermissions the permission}. The API refuses such sources too, but rows can be
  * older than that check, and the permission can be taken away while a source runs.
+ *
+ * <p>P11 / 22: each delivered event counts as a line for its workspace ({@link LineUsageRecorder}).
+ * {@link #enforceQuota()} adds the counts to the daily quota and stops the running sources of workspaces
+ * that have used it up; they are handed back with a {@code QUOTA_EXCEEDED} health error (not a halt), no
+ * source of such a workspace starts, and they start by themselves at a later reconcile once the UTC day
+ * has changed or the limit was raised. HTTP sources are not touched here: the API refuses their requests.
+ * What happens to lines written during the pause depends on the adapter: DOCKER reads again from the
+ * last delivery ({@code since}), KUBERNETES from the last line it saw per pod (or the source's last
+ * delivery), so those lines are read after the restart and count for the new day (up to a second of lines
+ * may be read twice, as {@code since} has second precision); SSH and LOCAL_FILE continue at the end of
+ * the file, so what was written in between is skipped.
  */
 @Slf4j
 @Service
 public class CollectorOrchestrator {
     static final String TYPE_NOT_ALLOWED_MESSAGE = HostSourcePermissions.CODE_SOURCE_TYPE_NOT_ALLOWED
             + ": this workspace may not use sources of this type";
+    static final String QUOTA_EXCEEDED_MESSAGE = DailyLineQuota.CODE
+            + ": this workspace has used up its daily log lines; the source continues when they count again";
 
     private final LogSourceRepository repository;
     private final LogEventProducer producer;
     private final SourceLeaseManager leases;
     private final SourceHealthReporter health;
     private final HostSourcePermissions permissions;
+    private final LineUsageRecorder usage;
     private final Map<com.faultlens.common.enums.LogSourceType, LogSourceAdapter> adapters;
     private final Map<Long, RunningTask> runningTasks = new ConcurrentHashMap<>();
     /** Sources stopped on purpose; their task ending is not an error. */
@@ -74,12 +89,13 @@ public class CollectorOrchestrator {
 
     public CollectorOrchestrator(LogSourceRepository repository, LogEventProducer producer, List<LogSourceAdapter> adapters,
                                  SourceLeaseManager leases, SourceHealthReporter health,
-                                 HostSourcePermissions permissions) {
+                                 HostSourcePermissions permissions, LineUsageRecorder usage) {
         this.repository = repository;
         this.producer = producer;
         this.leases = leases;
         this.health = health;
         this.permissions = permissions;
+        this.usage = usage;
         this.adapters = new EnumMap<>(com.faultlens.common.enums.LogSourceType.class);
         adapters.forEach(adapter -> this.adapters.put(adapter.getType(), adapter));
     }
@@ -149,6 +165,7 @@ public class CollectorOrchestrator {
         }
         haltedSources.retainAll(enabledIds);
         Optional<Set<Long>> permitted = loadPermittedWorkspaces();
+        Set<Long> exhausted = exhaustedWorkspaces(enabled);
         for (LogSource source : enabled) {
             if (isPushed(source)) {
                 continue; // HTTP sources push their logs; nothing to collect or lease
@@ -159,10 +176,25 @@ public class CollectorOrchestrator {
             if (isHalted(source)) {
                 continue; // halted on a non-retryable error; resume only after update/re-test
             }
+            if (isIn(exhausted, source.getWorkspaceId())) {
+                refuseQuota(source);
+                continue;
+            }
             if (!isStreaming(source.getId()) && leases.tryAcquire(source.getId())) {
                 startLocal(source, null);
             }
         }
+    }
+
+    /** An immutable set does not take null: a source without a workspace is in none. */
+    private static boolean isIn(Set<Long> workspaceIds, Long workspaceId) {
+        return workspaceId != null && workspaceIds.contains(workspaceId);
+    }
+
+    /** One lookup for the workspaces of all sources to start or keep. */
+    private Set<Long> exhaustedWorkspaces(List<LogSource> sources) {
+        return usage.exhaustedAmong(sources.stream().filter(source -> !isPushed(source))
+                .map(LogSource::getWorkspaceId).filter(Objects::nonNull).collect(Collectors.toSet()));
     }
 
     /**
@@ -211,18 +243,25 @@ public class CollectorOrchestrator {
      */
     private void refuse(LogSource source) {
         RunningTask task = runningTasks.get(source.getId());
-        if (task != null) {
-            if (!task.adapter().getType().usesHostResources()) {
-                return; // edited to an allowed type since this row was read
-            }
-            log.info("Workspace {} may not use {} sources; stopping source {}",
-                    source.getWorkspaceId(), source.getType(), source.getId());
+        if (task != null && !task.adapter().getType().usesHostResources()) {
+            return; // edited to an allowed type since this row was read
+        }
+        refuse(source, TYPE_NOT_ALLOWED_MESSAGE, "may not use " + source.getType() + " sources");
+    }
+
+    /** Same for a workspace that has used up its daily lines: it starts again by itself when they count again. */
+    private void refuseQuota(LogSource source) {
+        refuse(source, QUOTA_EXCEEDED_MESSAGE, "has used up its daily log lines");
+    }
+
+    private void refuse(LogSource source, String message, String reason) {
+        if (runningTasks.containsKey(source.getId())) {
+            log.info("Workspace {} {}; stopping source {}", source.getWorkspaceId(), reason, source.getId());
             handBack(source.getId());
         }
-        if (!SourceHealthReporter.ERROR.equals(source.getStatus())
-                || !Objects.equals(TYPE_NOT_ALLOWED_MESSAGE, source.getLastError())) {
+        if (!SourceHealthReporter.ERROR.equals(source.getStatus()) || !Objects.equals(message, source.getLastError())) {
             health.forget(source.getId()); // the row may have been written by another instance since
-            health.error(source, TYPE_NOT_ALLOWED_MESSAGE);
+            health.error(source, message);
         }
     }
 
@@ -259,6 +298,11 @@ public class CollectorOrchestrator {
         }
         if (usesHostResources(source) && !permissions.allowed(source.getWorkspaceId())) {
             refuse(source);
+            return;
+        }
+        if (source.getWorkspaceId() != null
+                && usage.exhaustedAmong(Set.of(source.getWorkspaceId())).contains(source.getWorkspaceId())) {
+            refuseQuota(source);
             return;
         }
         haltedSources.remove(source.getId());
@@ -339,6 +383,7 @@ public class CollectorOrchestrator {
             source.setLastSeenAt(now);
             seen(source, now);
             producer.send(event);
+            usage.count(source.getWorkspaceId());
         });
         SourceSink sink = new SourceSink() {
             @Override
@@ -475,6 +520,27 @@ public class CollectorOrchestrator {
     }
 
     /**
+     * Adds the delivered lines to the daily quota and stops the running sources of workspaces that have
+     * used it up. The health error is written after the stop, so a late "connected" of the stopping
+     * adapter cannot hide it for long: the next reconcile writes it again.
+     */
+    @Scheduled(fixedDelayString = "${faultlens.collector.quota-flush-ms:2000}")
+    public void enforceQuota() {
+        usage.flush();
+        Set<Long> workspaces = runningTasks.values().stream().map(task -> task.source().getWorkspaceId())
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> exhausted = usage.exhaustedAmong(workspaces);
+        if (exhausted.isEmpty()) {
+            return;
+        }
+        for (RunningTask task : List.copyOf(runningTasks.values())) {
+            if (isIn(exhausted, task.source().getWorkspaceId())) {
+                refuseQuota(task.source());
+            }
+        }
+    }
+
+    /**
      * Persists the pending last-seen times. Runs every 10 s instead of one write per log line
      * (a busy source produced one UPDATE per event).
      */
@@ -509,6 +575,7 @@ public class CollectorOrchestrator {
             health.idle(source);
         }
         executorService.shutdownNow();
+        usage.flush();
         flushLastSeen();
     }
 }

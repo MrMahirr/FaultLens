@@ -7,6 +7,8 @@ import com.faultlens.collector.service.CollectorOrchestrator;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.DailyLineQuota;
+import com.faultlens.common.tenant.DailyLineQuota.Reservation;
 import com.faultlens.common.tenant.TenantContext;
 import io.micrometer.core.instrument.Metrics;
 import java.time.Instant;
@@ -31,6 +33,10 @@ import org.springframework.stereotype.Service;
  * and answered only after Kafka acknowledged every record; if that does not happen in time the
  * client gets 503 + Retry-After and should resend (duplicates are possible on a retry, losses
  * are not).
+ *
+ * <p>P11 / 22: after the checks and before Kafka the request reserves its lines in the workspace's
+ * daily quota. Over the limit the whole request is {@code 429 QUOTA_EXCEEDED} and nothing is counted;
+ * when Kafka does not acknowledge, the lines are given back, so a retry is not counted twice.
  */
 @Slf4j
 @Service
@@ -42,17 +48,20 @@ public class IngestService {
     private final LogEventProducer producer;
     private final LogSourceRepository sources;
     private final CollectorOrchestrator orchestrator;
+    private final DailyLineQuota dailyLines;
     private final int maxRecords;
     private final int maxMessageChars;
     private final long kafkaTimeoutMs;
 
     public IngestService(LogEventProducer producer, LogSourceRepository sources, CollectorOrchestrator orchestrator,
+                         DailyLineQuota dailyLines,
                          @Value("${faultlens.ingest.max-records:5000}") int maxRecords,
                          @Value("${faultlens.ingest.max-message-chars:65536}") int maxMessageChars,
                          @Value("${faultlens.ingest.kafka-timeout-ms:5000}") long kafkaTimeoutMs) {
         this.producer = producer;
         this.sources = sources;
         this.orchestrator = orchestrator;
+        this.dailyLines = dailyLines;
         this.maxRecords = maxRecords;
         this.maxMessageChars = maxMessageChars;
         this.kafkaTimeoutMs = kafkaTimeoutMs;
@@ -86,13 +95,22 @@ public class IngestService {
             events.add(toEvent(source, record, format));
         }
 
+        Reservation reservation = dailyLines.reserve(source.getWorkspaceId(), records.size());
+        if (!reservation.accepted()) {
+            reject(sourceId, format, records.size());
+            throw new IngestRejectedException(HttpStatus.TOO_MANY_REQUESTS, DailyLineQuota.CODE,
+                    "This workspace has used up its daily log line limit; it counts again after midnight UTC",
+                    reservation.retryAfterSeconds(), null);
+        }
         try {
             CompletableFuture.allOf(events.stream().map(producer::send).toArray(CompletableFuture[]::new))
                     .get(kafkaTimeoutMs, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+            dailyLines.release(reservation);
             throw unavailable(sourceId, format, records.size(), ex);
         } catch (Exception ex) {
+            dailyLines.release(reservation);
             throw unavailable(sourceId, format, records.size(), ex);
         }
 

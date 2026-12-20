@@ -3,6 +3,7 @@ package com.faultlens.api.ingest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -16,7 +17,10 @@ import com.faultlens.collector.service.CollectorOrchestrator;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.DailyLineQuota;
+import com.faultlens.common.tenant.DailyLineQuota.Reservation;
 import com.faultlens.common.tenant.TenantContext;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,7 +34,9 @@ class IngestServiceTest {
     private final LogEventProducer producer = mock(LogEventProducer.class);
     private final LogSourceRepository sources = mock(LogSourceRepository.class);
     private final CollectorOrchestrator orchestrator = mock(CollectorOrchestrator.class);
-    private final IngestService service = new IngestService(producer, sources, orchestrator, 3, 200, 1000);
+    private final DailyLineQuota dailyLines = mock(DailyLineQuota.class);
+    private final IngestService service = new IngestService(producer, sources, orchestrator, dailyLines, 3, 200, 1000);
+    private static final Reservation COUNTED = new Reservation(true, 1L, 1, LocalDate.of(2026, 1, 1), 100);
 
     private final LogSource http = new LogSource();
 
@@ -44,6 +50,7 @@ class IngestServiceTest {
         http.setProjectId(2L);
         when(sources.findByIdAndProjectId(5L, 2L)).thenReturn(Optional.of(http));
         when(producer.send(any())).thenReturn(CompletableFuture.completedFuture(null));
+        when(dailyLines.reserve(anyLong(), anyLong())).thenReturn(COUNTED);
     }
 
     /** As the API key filter runs it: in the project of the key. */
@@ -132,6 +139,29 @@ class IngestServiceTest {
                     assertThat(ex.getRetryAfterSeconds()).isEqualTo(5L);
                 });
         verify(orchestrator, never()).recordPushed(any());
+        verify(dailyLines).release(COUNTED);
+    }
+
+    @Test
+    void answers429AndWritesNothingWhenTheDailyLinesAreUsedUp() {
+        when(dailyLines.reserve(1L, 2)).thenReturn(new Reservation(false, 1L, 2, null, 3600));
+
+        assertThatThrownBy(() -> ingest(5L, List.of(log("a"), log("b")), "json"))
+                .isInstanceOfSatisfying(IngestRejectedException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+                    assertThat(ex.getErrorCode()).isEqualTo("QUOTA_EXCEEDED");
+                    assertThat(ex.getRetryAfterSeconds()).isEqualTo(3600L);
+                });
+        verify(producer, never()).send(any());
+        verify(dailyLines, never()).release(any());
+    }
+
+    @Test
+    void keepsTheLinesCountedWhenKafkaAcknowledges() {
+        ingest(5L, List.of(log("a")), "json");
+
+        verify(dailyLines).reserve(1L, 1);
+        verify(dailyLines, never()).release(any());
     }
 
     @Test
