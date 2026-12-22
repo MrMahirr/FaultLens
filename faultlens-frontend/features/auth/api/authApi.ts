@@ -25,6 +25,7 @@ export interface AuthConfigResponse {
   registrationEnabled: boolean;
   googleEnabled: boolean;
   passwordResetEnabled: boolean;
+  workspaceRestoreDays: number;
 }
 
 export interface RegisterRequest {

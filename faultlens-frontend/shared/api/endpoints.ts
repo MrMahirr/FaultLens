@@ -45,7 +45,11 @@ export const Endpoints = {
   // ── Workspaces ────────────────────────────────────────────
   WORKSPACES: {
     LIST: `${BASE}/workspaces`,
+    /** Soft-deleted workspaces the caller owned that are still within their restore window (P11 / 23). */
+    DELETED: `${BASE}/workspaces/deleted`,
     DETAIL: (id: number) => `${BASE}/workspaces/${id}`,
+    /** Owner only, within the 30-day restore window; sources remain disabled (P11 / 23). */
+    RESTORE: (id: number) => `${BASE}/workspaces/${id}/restore`,
     PROJECTS: (id: number) => `${BASE}/workspaces/${id}/projects`,
     /** Owners and admins: usage of the workspace's limits (P11 / 22). */
     USAGE: (id: number) => `${BASE}/workspaces/${id}/usage`,

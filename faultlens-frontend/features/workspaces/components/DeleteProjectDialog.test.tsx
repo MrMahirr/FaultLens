@@ -85,6 +85,21 @@ describe("DeleteProjectDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("explains DEFAULT_PROJECT inside the dialog and stays open", async () => {
+    captureDelete(() =>
+      HttpResponse.json(fail("DEFAULT_PROJECT", "The default project cannot be deleted"), {
+        status: 409,
+      }),
+    );
+    const { user, onClose } = renderDialog();
+
+    await user.type(await screen.findByLabelText(/Onaylamak için/), "Web App");
+    await user.click(screen.getByRole("button", { name: "Projeyi sil" }));
+
+    expect(await screen.findByText("Kurulumun varsayılan projesi silinemez.")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("shows the server's mismatch refusal under the field", async () => {
     captureDelete(() =>
       HttpResponse.json(fail("CONFIRMATION_MISMATCH", "name differs"), { status: 400 }),

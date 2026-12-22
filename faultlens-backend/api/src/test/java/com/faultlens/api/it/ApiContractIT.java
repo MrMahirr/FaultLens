@@ -78,7 +78,8 @@ class ApiContractIT extends AbstractIntegrationTest {
     static final Set<String> TOKEN = Set.of("token", "expires_at", "must_change_password");
     static final Set<String> PROFILE_UPDATE = Set.of("username", "email", "role", "email_verified",
             "locale", "has_password", "email_pending", "token", "expires_at");
-    static final Set<String> AUTH_CONFIG = Set.of("registration_enabled", "google_enabled", "password_reset_enabled");
+    static final Set<String> AUTH_CONFIG = Set.of(
+            "registration_enabled", "google_enabled", "password_reset_enabled", "workspace_restore_days");
     static final Set<String> REGISTRATION_ACCEPTED = Set.of("status");
     static final Set<String> EMAIL_CONFIRMATION_ACCEPTED = Set.of("status");
     static final Set<String> CONFIRM_EMAIL = Set.of("status");

@@ -9,6 +9,7 @@ import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
 import { cn } from "@/shared/lib/utils";
 import { buildProjectPath } from "../hooks/projectPath";
+import { isDefaultProject } from "../lib/defaults";
 import { canManageWorkspace } from "../lib/roles";
 import type { Workspace, WorkspaceProject } from "../types/workspace.types";
 import { CreateProjectModal } from "./CreateProjectModal";
@@ -17,7 +18,8 @@ import { EditProjectModal } from "./EditProjectModal";
 
 /**
  * The projects of a workspace for its owners and admins: open, rename, delete, create. The last
- * project cannot be deleted (a workspace always has one), so its delete button says why it is off.
+ * project and the installation's default project (id 1) cannot be deleted, so their delete buttons
+ * are disabled and explain why.
  */
 export function ProjectsPanel({ workspace }: { workspace: Workspace }) {
   const t = useTranslations("workspaces.settings.projects");
@@ -28,7 +30,9 @@ export function ProjectsPanel({ workspace }: { workspace: Workspace }) {
   const [editing, setEditing] = useState<WorkspaceProject | null>(null);
   const [deleting, setDeleting] = useState<WorkspaceProject | null>(null);
   const onlyOne = workspace.projects.length <= 1;
+  const hasDefault = workspace.projects.some(isDefaultProject);
   const lastNoteId = useId();
+  const defaultNoteId = useId();
 
   return (
     <section className="card" aria-labelledby="ws-projects-title">
@@ -65,57 +69,68 @@ export function ProjectsPanel({ workspace }: { workspace: Workspace }) {
         />
       ) : (
         <ul className="m-0 p-0 list-none divide-y divide-border-default">
-          {workspace.projects.map((project, index) => (
-            <li
-              key={project.id}
-              className={cn("row px-4 py-3 gap-3", motionAllowed && "in")}
-              style={motionAllowed ? { animationDelay: `${index * 30}ms` } : undefined}
-            >
-              <div className="min-w-0 flex-1">
-                <p className="small font-medium truncate">{project.name}</p>
-                <p className="mono xs t3 truncate">{project.slug}</p>
-              </div>
-              <span className="badge mono ol hidden sm:inline-flex">{tRoles(project.role)}</span>
+          {workspace.projects.map((project, index) => {
+            const defaultProject = isDefaultProject(project);
+            const deleteDisabled = defaultProject || onlyOne;
+            const describedBy = defaultProject ? defaultNoteId : onlyOne ? lastNoteId : undefined;
 
-              <Link
-                href={buildProjectPath(workspace.slug, project.slug, "/dashboard")}
-                className="btn btn-ghost btn-sm btn-icon"
-                aria-label={t("open", { name: project.name })}
+            return (
+              <li
+                key={project.id}
+                className={cn("row px-4 py-3 gap-3", motionAllowed && "in")}
+                style={motionAllowed ? { animationDelay: `${index * 30}ms` } : undefined}
               >
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </Link>
-              {manage && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm btn-icon"
-                    aria-label={t("edit", { name: project.name })}
-                    onClick={() => setEditing(project)}
-                  >
-                    <Pencil size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("delete", { name: project.name })}
-                    aria-disabled={onlyOne || undefined}
-                    aria-describedby={onlyOne ? lastNoteId : undefined}
-                    className={cn(
-                      "btn btn-ghost btn-sm btn-icon",
-                      onlyOne && "opacity-40 cursor-not-allowed",
-                    )}
-                    onClick={() => !onlyOne && setDeleting(project)}
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
+                <div className="min-w-0 flex-1">
+                  <p className="small font-medium truncate">{project.name}</p>
+                  <p className="mono xs t3 truncate">{project.slug}</p>
+                </div>
+                <span className="badge mono ol hidden sm:inline-flex">{tRoles(project.role)}</span>
+
+                <Link
+                  href={buildProjectPath(workspace.slug, project.slug, "/dashboard")}
+                  className="btn btn-ghost btn-sm btn-icon"
+                  aria-label={t("open", { name: project.name })}
+                >
+                  <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+                {manage && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm btn-icon"
+                      aria-label={t("edit", { name: project.name })}
+                      onClick={() => setEditing(project)}
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("delete", { name: project.name })}
+                      aria-disabled={deleteDisabled || undefined}
+                      aria-describedby={describedBy}
+                      className={cn(
+                        "btn btn-ghost btn-sm btn-icon",
+                        deleteDisabled && "opacity-40 cursor-not-allowed",
+                      )}
+                      onClick={() => !deleteDisabled && setDeleting(project)}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 
-      {/* Present exactly while the delete button is off: the button points at it. */}
-      {manage && onlyOne && workspace.projects.length === 1 && (
+      {/* Present whenever a disabled delete button points at it. */}
+      {manage && hasDefault && (
+        <p id={defaultNoteId} className="xs t3 px-4 py-3 border-t border-border-default">
+          {t("defaultProjectNote")}
+        </p>
+      )}
+      {manage && onlyOne && workspace.projects.length === 1 && !hasDefault && (
         <p id={lastNoteId} className="xs t3 px-4 py-3 border-t border-border-default">
           {t("lastProjectNote")}
         </p>

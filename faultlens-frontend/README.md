@@ -54,9 +54,51 @@ Uygulama **http://localhost:3000** adresinde çalışmaya başlayacaktır.
 | `pnpm test`                         | Vitest testleri (jsdom, API çağrıları MSW ile)          |
 | `pnpm test:watch`                   | İzleme modunda test                                     |
 | `pnpm test:coverage`                | Kapsam raporu → `coverage/index.html`                   |
+| `pnpm e2e:install`                  | Playwright Chromium tarayıcısı ve sistem bağımlılıkları |
+| `pnpm e2e`                          | Playwright uçtan uca (E2E) testleri (`e2e/*.spec.ts`)   |
 | `pnpm lint` / `pnpm typecheck`      | ESLint / TypeScript                                     |
 | `pnpm format` / `pnpm format:check` | Prettier ile biçimlendir / kontrol et (CI kontrol eder) |
 | `pnpm gen:api`                      | `../contracts/openapi.json` → `shared/api/schema.d.ts`  |
+
+### Uçtan Uca (E2E) Testler — Playwright
+
+Playwright testleri (`e2e/`) canlı backend, frontend, PostgreSQL, Redis, Kafka ve Mailpit yığınına
+karşı çalışır (`playwright.config.ts` kendi `webServer`'ını başlatmaz).
+
+1. Kök dizinden izole `faultlens-e2e` Compose projesiyle tam yığını başlatın (`docker-compose.e2e.yml`
+   üst düzeyde `name: faultlens-e2e` tanımlar, böylece geliştirme veritabanı/birimleriyle asla
+   çakışmaz; PostgreSQL/Redis/Kafka/SMTP host portlarını açmadan yalnızca `:3000`, `:3500` ve
+   `127.0.0.1:8025` portlarını yayınlar; `SPRING_PROFILES_ACTIVE=dev`, `REGISTRATION_ENABLED=true`,
+   Mailpit SMTP yakalayıcısı ve Google OAuth2 test ayarları dahildir):
+
+   ```bash
+   docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+   ```
+
+2. Servislerin hazır olmasını bekleyin:
+   - Backend: `http://localhost:3500/readyz`
+   - Frontend: `http://localhost:3000/login`
+   - Mailpit (e-posta doğrulama/davet bağlantıları için HTTP API): `http://127.0.0.1:8025/api/v1/info`
+
+3. Playwright Chromium'u kurun (ilk seferde) ve testleri çalıştırın:
+
+   ```bash
+   cd faultlens-frontend
+   pnpm e2e:install
+   pnpm e2e
+   ```
+
+   İsteğe bağlı ortam değişkenleri:
+   - `E2E_BASE_URL` (varsayılan `http://localhost:3000`)
+   - `E2E_API_URL` (varsayılan `http://localhost:3500/api/v1`)
+   - `E2E_MAILPIT_URL` (varsayılan `http://127.0.0.1:8025`)
+
+4. Bitince **yalnızca** izole `faultlens-e2e` yığınını temizleyin (geliştirme projesine karşı asla
+   `docker compose down -v` çalıştırmayın — yerel veritabanı birimini siler):
+
+   ```bash
+   docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v --remove-orphans
+   ```
 
 ### API sözleşmesi (OpenAPI → TypeScript)
 

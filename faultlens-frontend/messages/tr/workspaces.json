@@ -35,6 +35,8 @@
     "toast": {
       "workspaceCreated": "Çalışma alanı oluşturuldu.",
       "workspaceSaved": "Çalışma alanı kaydedildi.",
+      "workspaceDeleted": "“{name}” çalışma alanı silindi. {days} gün içinde Silinen çalışma alanları bölümünden geri yükleyebilirsiniz.",
+      "workspaceDeletedUntil": "“{name}” çalışma alanı silindi. {date} tarihine kadar Silinen çalışma alanları bölümünden geri yükleyebilirsiniz.",
       "projectCreated": "Proje oluşturuldu.",
       "projectSaved": "Proje kaydedildi.",
       "projectDeleted": "Proje silindi."
@@ -85,10 +87,56 @@
       "typeName": "Onaylamak için proje adını yazın: {name}",
       "confirm": "Projeyi sil",
       "lastProject": "Bir çalışma alanının son projesi silinemez. Önce başka bir proje oluşturun.",
+      "defaultProject": "Kurulumun varsayılan projesi silinemez.",
       "mismatch": "Yazdığınız ad projenin adıyla aynı değil.",
       "failed": "Proje silinemedi.",
       "lastProjectHint": "Silme kapalı: bir çalışma alanının son projesi silinemez.",
       "typeNameHint": "Silmeyi açmak için projenin adını yazın."
+    },
+    "dangerZone": {
+      "title": "Tehlikeli bölge",
+      "subtitle": "Yüksek etkili çalışma alanı işlemleri.",
+      "deleteTitle": "Bu çalışma alanını sil",
+      "deleteDescription": "Tüm üyeler ve API anahtarları için erişim anında durur. Tüm veriler kalıcı olarak silinmeden önce {days} gün boyunca geri yükleyebilirsiniz.",
+      "deleteButton": "Çalışma alanını sil"
+    },
+    "deleteWorkspace": {
+      "title": "“{name}” çalışma alanı silinsin mi?",
+      "consequence": "Bu işlem tüm üyelerin, API anahtarlarının ve canlı akışların erişimini anında keser.",
+      "effectAccess": "Tüm üyeler, API anahtarları ve bekleyen davetler için erişim anında durur.",
+      "effectRestoreWindow": "Bu çalışma alanını {days} gün boyunca ({date} tarihine kadar) geri yükleyebilirsiniz. Ardından tüm projeler, loglar, alarmlar ve yalnızca bu alana ait personel hesapları kalıcı olarak silinir.",
+      "effectSourcesDisabled": "Tüm log kaynakları anında devre dışı bırakılır ve geri yükleme sonrasında siz yeniden etkinleştirene kadar devre dışı kalır.",
+      "typeName": "Onaylamak için çalışma alanı adını yazın: {name}",
+      "typeNameHint": "Silmeyi açmak için çalışma alanının adını yazın.",
+      "confirm": "Çalışma alanını sil",
+      "mismatch": "Yazdığınız ad çalışma alanının adıyla aynı değil.",
+      "defaultProtected": "Kurulumun varsayılan çalışma alanı silinemez.",
+      "personalProtected": "Kişisel çalışma alanları yalnızca hesabınızı sildiğinizde kaldırılır.",
+      "notFound": "Bu çalışma alanı bulunamadı veya zaten silinmiş.",
+      "failed": "Çalışma alanı silinemedi. Tekrar deneyin."
+    },
+    "deleted": {
+      "title": "Silinen çalışma alanları",
+      "subtitle": "Sahibi olduğunuz ve kalıcı silme öncesinde hâlâ geri yüklenebilen çalışma alanları.",
+      "listTitle": "Geri yüklenebilir çalışma alanları",
+      "count": "{count, plural, =0 {Silinen çalışma alanı yok} other {# silinen çalışma alanı}}",
+      "emptyTitle": "Silinen çalışma alanı yok",
+      "emptyDescription": "Sildiğiniz çalışma alanları {days} günlük bekleme süresi boyunca burada görünür.",
+      "loadErrorTitle": "Silinen çalışma alanları yüklenemedi",
+      "loadErrorDescription": "Silinen çalışma alanı listeniz alınamadı. Tekrar deneyin.",
+      "deletedOn": "Silinme: {date}",
+      "purgeAfter": "{date} sonrasında kalıcı olarak silinir",
+      "restore": "Geri yükle",
+      "restoreAria": "{name} çalışma alanını geri yükle",
+      "sourcesNote": "Bir çalışma alanı geri yüklendikten sonra log kaynakları siz yeniden etkinleştirene kadar devre dışı kalır.",
+      "restoredToast": "“{name}” çalışma alanı geri yüklendi. Kaynakları yeniden etkinleştirene kadar devre dışı kalır.",
+      "restoredBanner": "“{name}” çalışma alanı geri yüklendi. Log kaynakları siz yeniden etkinleştirene kadar devre dışı kalır.",
+      "openRestored": "Çalışma alanını aç",
+      "errors": {
+        "windowPassed": "“{name}” geri yükleme süresi dolduğu veya kalıcı olarak temizlendiği için artık geri yüklenemiyor.",
+        "concurrentChange": "“{name}” şu anda başka bir işlem tarafından güncelleniyor. Birazdan tekrar deneyin.",
+        "failed": "Çalışma alanı geri yüklenemedi. Tekrar deneyin."
+      }
     },
     "settings": {
       "title": "Çalışma alanı ayarları",
@@ -121,7 +169,8 @@
         "edit": "{name} projesini düzenle",
         "delete": "{name} projesini sil",
         "lastProject": "Çalışma alanının son projesi silinemez.",
-        "lastProjectNote": "Çalışma alanının son projesi silinemez."
+        "lastProjectNote": "Çalışma alanının son projesi silinemez.",
+        "defaultProjectNote": "Kurulumun varsayılan projesi silinemez."
       },
       "memberCount": "{count, plural, other {# üye}}",
       "invitationCount": "{count, plural, other {# bekleyen davet}}"

@@ -131,6 +131,85 @@ jobs:
           NEXT_PUBLIC_API_URL: http://localhost:3500/api/v1
           NEXT_PUBLIC_WS_URL: ws://localhost:3500/ws
 
+  e2e:
+    name: E2E (Playwright) — full stack
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version comes from "packageManager" in faultlens-frontend/package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          package_json_file: faultlens-frontend/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: faultlens-frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: faultlens-frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        working-directory: faultlens-frontend
+        run: pnpm e2e:install
+
+      - name: Start E2E stack
+        run: docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+
+      - name: Wait for services to be healthy
+        run: |
+          wait_for() {
+            local name="$1"
+            local url="$2"
+            local attempts=90
+            for i in $(seq 1 "$attempts"); do
+              if curl -fsS "$url" > /dev/null 2>&1; then
+                echo "$name is ready ($url)"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "::error::$name did not become ready in time ($url)"
+            docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml logs --tail=200
+            return 1
+          }
+          wait_for "Mailpit" "http://127.0.0.1:8025/api/v1/info"
+          wait_for "Backend" "http://localhost:3500/readyz"
+          wait_for "Frontend" "http://localhost:3000/login"
+
+      - name: Run Playwright E2E tests
+        working-directory: faultlens-frontend
+        run: pnpm e2e
+        env:
+          CI: "true"
+          E2E_BASE_URL: http://localhost:3000
+          E2E_API_URL: http://localhost:3500/api/v1
+          E2E_MAILPIT_URL: http://127.0.0.1:8025
+
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-e2e-artifacts
+          path: |
+            faultlens-frontend/playwright-report
+            faultlens-frontend/test-results
+          if-no-files-found: ignore
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml logs --tail=200
+
+      - name: Tear down E2E stack
+        if: always()
+        run: docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v --remove-orphans
+
   # Pull requests only: fails when a PR adds a dependency with a known high/critical advisory
   # (GitHub advisory database, covers Maven and npm manifests).
   dependency-review:

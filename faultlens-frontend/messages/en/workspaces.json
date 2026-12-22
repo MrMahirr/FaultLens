@@ -35,6 +35,8 @@
     "toast": {
       "workspaceCreated": "Workspace created.",
       "workspaceSaved": "Workspace saved.",
+      "workspaceDeleted": "Workspace “{name}” was deleted. You can restore it from Deleted workspaces within {days, plural, one {# day} other {# days}}.",
+      "workspaceDeletedUntil": "Workspace “{name}” was deleted. You can restore it from Deleted workspaces until {date}.",
       "projectCreated": "Project created.",
       "projectSaved": "Project saved.",
       "projectDeleted": "Project deleted."
@@ -85,10 +87,56 @@
       "typeName": "Type the project name to confirm: {name}",
       "confirm": "Delete project",
       "lastProject": "The last project of a workspace cannot be deleted. Create another one first.",
+      "defaultProject": "The installation's default project cannot be deleted.",
       "mismatch": "The name you typed does not match the project's name.",
       "failed": "Could not delete the project.",
       "lastProjectHint": "Deleting is off: the last project of a workspace cannot be deleted.",
       "typeNameHint": "Type the project name to enable deleting."
+    },
+    "dangerZone": {
+      "title": "Danger zone",
+      "subtitle": "High-impact workspace actions.",
+      "deleteTitle": "Delete this workspace",
+      "deleteDescription": "Access stops immediately for every member and API key. You can restore it for {days, plural, one {# day} other {# days}} before all data is permanently deleted.",
+      "deleteButton": "Delete workspace"
+    },
+    "deleteWorkspace": {
+      "title": "Delete workspace “{name}”?",
+      "consequence": "This immediately revokes access for all members, API keys, and live streams.",
+      "effectAccess": "Access stops at once for all members, API keys, and pending invitations.",
+      "effectRestoreWindow": "You can restore this workspace for {days, plural, one {# day} other {# days}} (until {date}). After that, all projects, logs, alarms, and exclusive staff accounts are permanently deleted.",
+      "effectSourcesDisabled": "All log sources are disabled immediately and stay disabled after restore until you re-enable them.",
+      "typeName": "Type the workspace name to confirm: {name}",
+      "typeNameHint": "Type the workspace name to enable deleting.",
+      "confirm": "Delete workspace",
+      "mismatch": "The name you typed does not match the workspace's name.",
+      "defaultProtected": "The installation's default workspace cannot be deleted.",
+      "personalProtected": "Personal workspaces are removed when you delete your account.",
+      "notFound": "This workspace was not found or has already been deleted.",
+      "failed": "Could not delete the workspace. Try again."
+    },
+    "deleted": {
+      "title": "Deleted workspaces",
+      "subtitle": "Workspaces you owned that can still be restored before permanent deletion.",
+      "listTitle": "Restorable workspaces",
+      "count": "{count, plural, =0 {No deleted workspaces} one {# deleted workspace} other {# deleted workspaces}}",
+      "emptyTitle": "No deleted workspaces",
+      "emptyDescription": "Workspaces you delete appear here during their {days}-day grace period.",
+      "loadErrorTitle": "Couldn't load deleted workspaces",
+      "loadErrorDescription": "We couldn't fetch your deleted workspaces. Try again.",
+      "deletedOn": "Deleted {date}",
+      "purgeAfter": "Permanently deleted after {date}",
+      "restore": "Restore",
+      "restoreAria": "Restore workspace {name}",
+      "sourcesNote": "After restoring a workspace, its log sources remain disabled until you re-enable them.",
+      "restoredToast": "Workspace “{name}” was restored. Its sources remain disabled until re-enabled.",
+      "restoredBanner": "Workspace “{name}” is back. Its log sources stay disabled until you re-enable them.",
+      "openRestored": "Open workspace",
+      "errors": {
+        "windowPassed": "“{name}” can no longer be restored because its grace period has passed or it has already been purged.",
+        "concurrentChange": "“{name}” is currently being updated. Please try again in a moment.",
+        "failed": "Could not restore the workspace. Try again."
+      }
     },
     "settings": {
       "title": "Workspace settings",
@@ -121,7 +169,8 @@
         "edit": "Edit project {name}",
         "delete": "Delete project {name}",
         "lastProject": "The last project of a workspace cannot be deleted.",
-        "lastProjectNote": "The last project of a workspace cannot be deleted."
+        "lastProjectNote": "The last project of a workspace cannot be deleted.",
+        "defaultProjectNote": "The installation's default project cannot be deleted."
       },
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "invitationCount": "{count, plural, one {# pending invitation} other {# pending invitations}}"

@@ -9,6 +9,8 @@ interface NotificationToggleCardProps {
   description: string;
   icon: React.ReactNode;
   enabled: boolean;
+  /** Keeps the settings body visible even when disabled (e.g. an unreadable secret warning). */
+  forceExpanded?: boolean;
   onToggle: () => void;
   children?: React.ReactNode;
 }
@@ -20,6 +22,7 @@ export function NotificationToggleCard({
   description,
   icon,
   enabled,
+  forceExpanded = false,
   onToggle,
   children,
 }: NotificationToggleCardProps) {
@@ -54,7 +57,7 @@ export function NotificationToggleCard({
         />
       </div>
 
-      {enabled && hasChildren && (
+      {(enabled || forceExpanded) && hasChildren && (
         <div className="px-4 pb-4 pt-3 border-t border-border-default stack gap-3 swA">
           {children}
         </div>

@@ -16,8 +16,18 @@ import { WebhookConfigForm } from "./WebhookConfigForm";
 export function NotificationSettings() {
   const t = useTranslations("settings.notifications");
   const tSettings = useTranslations("settings");
-  const { settings, setSettings, emailStatus, isLoading, isSaving, toggleOption, handleSave } =
-    useNotificationSettings();
+  const {
+    settings,
+    setSettings,
+    emailStatus,
+    unreadableStatus,
+    isLoading,
+    isSaving,
+    clearingField,
+    toggleOption,
+    handleSave,
+    clearWebhook,
+  } = useNotificationSettings();
 
   const triggerPush = async () => {
     try {
@@ -35,7 +45,13 @@ export function NotificationSettings() {
           <h2 className="h2">{t("title")}</h2>
           <p className="small t3 mt-1">{t("subtitle")}</p>
         </div>
-        <Button variant="primary" size="sm" onClick={handleSave} loading={isSaving}>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={handleSave}
+          loading={isSaving}
+          disabled={isLoading || clearingField !== null}
+        >
           {tSettings("saveChanges")}
         </Button>
       </header>
@@ -65,11 +81,22 @@ export function NotificationSettings() {
             description={t("slack.description")}
             icon={<Hash size={16} />}
             enabled={settings.slackEnabled}
+            forceExpanded={unreadableStatus.slackWebhookUnreadable}
             onToggle={() => toggleOption("slackEnabled")}
           >
             <SlackConfigForm
               webhookUrl={settings.slackWebhook}
-              onChange={(value) => setSettings({ ...settings, slackWebhook: value })}
+              unreadable={unreadableStatus.slackWebhookUnreadable}
+              removing={clearingField === "slackWebhook"}
+              removeDisabled={isSaving || clearingField !== null}
+              onChange={(value) =>
+                setSettings({
+                  ...settings,
+                  slackWebhook:
+                    value === "" && unreadableStatus.slackWebhookUnreadable ? null : value,
+                })
+              }
+              onRemove={() => void clearWebhook("slackWebhook")}
             />
           </NotificationToggleCard>
 
@@ -79,11 +106,21 @@ export function NotificationSettings() {
             description={t("webhook.description")}
             icon={<Webhook size={16} />}
             enabled={settings.webhookEnabled}
+            forceExpanded={unreadableStatus.webhookUrlUnreadable}
             onToggle={() => toggleOption("webhookEnabled")}
           >
             <WebhookConfigForm
               webhookUrl={settings.webhookUrl}
-              onChange={(value) => setSettings({ ...settings, webhookUrl: value })}
+              unreadable={unreadableStatus.webhookUrlUnreadable}
+              removing={clearingField === "webhookUrl"}
+              removeDisabled={isSaving || clearingField !== null}
+              onChange={(value) =>
+                setSettings({
+                  ...settings,
+                  webhookUrl: value === "" && unreadableStatus.webhookUrlUnreadable ? null : value,
+                })
+              }
+              onRemove={() => void clearWebhook("webhookUrl")}
             />
           </NotificationToggleCard>
 

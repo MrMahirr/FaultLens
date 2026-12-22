@@ -25,8 +25,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -66,8 +67,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class RegistrationService {
+    private static final int DEFAULT_WORKSPACE_RESTORE_DAYS = 30;
+
     private final AuthProperties properties;
     private final UserAccountRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -81,13 +83,67 @@ public class RegistrationService {
     private final AuthService authService;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    private final int workspaceRestoreDays;
+
+    @Autowired
+    public RegistrationService(
+            AuthProperties properties,
+            UserAccountRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            AuthTokenService tokenService,
+            AuthRateLimiter rateLimiter,
+            UsernameReservationStore usernameReservations,
+            PendingAccountPolicy pendingAccounts,
+            PendingAccountCleaner pendingAccountCleaner,
+            AccountMailer mailer,
+            WorkspaceProvisioner workspaceProvisioner,
+            AuthService authService,
+            JdbcTemplate jdbc,
+            TransactionTemplate transaction,
+            @Value("${faultlens.workspaces.purge-after-days:" + DEFAULT_WORKSPACE_RESTORE_DAYS + "}")
+            int workspaceRestoreDays) {
+        this.properties = properties;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
+        this.rateLimiter = rateLimiter;
+        this.usernameReservations = usernameReservations;
+        this.pendingAccounts = pendingAccounts;
+        this.pendingAccountCleaner = pendingAccountCleaner;
+        this.mailer = mailer;
+        this.workspaceProvisioner = workspaceProvisioner;
+        this.authService = authService;
+        this.jdbc = jdbc;
+        this.transaction = transaction;
+        this.workspaceRestoreDays = Math.max(0, workspaceRestoreDays);
+    }
+
+    RegistrationService(
+            AuthProperties properties,
+            UserAccountRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            AuthTokenService tokenService,
+            AuthRateLimiter rateLimiter,
+            UsernameReservationStore usernameReservations,
+            PendingAccountPolicy pendingAccounts,
+            PendingAccountCleaner pendingAccountCleaner,
+            AccountMailer mailer,
+            WorkspaceProvisioner workspaceProvisioner,
+            AuthService authService,
+            JdbcTemplate jdbc,
+            TransactionTemplate transaction) {
+        this(properties, userRepository, passwordEncoder, tokenService, rateLimiter, usernameReservations,
+                pendingAccounts, pendingAccountCleaner, mailer, workspaceProvisioner, authService, jdbc,
+                transaction, DEFAULT_WORKSPACE_RESTORE_DAYS);
+    }
 
     public AuthConfigResponse config() {
         boolean mailConfigured = mailer.isConfigured();
         return new AuthConfigResponse(
                 properties.isRegistrationEnabled() && mailConfigured,
                 properties.isGoogleEnabled(),
-                properties.isPasswordResetEnabled() && mailConfigured);
+                properties.isPasswordResetEnabled() && mailConfigured,
+                workspaceRestoreDays);
     }
 
     public RegistrationAcceptedResponse register(RegisterRequest request, String clientIp) {

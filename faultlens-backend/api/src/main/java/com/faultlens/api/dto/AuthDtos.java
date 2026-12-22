@@ -77,7 +77,14 @@ public final class AuthDtos {
     public record AuthConfigResponse(
             boolean registrationEnabled,
             boolean googleEnabled,
-            boolean passwordResetEnabled) {
+            boolean passwordResetEnabled,
+            int workspaceRestoreDays) {
+        public AuthConfigResponse(
+                boolean registrationEnabled,
+                boolean googleEnabled,
+                boolean passwordResetEnabled) {
+            this(registrationEnabled, googleEnabled, passwordResetEnabled, 30);
+        }
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

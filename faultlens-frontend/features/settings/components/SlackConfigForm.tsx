@@ -7,13 +7,25 @@ import { Input } from "@/shared/components/ui/Input";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { UnreadableWebhookWarning } from "./UnreadableWebhookWarning";
 
 interface SlackConfigFormProps {
   webhookUrl: string | null;
+  unreadable?: boolean;
+  removing?: boolean;
+  removeDisabled?: boolean;
   onChange: (value: string) => void;
+  onRemove?: () => void;
 }
 
-export function SlackConfigForm({ webhookUrl, onChange }: SlackConfigFormProps) {
+export function SlackConfigForm({
+  webhookUrl,
+  unreadable = false,
+  removing = false,
+  removeDisabled = false,
+  onChange,
+  onRemove,
+}: SlackConfigFormProps) {
   const t = useTranslations("settings.notifications");
 
   const handleTest = async () => {
@@ -31,6 +43,14 @@ export function SlackConfigForm({ webhookUrl, onChange }: SlackConfigFormProps) 
 
   return (
     <>
+      {unreadable && onRemove && (
+        <UnreadableWebhookWarning
+          removing={removing}
+          disabled={removeDisabled}
+          onRemove={onRemove}
+          removeLabel={t("slack.removeUnreadable")}
+        />
+      )}
       <Input
         id="slack-webhook-url"
         label={t("slack.url")}

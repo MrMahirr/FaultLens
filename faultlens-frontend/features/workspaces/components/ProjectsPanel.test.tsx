@@ -83,6 +83,27 @@ describe("ProjectsPanel", () => {
     expect(screen.getAllByText(/Çalışma alanının son projesi silinemez/).length).toBeGreaterThan(0);
   });
 
+  it("disables delete for the default project (id 1) even when another project exists", async () => {
+    const user = userEvent.setup();
+    renderWithQuery(
+      <ProjectsPanel
+        workspace={workspaceWith("OWNER", [
+          { id: 1, slug: "default", name: "Default", role: "ADMIN" },
+          { id: 102, slug: "web", name: "Web App", role: "ADMIN" },
+        ])}
+      />,
+    );
+
+    const defaultRemove = screen.getByRole("button", { name: "Default projesini sil" });
+    expect(defaultRemove).toHaveAttribute("aria-disabled", "true");
+    expect(defaultRemove).toHaveAccessibleDescription("Kurulumun varsayılan projesi silinemez.");
+    await user.click(defaultRemove);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    const otherRemove = screen.getByRole("button", { name: "Web App projesini sil" });
+    expect(otherRemove).not.toHaveAttribute("aria-disabled");
+  });
+
   it("deletes a project only after its name is typed", async () => {
     const deleted: string[] = [];
     server.use(

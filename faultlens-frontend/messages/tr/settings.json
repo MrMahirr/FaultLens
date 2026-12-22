@@ -181,6 +181,7 @@
         "description": "Belirlenen kanala anlık hata ve uyarı mesajları iletir.",
         "url": "Slack webhook URL",
         "urlHint": "Şifreli saklanır.",
+        "removeUnreadable": "Kayıtlı Slack webhook adresini kaldır",
         "test": "Test mesajı gönder",
         "testSent": "Test mesajı Slack kanalına gönderildi.",
         "testFailed": "Test mesajı gönderilemedi."
@@ -190,9 +191,16 @@
         "description": "Alarmları JSON olarak kendi sisteminize (https) POST eder.",
         "url": "Webhook URL",
         "urlHint": "Herkese açık bir https:// adresi olmalı. Gövde: <code>{body}</code>",
+        "removeUnreadable": "Kayıtlı webhook adresini kaldır",
         "test": "Test isteği gönder",
         "testSent": "Webhook test isteği gönderildi.",
         "testFailed": "Webhook isteği başarısız oldu."
+      },
+      "unreadable": {
+        "warning": "Kayıtlı adres artık okunamıyor; yeniden girin veya kaldırın.",
+        "remove": "Kaldır",
+        "removed": "Kayıtlı webhook adresi kaldırıldı.",
+        "removeFailed": "Kayıtlı adres kaldırılamadı."
       },
       "push": {
         "title": "Tarayıcı bildirimleri",

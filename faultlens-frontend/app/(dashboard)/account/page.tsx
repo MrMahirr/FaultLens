@@ -3,11 +3,12 @@
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Palette, User, Bell } from "lucide-react";
+import { Palette, User, Bell, RotateCcw } from "lucide-react";
 import { AppearanceSettings } from "@/features/settings/components/AppearanceSettings";
 import { AccountSettings } from "@/features/settings/components/AccountSettings";
 import { NotificationSettings } from "@/features/settings/components/NotificationSettings";
 import { SettingsTabLayout } from "@/features/settings/components/SettingsTabLayout";
+import { DeletedWorkspacesSection } from "@/features/workspaces/components/DeletedWorkspacesSection";
 
 /** Personal settings: how the app looks for you, who you are, how you are notified. */
 function AccountContent() {
@@ -40,6 +41,12 @@ function AccountContent() {
           label: t("tabs.notifications"),
           icon: <Bell size={16} />,
           content: <NotificationSettings />,
+        },
+        {
+          id: "deleted-workspaces",
+          label: t("tabs.deletedWorkspaces"),
+          icon: <RotateCcw size={16} />,
+          content: <DeletedWorkspacesSection />,
         },
       ]}
     />

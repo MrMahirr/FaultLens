@@ -47,15 +47,21 @@ export function DeleteProjectDialog({ project, onClose }: DeleteProjectDialogPro
       await deleteProject.mutateAsync({ id: project.id, confirmName: typed.trim() });
       handleClose();
     } catch (error) {
+      const code = workspaceErrorCode(error);
       const message = workspaceErrorMessage(
         error,
-        { LAST_PROJECT: t("lastProject"), CONFIRMATION_MISMATCH: t("mismatch") },
+        {
+          LAST_PROJECT: t("lastProject"),
+          DEFAULT_PROJECT: t("defaultProject"),
+          CONFIRMATION_MISMATCH: t("mismatch"),
+        },
         t("failed"),
       );
       // A refusal belongs in the dialog (the user can read it); anything else is a toast.
       if (
-        workspaceErrorCode(error) === "LAST_PROJECT" ||
-        workspaceErrorCode(error) === "CONFIRMATION_MISMATCH"
+        code === "LAST_PROJECT" ||
+        code === "DEFAULT_PROJECT" ||
+        code === "CONFIRMATION_MISMATCH"
       ) {
         setEntry({ id: project.id, typed, problem: message });
       } else {

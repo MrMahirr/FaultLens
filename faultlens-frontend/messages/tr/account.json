@@ -6,7 +6,8 @@
     "tabs": {
       "appearance": "Görünüm",
       "account": "Hesap",
-      "notifications": "Bildirimler"
+      "notifications": "Bildirimler",
+      "deletedWorkspaces": "Silinen çalışma alanları"
     }
   }
 }

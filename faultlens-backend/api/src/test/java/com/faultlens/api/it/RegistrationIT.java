@@ -136,6 +136,7 @@ class RegistrationIT extends AbstractIntegrationTest {
         assertThat(config.getBody().at("/data/registration_enabled").asBoolean()).isTrue();
         assertThat(config.getBody().at("/data/google_enabled").asBoolean()).isFalse();
         assertThat(config.getBody().at("/data/password_reset_enabled").asBoolean()).isTrue();
+        assertThat(config.getBody().at("/data/workspace_restore_days").asInt()).isEqualTo(30);
 
         ResponseEntity<JsonNode> registered = postRegister(username, email, "Strong-Pass-1!",
                 "COMPANY", "Acme " + suffix, "en", null);

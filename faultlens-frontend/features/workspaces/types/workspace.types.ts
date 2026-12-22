@@ -24,6 +24,16 @@ export interface Workspace {
   projects: WorkspaceProject[];
 }
 
+/** Soft-deleted workspace the caller owned that is still within its restore window (P11 / 23). */
+export interface DeletedWorkspace {
+  id: number;
+  slug: string;
+  name: string;
+  type: WorkspaceType;
+  deletedAt: string;
+  purgeAfter: string;
+}
+
 export interface ProjectLocation {
   workspaceSlug: string;
   projectSlug: string;

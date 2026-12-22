@@ -68,7 +68,8 @@ function ignoreCancellations(client: QueryClient): void {
  * Pass `projectId` for that project-scoped client: its requests are bound to the project.
  * - staleTime: 30s
  * - gcTime: 5m
- * - retry: 2
+ * - queries.retry: 2
+ * - mutations.retry: 0 (mutations are non-idempotent and must never resend rejected 4xx or timed-out writes)
  * - refetchOnWindowFocus: false
  * - a cancelled mutation never reaches its `onError` (no error toast for it)
  */
@@ -82,7 +83,7 @@ export function createQueryClient(projectId?: number | null): QueryClient {
         refetchOnWindowFocus: false,
       },
       mutations: {
-        retry: 1,
+        retry: 0,
       },
     },
   });

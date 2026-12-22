@@ -181,6 +181,7 @@
         "description": "Posts errors and warnings to the chosen channel as they happen.",
         "url": "Slack webhook URL",
         "urlHint": "Stored encrypted.",
+        "removeUnreadable": "Remove stored Slack webhook URL",
         "test": "Send test message",
         "testSent": "Test message sent to the Slack channel.",
         "testFailed": "The test message could not be sent."
@@ -190,9 +191,16 @@
         "description": "POSTs alarms as JSON to your own system (https).",
         "url": "Webhook URL",
         "urlHint": "Must be a public https:// address. Body: <code>{body}</code>",
+        "removeUnreadable": "Remove stored webhook URL",
         "test": "Send test request",
         "testSent": "Webhook test request sent.",
         "testFailed": "The webhook request failed."
+      },
+      "unreadable": {
+        "warning": "The stored address can no longer be read; enter it again or remove it.",
+        "remove": "Remove",
+        "removed": "Stored webhook address removed.",
+        "removeFailed": "Could not remove the stored address."
       },
       "push": {
         "title": "Browser notifications",

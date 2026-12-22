@@ -6,7 +6,8 @@
     "tabs": {
       "appearance": "Appearance",
       "account": "Account",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "deletedWorkspaces": "Deleted workspaces"
     }
   }
 }

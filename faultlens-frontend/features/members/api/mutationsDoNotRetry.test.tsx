@@ -26,10 +26,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 /**
- * The app's real client retries a failed mutation once (shared/lib/queryClient.ts). None of these
- * calls may repeat: a lost answer to "create staff" would come back as USERNAME_TAKEN for an account
- * that exists, a second "resend" mails again, a second "transfer" is refused because the first worked.
- * The tests use the production factory, because the test client switches retries off and so hides it.
+ * The app's real client does not retry failed mutations by default (`mutations.retry: 0` in
+ * `shared/lib/queryClient.ts`), and each of these hooks also pins `retry: false` as defence in
+ * depth. None of these calls may repeat: a lost answer to "create staff" would come back as
+ * USERNAME_TAKEN for an account that exists, a second "resend" mails again, and a second "transfer"
+ * is refused because the first worked. The tests use the production factory so any regression in
+ * client defaults or hook options is caught here.
  */
 function wrapperFor() {
   const client = createQueryClient();

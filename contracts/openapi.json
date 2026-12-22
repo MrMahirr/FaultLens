@@ -5950,6 +5950,10 @@
           },
           "registration_enabled" : {
             "type" : "boolean"
+          },
+          "workspace_restore_days" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

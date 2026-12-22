@@ -82,10 +82,15 @@ import type {
   VerifyEmailRequest,
 } from "@/features/auth/api/authApi";
 import type { DefaultLanguageDto } from "@/features/settings/api/useDefaultLanguage";
+import type {
+  NotificationSettingsResponseDto,
+  NotificationState,
+} from "@/features/settings/hooks/useNotificationSettings";
 import type { SystemSettingsDto } from "@/features/platform/api/usePlatformSettings";
 import type {
   CreateProjectInput,
   CreateWorkspaceInput,
+  DeletedWorkspace,
   UpdateProjectInput,
   UpdateWorkspaceInput,
   Workspace,
@@ -173,6 +178,7 @@ export type FieldChecks = [
   Expect<SameKeys<CancelEmailChangeResponse, "CancelEmailChangeResponse">>,
   Expect<SameKeys<SystemSettingsDto, "SystemSettingsResponse">>,
   Expect<SameKeys<Workspace, "WorkspaceResponse">>,
+  Expect<SameKeys<DeletedWorkspace, "DeletedWorkspaceResponse">>,
   Expect<SameKeys<WorkspaceProject, "WorkspaceProjectResponse">>,
   Expect<SameKeys<WorkspaceUsage, "WorkspaceUsageResponse">>,
   Expect<SameKeys<UsageMeter, "Usage">>,
@@ -181,6 +187,8 @@ export type FieldChecks = [
   Expect<SameKeys<CreateProjectInput, "CreateProjectRequest">>,
   Expect<SameKeys<UpdateProjectInput, "UpdateProjectRequest">>,
   Expect<SameKeys<DefaultLanguageDto, "DefaultLanguageResponse">>,
+  Expect<SameKeys<NotificationSettingsResponseDto, "NotificationSettingsResponse">>,
+  Expect<SameKeys<NotificationState, "UpdateNotificationRequest">>,
   Expect<SameKeys<WorkspaceMember, "WorkspaceMemberResponse">>,
   Expect<SameKeys<ProjectRoleAssignment, "ProjectRoleAssignment">>,
   Expect<SameKeys<CreateStaffInput, "CreateStaffRequest">>,
@@ -206,6 +214,7 @@ export type EnumChecks = [
   Expect<SameValues<`${AlarmRuleType}`, ApiField<"AlarmRuleResponse", "type">>>,
   Expect<SameValues<`${AlarmChannel}`, Item<ApiField<"AlarmRuleResponse", "channels">>>>,
   Expect<SameValues<WorkspaceType, ApiField<"WorkspaceResponse", "type">>>,
+  Expect<SameValues<WorkspaceType, ApiField<"DeletedWorkspaceResponse", "type">>>,
   Expect<SameValues<WorkspaceRole, ApiField<"WorkspaceResponse", "role">>>,
   Expect<SameValues<WorkspaceRole, ApiField<"WorkspaceMemberResponse", "role">>>,
   Expect<SameValues<WorkspaceRole, ApiField<"InvitationResponse", "role">>>,

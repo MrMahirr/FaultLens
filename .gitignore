@@ -69,6 +69,8 @@ faultlens-frontend/.next/
 faultlens-frontend/out/
 faultlens-frontend/build/
 faultlens-frontend/coverage/
+faultlens-frontend/playwright-report/
+faultlens-frontend/test-results/
 faultlens-frontend/*.tsbuildinfo
 
 # graphify knowledge-graph output (generated, ~20 MB; rebuild with the graphify skill)

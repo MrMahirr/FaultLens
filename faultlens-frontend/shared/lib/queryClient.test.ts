@@ -140,4 +140,28 @@ describe("createQueryClient", () => {
       expect(onError).not.toHaveBeenCalled();
     });
   });
+
+  describe("default mutation retry policy", () => {
+    it("does not retry 4xx mutation errors by default", async () => {
+      const client = createQueryClient();
+      const write = vi.fn(async () => {
+        throw { response: { status: 409, data: { error: { code: "CONCURRENT_CHANGE" } } } };
+      });
+      const observer = new MutationObserver(client, { mutationFn: write });
+
+      await expect(observer.mutate()).rejects.toMatchObject({ response: { status: 409 } });
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not retry network or 5xx mutation errors by default (mutations are non-idempotent)", async () => {
+      const client = createQueryClient();
+      const write = vi.fn(async () => {
+        throw new Error("Network Error");
+      });
+      const observer = new MutationObserver(client, { mutationFn: write });
+
+      await expect(observer.mutate()).rejects.toThrow("Network Error");
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+  });
 });

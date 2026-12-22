@@ -5,6 +5,7 @@ import type { ApiResponse } from "@/shared/types/api.types";
 import type {
   CreateProjectInput,
   CreateWorkspaceInput,
+  DeletedWorkspace,
   UpdateProjectInput,
   UpdateWorkspaceInput,
   Workspace,
@@ -25,6 +26,14 @@ export const WorkspaceApi = {
     return response.data.data;
   },
 
+  listDeleted: async (): Promise<DeletedWorkspace[]> => {
+    const response = await apiClient<ApiResponse<DeletedWorkspace[]>>({
+      method: HttpMethod.GET,
+      url: Endpoints.WORKSPACES.DELETED,
+    });
+    return response.data.data;
+  },
+
   create: async (input: CreateWorkspaceInput): Promise<Workspace> => {
     const response = await apiClient<ApiResponse<Workspace>>({
       method: HttpMethod.POST,
@@ -39,6 +48,24 @@ export const WorkspaceApi = {
       method: HttpMethod.PATCH,
       url: Endpoints.WORKSPACES.DETAIL(id),
       data: input,
+    });
+    return response.data.data;
+  },
+
+  /** Soft-deletes a company workspace; the owner must type the workspace name back. */
+  remove: async (id: number, confirmName: string): Promise<void> => {
+    await apiClient({
+      method: HttpMethod.DELETE,
+      url: Endpoints.WORKSPACES.DETAIL(id),
+      params: { confirm_name: confirmName },
+    });
+  },
+
+  /** Restores a soft-deleted workspace within its 30-day grace period; sources stay disabled. */
+  restore: async (id: number): Promise<Workspace> => {
+    const response = await apiClient<ApiResponse<Workspace>>({
+      method: HttpMethod.POST,
+      url: Endpoints.WORKSPACES.RESTORE(id),
     });
     return response.data.data;
   },

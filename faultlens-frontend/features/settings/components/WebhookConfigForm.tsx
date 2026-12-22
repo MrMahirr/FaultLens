@@ -6,16 +6,28 @@ import { Button } from "@/shared/components/ui/Button";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
 import { getApiErrorMessage } from "@/shared/api/errors";
+import { UnreadableWebhookWarning } from "./UnreadableWebhookWarning";
 
 interface WebhookConfigFormProps {
   webhookUrl: string | null;
+  unreadable?: boolean;
+  removing?: boolean;
+  removeDisabled?: boolean;
   onChange: (value: string) => void;
+  onRemove?: () => void;
 }
 
 const BODY_SHAPE = '{"event":"alarm","title","message","severity","at","url"}';
 
 /** Generic webhook: alarms are POSTed as JSON to a public https URL. */
-export function WebhookConfigForm({ webhookUrl, onChange }: WebhookConfigFormProps) {
+export function WebhookConfigForm({
+  webhookUrl,
+  unreadable = false,
+  removing = false,
+  removeDisabled = false,
+  onChange,
+  onRemove,
+}: WebhookConfigFormProps) {
   const t = useTranslations("settings.notifications");
 
   const handleTest = async () => {
@@ -33,6 +45,14 @@ export function WebhookConfigForm({ webhookUrl, onChange }: WebhookConfigFormPro
 
   return (
     <>
+      {unreadable && onRemove && (
+        <UnreadableWebhookWarning
+          removing={removing}
+          disabled={removeDisabled}
+          onRemove={onRemove}
+          removeLabel={t("webhook.removeUnreadable")}
+        />
+      )}
       <div className="field">
         <label htmlFor="webhook-url" className="label">
           {t("webhook.url")}
