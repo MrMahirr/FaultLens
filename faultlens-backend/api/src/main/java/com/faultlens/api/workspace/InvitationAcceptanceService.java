@@ -84,7 +84,7 @@ public class InvitationAcceptanceService {
                 if (member) {
                     throw new ConflictException("You are already a member of this workspace", "ALREADY_MEMBER");
                 }
-                join(invitation, userId);
+                join(invitation, account);
             }
             return memberships.workspaceOf(userId, workspaceId).orElseThrow(Invitation::invalidToken);
         });
@@ -101,8 +101,11 @@ public class InvitationAcceptanceService {
             accounts.lockNames(newAccount);
             Instant now = Instant.now();
             Invitation invitation = lockInvitation(invited.workspaceId(), request.token()).requireUsable(now);
-            UserAccount account = accounts.create(newAccount, kind -> kind.emailVerifiedAt(now).locale(locale));
-            join(invitation, account.getId());
+            UserAccount account = accounts.create(newAccount, kind -> kind
+                    .emailVerifiedAt(now)
+                    .locale(locale)
+                    .joinedByInvitation(true));
+            join(invitation, account);
             return account;
         });
         return authService.issueSession(registered);
@@ -148,13 +151,18 @@ public class InvitationAcceptanceService {
         return email != null && EmailPolicy.isAscii(email) && invitation.email().equals(EmailPolicy.canonical(email));
     }
 
-    /** Makes the membership with the projects that still exist and uses the invitation up. */
-    private void join(Invitation invitation, long userId) {
+    /** Makes the membership with the projects that still exist, uses the invitation up and marks the account invited. */
+    private void join(Invitation invitation, UserAccount account) {
         long workspaceId = invitation.workspaceId();
+        long userId = account.getId();
         quota.requireRoomForMember(workspaceId);
         members.insert(workspaceId, userId, invitation.role());
         members.replaceProjectRoles(workspaceId, userId, projectRoleRules.live(workspaceId, invitation.projectRoles()));
         invitations.markAccepted(invitation.id(), userId);
+        if (!account.isJoinedByInvitation()) {
+            account.setJoinedByInvitation(true);
+            users.saveAndFlush(account);
+        }
         events.publishEvent(new MembershipChangedEvent(userId));
     }
 }

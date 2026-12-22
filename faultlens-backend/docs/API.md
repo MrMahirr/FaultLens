@@ -71,17 +71,22 @@ X-FaultLens-Project: 1
   the `source_ids` of an alarm rule: `404 SOURCE_NOT_FOUND`).
 - The default project of an existing installation has the id `1`.
 
-### Workspaces and projects (P11 / 11)
+### Workspaces and projects (P11 / 11, 20, 23)
 
 Workspace **OWNER** and **ADMIN** manage a workspace's settings and projects. A project's own role
-(EDITOR, VIEWER) never lets anyone manage it. Transferring ownership and deleting a workspace are
-not part of this API yet (P11 / 23).
+(EDITOR, VIEWER) never lets anyone manage it. Deleting, restoring, converting to company, and
+transferring ownership of a workspace are for its **OWNER** only (the caller's global role decides
+nothing: a platform administrator who is not a member receives `404 WORKSPACE_NOT_FOUND`).
 
 | Endpoint | Does | Success |
 |---|---|---|
-| `GET /api/v1/workspaces` | The user's workspaces with the projects they can open | `200` |
+| `GET /api/v1/workspaces` | The user's live workspaces with the projects they can open | `200` |
+| `GET /api/v1/workspaces/deleted` | Soft-deleted workspaces the caller owned that are still within their restore window (`id`, `slug`, `name`, `type`, `deleted_at`, `purge_after`) | `200` |
 | `POST /api/v1/workspaces` | Platform administrators only (`403` otherwise: the limits are per workspace, so free creation would bypass them). Creates a company workspace; the caller becomes its OWNER and it starts with the project `default`. Body: `name`, optional `slug` | `201` |
 | `PATCH /api/v1/workspaces/{id}` | Renames it or changes its slug. Body: `name` and/or `slug` | `200` |
+| `DELETE /api/v1/workspaces/{id}?confirm_name=<name>` | **OWNER only.** Soft-deletes a `COMPANY` workspace (not the default workspace or `PERSONAL` workspaces); the name must be typed back | `204` |
+| `POST /api/v1/workspaces/{id}/restore` | **OWNER only** (as recorded at deletion time) within the grace period (`purge_after`). Restores the workspace; sources stay disabled | `200` |
+| `POST /api/v1/workspaces/{id}/convert-to-company` | **OWNER only.** Converts a `PERSONAL` workspace to `COMPANY`, once and never back | `200` |
 | `POST /api/v1/workspaces/{id}/projects` | Creates a project. Body: `name`, optional `slug` | `201` |
 | `GET /api/v1/workspaces/{id}/usage` | Owners and admins (`403` for a member, `404` for a stranger): what the workspace holds against its limits (see *Limits per workspace*) | `200` |
 | `PATCH /api/v1/projects/{id}` | Renames a project or changes its slug | `200` |
@@ -100,19 +105,43 @@ may read the server's own resources, see Host sources) and `projects`.
 |---|---|
 | `400 INVALID_SLUG` / `400 RESERVED_SLUG` | The slug breaks the rule above / is reserved |
 | `400 EMPTY_UPDATE` | A `PATCH` without `name` or `slug` |
-| `400 CONFIRMATION_MISMATCH` | `confirm_name` is not the project's name (compared after trimming, case sensitive) |
+| `400 CONFIRMATION_MISMATCH` | `confirm_name` is not the workspace's or project's name (compared after trimming, case sensitive) |
 | `409 SLUG_TAKEN` | The slug is in use. `error.suggestion` holds the next free one (`acme-2`) |
+| `409 DEFAULT_WORKSPACE_PROTECTED` | The installation's default workspace (id `1`) cannot be deleted |
+| `409 PERSONAL_WORKSPACE_PROTECTED` | A `PERSONAL` workspace cannot be deleted here; it is removed with account deletion (or convert it to `COMPANY` first) |
+| `409 ALREADY_COMPANY` | `POST /workspaces/{id}/convert-to-company`: the workspace is already `COMPANY` |
+| `409 DEFAULT_PROJECT` | The installation's default project (id `1`) cannot be deleted |
 | `409 LAST_PROJECT` | The project is the last live one of its workspace |
+| `409 CONCURRENT_CHANGE` | `POST /workspaces/{id}/restore`: the workspace row is currently locked by another update/purge batch (retryable) |
 | `409 QUOTA_EXCEEDED` | `POST /workspaces/{id}/projects`: the workspace has reached its limit of projects (see *Limits per workspace* below) |
-| `403` | A workspace member who can open the project but does not manage it |
-| `404 WORKSPACE_NOT_FOUND` / `404 PROJECT_NOT_FOUND` | Missing **or** not the caller's: the same answer |
+| `403` | A workspace member who can open the workspace/project but lacks the required role |
+| `404 WORKSPACE_NOT_FOUND` / `404 PROJECT_NOT_FOUND` | Missing, deleted, expired restore window, **or** not the caller's: the same answer |
 | `422 VALIDATION_FAILED` | A blank or over-long (100) name |
+
+**Deleting a workspace is a soft delete (P11 / 23).** In one transaction `deleted_at` and
+`purge_after` (default 30 days, `faultlens.workspaces.purge-after-days`) are set, all sources of the
+workspace are disabled (and locally running collector streams stopped), pending invitations are
+cancelled, cached alarm rules are invalidated, and members' live WebSocket sessions are closed.
+Immediately, every member receives `404` on workspace, member, invitation, project, log, source,
+and alarm endpoints (never `403`, so existence is not revealed), API keys / HTTP ingest receive
+`401 INVALID_API_KEY` identically to an unknown key, and alarm rules/notifications/quotas stop.
+Before `purge_after`, the owner recorded at deletion time can list it via `GET /api/v1/workspaces/deleted`
+and restore it via `POST /api/v1/workspaces/{id}/restore` (everyone else and requests after
+`purge_after` receive `404 WORKSPACE_NOT_FOUND` without locking the workspace; a lock timeout on a
+concurrent purge batch answers `409 CONCURRENT_CHANGE`). **Sources remain disabled after restore** until
+re-enabled by the owner; cancelled invitations remain cancelled. A soft-deleted workspace does not
+block sole-owner account deletion (`409 SOLE_OWNER`). After `purge_after`, the hourly
+`WorkspacePurgeJob` permanently deletes all rows in chunks (default 10,000), closes staff accounts
+exclusive to the purged company via `AccountDeletionService`, preserves `users.joined_by_invitation`
+so previously invited open accounts stay unmanaged by the default workspace after purge, purges
+expired soft-deleted projects in live workspaces (never the default project, id `1`), and removes
+old unaccepted expired/cancelled invitations (never accepted invitations of open accounts).
 
 **Deleting a project is a soft delete.** In one transaction the project gets `deleted_at`, its sources
 are disabled, its API keys revoked and its alarm rules disabled; its users' sessions are closed and
 their live logs stop. The project then disappears from `GET /workspaces`, answers `404
 PROJECT_NOT_FOUND` for everyone and cannot be selected with `X-FaultLens-Project`. The rows stay until
-the purge job of P11 / 23 removes them. See ADR 0005.
+`WorkspacePurgeJob` removes them after the grace period. See ADR 0005.
 
 ### Platform (P11 / 11)
 

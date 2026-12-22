@@ -204,6 +204,16 @@ faultlens:
   quota:
     # How often the workspaces are checked for the 80 % and 100 % notices of their daily lines.
     notice-interval: ${QUOTA_NOTICE_INTERVAL:PT1M}
+  workspaces:
+    # Grace period in days before a soft-deleted workspace (or project) is permanently purged (P11 / 23).
+    purge-after-days: ${WORKSPACE_PURGE_AFTER_DAYS:30}
+  purge:
+    # How often WorkspacePurgeJob runs to permanently remove expired soft-deleted workspaces, projects and invitations.
+    interval: ${PURGE_INTERVAL:PT1H}
+    # Maximum rows deleted per batch transaction during purge.
+    batch-size: ${PURGE_BATCH_SIZE:10000}
+    # Days after expiry or revocation before unaccepted invitations are deleted.
+    invitation-retention-days: ${PURGE_INVITATION_RETENTION_DAYS:30}
   collector:
     file:
       # Comma-separated directories LOCAL_FILE sources may read; anything else is rejected.

@@ -91,6 +91,9 @@ public class ProjectService {
             catalog.lockWorkspace(found.workspaceId()).orElseThrow(WorkspaceAccessPolicy::projectNotFound);
             ProjectRow current = catalog.findProject(projectId).orElseThrow(WorkspaceAccessPolicy::projectNotFound);
             policy.requireProjectManager(userId, current);
+            if (current.id() == DefaultWorkspaceMembership.DEFAULT_PROJECT_ID) {
+                throw new ConflictException("The default project cannot be deleted", "DEFAULT_PROJECT");
+            }
             if (catalog.liveProjects(current.workspaceId()) <= 1) {
                 throw new ConflictException("The last project of a workspace cannot be deleted", "LAST_PROJECT");
             }

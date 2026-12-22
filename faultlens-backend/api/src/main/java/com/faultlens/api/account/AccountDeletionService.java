@@ -18,11 +18,14 @@ import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import com.faultlens.api.workspace.MembershipChangedEvent;
 import com.faultlens.api.workspace.SoleOwnerException;
 import com.faultlens.api.workspace.SuperOwners;
+import com.faultlens.api.workspace.WorkspaceCatalog;
+import com.faultlens.collector.service.CollectorOrchestrator;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ForbiddenException;
 import com.faultlens.common.exception.ResourceNotFoundException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,8 +34,9 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.IntFunction;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DeadlockLoserDataAccessException;
@@ -88,10 +92,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class AccountDeletionService {
     /** One normal attempt and two with a random suffix; only a legacy account can hold the name. */
     static final int NAME_ATTEMPTS = 3;
+    static final int DEFAULT_PURGE_AFTER_DAYS = 30;
 
     public enum DeleteOutcome {
         DELETED,
@@ -113,6 +117,49 @@ public class AccountDeletionService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final SuperOwners superOwners;
+    private final WorkspaceCatalog workspaceCatalog;
+    private final CollectorOrchestrator collector;
+    private final int purgeAfterDays;
+
+    @Autowired
+    public AccountDeletionService(
+            UserAccountRepository userRepository,
+            AuthService authService,
+            AuthProperties properties,
+            AuthTokenService tokenService,
+            AuthRateLimiter rateLimiter,
+            RefreshTokenStore refreshTokens,
+            UsernameReservationStore usernameReservations,
+            LoginAttemptLimiter loginLimiter,
+            AccountMailer mailer,
+            ApplicationEventPublisher eventPublisher,
+            DefaultWorkspaceMembership defaultWorkspace,
+            AccountNameScrubber nameScrubber,
+            JdbcTemplate jdbc,
+            TransactionTemplate transaction,
+            SuperOwners superOwners,
+            WorkspaceCatalog workspaceCatalog,
+            CollectorOrchestrator collector,
+            @Value("${faultlens.workspaces.purge-after-days:" + DEFAULT_PURGE_AFTER_DAYS + "}") int purgeAfterDays) {
+        this.userRepository = userRepository;
+        this.authService = authService;
+        this.properties = properties;
+        this.tokenService = tokenService;
+        this.rateLimiter = rateLimiter;
+        this.refreshTokens = refreshTokens;
+        this.usernameReservations = usernameReservations;
+        this.loginLimiter = loginLimiter;
+        this.mailer = mailer;
+        this.eventPublisher = eventPublisher;
+        this.defaultWorkspace = defaultWorkspace;
+        this.nameScrubber = nameScrubber;
+        this.jdbc = jdbc;
+        this.transaction = transaction;
+        this.superOwners = superOwners;
+        this.workspaceCatalog = workspaceCatalog;
+        this.collector = collector;
+        this.purgeAfterDays = Math.max(0, purgeAfterDays);
+    }
 
     private static final String SELF_DELETION_REFUSED = "A super owner cannot delete the account: revoke the right "
             + "first with deploy/super-owner.sh";
@@ -278,6 +325,61 @@ public class AccountDeletionService {
     }
 
     /**
+     * Closes an orphaned staff account whose managing company workspace is being permanently purged
+     * (P11 / 23), reusing the exact lock order, anonymization, name scrubbing and fail-closed session
+     * revocation of {@link #deleteManagedAccount}.
+     *
+     * <p>Accounts that belong to any other workspace (or are protected as a super owner or the last
+     * live platform administrator) are not deleted: their {@code managed_by_workspace_id} is cleared
+     * instead so they stay open as independent accounts.
+     *
+     * @return {@code true} if the account was anonymized and closed, {@code false} if it was already
+     *     deleted, no longer managed by {@code purgedWorkspaceId}, the workspace is no longer eligible
+     *     for purge (e.g. restored concurrently), or the account stayed open
+     */
+    public boolean deleteOrphanedStaffAccount(long targetUserId, long purgedWorkspaceId,
+                                              Instant now, int defaultPurgeAfterDays) {
+        return Boolean.TRUE.equals(retryOnNameClash(NAME_ATTEMPTS, attempt -> transaction.execute(status -> {
+            jdbc.execute("SET LOCAL lock_timeout = '5s'");
+            defaultWorkspace.lockDefaultWorkspace();
+            UserAccount locked = userRepository.findByIdForUpdate(targetUserId)
+                    .filter(account -> !account.isDeleted())
+                    .orElse(null);
+            if (locked == null || !Long.valueOf(purgedWorkspaceId).equals(locked.getManagedByWorkspaceId())) {
+                return false;
+            }
+            Timestamp nowTs = Timestamp.from(now);
+            Timestamp fallbackCutoff = Timestamp.from(now.minus(Duration.ofDays(defaultPurgeAfterDays)));
+            List<Long> expired = jdbc.queryForList("""
+                    SELECT id FROM workspaces
+                     WHERE id = ?
+                       AND id <> ?
+                       AND deleted_at IS NOT NULL
+                       AND (purge_after <= ? OR (purge_after IS NULL AND deleted_at <= ?))
+                       FOR UPDATE
+                    """, Long.class, purgedWorkspaceId, DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID,
+                    nowTs, fallbackCutoff);
+            if (expired.isEmpty()) {
+                return false;
+            }
+            if (hasOtherWorkspaceMembership(targetUserId, purgedWorkspaceId)) {
+                clearManagement(targetUserId, purgedWorkspaceId);
+                return false;
+            }
+            if (superOwners.isSuperOwner(targetUserId)
+                    || ((locked.isPlatformAdmin() || Roles.ADMIN.equals(locked.getRole()))
+                            && !hasOtherPlatformAdmin(targetUserId))) {
+                log.warn("Keeping protected staff account {} independent during purge of workspace {}",
+                        targetUserId, purgedWorkspaceId);
+                clearManagement(targetUserId, purgedWorkspaceId);
+                return false;
+            }
+            anonymize(locked, List.of(), attempt);
+            return true;
+        })));
+    }
+
+    /**
      * Runs {@code work} (one deleting transaction) again when the anonymized name clashed with a
      * unique index (up to {@code attempts} tries, picking a suffixed name on subsequent tries) or
      * once on a transient lock/deadlock failure, keeping the current name attempt. Lock failures are
@@ -385,15 +487,21 @@ public class AccountDeletionService {
         String formerEmail = user.getEmail();
         String formerUsername = user.getUsername();
         String formerLocale = user.getLocale();
-        Timestamp nowTs = Timestamp.from(Instant.now());
+        Instant now = Instant.now();
+        Timestamp nowTs = Timestamp.from(now);
+        Instant purgeAfter = now.plus(Duration.ofDays(purgeAfterDays));
 
         // Soft-delete workspaces where this user is the sole member (never the default one, see above).
         List<Long> affectedProjectIds = new ArrayList<>();
+        List<Long> softDeletedWorkspaceIds = new ArrayList<>();
         for (WorkspaceMembership ws : workspaces) {
             if (ws.id() != DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID && !hasOtherMembers(ws.id(), userId)) {
                 affectedProjectIds.addAll(jdbc.queryForList(
                         "SELECT id FROM projects WHERE workspace_id = ? AND deleted_at IS NULL", Long.class, ws.id()));
-                jdbc.update("UPDATE workspaces SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", nowTs, ws.id());
+                workspaceCatalog.markWorkspaceDeleted(ws.id(), now, purgeAfter);
+                workspaceCatalog.disableWorkspaceSources(ws.id());
+                workspaceCatalog.revokePendingInvitations(ws.id(), now);
+                softDeletedWorkspaceIds.add(ws.id());
             }
         }
 
@@ -437,8 +545,10 @@ public class AccountDeletionService {
         }
         eventPublisher.publishEvent(new MembershipChangedEvent(userId));
 
-        // Release Redis username reservation and clear lockout counters strictly after commit.
+        // Release Redis username reservation, stop collector sources of soft-deleted workspaces,
+        // and clear lockout counters strictly after commit.
         afterCommit(() -> {
+            softDeletedWorkspaceIds.forEach(collector::stopWorkspaceSources);
             usernameReservations.release(formerUsername);
             loginLimiter.reset(userId, formerUsername);
             loginLimiter.reset(null, formerUsername);
@@ -489,6 +599,18 @@ public class AccountDeletionService {
                 "SELECT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id = ? AND role = 'OWNER' AND user_id <> ?)",
                 Boolean.class, workspaceId, userId);
         return Boolean.TRUE.equals(exists);
+    }
+
+    private boolean hasOtherWorkspaceMembership(long userId, long excludedWorkspaceId) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM workspace_members WHERE user_id = ? AND workspace_id <> ?)",
+                Boolean.class, userId, excludedWorkspaceId);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    private void clearManagement(long userId, long workspaceId) {
+        jdbc.update("UPDATE users SET managed_by_workspace_id = NULL WHERE id = ? AND managed_by_workspace_id = ?",
+                userId, workspaceId);
     }
 
     /**

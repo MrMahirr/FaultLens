@@ -41,4 +41,7 @@ public class Workspace {
 
     @Column(name = "deleted_at")
     private Instant deletedAt;
+
+    @Column(name = "purge_after")
+    private Instant purgeAfter;
 }

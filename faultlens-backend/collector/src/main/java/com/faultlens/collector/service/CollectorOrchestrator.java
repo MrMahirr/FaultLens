@@ -400,6 +400,25 @@ public class CollectorOrchestrator {
         health.idle(source);
     }
 
+    /**
+     * Stops every running source of a soft-deleted workspace on this instance immediately (P11 / 23).
+     * Other instances stop theirs on the next {@link #reconcile()} pass because the sources were
+     * disabled and the workspace is marked deleted.
+     */
+    public void stopWorkspaceSources(long workspaceId) {
+        for (RunningTask task : List.copyOf(runningTasks.values())) {
+            if (Long.valueOf(workspaceId).equals(task.source().getWorkspaceId())) {
+                Long sourceId = task.source().getId();
+                if (sourceId != null) {
+                    haltedSources.remove(sourceId);
+                    stopLocal(sourceId);
+                    leases.revoke(sourceId);
+                    health.forget(sourceId);
+                }
+            }
+        }
+    }
+
     private boolean isHalted(LogSource source) {
         return haltedSources.contains(source.getId()) || isPersistedTerminalError(source);
     }

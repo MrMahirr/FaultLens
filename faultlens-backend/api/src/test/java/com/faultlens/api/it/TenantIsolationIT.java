@@ -410,11 +410,19 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         // Global authenticated read
         put(table, HttpMethod.GET, "/api/v1/settings/language", EndpointSpec.globalAuthenticated("/api/v1/settings/language"));
 
-        // Workspace and project management (P11 / 11): by id, without a project header
+        // Workspace and project management (P11 / 11, 23): by id, without a project header
         put(table, HttpMethod.PATCH, "/api/v1/workspaces/{id}", EndpointSpec.management(
                 d -> "/api/v1/workspaces/" + d.project().workspaceId(),
                 f -> Map.of("name", "hijack-" + UUID.randomUUID()),
                 TenantIsolationIT::assertOwnWorkspaceManagement));
+        put(table, HttpMethod.DELETE, "/api/v1/workspaces/{id}", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "?confirm_name=" + d.marker(),
+                f -> null,
+                TenantIsolationIT::assertOwnWorkspaceDeletion));
+        put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/restore", EndpointSpec.management(
+                d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/restore",
+                f -> null,
+                TenantIsolationIT::assertOwnWorkspaceRestore));
         put(table, HttpMethod.POST, "/api/v1/workspaces/{id}/convert-to-company", EndpointSpec.management(
                 d -> "/api/v1/workspaces/" + d.project().workspaceId() + "/convert-to-company",
                 f -> null,
@@ -539,6 +547,8 @@ class TenantIsolationIT extends AbstractIntegrationTest {
                 "/api/v1/settings/notifications/test/push", f -> null, HttpStatus.OK));
         put(table, HttpMethod.GET, "/api/v1/workspaces", EndpointSpec.selfAccount(
                 "/api/v1/workspaces", f -> null, HttpStatus.OK, TenantIsolationIT::assertWorkspacesIsolated));
+        put(table, HttpMethod.GET, "/api/v1/workspaces/deleted", EndpointSpec.selfAccount(
+                "/api/v1/workspaces/deleted", f -> null, HttpStatus.OK, TenantIsolationIT::assertDeletedWorkspacesIsolated));
         // Creating a workspace is for platform administrators only (P11 / 22): a
         // workspace owner is refused whatever project header is sent. WorkspaceManagementIT covers 201.
         put(table, HttpMethod.POST, "/api/v1/workspaces", EndpointSpec.globalAdmin(
@@ -1182,6 +1192,55 @@ class TenantIsolationIT extends AbstractIntegrationTest {
         assertThat(renamed.getBody().at("/data/name").asText()).isEqualTo(name);
         assertError(exchange(HttpMethod.PATCH, path, fixtures.editorA().token(), Map.of("name", "nope")),
                 HttpStatus.FORBIDDEN, "ACCESS_DENIED", "PATCH " + path + " as editor");
+    }
+
+    /** Deletes a disposable company workspace of A: A's own workspace stays for the other checks. */
+    private void assertOwnWorkspaceDeletion(JsonNode ignored) {
+        String name = CREATED_PREFIX + "del-" + UUID.randomUUID().toString().substring(0, 8);
+        String slug = "iso-del-" + UUID.randomUUID().toString().substring(0, 8);
+        long disposable = owner.queryForObject(
+                "INSERT INTO workspaces (slug, name, type) VALUES (?, ?, 'COMPANY') RETURNING id",
+                Long.class, slug, name);
+        tenants.joinWorkspace(fixtures.ownerA(), disposable, "OWNER");
+        tenants.joinWorkspace(fixtures.editorA(), disposable, "MEMBER");
+        String path = "/api/v1/workspaces/" + disposable;
+
+        assertError(exchange(HttpMethod.DELETE, path + "?confirm_name=" + name, fixtures.editorA().token(), null),
+                HttpStatus.FORBIDDEN, "ACCESS_DENIED", "DELETE " + path + " as member");
+        assertError(exchange(HttpMethod.DELETE, path, fixtures.ownerA().token(), null),
+                HttpStatus.BAD_REQUEST, "CONFIRMATION_MISMATCH", "DELETE " + path + " without confirm_name");
+        assertThat(exchange(HttpMethod.DELETE, path + "?confirm_name=" + name, fixtures.ownerA().token(), null)
+                .getStatusCode()).as("DELETE %s as owner", path).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    /** Deletes and restores a disposable company workspace of A; a non-owner gets 404 on restore. */
+    private void assertOwnWorkspaceRestore(JsonNode ignored) {
+        String name = CREATED_PREFIX + "res-" + UUID.randomUUID().toString().substring(0, 8);
+        String slug = "iso-res-" + UUID.randomUUID().toString().substring(0, 8);
+        long disposable = owner.queryForObject(
+                "INSERT INTO workspaces (slug, name, type) VALUES (?, ?, 'COMPANY') RETURNING id",
+                Long.class, slug, name);
+        tenants.joinWorkspace(fixtures.ownerA(), disposable, "OWNER");
+        tenants.joinWorkspace(fixtures.editorA(), disposable, "MEMBER");
+        String base = "/api/v1/workspaces/" + disposable;
+        try {
+            assertThat(exchange(HttpMethod.DELETE, base + "?confirm_name=" + name, fixtures.ownerA().token(), null)
+                    .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            assertError(exchange(HttpMethod.POST, base + "/restore", fixtures.editorA().token(), null),
+                    HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "POST restore as non-owner");
+            ResponseEntity<JsonNode> restored = exchange(HttpMethod.POST, base + "/restore",
+                    fixtures.ownerA().token(), null);
+            assertThat(restored.getStatusCode()).as("POST %s/restore as owner", base).isEqualTo(HttpStatus.OK);
+            assertThat(restored.getBody().at("/data/id").asLong()).isEqualTo(disposable);
+        } finally {
+            owner.update("DELETE FROM workspaces WHERE id = ?", disposable);
+        }
+    }
+
+    private void assertDeletedWorkspacesIsolated(JsonNode body) {
+        List<Long> ids = extractIds(body.at("/data"));
+        assertThat(ids).as("GET /api/v1/workspaces/deleted must never include tenant B")
+                .doesNotContain(fixtures.foreign().project().workspaceId());
     }
 
     /** A's workspace is a company already (the owner is told so); a member of A may not even ask. */

@@ -79,4 +79,12 @@ public final class WorkspaceDtos {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Usage(Long used, Long limit) {
     }
+
+    /**
+     * A soft-deleted workspace that the caller owned and can still restore before its purge deadline (P11 / 23).
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record DeletedWorkspaceResponse(Long id, String slug, String name, WorkspaceType type,
+                                           Instant deletedAt, Instant purgeAfter) {
+    }
 }

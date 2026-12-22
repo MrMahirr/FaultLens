@@ -11,6 +11,7 @@ import com.faultlens.api.security.Actor;
 import com.faultlens.api.security.JwtService;
 import com.faultlens.api.service.AlarmRuleService;
 import com.faultlens.api.service.ApiKeyService;
+import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import com.faultlens.api.dto.AlarmRuleDtos.AlarmRuleRequest;
 import com.faultlens.api.model.AlarmRuleType;
 import com.faultlens.common.enums.Severity;
@@ -394,6 +395,28 @@ class WorkspaceManagementIT extends AbstractIntegrationTest {
                 HttpStatus.CONFLICT, "LAST_PROJECT", "only project");
         assertThat(owner.queryForObject("SELECT deleted_at IS NULL FROM projects WHERE id = ?", Boolean.class,
                 project.projectId())).isTrue();
+    }
+
+    @Test
+    void theDefaultProjectCannotBeDeletedEvenWhenAnotherProjectExists() {
+        ResponseEntity<JsonNode> extra = exchange(HttpMethod.POST,
+                "/api/v1/workspaces/" + DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID + "/projects",
+                adminToken(), Map.of("name", CREATED + "extra-" + UUID.randomUUID().toString().substring(0, 8)));
+        assertThat(extra.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        long extraId = extra.getBody().at("/data/id").asLong();
+        try {
+            String defaultName = owner.queryForObject("SELECT name FROM projects WHERE id = ?", String.class,
+                    DefaultWorkspaceMembership.DEFAULT_PROJECT_ID);
+            String path = "/api/v1/projects/" + DefaultWorkspaceMembership.DEFAULT_PROJECT_ID
+                    + "?confirm_name=" + java.net.URLEncoder.encode(defaultName, java.nio.charset.StandardCharsets.UTF_8);
+
+            assertError(exchange(HttpMethod.DELETE, path, adminToken(), null),
+                    HttpStatus.CONFLICT, "DEFAULT_PROJECT", "default project");
+            assertThat(owner.queryForObject("SELECT deleted_at IS NULL FROM projects WHERE id = ?", Boolean.class,
+                    DefaultWorkspaceMembership.DEFAULT_PROJECT_ID)).isTrue();
+        } finally {
+            owner.update("DELETE FROM projects WHERE id = ?", extraId);
+        }
     }
 
     @Test

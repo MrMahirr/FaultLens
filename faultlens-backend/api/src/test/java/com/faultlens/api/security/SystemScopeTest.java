@@ -30,7 +30,8 @@ class SystemScopeTest {
             "AccountGroupLocks.lockGroupsOf", "an account has groups in several projects, all locked before it is deleted",
             "AccountNameScrubber.replaceStoredNames", "a deleted account's former name is stored in all projects",
             "QuotaService.sourcesOf", "the sources of a workspace in all its projects count against its limit",
-            "SecretReencryptionJob.reencryptLogSourcesBatch", "re-encrypts stored secrets in log_sources across all projects on startup and key rotation");
+            "SecretReencryptionJob.reencryptLogSourcesBatch", "re-encrypts stored secrets in log_sources across all projects on startup and key rotation",
+            "WorkspaceCatalog.disableWorkspaceSources", "soft-deleting a workspace disables all of its sources across all its projects in one transaction");
 
     @ArchTest
     static void onlyTheseMethodsUseTheSystemScope(JavaClasses classes) {

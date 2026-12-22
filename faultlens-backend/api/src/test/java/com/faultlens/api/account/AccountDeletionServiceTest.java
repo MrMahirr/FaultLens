@@ -24,6 +24,8 @@ import com.faultlens.api.service.AuthService;
 import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import com.faultlens.api.workspace.SoleOwnerException;
 import com.faultlens.api.workspace.SuperOwners;
+import com.faultlens.api.workspace.WorkspaceCatalog;
+import com.faultlens.collector.service.CollectorOrchestrator;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
@@ -53,6 +55,9 @@ class AccountDeletionServiceTest {
     private DefaultWorkspaceMembership defaultWorkspace;
     private AccountNameScrubber nameScrubber;
     private JdbcTemplate jdbc;
+    private SuperOwners superOwners;
+    private WorkspaceCatalog workspaceCatalog;
+    private CollectorOrchestrator collector;
     private AccountDeletionService service;
 
     @BeforeEach
@@ -66,6 +71,9 @@ class AccountDeletionServiceTest {
         defaultWorkspace = mock(DefaultWorkspaceMembership.class);
         nameScrubber = mock(AccountNameScrubber.class);
         jdbc = mock(JdbcTemplate.class);
+        superOwners = mock(SuperOwners.class);
+        workspaceCatalog = mock(WorkspaceCatalog.class);
+        collector = mock(CollectorOrchestrator.class);
         PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
         when(txManager.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> new SimpleTransactionStatus());
         service = new AccountDeletionService(
@@ -83,7 +91,10 @@ class AccountDeletionServiceTest {
                 nameScrubber,
                 jdbc,
                 new TransactionTemplate(txManager),
-                mock(SuperOwners.class));
+                superOwners,
+                workspaceCatalog,
+                collector,
+                30);
     }
 
     @Test
@@ -235,6 +246,63 @@ class AccountDeletionServiceTest {
         when(userRepository.findByIdForUpdate(4L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.deleteManagedAccount(4L, 20L, () -> { }))
                 .hasFieldOrPropertyWithValue("errorCode", "MEMBER_NOT_FOUND");
+        verify(nameScrubber, never()).replaceStoredNames(anyLong(), anyString());
+        verify(refreshTokens, never()).revokeAllStrict(anyLong());
+    }
+
+    /* ── Orphaned staff accounts during workspace purge (P11 / 23) ── */
+
+    @Test
+    void orphanedStaffAccountOfPurgedWorkspaceIsDeletedWithStandardRules() {
+        Instant now = Instant.parse("2026-12-22T12:00:00Z");
+        UserAccount staff = UserAccount.builder().id(7L).username("staff7").role("VIEWER")
+                .managedByWorkspaceId(20L).build();
+        when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(staff));
+        when(jdbc.queryForList(contains("FROM workspaces"), eq(Long.class), eq(20L), eq(1L), any(), any()))
+                .thenReturn(List.of(20L));
+        when(jdbc.queryForObject(contains("workspace_id <> ?"), eq(Boolean.class), eq(7L), eq(20L)))
+                .thenReturn(false);
+        when(jdbc.queryForObject(contains("lower(username) = lower(?)"), eq(Boolean.class), eq(7L), eq("deleted-7")))
+                .thenReturn(false);
+
+        assertThat(service.deleteOrphanedStaffAccount(7L, 20L, now, 30)).isTrue();
+
+        var order = inOrder(defaultWorkspace, userRepository, nameScrubber, refreshTokens);
+        order.verify(defaultWorkspace).lockDefaultWorkspace();
+        order.verify(userRepository).findByIdForUpdate(7L);
+        order.verify(nameScrubber).replaceStoredNames(7L, "deleted-7");
+        order.verify(refreshTokens).revokeAllStrict(7L);
+    }
+
+    @Test
+    void orphanedStaffAccountWithOtherWorkspaceMembershipStaysOpenAndBecomesIndependent() {
+        Instant now = Instant.parse("2026-12-22T12:00:00Z");
+        UserAccount staff = UserAccount.builder().id(8L).username("staff8").role("VIEWER")
+                .managedByWorkspaceId(20L).build();
+        when(userRepository.findByIdForUpdate(8L)).thenReturn(Optional.of(staff));
+        when(jdbc.queryForList(contains("FROM workspaces"), eq(Long.class), eq(20L), eq(1L), any(), any()))
+                .thenReturn(List.of(20L));
+        when(jdbc.queryForObject(contains("workspace_id <> ?"), eq(Boolean.class), eq(8L), eq(20L)))
+                .thenReturn(true);
+
+        assertThat(service.deleteOrphanedStaffAccount(8L, 20L, now, 30)).isFalse();
+
+        verify(jdbc).update(contains("managed_by_workspace_id = NULL"), eq(8L), eq(20L));
+        verify(nameScrubber, never()).replaceStoredNames(anyLong(), anyString());
+        verify(refreshTokens, never()).revokeAllStrict(anyLong());
+    }
+
+    @Test
+    void orphanedStaffAccountIsUntouchedWhenWorkspaceWasRestoredBeforeLock() {
+        Instant now = Instant.parse("2026-12-22T12:00:00Z");
+        UserAccount staff = UserAccount.builder().id(9L).username("staff9").role("VIEWER")
+                .managedByWorkspaceId(20L).build();
+        when(userRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(staff));
+        when(jdbc.queryForList(contains("FROM workspaces"), eq(Long.class), eq(20L), eq(1L), any(), any()))
+                .thenReturn(List.of());
+
+        assertThat(service.deleteOrphanedStaffAccount(9L, 20L, now, 30)).isFalse();
+
         verify(nameScrubber, never()).replaceStoredNames(anyLong(), anyString());
         verify(refreshTokens, never()).revokeAllStrict(anyLong());
     }

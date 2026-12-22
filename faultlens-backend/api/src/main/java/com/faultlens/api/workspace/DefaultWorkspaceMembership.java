@@ -117,10 +117,11 @@ public class DefaultWorkspaceMembership {
      * already set). Must run after membership updates so ownership transfers are reflected.
      *
      * <p>An unmanaged account stays unmanaged when it is a member of another live workspace or ever
-     * accepted an invitation (P11 / 19): the managers of the default workspace could otherwise reset its
-     * password and act in that workspace. The caller holds the account's row lock, which accepting an
-     * invitation takes as well: either the acceptance is committed and seen here, or it comes second and
-     * finds the account managed.
+     * accepted an invitation (P11 / 19, V50): the managers of the default workspace could otherwise
+     * reset its password and act in that workspace. {@code users.joined_by_invitation} keeps this
+     * durable even after the inviting workspace and its {@code workspace_invitations} rows are purged.
+     * The caller holds the account's row lock, which accepting an invitation takes as well: either the
+     * acceptance is committed and seen here, or it comes second and finds the account managed.
      */
     private void syncAccountManagement(long userId, boolean admin) {
         jdbc.update("""
@@ -143,6 +144,7 @@ public class DefaultWorkspaceMembership {
                                     WHERE wm.user_id = users.id
                                       AND wm.workspace_id <> ?
                                )
+                               OR joined_by_invitation
                                OR EXISTS (SELECT 1 FROM workspace_invitations i WHERE i.accepted_by = users.id)
                            ) THEN NULL
                            ELSE COALESCE(managed_by_workspace_id, ?)

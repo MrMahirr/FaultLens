@@ -66,8 +66,8 @@ class RowLevelSecurityIT extends AbstractIntegrationTest {
             Map.entry("pending_registrations", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("notification_settings", "DELETE, INSERT, SELECT, UPDATE"),
             Map.entry("system_settings", "SELECT, UPDATE"),
-            // Columns, not tables (V34 + V39 + V45): who may create, rename, soft-delete and convert them, and nothing else.
-            Map.entry("workspaces", "INSERT(name), INSERT(slug), INSERT(type), SELECT, UPDATE(deleted_at), UPDATE(name), UPDATE(slug), UPDATE(type)"),
+            // Columns, not tables (V34 + V39 + V45 + V49): who may create, rename, soft-delete, restore and convert them, and nothing else.
+            Map.entry("workspaces", "INSERT(name), INSERT(slug), INSERT(type), SELECT, UPDATE(deleted_at), UPDATE(name), UPDATE(purge_after), UPDATE(slug), UPDATE(type)"),
             Map.entry("workspace_members", "DELETE, INSERT, SELECT, UPDATE"),
             // V44: looked up by token before a workspace is known. Whom it invites, and as what, never changes.
             Map.entry("workspace_invitations", "DELETE, INSERT, SELECT, UPDATE(accepted_at), UPDATE(accepted_by), "

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.faultlens.api.account.AuthTokenService;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.workspace.WorkspaceProvisioner.ProvisionedWorkspace;
+import com.faultlens.api.workspace.WorkspacePurgeJob;
 import com.faultlens.api.workspace.WorkspaceType;
 import java.sql.Connection;
 import java.sql.Statement;
@@ -48,6 +49,8 @@ class InvitationIT extends AbstractAccountIT {
 
     @Autowired
     private UserAccountRepository users;
+    @Autowired
+    private WorkspacePurgeJob workspacePurgeJob;
 
     private long ownerId;
     private String ownerToken;
@@ -936,6 +939,52 @@ class InvitationIT extends AbstractAccountIT {
         owner.update("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?", workspace, invited);
         changeRole(invited, "VIEWER");
         assertThat(managedBy(invited)).isNull();
+    }
+
+    @Test
+    void anInvitedUserStaysUnmanagedAndCanAcceptNewInvitationsAfterTheInvitingWorkspaceIsPurged() throws Exception {
+        String email = email("purged-ws");
+        String username = "inv-purged-" + shortId();
+        assertThat(register(inviteAndReadToken(email, "MEMBER", projectRole(project, "VIEWER")), username, PASSWORD)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        long invited = trackUser(username);
+        assertThat(owner.queryForObject("SELECT joined_by_invitation FROM users WHERE id = ?", Boolean.class, invited))
+                .isTrue();
+
+        // Owner soft-deletes the inviting company workspace, and WorkspacePurgeJob permanently purges it
+        // (removing all workspace_invitations rows of that workspace).
+        String wsName = owner.queryForObject("SELECT name FROM workspaces WHERE id = ?", String.class, workspace);
+        String deletePath = "/api/v1/workspaces/" + workspace + "?confirm_name="
+                + java.net.URLEncoder.encode(wsName, java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(exchange(HttpMethod.DELETE, deletePath, ownerToken, null).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        owner.update("UPDATE workspaces SET deleted_at = now() - interval '31 days', "
+                + "purge_after = now() - interval '1 day' WHERE id = ?", workspace);
+
+        WorkspacePurgeJob.PurgeSummary summary = workspacePurgeJob.runPurge();
+        assertThat(summary.workspacesPurged()).isGreaterThanOrEqualTo(1);
+        assertThat(summary.failures()).isZero();
+        assertThat(owner.queryForObject("SELECT count(*) FROM workspaces WHERE id = ?", Long.class, workspace)).isZero();
+        assertThat(owner.queryForObject("SELECT count(*) FROM workspace_invitations WHERE accepted_by = ?",
+                Long.class, invited)).isZero();
+        assertThat(owner.queryForObject("SELECT joined_by_invitation FROM users WHERE id = ?", Boolean.class, invited))
+                .isTrue();
+
+        // A platform role change must still leave the account unmanaged by the default workspace.
+        changeRole(invited, "EDITOR");
+        assertThat(managedBy(invited)).isNull();
+        long defaultAdmin = account("default-admin-purged", email("default-admin-purged"), true, null);
+        join(DEFAULT_WORKSPACE_ID, defaultAdmin, "ADMIN");
+        assertError(resetPassword(invited, defaultAdmin), HttpStatus.FORBIDDEN, "NOT_MANAGED");
+
+        // The account is NOT blocked by 409 ACCOUNT_MANAGED and can accept an invitation to another company.
+        long otherCompany = provisionWorkspace(ownerId, "inv-other", WorkspaceType.COMPANY, "Other " + shortId())
+                .workspaceId();
+        clearMailpit();
+        assertThat(invite(otherCompany, ownerToken, email, "MEMBER", List.of()).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(accept(tokenFromMail(email), tokenForUser(invited)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(roleIn(otherCompany, invited)).isEqualTo("MEMBER");
     }
 
     @Test

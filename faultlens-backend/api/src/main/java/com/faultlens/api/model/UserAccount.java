@@ -49,6 +49,10 @@ public class UserAccount {
     @Column(name = "managed_by_workspace_id")
     private Long managedByWorkspaceId;
 
+    @Column(name = "joined_by_invitation", nullable = false)
+    @Builder.Default
+    private boolean joinedByInvitation = false;
+
     @Column(name = "pending_email")
     private String pendingEmail;
 

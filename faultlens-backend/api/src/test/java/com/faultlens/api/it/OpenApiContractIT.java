@@ -105,7 +105,9 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             // P11 / 22: WorkspaceUsageIT reads these on the wire.
             Map.entry("WorkspaceUsageResponse", Set.of("unlimited", "resets_at", "daily_lines", "projects",
                     "members", "sources")),
-            Map.entry("Usage", Set.of("used", "limit")));
+            Map.entry("Usage", Set.of("used", "limit")),
+            // P11 / 23: WorkspaceDeletionIT reads this on the wire.
+            Map.entry("DeletedWorkspaceResponse", Set.of("id", "slug", "name", "type", "deleted_at", "purge_after")));
 
     @Test
     void schemasUseTheWireFieldNames() throws IOException {
@@ -209,6 +211,7 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("sourceDelete", List.of("204")),
             Map.entry("platformUserDelete", List.of("204")),
             Map.entry("projectDelete", List.of("204")),
+            Map.entry("workspaceDelete", List.of("204")),
             Map.entry("workspaceMemberCreateStaff", List.of("201")),
             Map.entry("workspaceMemberRemove", List.of("204")),
             Map.entry("workspaceMemberResetPassword", List.of("204")),
