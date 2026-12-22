@@ -8,6 +8,8 @@ import com.faultlens.api.it.TenantFixture.User;
 import com.faultlens.api.security.JwtService;
 import com.faultlens.collector.adapter.SshTargetPolicy;
 import com.faultlens.collector.mapper.SourceConfigSecrets;
+import com.faultlens.common.crypto.SecretAad;
+import com.faultlens.common.crypto.SecretCipher;
 import com.faultlens.common.tenant.TenantScope;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,8 @@ class SourceValidationTransactionIT extends AbstractIntegrationTest {
     private final JdbcTemplate owner = ownerJdbc();
     @Autowired
     private JwtService jwt;
+    @Autowired
+    private SecretCipher cipher;
     @MockitoSpyBean
     private SshTargetPolicy targets;
 
@@ -67,7 +71,7 @@ class SourceValidationTransactionIT extends AbstractIntegrationTest {
         long source = created.getBody().at("/data/id").asLong();
         assertThat(send(HttpMethod.PUT, SOURCES + "/" + source, body(SourceConfigSecrets.MASK)).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
-        assertThat(config(source)).as("the stored password was kept").contains("\"pw\"");
+        assertThat(storedPassword(source)).as("the stored password was kept").isEqualTo("pw");
         whileResolvingThenRefuse(() -> held.add(TransactionSynchronizationManager.isActualTransactionActive() + " "
                 + TransactionSynchronizationManager.getResourceMap()));
         assertThat(send(HttpMethod.POST, SOURCES + "/" + source + "/enable", null).getStatusCode())
@@ -128,6 +132,12 @@ class SourceValidationTransactionIT extends AbstractIntegrationTest {
                 Map.of("host", "93.184.216.34", "port", "22", "username", "deploy", "password", password,
                         "hostKeyFingerprint", "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
                         "mode", "file", "logFilePath", "/var/log/app.log")));
+    }
+
+    private String storedPassword(long source) throws Exception {
+        String stored = JSON.readTree(config(source)).path("password").asText();
+        assertThat(SecretCipher.isEncrypted(stored)).as("the password is encrypted at rest").isTrue();
+        return cipher.decrypt(stored, SecretAad.logSource(project.projectId(), "password"));
     }
 
     private String config(long source) {

@@ -89,6 +89,8 @@ services:
     ports:
       - "3500:3500"
     environment:
+      # Local development profile: permits the dev fallback secrets key when SECRETS_ENCRYPTION_KEY is unset.
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-dev}
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_NAME=faultlens
@@ -104,6 +106,9 @@ services:
       # Values below come from the root .env (see .env.example).
       # Empty JWT_SECRET -> random key per start (you are logged out on every backend restart).
       - JWT_SECRET=${JWT_SECRET:-}
+      - SECRETS_ENCRYPTION_KEY=${SECRETS_ENCRYPTION_KEY:-}
+      - SECRETS_ENCRYPTION_KEY_ID=${SECRETS_ENCRYPTION_KEY_ID:-k1}
+      - SECRETS_ENCRYPTION_OLD_KEYS=${SECRETS_ENCRYPTION_OLD_KEYS:-}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
       # Refresh cookie is Secure (HTTPS; browsers also accept it on http://localhost).
       # Set false only for plain-HTTP access through another host name or IP.

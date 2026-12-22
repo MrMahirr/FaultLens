@@ -68,7 +68,8 @@ class ApiContractIT extends AbstractIntegrationTest {
     static final Set<String> SOURCE = Set.of("id", "name", "type", "config", "enabled", "created_at", "status",
             "last_seen_at", "health", "last_error", "last_error_at", "collector_instance");
     static final Set<String> NOTIFICATION_SETTINGS = Set.of("email_enabled", "slack_enabled", "slack_webhook",
-            "webhook_enabled", "webhook_url", "push_enabled", "mobile_enabled", "email", "email_available");
+            "slack_webhook_unreadable", "webhook_enabled", "webhook_url", "webhook_url_unreadable",
+            "push_enabled", "mobile_enabled", "email", "email_available");
     static final Set<String> DEFAULT_LANGUAGE = Set.of("language");
     static final Set<String> SYSTEM_SETTINGS = Set.of("log_retention_days", "default_engine", "language", "ai_available",
             "quotas");

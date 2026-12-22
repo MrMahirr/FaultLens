@@ -28,13 +28,17 @@ backend:
     TRACING_EXPORT_ENABLED: "false"
     OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
   # Existing Secret with DB_USER / DB_PASS (the restricted role faultlens_app), DB_OWNER_USER /
-  # DB_OWNER_PASS (the schema owner: migrations, partitions, retention), JWT_SECRET and optionally
-  # SMTP_*, OPENAI_API_KEY, ADMIN_INITIAL_PASSWORD. The role must exist first, see deploy/APP_ROLE.md;
-  # the backend does not start with the owner as DB_USER. For example:
+  # DB_OWNER_PASS (the schema owner: migrations, partitions, retention), JWT_SECRET,
+  # SECRETS_ENCRYPTION_KEY (mandatory 32-byte base64 AES-256-GCM key for stored source credentials
+  # and notification webhooks; optional SECRETS_ENCRYPTION_KEY_ID / SECRETS_ENCRYPTION_OLD_KEYS for
+  # rotation) and optionally SMTP_*, OPENAI_API_KEY, ADMIN_INITIAL_PASSWORD. The role must exist
+  # first, see deploy/APP_ROLE.md; the backend does not start with the owner as DB_USER or without
+  # SECRETS_ENCRYPTION_KEY. For example:
   #   kubectl create secret generic faultlens \
   #     --from-literal=DB_USER=faultlens_app --from-literal=DB_PASS=... \
   #     --from-literal=DB_OWNER_USER=... --from-literal=DB_OWNER_PASS=... \
-  #     --from-literal=JWT_SECRET="$(openssl rand -base64 48)"
+  #     --from-literal=JWT_SECRET="$(openssl rand -base64 48)" \
+  #     --from-literal=SECRETS_ENCRYPTION_KEY="$(openssl rand -base64 32)"
   existingSecret: faultlens
   # Actuator port: Prometheus scrapes it inside the cluster; the Ingress never routes it.
   managementPort: 9464

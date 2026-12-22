@@ -2325,8 +2325,10 @@ export interface components {
       push_enabled?: boolean;
       slack_enabled?: boolean;
       slack_webhook?: string;
+      slack_webhook_unreadable?: boolean;
       webhook_enabled?: boolean;
       webhook_url?: string;
+      webhook_url_unreadable?: boolean;
     };
     PagedResponseAlarmDto: {
       content?: components["schemas"]["AlarmDto"][];

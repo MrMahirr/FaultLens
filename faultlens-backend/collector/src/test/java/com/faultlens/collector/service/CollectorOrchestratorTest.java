@@ -772,4 +772,36 @@ class CollectorOrchestratorTest {
 
         verify(quota, never()).add(anyLong(), any(), anyLong());
     }
+
+    // ── P11 / 22A: unreadable stored credentials never start and do not affect other sources ──
+
+    @Test
+    void aSourceWithUnreadableSecretsDoesNotStartAndReportsReasonWhileOthersRun() {
+        adapterBlocksUntilStopped();
+        LogSource broken = enabledSource(11L);
+        broken.setSecretUnreadable(true);
+        LogSource healthy = enabledSource(12L);
+        when(repository.findByEnabledTrue()).thenReturn(List.of(broken, healthy));
+
+        orchestrator.reconcile();
+
+        verify(mockAdapter, timeout(1000)).startStreaming(eq(healthy), any());
+        verify(mockAdapter, after(150).never()).startStreaming(eq(broken), any());
+        assertThat(orchestrator.isStreaming(11L)).isFalse();
+        assertThat(orchestrator.isStreaming(12L)).isTrue();
+        verify(leases, never()).tryAcquire(11L);
+        verify(health, times(1)).error(broken, CollectorOrchestrator.SECRET_UNREADABLE_MESSAGE);
+        assertThat(CollectorOrchestrator.SECRET_UNREADABLE_MESSAGE).startsWith("SECRET_UNREADABLE:");
+
+        // Already recorded on the row: next reconcile does not spam the database.
+        broken.setStatus(SourceHealthReporter.ERROR);
+        broken.setLastError(CollectorOrchestrator.SECRET_UNREADABLE_MESSAGE);
+        orchestrator.reconcile();
+        verify(health, times(1)).error(broken, CollectorOrchestrator.SECRET_UNREADABLE_MESSAGE);
+
+        // Direct startSource is also refused without acquiring a lease.
+        orchestrator.startSource(broken);
+        verify(leases, never()).takeOver(11L);
+        orchestrator.shutdown();
+    }
 }

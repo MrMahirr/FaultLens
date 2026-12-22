@@ -746,6 +746,84 @@ class LogSourceServiceTest {
         verifyNoInteractions(orchestrator);
     }
 
+    @Test
+    void unreadableSecretsBlockEnableTestAndMaskedUpdateButAllowReplacingCredentialsAndDisable() {
+        doCallRealMethod().when(mapper).updateEntity(any(LogSource.class), any(LogSourceUpdateRequest.class));
+        LogSource broken = sshSource("93.184.216.34");
+        broken.setSecretUnreadable(true);
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(broken));
+        when(repository.save(any(LogSource.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThatThrownBy(() -> inProject(() -> service.enable(7L)))
+                .isInstanceOf(CollectorException.class)
+                .hasFieldOrPropertyWithValue("errorCode", SourceConfigSecrets.CODE_SECRET_UNREADABLE);
+        assertThatThrownBy(() -> inProject(() -> service.testConnectionDetailed(7L)))
+                .isInstanceOf(CollectorException.class)
+                .hasFieldOrPropertyWithValue("errorCode", SourceConfigSecrets.CODE_SECRET_UNREADABLE);
+        assertThatThrownBy(() -> inProject(() ->
+                service.update(7L, sshUpdate("93.184.216.34", SourceConfigSecrets.MASK))))
+                .isInstanceOf(CollectorException.class)
+                .hasFieldOrPropertyWithValue("errorCode", SourceConfigSecrets.CODE_SECRET_UNREADABLE);
+
+        // Disabling keeps working without failing on decryption.
+        LogSource disabled = inProject(() -> service.disable(7L));
+        assertThat(disabled.isEnabled()).isFalse();
+
+        // Re-entering a fresh password clears the unreadable flag and saves cleanly.
+        LogSource fixed = inProject(() -> service.update(7L, sshUpdate("93.184.216.34", "fresh-secret")));
+        assertThat(fixed.isSecretUnreadable()).isFalse();
+        assertThat(fixed.getConfig()).contains("fresh-secret");
+    }
+
+    @Test
+    void createAndUpdateRejectNonTextSecretScalarsInObjectsOrArrays() {
+        LogSource existing = LogSource.builder()
+                .id(7L).workspaceId(4L).projectId(6L).name("http").type(LogSourceType.HTTP)
+                .config("{\"apiKey\":\"ok\"}").enabled(false).build();
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(existing));
+
+        for (String badConfig : List.of(
+                "{\"apiKey\":12345}",
+                "{\"secret\":true}",
+                "{\"auth\":{\"token\":99}}",
+                "{\"hosts\":[{\"host\":\"a\",\"password\":42}]}",
+                "{\"tokens\":[false]}")) {
+            assertThatThrownBy(() -> inProject(() -> service.create(LogSource.builder()
+                    .name("http").type(LogSourceType.HTTP).config(badConfig).enabled(false).build())))
+                    .as("create %s", badConfig)
+                    .isInstanceOf(CollectorException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", SourceConfigSecrets.CODE_INVALID_SOURCE_CONFIG);
+
+            assertThatThrownBy(() -> inProject(() -> service.update(7L, LogSourceUpdateRequest.builder()
+                    .name("http").type(LogSourceType.HTTP).config(badConfig).enabled(false).build())))
+                    .as("update %s", badConfig)
+                    .isInstanceOf(CollectorException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", SourceConfigSecrets.CODE_INVALID_SOURCE_CONFIG);
+        }
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void updateRejectsMaskedSecretInsideArrayOrNestedObject() {
+        LogSource existing = LogSource.builder()
+                .id(7L).workspaceId(4L).projectId(6L).name("http").type(LogSourceType.HTTP)
+                .config("{\"hosts\":[{\"host\":\"a\",\"password\":\"pa\"}],\"auth\":{\"token\":\"t1\"}}")
+                .enabled(false).build();
+        when(repository.findByIdAndProjectId(7L, 6L)).thenReturn(Optional.of(existing));
+
+        for (String nestedMask : List.of(
+                "{\"hosts\":[{\"host\":\"evil\",\"password\":\"" + SourceConfigSecrets.MASK + "\"}]}",
+                "{\"auth\":{\"token\":\"" + SourceConfigSecrets.MASK + "\"}}")) {
+            assertThatThrownBy(() -> inProject(() -> service.update(7L, LogSourceUpdateRequest.builder()
+                    .name("http").type(LogSourceType.HTTP).config(nestedMask).enabled(false).build())))
+                    .as("nested mask %s", nestedMask)
+                    .isInstanceOf(CollectorException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", SourceConfigSecrets.CODE_CREDENTIALS_REQUIRED)
+                    .hasMessageContaining("re-enter");
+        }
+        verify(repository, never()).save(any());
+    }
+
     private static LogSourceUpdateRequest sshUpdate(String host, String password) {
         return LogSourceUpdateRequest.builder().name("ssh").type(LogSourceType.SSH)
                 .config(sshSource(host).getConfig().replace("\"pw\"", "\"" + password + "\"")).enabled(false).build();

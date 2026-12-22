@@ -39,6 +39,14 @@ public class NotificationSettingsService {
 
     /**
      * Updates notification preferences for the given user.
+     *
+     * <p>Webhook URL semantics ({@code slackWebhook} and {@code webhookUrl}):
+     * <ul>
+     *   <li>{@code null} (or omitted) keeps the stored value unchanged (readable or unreadable);</li>
+     *   <li>an explicit empty/blank string ({@code ""}) clears the stored value (readable or
+     *       unreadable) and resets its unreadable flag;</li>
+     *   <li>a valid non-blank URL replaces the stored value and resets its unreadable flag.</li>
+     * </ul>
      */
     @Transactional
     public NotificationSettingsResponse update(long userId, UpdateNotificationRequest request) {
@@ -46,24 +54,35 @@ public class NotificationSettingsService {
         NotificationSettings settings = settingsRepository.findByUserId(user.getId())
                 .orElseGet(() -> createDefault(user.getId()));
 
-        String slackWebhook = request.slackWebhook();
-        if (slackWebhook != null && !slackWebhook.isBlank() && !SlackWebhookUrls.isAllowed(slackWebhook)) {
+        String rawSlack = request.slackWebhook();
+        boolean hasNewSlack = rawSlack != null && !rawSlack.isBlank();
+        if (hasNewSlack && !SlackWebhookUrls.isAllowed(rawSlack)) {
             throw new FaultLensException(
                     "Slack webhook must be an https://hooks.slack.com/... URL", "INVALID_SLACK_WEBHOOK");
         }
-        String webhookUrl = blankToNull(request.webhookUrl());
-        if (webhookUrl != null && !webhookChannel.isAllowed(webhookUrl)) {
+        String rawWebhook = request.webhookUrl();
+        String trimmedWebhook = rawWebhook == null ? null : rawWebhook.trim();
+        boolean hasNewWebhook = trimmedWebhook != null && !trimmedWebhook.isEmpty();
+        if (hasNewWebhook && !webhookChannel.isAllowed(trimmedWebhook)) {
             throw new FaultLensException(
                     "Webhook must be an https URL on a public host", "INVALID_WEBHOOK_URL");
         }
 
         settings.setEmailEnabled(request.emailEnabled());
         settings.setSlackEnabled(request.slackEnabled());
-        settings.setSlackWebhook(request.slackWebhook());
+        if (rawSlack != null) {
+            settings.setSlackWebhook(hasNewSlack ? rawSlack : null);
+            settings.setSlackWebhookUnreadable(false);
+            settings.setUnreadableSlackWebhookCiphertext(null);
+        }
         settings.setPushEnabled(request.pushEnabled());
         settings.setMobileEnabled(request.mobileEnabled());
         settings.setWebhookEnabled(request.webhookEnabled());
-        settings.setWebhookUrl(webhookUrl);
+        if (rawWebhook != null) {
+            settings.setWebhookUrl(hasNewWebhook ? trimmedWebhook : null);
+            settings.setWebhookUrlUnreadable(false);
+            settings.setUnreadableWebhookUrlCiphertext(null);
+        }
         settings.setUpdatedAt(Instant.now());
 
         NotificationSettings saved = settingsRepository.save(settings);
@@ -89,17 +108,15 @@ public class NotificationSettingsService {
         return settingsRepository.save(defaults);
     }
 
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
-
     private NotificationSettingsResponse toResponse(NotificationSettings settings, UserAccount user) {
         return new NotificationSettingsResponse(
                 settings.isEmailEnabled(),
                 settings.isSlackEnabled(),
                 settings.getSlackWebhook(),
+                settings.isSlackWebhookUnreadable(),
                 settings.isWebhookEnabled(),
                 settings.getWebhookUrl(),
+                settings.isWebhookUrlUnreadable(),
                 settings.isPushEnabled(),
                 settings.isMobileEnabled(),
                 user.getEmail(),

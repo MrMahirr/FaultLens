@@ -3,8 +3,11 @@ package com.faultlens.api.notification;
 import static com.faultlens.api.workspace.ProjectAccessSql.PROJECT_ACCESS;
 
 import com.faultlens.api.model.NotificationSettings;
+import com.faultlens.api.notification.NotificationSettingsSecrets.DecryptOutcome;
+import com.faultlens.common.crypto.SecretCipher;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -12,7 +15,12 @@ import org.springframework.stereotype.Component;
  * Loads the users an alarm of a project may be sent to: those with access to it right now, by the
  * same rule as every request ({@code ProjectAccessSql}). One query for access, address and opt-ins,
  * so there is no moment in which a recipient is known but their access is not.
+ *
+ * <p>Decrypts {@code slack_webhook} and {@code webhook_url} for enabled channels (P11 / 22A). A
+ * channel whose stored secret cannot be decrypted is skipped with a warning (never logging values)
+ * while other channels and recipients continue unaffected.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ProjectAudienceLoader {
@@ -32,19 +40,44 @@ public class ProjectAudienceLoader {
     }
 
     private final JdbcTemplate jdbc;
+    private final SecretCipher secretCipher;
 
     public ProjectAudience load(long projectId) {
-        List<Row> rows = jdbc.query(AUDIENCE, (rs, row) -> new Row(rs.getString("project_name"), new Recipient(
-                rs.getString("username"), rs.getString("email"),
-                NotificationSettings.builder()
-                        .userId(rs.getLong("user_id"))
-                        .emailEnabled(rs.getBoolean("email_enabled"))
-                        .slackEnabled(rs.getBoolean("slack_enabled"))
-                        .slackWebhook(rs.getString("slack_webhook"))
-                        .webhookEnabled(rs.getBoolean("webhook_enabled"))
-                        .webhookUrl(rs.getString("webhook_url"))
-                        .build())), projectId);
+        List<Row> rows = jdbc.query(AUDIENCE, (rs, row) -> {
+            long userId = rs.getLong("user_id");
+            boolean slackEnabled = rs.getBoolean("slack_enabled");
+            boolean webhookEnabled = rs.getBoolean("webhook_enabled");
+            String slackWebhook = decryptChannelSecret(
+                    userId, NotificationSettingsSecrets.COLUMN_SLACK_WEBHOOK,
+                    rs.getString("slack_webhook"), slackEnabled);
+            String webhookUrl = decryptChannelSecret(
+                    userId, NotificationSettingsSecrets.COLUMN_WEBHOOK_URL,
+                    rs.getString("webhook_url"), webhookEnabled);
+            return new Row(rs.getString("project_name"), new Recipient(
+                    rs.getString("username"), rs.getString("email"),
+                    NotificationSettings.builder()
+                            .userId(userId)
+                            .emailEnabled(rs.getBoolean("email_enabled"))
+                            .slackEnabled(slackEnabled)
+                            .slackWebhook(slackWebhook)
+                            .webhookEnabled(webhookEnabled)
+                            .webhookUrl(webhookUrl)
+                            .build()));
+        }, projectId);
         return new ProjectAudience(rows.isEmpty() ? null : rows.getFirst().projectName(),
                 rows.stream().map(Row::recipient).toList());
+    }
+
+    private String decryptChannelSecret(long userId, String column, String storedValue, boolean enabled) {
+        if (!enabled) {
+            return null;
+        }
+        DecryptOutcome outcome = NotificationSettingsSecrets.decrypt(storedValue, userId, column, secretCipher);
+        if (outcome.unreadable()) {
+            log.warn("Skipping notification channel '{}' for user {}: stored secret could not be decrypted ({})",
+                    column, userId, outcome.errorMessage());
+            return null;
+        }
+        return outcome.value();
     }
 }

@@ -7,6 +7,7 @@ import com.faultlens.api.security.JwtService;
 import com.faultlens.collector.adapter.SshTargetPolicy;
 import com.faultlens.collector.mapper.SourceConfigSecrets;
 import com.faultlens.collector.service.LogSourceService;
+import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,8 @@ class SshSourceSecurityIT extends AbstractIntegrationTest {
 
     @Autowired
     private JwtService jwt;
+    @Autowired
+    private LogSourceService logSourceService;
 
     private TenantFixture tenants;
     private TenantScope project;
@@ -135,6 +138,13 @@ class SshSourceSecurityIT extends AbstractIntegrationTest {
         String storedConfig = ownerJdbc().queryForObject(
                 "select config::text from log_sources where id = ?", String.class, sourceId);
         assertThat(storedConfig)
+                .doesNotContain("super-secret-password")
+                .contains("enc:v1:")
+                .contains("/var/log/updated.log");
+
+        String decryptedConfig = TenantContext.runAs(project.workspaceId(), project.projectId(),
+                () -> logSourceService.get(sourceId).getConfig());
+        assertThat(decryptedConfig)
                 .contains("super-secret-password")
                 .contains("/var/log/updated.log");
     }

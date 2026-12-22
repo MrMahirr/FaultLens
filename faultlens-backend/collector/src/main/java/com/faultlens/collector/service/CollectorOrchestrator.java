@@ -7,6 +7,7 @@ import com.faultlens.collector.adapter.ResumableLogSourceAdapter;
 import com.faultlens.collector.adapter.SourceSink;
 import com.faultlens.collector.adapter.SshAdapter;
 import com.faultlens.collector.kafka.LogEventProducer;
+import com.faultlens.collector.mapper.SourceConfigSecrets;
 import com.faultlens.collector.model.LogSource;
 import com.faultlens.collector.repository.LogSourceRepository;
 import com.faultlens.common.dto.LogEventDto;
@@ -64,6 +65,8 @@ public class CollectorOrchestrator {
             + ": this workspace may not use sources of this type";
     static final String QUOTA_EXCEEDED_MESSAGE = DailyLineQuota.CODE
             + ": this workspace has used up its daily log lines; the source continues when they count again";
+    static final String SECRET_UNREADABLE_MESSAGE = SourceConfigSecrets.CODE_SECRET_UNREADABLE
+            + ": stored credentials could not be decrypted; re-enter them or check the encryption key";
 
     private final LogSourceRepository repository;
     private final LogEventProducer producer;
@@ -173,6 +176,10 @@ public class CollectorOrchestrator {
             if (!mayRun(source, permitted)) {
                 continue;
             }
+            if (source.isSecretUnreadable()) {
+                refuseSecretUnreadableAtReconcile(source);
+                continue;
+            }
             if (isHalted(source)) {
                 continue; // halted on a non-retryable error; resume only after update/re-test
             }
@@ -272,6 +279,24 @@ public class CollectorOrchestrator {
         refuse(source, QUOTA_EXCEEDED_MESSAGE, "has used up its daily log lines", false);
     }
 
+    /**
+     * Stops a source whose stored credentials could not be decrypted and records
+     * {@value SourceConfigSecrets#CODE_SECRET_UNREADABLE} on its health card without affecting any
+     * other source. Not a halt: once the key is restored or the credentials are re-entered, it starts.
+     */
+    private void refuseSecretUnreadable(LogSource source) {
+        refuse(source, SECRET_UNREADABLE_MESSAGE, "has unreadable stored credentials", true);
+    }
+
+    private void refuseSecretUnreadableAtReconcile(LogSource source) {
+        Optional<String> holder = leases.ownerOf(source.getId());
+        boolean elsewhere = holder.isPresent() && !holder.get().equals(leases.instanceId());
+        if (!runningTasks.containsKey(source.getId()) && elsewhere) {
+            return;
+        }
+        refuse(source, SECRET_UNREADABLE_MESSAGE, "has unreadable stored credentials", false);
+    }
+
     private void refuse(LogSource source, String message, String reason) {
         refuse(source, message, reason, false);
     }
@@ -323,6 +348,10 @@ public class CollectorOrchestrator {
         }
         if (usesHostResources(source) && !permissions.allowed(source.getWorkspaceId())) {
             refuse(source);
+            return;
+        }
+        if (source.isSecretUnreadable()) {
+            refuseSecretUnreadable(source);
             return;
         }
         if (source.getWorkspaceId() != null

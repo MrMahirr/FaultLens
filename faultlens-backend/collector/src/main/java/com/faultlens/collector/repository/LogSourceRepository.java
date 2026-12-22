@@ -4,7 +4,6 @@ import com.faultlens.collector.model.LogSource;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -15,19 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
  * Every access of a request names its project (P11 / 7). Extends {@link Repository} and not
  * JpaRepository, so there is no findAll(), findById() or deleteAll() over the sources of all
  * projects. The collector itself runs the sources of every project; its methods are at the end.
+ *
+ * <p>Reads and writes of {@link LogSource} entities go through {@link LogSourceEncryptedRepository}
+ * so secret config keys are encrypted at rest and decrypted on load (P11 / 22A).
  */
-public interface LogSourceRepository extends Repository<LogSource, Long> {
-    /**
-     * Stores a source in the project set on it. Not scoped by itself: pass only a new entity or one read
-     * through this repository. One built by hand with the id of an existing row would be merged into
-     * that row; ProjectMoveGuard refuses that if its workspace or project differs from the row's.
-     */
-    LogSource save(LogSource source);
-
-    Optional<LogSource> findByIdAndProjectId(Long id, Long projectId);
-
-    List<LogSource> findByProjectId(Long projectId);
-
+public interface LogSourceRepository extends Repository<LogSource, Long>, LogSourceEncryptedRepository {
     /** Which of these sources exist in the project. */
     @Query("select s.id from LogSource s where s.projectId = :projectId and s.id in :ids")
     List<Long> findIdsInProject(@Param("projectId") Long projectId, @Param("ids") Collection<Long> ids);
@@ -37,15 +28,6 @@ public interface LogSourceRepository extends Repository<LogSource, Long> {
     int deleteByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
 
     /* ── Collector: deliberately without a project ──────────── */
-
-    /**
-     * Finds enabled log sources of all projects that are not deleted: an instance collects whatever source it gets the
-     * lease of, and the events carry the project of their source.
-     */
-    @Query(value = "select s.* from log_sources s where s.enabled = true and exists "
-            + "(select 1 from projects p join workspaces w on w.id = p.workspace_id "
-            + "where p.id = s.project_id and p.deleted_at is null and w.deleted_at is null)", nativeQuery = true)
-    List<LogSource> findByEnabledTrue();
 
     /**
      * Writes only last_seen_at, and never moves it backwards. Unlike save(entity) this cannot

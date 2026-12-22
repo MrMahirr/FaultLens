@@ -147,6 +147,17 @@ faultlens:
     secret: ${JWT_SECRET:}
     # Access tokens are short-lived (15 min); the SPA renews them with the refresh cookie.
     expiration-ms: ${JWT_EXPIRATION_MS:900000}
+  secrets:
+    # AES-256-GCM key (base64, exactly 32 bytes) for encrypting stored log source credentials and
+    # notification webhooks at rest (P11 / 22A). Never derived from JWT_SECRET. Mandatory by
+    # default (including when no Spring profile is active); only dev/local/test profiles allow the
+    # fixed dev-only fallback key (with a WARN). Generate: openssl rand -base64 32
+    encryption-key: ${SECRETS_ENCRYPTION_KEY:}
+    encryption-key-id: ${SECRETS_ENCRYPTION_KEY_ID:k1}
+    # Optional comma-separated id:base64key list used ONLY for decryption during key rotation.
+    encryption-old-keys: ${SECRETS_ENCRYPTION_OLD_KEYS:}
+    # Batch size for the startup re-encryption job.
+    reencryption-batch-size: ${SECRETS_REENCRYPTION_BATCH_SIZE:100}
   auth:
     # Single-use refresh token (HttpOnly cookie, rotated in Redis on every refresh).
     refresh-ttl: ${REFRESH_TOKEN_TTL:P7D}

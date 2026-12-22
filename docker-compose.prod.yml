@@ -28,6 +28,9 @@ services:
       - KAFKA_SERVERS=${KAFKA_SERVERS}
       # Security & CORS
       - JWT_SECRET=${JWT_SECRET}
+      - SECRETS_ENCRYPTION_KEY=${SECRETS_ENCRYPTION_KEY:?set SECRETS_ENCRYPTION_KEY}
+      - SECRETS_ENCRYPTION_KEY_ID=${SECRETS_ENCRYPTION_KEY_ID:-k1}
+      - SECRETS_ENCRYPTION_OLD_KEYS=${SECRETS_ENCRYPTION_OLD_KEYS:-}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
       # Refresh cookie is Secure (HTTPS; browsers also accept it on http://localhost).
       # Set false only for plain-HTTP access through another host name or IP.

@@ -81,6 +81,10 @@ services:
       - PORT=3500
       # Bench-only credentials (this stack holds generated data only).
       - JWT_SECRET=bench-only-jwt-secret-not-for-production-0123456789
+      # Bench-only 32-byte AES-256-GCM key ("faultlens-bench-only-secret-key!", not the dev key);
+      # shared with backend2 so both instances can decrypt each other's rows.
+      - SECRETS_ENCRYPTION_KEY=ZmF1bHRsZW5zLWJlbmNoLW9ubHktc2VjcmV0LWtleSE=
+      - SECRETS_ENCRYPTION_KEY_ID=bench-k1
       - ADMIN_INITIAL_PASSWORD=bench-admin-initial-1
       - REFRESH_COOKIE_SECURE=false
       - AI_ENABLED=false
@@ -118,6 +122,9 @@ services:
       - KAFKA_SERVERS=kafka:29092
       - PORT=3500
       - JWT_SECRET=bench-only-jwt-secret-not-for-production-0123456789
+      # Same bench-only 32-byte key as backend ("faultlens-bench-only-secret-key!", not the dev key).
+      - SECRETS_ENCRYPTION_KEY=ZmF1bHRsZW5zLWJlbmNoLW9ubHktc2VjcmV0LWtleSE=
+      - SECRETS_ENCRYPTION_KEY_ID=bench-k1
       - ADMIN_INITIAL_PASSWORD=bench-admin-initial-1
       - REFRESH_COOKIE_SECURE=false
       - AI_ENABLED=false

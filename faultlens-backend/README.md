@@ -33,7 +33,16 @@ For a local run against the development compose file:
 
 ```bash
 export DB_OWNER_USER=faultlens DB_OWNER_PASS=faultlens   # DB_USER / DB_PASS default to the role of the compose file
+export SPRING_PROFILES_ACTIVE=dev                       # or set SECRETS_ENCRYPTION_KEY="$(openssl rand -base64 32)"
 ```
+
+### Required secrets in production
+
+Set both `JWT_SECRET` (`openssl rand -base64 48`) and `SECRETS_ENCRYPTION_KEY` (`openssl rand -base64 32`,
+AES-256-GCM key for `log_sources.config` credentials and `notification_settings` webhooks). Outside the
+`dev`, `local`, and `test` Spring profiles, the backend refuses to start without a valid 32-byte
+`SECRETS_ENCRYPTION_KEY` (see `docs/adr/0005-workspaces-and-tenancy.md` for key rotation and dev-key
+recovery). Keep `SECRETS_ENCRYPTION_KEY` separate from database backups.
 
 ### 1. Veritabanı ve Kafka
 Projenin ana dizinindeki `docker-compose.yml` ile PostgreSQL ve Kafka'yı ayağa kaldırdığınızdan emin olun.
@@ -49,7 +58,7 @@ Projeyi derlemek ve tüm bağımlılıkları indirmek için:
 
 Uygulamayı başlatmak için API modülü üzerinden Spring Boot'u çalıştırın:
 ```bash
-./mvnw spring-boot:run -pl api
+SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run -pl api
 ```
 
 Backend varsayılan olarak **http://localhost:3500** portunda çalışacaktır.

@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -74,6 +75,14 @@ public class LogSource {
 
     @Column(insertable = false, updatable = false)
     private String collectorInstance;
+
+    /**
+     * Set in memory when the persistence layer could not decrypt a secret field of {@link #config}
+     * (wrong/missing key, tampered data, or a value copied from another project). Never persisted.
+     */
+    @Transient
+    @Builder.Default
+    private boolean secretUnreadable = false;
 
     /**
      * Initializes UTC timestamps before insert.

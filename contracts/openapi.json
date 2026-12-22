@@ -6803,11 +6803,17 @@
           "slack_webhook" : {
             "type" : "string"
           },
+          "slack_webhook_unreadable" : {
+            "type" : "boolean"
+          },
           "webhook_enabled" : {
             "type" : "boolean"
           },
           "webhook_url" : {
             "type" : "string"
+          },
+          "webhook_url_unreadable" : {
+            "type" : "boolean"
           }
         }
       },

@@ -1,6 +1,7 @@
 package com.faultlens.collector.adapter;
 
 import com.faultlens.collector.config.CollectorProperties;
+import com.faultlens.collector.mapper.SourceConfigSecrets;
 import com.faultlens.collector.model.LogSource;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
@@ -98,6 +99,12 @@ public class SshAdapter implements LogSourceAdapter {
     @Override
     public void startStreaming(LogSource source, SourceSink onEvent) {
         String sourceId = String.valueOf(source.getId());
+        if (source.isSecretUnreadable()) {
+            log.warn("SSH source {} has unreadable stored credentials", sourceId);
+            onEvent.error(SourceConfigSecrets.CODE_SECRET_UNREADABLE
+                    + ": stored credentials could not be decrypted; re-enter them or check the encryption key");
+            return;
+        }
         SshSourceConfig config;
         try {
             config = SshSourceConfig.parseForStreaming(source.getConfig());
@@ -191,6 +198,11 @@ public class SshAdapter implements LogSourceAdapter {
      */
     @Override
     public ConnectionTestResult testConnectionDetailed(LogSource source) {
+        if (source.isSecretUnreadable()) {
+            throw new CollectorException(
+                    "Stored credentials could not be decrypted; re-enter them",
+                    SourceConfigSecrets.CODE_SECRET_UNREADABLE);
+        }
         SshSourceConfig config = SshSourceConfig.parseForTest(source.getConfig());
         InetAddress resolved = targetPolicy.resolveAndRequireAllowed(config.host(), source.getWorkspaceId());
         if (!config.hasHostKeyFingerprint()) {

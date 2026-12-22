@@ -15,19 +15,40 @@ public final class SettingsDtos {
 
     /**
      * The caller's notification preferences. {@code email} is the profile address alarm e-mails
-     * go to; {@code emailAvailable} says whether the server has SMTP configured at all.
+     * go to; {@code emailAvailable} says whether the server has SMTP configured at all;
+     * {@code slackWebhookUnreadable} and {@code webhookUrlUnreadable} report whether a stored
+     * encrypted webhook could not be decrypted (in which case its URL is returned as {@code null};
+     * sending {@code null}/absent on {@code PUT} keeps the stored value, explicit {@code ""} clears
+     * it, and a valid URL replaces it).
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record NotificationSettingsResponse(
             boolean emailEnabled,
             boolean slackEnabled,
             String slackWebhook,
+            boolean slackWebhookUnreadable,
             boolean webhookEnabled,
             String webhookUrl,
+            boolean webhookUrlUnreadable,
             boolean pushEnabled,
             boolean mobileEnabled,
             String email,
             boolean emailAvailable) {
+        /** Convenience constructor when neither webhook is unreadable. */
+        public NotificationSettingsResponse(
+                boolean emailEnabled,
+                boolean slackEnabled,
+                String slackWebhook,
+                boolean webhookEnabled,
+                String webhookUrl,
+                boolean pushEnabled,
+                boolean mobileEnabled,
+                String email,
+                boolean emailAvailable) {
+            this(emailEnabled, slackEnabled, slackWebhook, false,
+                    webhookEnabled, webhookUrl, false,
+                    pushEnabled, mobileEnabled, email, emailAvailable);
+        }
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)

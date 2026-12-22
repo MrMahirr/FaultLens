@@ -131,6 +131,7 @@ public class LogSourceService {
             request.setConfig(restoreMasked(existing, request));
             requireValidated(candidate, request.getType(), request.getConfig());
             mapper.updateEntity(existing, request);
+            existing.setSecretUnreadable(false);
             LogSource saved = repository.save(existing);
             orchestrator.restartSource(saved);
             return saved;
@@ -195,11 +196,13 @@ public class LogSourceService {
     public LogSource enable(Long id) {
         LogSource stored = load(id);
         requireTypeAllowed(stored.getType(), stored.getWorkspaceId());
+        requireReadableSecrets(stored);
         validate(stored);
         return writeTransaction.execute(status -> {
             LogSource source = get(id);
             requireTypeAllowed(source.getType(), source.getWorkspaceId());
             projects.requireLive(TenantContext.requireProjectId());
+            requireReadableSecrets(source);
             requireValidated(stored, source.getType(), source.getConfig());
             source.setEnabled(true);
             LogSource saved = repository.save(source);
@@ -233,6 +236,7 @@ public class LogSourceService {
     public ConnectionTestResult testConnectionDetailed(Long id) {
         LogSource source = load(id);
         requireTypeAllowed(source.getType(), source.getWorkspaceId());
+        requireReadableSecrets(source);
         validateForTest(source);
         ConnectionTestResult result = testDetailed(source);
         if (result.connected()) {
@@ -303,8 +307,21 @@ public class LogSourceService {
 
     /** Clients receive secrets masked; restoring is only allowed when the target identity is unchanged. */
     private static String restoreMasked(LogSource stored, LogSourceUpdateRequest request) {
+        if (stored.isSecretUnreadable() && SourceConfigSecrets.containsMask(request.getConfig())) {
+            throw new CollectorException(
+                    "Stored credentials could not be decrypted; re-enter them",
+                    SourceConfigSecrets.CODE_SECRET_UNREADABLE);
+        }
         return SourceConfigSecrets.restoreMasked(
                 request.getType(), request.getConfig(), stored.getType(), stored.getConfig());
+    }
+
+    private static void requireReadableSecrets(LogSource source) {
+        if (source.isSecretUnreadable()) {
+            throw new CollectorException(
+                    "Stored credentials could not be decrypted; edit the source and re-enter them",
+                    SourceConfigSecrets.CODE_SECRET_UNREADABLE);
+        }
     }
 
     /**
@@ -320,9 +337,23 @@ public class LogSourceService {
 
     /** Somebody else changed the row after it was read for the validation: nothing unvalidated is saved. */
     private static void requireValidated(LogSource validated, LogSourceType type, String config) {
-        if (validated.getType() != type || !Objects.equals(validated.getConfig(), config)) {
+        if (validated.getType() != type || !sameConfig(validated.getConfig(), config)) {
             throw new ConflictException("The source was changed in the meantime. Load it again and retry.",
                     CODE_SOURCE_CHANGED);
+        }
+    }
+
+    private static boolean sameConfig(String a, String b) {
+        if (Objects.equals(a, b)) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        try {
+            return JSON.readTree(a).equals(JSON.readTree(b));
+        } catch (Exception ex) {
+            return false;
         }
     }
 
@@ -344,11 +375,13 @@ public class LogSourceService {
 
     /**
      * Validates source config before persisting or enabling:
+     * - secret keys (inside objects or arrays) must hold strings or {@code null} (400 INVALID_SOURCE_CONFIG);
      * - LOCAL_FILE paths must lie inside the configured allow-list (400 LOCAL_FILE_PATH_NOT_ALLOWED);
      * - SSH configs must have a confirmed hostKeyFingerprint, valid mode/path/containerId, no
      *   privateKeyPath, and an allowed target address (400 SSH_TARGET_NOT_ALLOWED).
      */
     private void validate(LogSource source) {
+        SourceConfigSecrets.validateSecretValues(source.getConfig());
         if (source.getType() == LogSourceType.LOCAL_FILE) {
             localFilePathPolicy.requireAllowed(configValue(source.getConfig(), "logFilePath"));
         } else if (source.getType() == LogSourceType.SSH) {
@@ -358,6 +391,7 @@ public class LogSourceService {
     }
 
     private void validateForTest(LogSource source) {
+        SourceConfigSecrets.validateSecretValues(source.getConfig());
         if (source.getType() == LogSourceType.SSH) {
             SshSourceConfig.parseForTest(source.getConfig());
         }
@@ -371,7 +405,7 @@ public class LogSourceService {
             JsonNode value = JSON.readTree(configJson).get(key);
             return value == null || value.isNull() ? null : value.asText();
         } catch (Exception ex) {
-            throw new CollectorException("Invalid source config", "INVALID_SOURCE_CONFIG", ex);
+            throw new CollectorException("Invalid source config", SourceConfigSecrets.CODE_INVALID_SOURCE_CONFIG, ex);
         }
     }
 }
