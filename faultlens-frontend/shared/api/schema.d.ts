@@ -2375,6 +2375,7 @@ export interface components {
       email?: string;
       email_available?: boolean;
       email_enabled?: boolean;
+      email_verified?: boolean;
       mobile_enabled?: boolean;
       push_enabled?: boolean;
       slack_enabled?: boolean;

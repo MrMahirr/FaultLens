@@ -45,6 +45,8 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
     private JwtService jwt;
     @Autowired
     private ScheduledTaskHolder scheduledTasks;
+    @Autowired
+    private com.faultlens.api.ws.LogWebSocketHandler wsHandler;
 
     private LiveSocketClient sockets;
     private TenantFixture tenants;
@@ -218,6 +220,27 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
 
         assertThat(socket.closeCode.get(10, TimeUnit.SECONDS)).isEqualTo(ACCESS_LOST);
         assertThat(ownersSocket.closeCode).isNotDone();
+    }
+
+    @Test
+    void twentyFirstConnectionOfOneUserIsRefusedWhileAnotherUserConnectsAndClosingFreesAPlace() throws Exception {
+        User otherUser = tenants.projectMember(project, "VIEWER");
+        java.util.List<LiveSocket> opened = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            opened.add(connect(owner, project));
+        }
+
+        // 21st connection for the same user is refused with 429, while another user connects.
+        assertThat(handshakeStatus(owner, "?project=" + project.projectId())).isEqualTo(429);
+        LiveSocket otherSocket = connect(otherUser, project);
+        assertThat(otherSocket.closeCode).isNotDone();
+
+        // Closing one frees a place for the first user.
+        opened.getFirst().abort();
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(10))
+                .until(() -> wsHandler.getActiveConnectionCountForUser(owner.id()) < 20);
+        LiveSocket replacement = connect(owner, project);
+        assertThat(replacement.closeCode).isNotDone();
     }
 
     private static String marker() {

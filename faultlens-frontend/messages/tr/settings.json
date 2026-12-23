@@ -172,6 +172,7 @@
         "noSmtp": "Sunucuda SMTP yapılandırılmamış; e-posta bildirimleri gönderilmez. Yöneticinizden <code>SMTP_HOST</code> ve ilgili ayarları tanımlamasını isteyin.",
         "target": "Alarmlar <b>{email}</b> adresine gönderilir.",
         "noAddress": "Profilinizde e-posta adresi yok. <link>Hesap ayarlarından ekleyin</link>.",
+        "unverified": "<b>{email}</b> doğrulanmadığı için bu adrese alarm gönderilmiyor. <link>Hesap ayarlarından doğrulayın</link>.",
         "test": "Test e-postası gönder",
         "testSent": "Test e-postası gönderildi.",
         "testFailed": "E-posta gönderilemedi."

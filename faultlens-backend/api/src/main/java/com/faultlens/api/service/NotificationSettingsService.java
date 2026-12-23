@@ -120,6 +120,7 @@ public class NotificationSettingsService {
                 settings.isPushEnabled(),
                 settings.isMobileEnabled(),
                 user.getEmail(),
+                user.getEmailVerifiedAt() != null,
                 emailChannel.isAvailable()
         );
     }

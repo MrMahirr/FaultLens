@@ -53,7 +53,7 @@ class AlarmNotifierIT extends AbstractIntegrationTest {
         project = tenants.project(tenants.workspace());
         when(slack.sendNotification(anyString(), anyString())).thenReturn(true);
         dispatcher = new AlarmDispatcherService(alarms,
-                new AlarmNotifier(audiences, List.of(), List.of(new SlackChannel(slack)), 1, 0));
+                new AlarmNotifier(audiences, List.of(), List.of(new SlackChannel(slack)), 1, 0, 20));
     }
 
     @AfterEach

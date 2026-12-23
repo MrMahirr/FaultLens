@@ -24,6 +24,12 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Apache httpclient5 is on the classpath for WebhookHttpClient only; keep the JDK client for
+  # Spring's own clients so default 429/503 Retry-After retries never stall request threads or tests.
+  http:
+    clients:
+      imperative:
+        factory: jdk
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:faultlens}
     # The restricted role of the application, not the schema owner (deploy/APP_ROLE.md).
@@ -201,6 +207,8 @@ faultlens:
     # How often every open live session is checked against the project memberships. Changes are
     # announced on Redis at once; this bounds the time when such a message is lost.
     access-recheck-ms: 5000
+    # Maximum simultaneous live sessions per user on one instance (handshake answers 429).
+    max-connections-per-user: ${WS_MAX_CONNECTIONS_PER_USER:20}
   quota:
     # How often the workspaces are checked for the 80 % and 100 % notices of their daily lines.
     notice-interval: ${QUOTA_NOTICE_INTERVAL:PT1M}
@@ -231,13 +239,19 @@ faultlens:
   sources:
     test-rate-limit-per-minute: ${SOURCE_TEST_RATE_LIMIT_PER_MINUTE:20}
   analyzer:
+    manual-trigger-rate-limit-per-hour-per-project: ${ANALYSIS_TRIGGER_RATE_LIMIT_PER_HOUR:30}
     ai:
       enabled: ${AI_ENABLED:false}
       openai-api-key: ${OPENAI_API_KEY:}
       model: gpt-4o-mini
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+  alarms:
+    # Maximum concurrent outgoing alarm sends per project so one project's alarm storm cannot
+    # starve other projects.
+    max-concurrent-sends-per-project: ${ALARM_MAX_CONCURRENT_SENDS_PER_PROJECT:20}
   notifications:
+    test-rate-limit-per-hour: ${NOTIFICATION_TEST_RATE_LIMIT_PER_HOUR:10}
     mail-from: ${SMTP_FROM:FaultLens <faultlens@localhost>}
     # Link to the dashboard in e-mails / webhook payloads.
     app-url: ${APP_URL:http://localhost:3000}

@@ -1,6 +1,7 @@
 package com.faultlens.api.ws;
 
 import com.faultlens.api.workspace.UserProject;
+import com.faultlens.api.ws.ProjectSessions.RegisterResult;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Collection;
@@ -15,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -34,20 +36,26 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 public class LogWebSocketHandler extends TextWebSocketHandler implements SubProtocolCapable, DisposableBean {
     /** Application close code sent when the session's JWT has expired (4000-4999 = app-defined). */
     static final CloseStatus TOKEN_EXPIRED = new CloseStatus(4401, "Token expired");
+    static final int DEFAULT_MAX_CONNECTIONS_PER_USER = 20;
 
     private final ProjectSessions sessions;
     private final SessionAccessGuard accessGuard;
     private final int maxConnections;
+    private final int maxConnectionsPerUser;
     private final ExecutorService broadcastExecutor;
     private final ScheduledExecutorService heartbeatScheduler;
 
+    @Autowired
     public LogWebSocketHandler(
             ProjectSessions sessions,
             SessionAccessGuard accessGuard,
-            @Value("${faultlens.ws.max-connections:1000}") int maxConnections) {
+            @Value("${faultlens.ws.max-connections:1000}") int maxConnections,
+            @Value("${faultlens.ws.max-connections-per-user:" + DEFAULT_MAX_CONNECTIONS_PER_USER + "}")
+            int maxConnectionsPerUser) {
         this.sessions = sessions;
         this.accessGuard = accessGuard;
         this.maxConnections = maxConnections;
+        this.maxConnectionsPerUser = maxConnectionsPerUser;
         
         // Bounded thread pool to prevent OOM
         this.broadcastExecutor = new ThreadPoolExecutor(
@@ -60,6 +68,10 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
 
         this.heartbeatScheduler = new ScheduledThreadPoolExecutor(1);
         this.heartbeatScheduler.scheduleAtFixedRate(this::sendHeartbeats, 10, 10, TimeUnit.SECONDS);
+    }
+
+    LogWebSocketHandler(ProjectSessions sessions, SessionAccessGuard accessGuard, int maxConnections) {
+        this(sessions, accessGuard, maxConnections, DEFAULT_MAX_CONNECTIONS_PER_USER);
     }
 
     /**
@@ -79,16 +91,18 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
     }
 
     /**
-     * Registers a client session under the project checked at the handshake.
+     * Gets the active connection count for a single user on this instance.
+     */
+    public int getActiveConnectionCountForUser(long userId) {
+        return sessions.countOfUser(userId);
+    }
+
+    /**
+     * Registers a client session under the project checked at the handshake, atomically enforcing
+     * both the global and per-user connection limits.
      */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
-        if (sessions.size() >= maxConnections) {
-            log.warn("Max connection limit reached ({}). Rejecting session {}", maxConnections, session.getId());
-            session.close(CloseStatus.POLICY_VIOLATION.withReason("Max connection limit reached"));
-            return;
-        }
-
         if (ProjectSessions.userOf(session).isEmpty()) {
             log.warn("Rejecting session {} without a user", session.getId());
             session.close(CloseStatus.POLICY_VIOLATION.withReason("User required"));
@@ -97,15 +111,26 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
 
         // Decorate session to handle slow consumers and enable concurrent/async writes safely
         WebSocketSession decoratedSession = new ConcurrentWebSocketSessionDecorator(session, 5000, 1024 * 1024);
+        RegisterResult registered = sessions.tryRegister(decoratedSession, maxConnections, maxConnectionsPerUser);
+        if (registered == RegisterResult.GLOBAL_LIMIT_REACHED) {
+            log.warn("Max connection limit reached ({}). Rejecting session {}", maxConnections, session.getId());
+            session.close(CloseStatus.POLICY_VIOLATION.withReason("Max connection limit reached"));
+            return;
+        }
+        if (registered == RegisterResult.USER_LIMIT_REACHED) {
+            log.warn("Max per-user connection limit reached ({}) for user {}. Rejecting session {}",
+                    maxConnectionsPerUser, ProjectSessions.userOf(session).orElse(-1L), session.getId());
+            session.close(CloseStatus.POLICY_VIOLATION.withReason("Max connections per user reached"));
+            return;
+        }
+
         Optional<UserProject> owner = ProjectSessions.ownerOf(session);
         if (owner.isEmpty()) {
             // No project (settings pages): nothing to check, and only the user's own messages arrive.
-            sessions.addWithoutProject(decoratedSession);
             log.info("WebSocket connection established without a project: {}. Active sessions: {}",
                     session.getId(), sessions.size());
             return;
         }
-        sessions.add(owner.get().projectId(), decoratedSession);
         log.info("WebSocket connection established: {}. Active sessions: {}", session.getId(), sessions.size());
         recheckAccess(decoratedSession);
     }
@@ -132,6 +157,23 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         sessions.remove(session);
         log.info("WebSocket connection closed: {}. Reason: {}. Active sessions: {}", session.getId(), status, sessions.size());
+    }
+
+    /**
+     * Removes a session that hit a transport error so its slot is always freed even if
+     * {@link #afterConnectionClosed} is delayed or never fires.
+     */
+    @Override
+    public void handleTransportError(WebSocketSession session, Throwable exception) {
+        sessions.remove(session);
+        log.warn("WebSocket transport error for session {}: {}", session.getId(), exception.getMessage());
+        if (session.isOpen()) {
+            try {
+                session.close(CloseStatus.SERVER_ERROR);
+            } catch (IOException ignored) {
+                // Ignore close failure after transport error
+            }
+        }
     }
 
     /**
@@ -168,6 +210,9 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
                     session.sendMessage(new TextMessage(payload));
                 } catch (Exception ex) {
                     log.warn("WebSocket async send failed for session {}: {}", session.getId(), ex.getMessage());
+                    if (!session.isOpen()) {
+                        sessions.remove(session);
+                    }
                 }
             }
         });
@@ -198,6 +243,7 @@ public class LogWebSocketHandler extends TextWebSocketHandler implements SubProt
                 session.sendMessage(new PingMessage(ByteBuffer.wrap(new byte[0])));
             } catch (Exception ex) {
                 log.warn("Ping failed for session {}, closing connection: {}", session.getId(), ex.getMessage());
+                sessions.remove(session);
                 try {
                     session.close(CloseStatus.SESSION_NOT_RELIABLE);
                 } catch (IOException ioEx) {

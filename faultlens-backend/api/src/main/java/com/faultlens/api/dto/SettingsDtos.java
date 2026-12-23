@@ -15,11 +15,12 @@ public final class SettingsDtos {
 
     /**
      * The caller's notification preferences. {@code email} is the profile address alarm e-mails
-     * go to; {@code emailAvailable} says whether the server has SMTP configured at all;
-     * {@code slackWebhookUnreadable} and {@code webhookUrlUnreadable} report whether a stored
-     * encrypted webhook could not be decrypted (in which case its URL is returned as {@code null};
-     * sending {@code null}/absent on {@code PUT} keeps the stored value, explicit {@code ""} clears
-     * it, and a valid URL replaces it).
+     * go to (only when {@code emailVerified} is {@code true}); {@code emailAvailable} says whether
+     * the server has SMTP configured at all; {@code slackWebhookUnreadable} and
+     * {@code webhookUrlUnreadable} report whether a stored encrypted webhook could not be
+     * decrypted (in which case its URL is returned as {@code null}; sending {@code null}/absent
+     * on {@code PUT} keeps the stored value, explicit {@code ""} clears it, and a valid URL
+     * replaces it).
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record NotificationSettingsResponse(
@@ -33,6 +34,7 @@ public final class SettingsDtos {
             boolean pushEnabled,
             boolean mobileEnabled,
             String email,
+            boolean emailVerified,
             boolean emailAvailable) {
         /** Convenience constructor when neither webhook is unreadable. */
         public NotificationSettingsResponse(
@@ -47,7 +49,7 @@ public final class SettingsDtos {
                 boolean emailAvailable) {
             this(emailEnabled, slackEnabled, slackWebhook, false,
                     webhookEnabled, webhookUrl, false,
-                    pushEnabled, mobileEnabled, email, emailAvailable);
+                    pushEnabled, mobileEnabled, email, false, emailAvailable);
         }
     }
 

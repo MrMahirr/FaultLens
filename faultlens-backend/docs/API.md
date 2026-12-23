@@ -498,7 +498,9 @@ WHERE slug = '...'`).
     - **Startup key rule:** `SECRETS_ENCRYPTION_KEY` (base64, 32 bytes) is **mandatory by default** (including with no active Spring profile, as in production). The fixed dev fallback key (`dev`) is allowed **only** when one of the `dev`, `local`, or `test` Spring profiles is active (with a `WARN`). Invalid keys fail startup in every profile; outside `dev`/`local`/`test`, the dev key is also rejected in `SECRETS_ENCRYPTION_OLD_KEYS` unless placed under key id `dev` (dev-key recovery path, logs `WARN`).
     - **Key rotation & rollout:** Never reuse a key id with a different key. With multiple instances, first deploy the new key in `SECRETS_ENCRYPTION_OLD_KEYS` on all instances, then switch `SECRETS_ENCRYPTION_KEY`/`SECRETS_ENCRYPTION_KEY_ID` to the new key and move the previous key into `SECRETS_ENCRYPTION_OLD_KEYS`; keep old keys until `SecretReencryptionJob` completes without errors and logs `updated=0 skipped=0` on restart across all instances (any permanently unreadable row can be cleared or replaced first). To recover rows written under the dev key, set a real current key and `SECRETS_ENCRYPTION_OLD_KEYS="dev:$(printf 'faultlens-dev-only-secrets-key!!' | base64)"`, let startup re-encryption finish with `0` remaining, and then remove `dev:...`. Upgrading from a pre-22A release requires a **stop-the-world deploy** (stop all old instances before starting the new release, because `SecretReencryptionJob` runs only at startup).
     - **Unreadable secrets:** If a source's stored credentials cannot be decrypted, the collector does not start it and reports `SECRET_UNREADABLE` in its health (`last_error`), while other sources continue undisturbed; listing, disabling (preserving stored ciphertext byte-identically), deleting, and replacing credentials still work.
-    - **Notification settings (`/api/v1/settings/notifications`):** `GET` and `PUT` return `NotificationSettingsResponse` including `slack_webhook_unreadable` and `webhook_url_unreadable`. When a stored webhook cannot be decrypted, its URL is returned as `null` alongside `*_unreadable: true`. On `PUT /api/v1/settings/notifications`, `null` (or omitting the field) keeps the stored value unchanged (preserving both readable URLs and unreadable ciphertexts byte-identically); an explicit empty string `""` clears the stored value (readable or unreadable) and resets `*_unreadable` to `false`; supplying a new non-blank valid URL replaces the stored value and clears `*_unreadable`.
+    - **Notification settings (`/api/v1/settings/notifications`):** `GET` and `PUT` return `NotificationSettingsResponse` including `email_verified`, `slack_webhook_unreadable`, and `webhook_url_unreadable`. When a stored webhook cannot be decrypted, its URL is returned as `null` alongside `*_unreadable: true`. On `PUT /api/v1/settings/notifications`, `null` (or omitting the field) keeps the stored value unchanged (preserving both readable URLs and unreadable ciphertexts byte-identically); an explicit empty string `""` clears the stored value (readable or unreadable) and resets `*_unreadable` to `false`; supplying a new non-blank valid URL replaces the stored value and clears `*_unreadable`.
+    - **Verified e-mail required for alarm and test e-mails (P11 / 23 — upgrade note):** Alarm e-mails are delivered only to recipients whose profile address is verified (`users.email_verified_at IS NOT NULL`, exposed as `email_verified` on `NotificationSettingsResponse`); other channels (Slack, webhook, in-app) of the same user keep working. `POST /api/v1/settings/notifications/test/email` refuses an unverified address with `400 EMAIL_NOT_VERIFIED`. **Upgrade note:** existing installations whose administrators never confirmed their address stop receiving alarm e-mails until they confirm it via `POST /api/v1/auth/email/verification` and `/api/v1/auth/email/confirm`; the backend logs a `WARN` with the skipped count (without addresses) at most once per project and hour.
+    - **Notification test rate limit (`/api/v1/settings/notifications/test/*`):** All test endpoints (`slack`, `email`, `webhook`, `push`) share a per-user limit of 10 requests per hour (`faultlens.notifications.test-rate-limit-per-hour`), answering `429 RATE_LIMITED` with `Retry-After` (fails open if Redis is unavailable). Outbound webhook and Slack calls enforce a 5 s connect timeout, 10 s total deadline, status-line-only reading (no body draining), single-resolution public-IP DNS verification, and no redirects/proxies/cookies/connection reuse.
 
 ---
 
@@ -647,7 +649,10 @@ collected logs.
 
 **JSON record** (snake_case; camelCase accepted): `message` (required), `timestamp` (ISO-8601 or epoch
 ms), `severity`, `stack_trace`, `service_name`, `namespace`, `pod_name`, `container_name`, `cluster`,
-`attributes` (string map, max 32).
+`attributes` (string map, max 32). `service_name`, `namespace`, `pod_name`, `container_name`, and
+`cluster` are truncated to 255 characters without splitting surrogate pairs, and `\u0000` (NUL)
+characters are stripped from all texts and attributes (and from collected lines in the processor)
+before storage.
 
 **OTLP mapping:** body → message; `exception.stacktrace` → stack trace; `service.name`,
 `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` / `container.name`, `k8s.cluster.name`
@@ -678,6 +683,13 @@ Requires authentication.
 - **Query Parameters:**
   - `logEntryId` (Long, required)
 - **Response (`200 OK`):** Returns standard list of analysis reports.
+
+### A2. Trigger Manual Analysis
+- **Method:** `POST`
+- **Path:** `/api/v1/analyses/trigger/{groupId}`
+- **Auth:** EDITOR or ADMIN in the project.
+- **Rate limit (P11 / 23):** 30 manual triggers per project and hour (`faultlens.analyzer.manual-trigger-rate-limit-per-hour-per-project`); excess requests answer `429 RATE_LIMITED` with `Retry-After` (fails open if Redis is unavailable).
+- **Response (`200 OK`):** Returns the saved `AnalysisResultDto` (or `404 RESOURCE_NOT_FOUND` if the group does not exist or was deleted while the analysis engine ran).
 
 ### B. Create Deployment Event
 - **Method:** `POST`
@@ -746,6 +758,7 @@ A stateless, full-duplex WebSocket stream intended for front-end dashboards to r
   | `400` | `project` is missing, repeated or not a positive number |
   | `401` | Missing, malformed, wrongly signed or expired token |
   | `403` | `Origin` not in `CORS_ORIGINS` (same allow-list as the REST API), or no access to the project |
+  | `429` | Per-user connection limit reached (`faultlens.ws.max-connections-per-user`, default 20) |
   | `503` | Global connection limit reached (`faultlens.ws.max-connections`, default 1000) |
 - **Token expiry:** the server checks open sessions every 10 seconds and closes those whose token has expired with close code **`4401` (`Token expired`)**. Clients should not auto-retry on `4401`; reconnect after obtaining a new token.
 - **Lost access:** when the user loses access to the project (removed, deleted), the session is closed with **`4403` (`Project access lost`)**, normally at once. Should the announcement between the instances get lost, the check of all open sessions closes it within about 5 seconds (`faultlens.ws.access-recheck-ms`). Clients should not reconnect to that project.

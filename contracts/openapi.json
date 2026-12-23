@@ -6946,6 +6946,9 @@
           "email_enabled" : {
             "type" : "boolean"
           },
+          "email_verified" : {
+            "type" : "boolean"
+          },
           "mobile_enabled" : {
             "type" : "boolean"
           },

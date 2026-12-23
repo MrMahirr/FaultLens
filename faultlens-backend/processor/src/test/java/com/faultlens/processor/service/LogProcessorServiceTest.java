@@ -223,6 +223,99 @@ class LogProcessorServiceTest {
                 .doesNotContain("ShouldBeOmitted");
     }
 
+    @Test
+    void sanitizesNulCharactersAndOverlongMetadataBeforeParsingAndStoring() {
+        LogEventDto event = LogEventDto.builder()
+                .id("nul-1")
+                .source("ssh")
+                .podName("p".repeat(300))
+                .message("collected\u0000line")
+                .rawLine("collected\u0000line")
+                .labels(Map.of("sourceId", "123", "extra\u0000k", "extra\u0000v"))
+                .build();
+
+        LogParser mockParser = mock(LogParser.class);
+        when(patternRegistry.selectParser(event)).thenReturn(mockParser);
+        when(mockParser.parse(event)).thenAnswer(inv -> {
+            LogEventDto seen = inv.getArgument(0);
+            assertThat(seen.getMessage()).isEqualTo("collectedline");
+            assertThat(seen.getRawLine()).isEqualTo("collectedline");
+            assertThat(seen.getPodName()).hasSize(255);
+            return new ParsedLog(seen.getMessage(), null, Severity.INFO, Map.of());
+        });
+        when(severityClassifier.classify(eq(event), any())).thenReturn(Severity.INFO);
+        when(groupingService.fingerprint("collectedline", null, Severity.INFO)).thenReturn("fp-nul");
+        when(groupingService.groupAll(anyCollection()))
+                .thenReturn(new LogGroupingService.GroupingResult(Map.of("fp-nul", 10L), java.util.Set.of()));
+        when(entryRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        TenantContext.runAs(1L, 1L, () -> service.processBatchAttempt(List.of(event)));
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<LogEntry>> saved = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(entryRepository).saveAll(saved.capture());
+        LogEntry stored = saved.getValue().getFirst();
+        assertThat(stored.getMessage()).isEqualTo("collectedline");
+        assertThat(stored.getRawLine()).isEqualTo("collectedline");
+        assertThat(stored.getPodName()).hasSize(255);
+        assertThat(event.getLabels()).containsEntry("extrak", "extrav");
+    }
+
+    @Test
+    void normalizesOutOfRangeTimestampsAndKeepsBoundaryTimestamps() {
+        Instant epoch = Instant.EPOCH;
+        Instant endOf9999 = Instant.parse("9999-12-31T23:59:59.999999999Z");
+        List<LogEventDto> events = List.of(
+                LogEventDto.builder().id("t-null").message("m1").timestamp(null).build(),
+                LogEventDto.builder().id("t-pre").message("m2")
+                        .timestamp(Instant.parse("1969-12-31T23:59:59.999999999Z")).build(),
+                LogEventDto.builder().id("t-post").message("m3")
+                        .timestamp(Instant.parse("+10000-01-01T00:00:00Z")).build(),
+                LogEventDto.builder().id("t-min").message("m4").timestamp(epoch).build(),
+                LogEventDto.builder().id("t-max").message("m5").timestamp(endOf9999).build());
+
+        LogParser mockParser = mock(LogParser.class);
+        when(patternRegistry.selectParser(any())).thenReturn(mockParser);
+        when(mockParser.parse(any())).thenAnswer(inv -> {
+            LogEventDto seen = inv.getArgument(0);
+            return new ParsedLog(seen.getMessage(), null, Severity.INFO, Map.of());
+        });
+        when(severityClassifier.classify(any(), any())).thenReturn(Severity.INFO);
+        when(groupingService.fingerprint(any(), any(), any())).thenReturn("fp-ts");
+        when(groupingService.groupAll(anyCollection()))
+                .thenReturn(new LogGroupingService.GroupingResult(Map.of("fp-ts", 20L), java.util.Set.of()));
+        when(entryRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        Instant before = Instant.now();
+        TenantContext.runAs(1L, 1L, () -> service.processBatchAttempt(events));
+        Instant after = Instant.now();
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<LogEntry>> saved = org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(entryRepository).saveAll(saved.capture());
+        List<LogEntry> entries = saved.getValue();
+        assertThat(entries).hasSize(5);
+        assertThat(entries.get(0).getTimestamp()).isBetween(before, after);
+        assertThat(entries.get(1).getTimestamp()).isBetween(before, after);
+        assertThat(entries.get(2).getTimestamp()).isBetween(before, after);
+        assertThat(entries.get(3).getTimestamp()).isEqualTo(epoch);
+        assertThat(entries.get(4).getTimestamp()).isEqualTo(endOf9999);
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<java.util.Collection<LogGroupingService.GroupCandidate>> candidates =
+                org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(groupingService).groupAll(candidates.capture());
+        List<Instant> candidateTimestamps = candidates.getValue().stream()
+                .map(LogGroupingService.GroupCandidate::timestamp)
+                .toList();
+        assertThat(candidateTimestamps).hasSize(5);
+        assertThat(candidateTimestamps.get(0)).isBetween(before, after);
+        assertThat(candidateTimestamps.get(1)).isBetween(before, after);
+        assertThat(candidateTimestamps.get(2)).isBetween(before, after);
+        assertThat(candidateTimestamps.get(3)).isEqualTo(epoch);
+        assertThat(candidateTimestamps.get(4)).isEqualTo(endOf9999);
+    }
+
     private static LogEntryDto single(LogProcessorService.BatchResult result) {
         return result.entries().isEmpty() ? null : result.entries().getFirst();
     }

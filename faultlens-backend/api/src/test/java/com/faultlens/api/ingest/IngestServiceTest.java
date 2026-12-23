@@ -20,6 +20,7 @@ import com.faultlens.common.enums.Severity;
 import com.faultlens.common.tenant.DailyLineQuota;
 import com.faultlens.common.tenant.DailyLineQuota.Reservation;
 import com.faultlens.common.tenant.TenantContext;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -85,6 +86,38 @@ class IngestServiceTest {
         LogEventDto event = service.toEvent(http, log("x".repeat(500)), "json");
 
         assertThat(event.getMessage()).hasSize(201).endsWith("…");
+    }
+
+    @Test
+    void cutsMetadataFieldsTo255AndStripsNulWithoutSplittingSurrogates() {
+        String emoji = "\uD83D\uDE00";
+        PushedLog record = new PushedLog(
+                null,
+                Severity.ERROR,
+                "bad\u0000msg",
+                "trace\u0000line",
+                "s".repeat(300),
+                "n".repeat(254) + emoji + "z",
+                "p".repeat(300),
+                "c\u0000" + "c".repeat(300),
+                "k".repeat(300),
+                Map.of("attr\u0000key", "attr\u0000val"));
+
+        LogEventDto event = service.toEvent(http, record, "json");
+
+        assertThat(event.getMessage()).isEqualTo("badmsg\ntraceline");
+        assertThat(event.getRawLine()).isEqualTo("badmsg\ntraceline");
+        assertThat(event.getServiceName()).hasSize(255);
+        assertThat(event.getNamespace()).isEqualTo("n".repeat(254));
+        assertThat(event.getPodName()).hasSize(255);
+        assertThat(event.getContainerName()).hasSize(255).doesNotContain("\u0000");
+        assertThat(event.getCluster()).hasSize(255);
+        assertThat(event.getLabels()).containsEntry("attrkey", "attrval");
+
+        // A message consisting solely of NUL bytes is rejected as blank.
+        assertThatThrownBy(() -> ingest(5L, List.of(log("\u0000\u0000")), "json"))
+                .isInstanceOfSatisfying(IngestRejectedException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo("INVALID_LOG_RECORD"));
     }
 
     @Test
@@ -162,6 +195,29 @@ class IngestServiceTest {
 
         verify(dailyLines).reserve(1L, 1);
         verify(dailyLines, never()).release(any());
+    }
+
+    @Test
+    void replacesTimestampsOutside1970Through9999WithNow() {
+        Instant before = Instant.now();
+        LogEventDto preEpoch = service.toEvent(http, recordWithTimestamp(Instant.parse("1969-12-31T23:59:59.999999999Z")), "json");
+        LogEventDto minEpoch = service.toEvent(http, recordWithTimestamp(Instant.ofEpochMilli(Long.MIN_VALUE)), "json");
+        LogEventDto post9999 = service.toEvent(http, recordWithTimestamp(Instant.parse("+10000-01-01T00:00:00Z")), "json");
+        LogEventDto maxEpoch = service.toEvent(http, recordWithTimestamp(Instant.ofEpochMilli(Long.MAX_VALUE)), "json");
+        Instant after = Instant.now();
+
+        for (LogEventDto event : List.of(preEpoch, minEpoch, post9999, maxEpoch)) {
+            assertThat(event.getTimestamp()).isBetween(before, after);
+        }
+
+        Instant epochStart = Instant.EPOCH;
+        Instant endOf9999 = Instant.parse("9999-12-31T23:59:59.999999999Z");
+        assertThat(service.toEvent(http, recordWithTimestamp(epochStart), "json").getTimestamp()).isEqualTo(epochStart);
+        assertThat(service.toEvent(http, recordWithTimestamp(endOf9999), "json").getTimestamp()).isEqualTo(endOf9999);
+    }
+
+    private static PushedLog recordWithTimestamp(Instant timestamp) {
+        return new PushedLog(timestamp, Severity.INFO, "msg", null, "orders", null, null, null, null, Map.of());
     }
 
     @Test

@@ -166,6 +166,7 @@ class GoogleLoginIT {
         @AfterEach
         void cleanUp() {
             reset(googleAccountLinker);
+            oidc.reset();
             authProperties.setRegistrationEnabled(originalRegistrationEnabled);
             authProperties.setOauthAuthorizeRateLimitPerHourPerIp(originalOAuthRateLimit);
             clearOAuthRedisState();
@@ -897,6 +898,31 @@ class GoogleLoginIT {
                     Integer.class, user2)).isZero();
         }
 
+        @Test
+        void tokenEndpoint503WithRetryAfterFailsFastWithoutRetry() throws Exception {
+            oidc.failTokenEndpoint(503, "30");
+
+            AuthorizeResult auth = startAuthorize("/api/v1/auth/oauth2/authorize/google");
+            String code = oidc.issueCodeFor(
+                    auth.authorizeParams().get("state"),
+                    auth.authorizeParams().get("nonce"),
+                    auth.authorizeParams().get("code_challenge"),
+                    auth.authorizeParams().get("redirect_uri"));
+
+            long started = System.nanoTime();
+            HttpResponse<String> callback = sendCallback(
+                    code, auth.authorizeParams().get("state"), auth.stateCookieValue());
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+
+            assertThat(callback.statusCode()).isEqualTo(302);
+            assertThat(callback.headers().firstValue("Location").orElse(""))
+                    .isEqualTo(APP_URL + "/auth/callback?error=OAUTH_FAILED");
+            assertThat(callback.headers().allValues("Set-Cookie"))
+                    .noneMatch(c -> c.startsWith("faultlens_refresh="));
+            assertThat(elapsedMs).isLessThan(5_000L);
+            assertThat(oidc.tokenEndpointCalls()).isEqualTo(1);
+        }
+
         private AuthorizeResult startAuthorize(String pathAndQuery) throws Exception {
             return startAuthorizeWithLinkCookie(pathAndQuery, null);
         }
@@ -1003,8 +1029,12 @@ class GoogleLoginIT {
         private final AtomicReference<TokenOverrides> nextOverrides = new AtomicReference<>(TokenOverrides.NONE);
         private final AtomicReference<String> lastVerifiedCodeVerifier = new AtomicReference<>();
         private final AtomicInteger tokenEndpointCalls = new AtomicInteger();
+        private record TokenError(int status, String retryAfter) {
+        }
+
         private final AtomicReference<CountDownLatch> tokenEntered = new AtomicReference<>();
         private final AtomicReference<CountDownLatch> allowTokenReturn = new AtomicReference<>();
+        private final AtomicReference<TokenError> tokenError = new AtomicReference<>();
 
         FakeOidcProvider() throws Exception {
             KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
@@ -1034,6 +1064,11 @@ class GoogleLoginIT {
             tokenEndpointCalls.set(0);
             tokenEntered.set(null);
             allowTokenReturn.set(null);
+            tokenError.set(null);
+        }
+
+        void failTokenEndpoint(int status, String retryAfter) {
+            tokenError.set(new TokenError(status, retryAfter));
         }
 
         void pauseTokenExchange(CountDownLatch entered, CountDownLatch allowReturn) {
@@ -1096,6 +1131,15 @@ class GoogleLoginIT {
 
         private void handleToken(HttpExchange exchange) throws IOException {
             tokenEndpointCalls.incrementAndGet();
+            TokenError error = tokenError.get();
+            if (error != null) {
+                exchange.getRequestBody().readAllBytes();
+                if (error.retryAfter() != null) {
+                    exchange.getResponseHeaders().set("Retry-After", error.retryAfter());
+                }
+                writeJson(exchange, error.status(), Map.of("error", "temporarily_unavailable"));
+                return;
+            }
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             Map<String, String> form = parseQuery(body);
             String code = form.get("code");

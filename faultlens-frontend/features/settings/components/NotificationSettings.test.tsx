@@ -17,6 +17,7 @@ const stored = {
   mobile_enabled: false,
   email: "ops@example.com",
   email_available: true,
+  email_verified: true,
 };
 
 beforeEach(() => {
@@ -52,6 +53,49 @@ describe("NotificationSettings (SMTP + webhook)", () => {
     renderWithQuery(<NotificationSettings />);
 
     expect(await screen.findByText(/SMTP yapılandırılmamış/)).toBeInTheDocument();
+  });
+
+  it("warns and disables the test button when the profile address is unverified, leaving other channels usable", async () => {
+    let putBody: unknown;
+    server.use(
+      http.get(`${API}/settings/notifications`, () =>
+        HttpResponse.json(ok({ ...stored, email_verified: false })),
+      ),
+      http.put(`${API}/settings/notifications`, async ({ request }) => {
+        putBody = await request.json();
+        return HttpResponse.json(ok({ ...stored, email_verified: false, ...(putBody as object) }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithQuery(<NotificationSettings />);
+
+    expect(
+      await screen.findByText(/doğrulanmadığı için bu adrese alarm gönderilmiyor/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ops@example.com")).toBeInTheDocument();
+    expect(screen.queryByText(/adresine gönderilir/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hesap ayarlarından doğrulayın" })).toHaveAttribute(
+      "href",
+      "/account?tab=account",
+    );
+    expect(screen.getByRole("button", { name: "Test e-postası gönder" })).toBeDisabled();
+
+    const pushSwitch = screen.getByRole("switch", { name: "Tarayıcı bildirimleri" });
+    await user.click(pushSwitch);
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Bildirim tercihi güncellendi."),
+    );
+    expect(putBody).toEqual({
+      email_enabled: true,
+      slack_enabled: false,
+      slack_webhook: null,
+      webhook_enabled: false,
+      webhook_url: null,
+      push_enabled: true,
+      mobile_enabled: false,
+    });
+    expect(pushSwitch).toHaveAttribute("aria-checked", "true");
   });
 
   it("saves the webhook URL with the other preferences", async () => {

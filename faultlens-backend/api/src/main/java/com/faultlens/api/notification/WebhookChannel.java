@@ -1,14 +1,11 @@
 package com.faultlens.api.notification;
 
 import com.faultlens.api.model.AlarmChannel;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -19,25 +16,35 @@ import tools.jackson.databind.ObjectMapper;
  * <pre>{"event":"alarm","title":"...","message":"...","severity":"ERROR","at":"...","url":"..."}</pre>
  *
  * <p>Any role may configure a webhook for themselves, so URLs go through {@link WebhookUrls}
- * (https, public addresses only) at save time and again here; redirects are not followed.
+ * (https, public addresses only) at save time, and at send time {@link WebhookHttpClient} resolves
+ * DNS once per connection, rejects any non-public answer, ignores redirects/proxies/cookies, reads
+ * only the status line under a 10 s total deadline, and hard-closes the connection.
  */
 @Slf4j
 @Component
-public class WebhookChannel implements PersonalChannel {
+public class WebhookChannel implements PersonalChannel, DisposableBean {
+    private static final Map<String, String> HEADERS = Map.of("User-Agent", "FaultLens-Webhook/1");
+
     private final ObjectMapper objectMapper;
     private final boolean allowPrivateHosts;
     private final String appUrl;
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    private final WebhookHttpClient httpClient;
 
+    @Autowired
     public WebhookChannel(ObjectMapper objectMapper,
                           @Value("${faultlens.notifications.webhook.allow-private-hosts:false}") boolean allowPrivateHosts,
                           @Value("${faultlens.notifications.app-url:http://localhost:3000}") String appUrl) {
+        this(objectMapper, allowPrivateHosts, appUrl, new WebhookHttpClient(allowPrivateHosts));
+    }
+
+    WebhookChannel(ObjectMapper objectMapper,
+                   boolean allowPrivateHosts,
+                   String appUrl,
+                   WebhookHttpClient httpClient) {
         this.objectMapper = objectMapper;
         this.allowPrivateHosts = allowPrivateHosts;
         this.appUrl = appUrl;
+        this.httpClient = httpClient;
     }
 
     @Override
@@ -62,7 +69,7 @@ public class WebhookChannel implements PersonalChannel {
 
     /** One POST; false when the URL is not allowed, unreachable or answers non-2xx. */
     public boolean post(String url, Notification notification) {
-        if (!isAllowed(url)) {
+        if (url == null || !WebhookUrls.hasAllowedSyntax(url, allowPrivateHosts)) {
             log.warn("Refusing to call a webhook that is not a public https URL");
             return false;
         }
@@ -74,13 +81,8 @@ public class WebhookChannel implements PersonalChannel {
             payload.put("severity", notification.severity());
             payload.put("at", notification.at().toString());
             payload.put("url", appUrl + "/alarms");
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url.trim()))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", "FaultLens-Webhook/1")
-                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
-                    .build();
-            int status = httpClient.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+            String body = objectMapper.writeValueAsString(payload);
+            int status = httpClient.postJson(url.trim(), body, HEADERS);
             if (status >= 200 && status < 300) {
                 return true;
             }
@@ -93,5 +95,10 @@ public class WebhookChannel implements PersonalChannel {
             log.warn("Webhook call failed: {}", ex.getMessage());
             return false;
         }
+    }
+
+    @Override
+    public void destroy() {
+        httpClient.close();
     }
 }

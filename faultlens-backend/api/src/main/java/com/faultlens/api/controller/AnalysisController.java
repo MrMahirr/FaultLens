@@ -1,6 +1,7 @@
 package com.faultlens.api.controller;
 
 import com.faultlens.api.service.AnalysisQueryService;
+import com.faultlens.api.security.AnalysisTriggerRateLimiter;
 import com.faultlens.common.dto.ApiResponse;
 import com.faultlens.api.security.Roles;
 import com.faultlens.common.dto.PagedResponse;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AnalysisController {
     private final AnalysisQueryService service;
+    private final AnalysisTriggerRateLimiter triggerRateLimiter;
 
     /**
      * Lists analyses.
@@ -58,6 +60,7 @@ public class AnalysisController {
     @PreAuthorize(Roles.CAN_EDIT)
     @PostMapping("/trigger/{groupId}")
     public ResponseEntity<ApiResponse<AnalysisResultDto>> trigger(@PathVariable Long groupId) {
+        triggerRateLimiter.checkLimit();
         return ResponseEntity.ok(ApiResponse.ok(service.trigger(groupId)));
     }
 }

@@ -18,7 +18,15 @@ public final class WebhookUrls {
     private WebhookUrls() {
     }
 
-    public static boolean isAllowed(String url, boolean allowPrivateHosts) {
+    /**
+     * Checks scheme, host presence, absence of credentials, and reserved local/internal hostnames
+     * without performing a DNS lookup. Used at send time so the HTTP client's {@code DnsResolver}
+     * performs the single DNS resolution per connection.
+     */
+    public static boolean hasAllowedSyntax(String url, boolean allowPrivateHosts) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
         URI uri;
         try {
             uri = URI.create(url.trim());
@@ -32,9 +40,17 @@ public final class WebhookUrls {
         if (host.equals("localhost") || host.endsWith(".localhost") || host.endsWith(".internal")) {
             return allowPrivateHosts;
         }
+        return true;
+    }
+
+    public static boolean isAllowed(String url, boolean allowPrivateHosts) {
+        if (!hasAllowedSyntax(url, allowPrivateHosts)) {
+            return false;
+        }
         if (allowPrivateHosts) {
             return true;
         }
+        String host = URI.create(url.trim()).getHost().toLowerCase(Locale.ROOT);
         try {
             InetAddress[] addresses = InetAddress.getAllByName(host);
             for (InetAddress address : addresses) {

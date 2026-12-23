@@ -172,6 +172,7 @@
         "noSmtp": "SMTP is not configured on the server, so no emails are sent. Ask your admin to set <code>SMTP_HOST</code> and the related settings.",
         "target": "Alarms are sent to <b>{email}</b>.",
         "noAddress": "Your profile has no email address. <link>Add one in account settings</link>.",
+        "unverified": "Alarms are not sent to <b>{email}</b> because it is not verified. <link>Verify it in account settings</link>.",
         "test": "Send test email",
         "testSent": "Test email sent.",
         "testFailed": "The email could not be sent."

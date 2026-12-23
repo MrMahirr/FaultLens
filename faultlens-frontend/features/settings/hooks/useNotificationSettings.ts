@@ -22,6 +22,8 @@ export interface EmailStatus {
   email: string | null;
   /** Whether the server has SMTP configured (SMTP_HOST). */
   emailAvailable: boolean;
+  /** Whether the profile address is verified (alarms are only sent to verified addresses). */
+  emailVerified: boolean;
 }
 
 /** Whether encrypted webhook addresses could not be decrypted on the backend (P11 / 22A). */
@@ -70,7 +72,11 @@ function toState(data: NotificationResponse): NotificationState {
 }
 
 function toStatus(data: NotificationResponse): EmailStatus {
-  return { email: data.email ?? null, emailAvailable: data.emailAvailable ?? false };
+  return {
+    email: data.email ?? null,
+    emailAvailable: data.emailAvailable ?? false,
+    emailVerified: data.emailVerified ?? false,
+  };
 }
 
 function toUnreadable(data: NotificationResponse): WebhookUnreadableStatus {
@@ -87,6 +93,7 @@ export function useNotificationSettings() {
   const [emailStatus, setEmailStatus] = useState<EmailStatus>({
     email: null,
     emailAvailable: false,
+    emailVerified: false,
   });
   const [unreadableStatus, setUnreadableStatus] =
     useState<WebhookUnreadableStatus>(DEFAULT_UNREADABLE);

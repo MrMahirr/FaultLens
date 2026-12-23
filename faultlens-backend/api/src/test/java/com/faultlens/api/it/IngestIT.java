@@ -3,6 +3,9 @@ package com.faultlens.api.it;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.faultlens.collector.kafka.LogEventProducer;
+import com.faultlens.common.dto.LogEventDto;
+import com.faultlens.common.enums.Severity;
 import com.faultlens.processor.model.LogEntry;
 import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceRequest;
 import io.opentelemetry.proto.common.v1.AnyValue;
@@ -37,6 +40,8 @@ class IngestIT extends AbstractIntegrationTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
 
     private final JdbcTemplate jdbc = ownerJdbc();
+    @org.springframework.beans.factory.annotation.Autowired
+    private LogEventProducer producer;
 
     private record Ingest(long sourceId, String token) {
     }
@@ -210,5 +215,47 @@ class IngestIT extends AbstractIntegrationTest {
                 List.of(Map.of("message", "x")));
         assertThat(disabled.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(disabled.getBody().at("/error/code").asText()).isEqualTo("SOURCE_DISABLED");
+    }
+
+    @Test
+    void stores300CharPodNameAndNulInMessageAttributeAndCollectedLine() throws Exception {
+        Ingest ingest = httpSourceWithKey();
+        String ingestMarker = "NulIngest-" + UUID.randomUUID();
+        String longPod = "p".repeat(300);
+
+        ResponseEntity<JsonNode> accepted = exchange(HttpMethod.POST, "/api/v1/ingest/logs", ingest.token(), List.of(
+                Map.of("message", "hello\u0000" + ingestMarker,
+                        "pod_name", longPod,
+                        "service_name", "s".repeat(300),
+                        "attributes", Map.of("a\u0000k", "a\u0000v"))));
+        assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+        LogEntry ingested = await().atMost(TIMEOUT)
+                .until(() -> stored(ingest.sourceId(), ingestMarker), Optional::isPresent)
+                .orElseThrow();
+        assertThat(ingested.getPodName()).hasSize(255);
+        assertThat(ingested.getServiceName()).hasSize(255);
+        assertThat(ingested.getMessage()).contains("hello" + ingestMarker).doesNotContain("\u0000");
+
+        // Collected line path (SSH/file/Docker/K8s -> LogEventProducer -> processor -> PostgreSQL)
+        ProjectSource collectedSource = createProjectSource();
+        String collectedMarker = "NulCollected-" + UUID.randomUUID();
+        producer.send(fromSource(collectedSource, LogEventDto.builder()
+                .id(UUID.randomUUID().toString())
+                .source("ssh")
+                .podName("c".repeat(300))
+                .serviceName("collector-svc")
+                .severity(Severity.INFO)
+                .message("line\u0000" + collectedMarker)
+                .rawLine("line\u0000" + collectedMarker)
+                .timestamp(Instant.now())
+                .build())).get(10, java.util.concurrent.TimeUnit.SECONDS);
+
+        LogEntry collected = await().atMost(TIMEOUT)
+                .until(() -> stored(collectedSource.sourceId(), collectedMarker), Optional::isPresent)
+                .orElseThrow();
+        assertThat(collected.getPodName()).hasSize(255);
+        assertThat(collected.getMessage()).contains("line" + collectedMarker).doesNotContain("\u0000");
+        assertThat(collected.getRawLine()).contains("line" + collectedMarker).doesNotContain("\u0000");
     }
 }

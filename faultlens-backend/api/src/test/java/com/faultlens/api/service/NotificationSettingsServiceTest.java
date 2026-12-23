@@ -155,4 +155,19 @@ class NotificationSettingsServiceTest {
 
         verify(settingsRepository, never()).save(any());
     }
+
+    @Test
+    void reportsEmailVerifiedFromUserAccount() {
+        NotificationSettings stored = NotificationSettings.builder().id(1L).userId(USER_ID).build();
+        when(settingsRepository.findByUserId(USER_ID)).thenReturn(Optional.of(stored));
+
+        assertThat(service.getByUserId(USER_ID).emailVerified()).isFalse();
+
+        UserAccount verified = UserAccount.builder()
+                .id(USER_ID).username("alice").email("alice@example.com")
+                .emailVerifiedAt(java.time.Instant.now()).build();
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(verified));
+
+        assertThat(service.getByUserId(USER_ID).emailVerified()).isTrue();
+    }
 }

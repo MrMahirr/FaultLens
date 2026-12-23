@@ -4,6 +4,8 @@ import com.faultlens.common.dto.LogEntryDto;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.text.LogTextSanitizer;
+import com.faultlens.common.text.LogTimestamps;
 import com.faultlens.processor.classifier.SeverityClassifier;
 import com.faultlens.processor.event.LogProcessedEvent;
 import com.faultlens.processor.model.LogEntry;
@@ -151,9 +153,12 @@ public class LogProcessorService {
     }
 
     private PendingLogEntry toPendingEntry(LogEventDto event) {
+        // Strip NUL bytes and bound VARCHAR(255) metadata fields for every path (SSH, file,
+        // Docker, Kubernetes, HTTP/OTLP ingest, and any pre-existing Kafka records).
+        LogTextSanitizer.sanitizeEvent(event);
         ParsedLog parsed = patternRegistry.selectParser(event).parse(event);
         Severity severity = severityClassifier.classify(event, parsed);
-        Instant timestamp = event.getTimestamp() == null ? Instant.now() : event.getTimestamp();
+        Instant timestamp = LogTimestamps.normalize(event.getTimestamp());
         Long sourceId = extractSourceId(event);
         String fingerprint = groupingService.fingerprint(parsed.parsedMessage(), parsed.stackTrace(), severity);
         LogGroupingService.GroupCandidate candidate = new LogGroupingService.GroupCandidate(

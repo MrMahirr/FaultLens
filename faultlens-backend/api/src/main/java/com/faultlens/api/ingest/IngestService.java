@@ -10,8 +10,9 @@ import com.faultlens.common.enums.Severity;
 import com.faultlens.common.tenant.DailyLineQuota;
 import com.faultlens.common.tenant.DailyLineQuota.Reservation;
 import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.text.LogTextSanitizer;
+import com.faultlens.common.text.LogTimestamps;
 import io.micrometer.core.instrument.Metrics;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -87,7 +88,8 @@ public class IngestService {
         List<LogEventDto> events = new ArrayList<>(records.size());
         for (int i = 0; i < records.size(); i++) {
             PushedLog record = records.get(i);
-            if (record.message() == null || record.message().isBlank()) {
+            String cleanedMessage = LogTextSanitizer.stripNul(record.message());
+            if (cleanedMessage == null || cleanedMessage.isBlank()) {
                 reject(sourceId, format, records.size());
                 throw new IngestRejectedException(HttpStatus.BAD_REQUEST, "INVALID_LOG_RECORD",
                         "Record " + i + " has no message");
@@ -141,9 +143,11 @@ public class IngestService {
     }
 
     LogEventDto toEvent(LogSource source, PushedLog record, String format) {
-        String message = truncate(record.message().strip(), maxMessageChars);
-        String stackTrace = record.stackTrace() == null || record.stackTrace().isBlank()
-                ? null : truncate(record.stackTrace().strip(), maxMessageChars);
+        String message = LogTextSanitizer.truncateWithEllipsis(
+                LogTextSanitizer.stripNul(record.message()).strip(), maxMessageChars);
+        String cleanedStackTrace = LogTextSanitizer.stripNul(record.stackTrace());
+        String stackTrace = cleanedStackTrace == null || cleanedStackTrace.isBlank()
+                ? null : LogTextSanitizer.truncateWithEllipsis(cleanedStackTrace.strip(), maxMessageChars);
         // The processor finds stack traces in the message text (JavaStackTraceParser).
         String text = stackTrace == null ? message : message + "\n" + stackTrace;
 
@@ -152,7 +156,10 @@ public class IngestService {
             record.attributes().entrySet().stream()
                     .filter(e -> e.getKey() != null && e.getValue() != null)
                     .limit(MAX_ATTRIBUTES)
-                    .forEach(e -> labels.put(e.getKey(), truncate(e.getValue(), MAX_ATTRIBUTE_VALUE)));
+                    .forEach(e -> labels.put(
+                            LogTextSanitizer.stripNul(e.getKey()),
+                            LogTextSanitizer.truncateWithEllipsis(
+                                    LogTextSanitizer.stripNul(e.getValue()), MAX_ATTRIBUTE_VALUE)));
         }
         // Set last: the client cannot pick another source or fake a stream.
         labels.remove("stream");
@@ -163,16 +170,16 @@ public class IngestService {
                 .id(UUID.randomUUID().toString())
                 .workspaceId(source.getWorkspaceId())
                 .projectId(source.getProjectId())
-                .source(source.getName())
-                .timestamp(record.timestamp() == null ? Instant.now() : record.timestamp())
+                .source(LogTextSanitizer.stripNul(source.getName()))
+                .timestamp(LogTimestamps.normalize(record.timestamp()))
                 .severity(record.severity())
                 .message(text)
                 .rawLine(text)
-                .serviceName(record.serviceName())
-                .namespace(record.namespace())
-                .podName(record.podName())
-                .containerName(record.containerName())
-                .cluster(record.cluster())
+                .serviceName(LogTextSanitizer.sanitizeMetadata(record.serviceName()))
+                .namespace(LogTextSanitizer.sanitizeMetadata(record.namespace()))
+                .podName(LogTextSanitizer.sanitizeMetadata(record.podName()))
+                .containerName(LogTextSanitizer.sanitizeMetadata(record.containerName()))
+                .cluster(LogTextSanitizer.sanitizeMetadata(record.cluster()))
                 .labels(labels)
                 .build();
     }
@@ -203,9 +210,5 @@ public class IngestService {
     private static void reject(Long sourceId, String format, int count) {
         Metrics.counter("faultlens.ingest.records", "source", String.valueOf(sourceId), "format", format,
                 "result", "rejected").increment(count);
-    }
-
-    private static String truncate(String value, int max) {
-        return value.length() <= max ? value : value.substring(0, max) + "…";
     }
 }
