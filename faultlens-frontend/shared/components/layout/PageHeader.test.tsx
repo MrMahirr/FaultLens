@@ -12,4 +12,10 @@ describe("PageHeader", () => {
     expect(heading).not.toContainElement(help);
     expect(heading.parentElement).toContainElement(help);
   });
+
+  it("lets a long heading wrap instead of pushing the help node out", () => {
+    render(<PageHeader title="Alarms" help={<button type="button">Help</button>} />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveClass("min-w-0", "break-words");
+  });
 });

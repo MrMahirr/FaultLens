@@ -19,7 +19,7 @@ function PageHeader({ title, description, action, help, className }: PageHeaderP
     <div className={cn("page-head mb-5", className)}>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <h1 className="h1">{title}</h1>
+          <h1 className="h1 min-w-0 break-words">{title}</h1>
           {help}
         </div>
         {description && <p className="mt-1.5 small t3">{description}</p>}

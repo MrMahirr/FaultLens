@@ -44,8 +44,13 @@ export interface BuildManifestInput {
   built: readonly BuiltVideo[];
   /** The manifest on disk; its entries are kept unless `built` replaces them. */
   existing?: object;
-  /** Allows topics that do not have every theme yet (single-theme refreshes). */
+  /**
+   * Single-theme refreshes: topics may miss themes, and a kept entry that no longer matches the
+   * topic's steps is dropped instead of failing the build.
+   */
   partial?: boolean;
+  /** Told about every existing entry that is not carried over, with the reason. */
+  onRemove?: (message: string) => void;
 }
 
 type Tree = Record<string, Record<string, Record<string, HelpMediaEntry>>>;
@@ -116,14 +121,46 @@ function toEntry(item: BuiltVideo, catalog: MediaCatalog): HelpMediaEntry {
   };
 }
 
+type ManifestItem = MediaId & { entry: HelpMediaEntry };
+
+function flatten(manifest: object): ManifestItem[] {
+  return Object.entries(manifest as Tree).flatMap(([topic, byLocale]) =>
+    Object.entries(byLocale).flatMap(([locale, byTheme]) =>
+      Object.entries(byTheme).map(([theme, entry]) => ({ topic, locale, theme, entry })),
+    ),
+  );
+}
+
+function nest(items: Iterable<ManifestItem>): Tree {
+  const tree: Tree = {};
+  for (const { topic, locale, theme, entry } of items) {
+    const byLocale = (tree[topic] ??= {});
+    const byTheme = (byLocale[locale] ??= {});
+    byTheme[theme] = entry;
+  }
+  return tree;
+}
+
+/** Which part of an entry's address the catalog no longer has, if any. */
+function removedPart({ topic, locale, theme }: MediaId, catalog: MediaCatalog): string | null {
+  if (!Object.hasOwn(catalog.topics, topic)) return "topic";
+  if (!catalog.locales.includes(locale)) return "locale";
+  return catalog.themes.includes(theme) ? null : "theme";
+}
+
+/** A video's chapters must still be the topic's steps: an old take may predate a change. */
+function assertCurrentSteps(item: ManifestItem, catalog: MediaCatalog): void {
+  if (item.entry.kind !== "video") return;
+  assertStepOrder(
+    catalog.topics[item.topic].steps,
+    (item.entry.chapters ?? []).map((chapter) => chapter.step),
+    mediaBaseName(item),
+  );
+}
+
 /** Every listed topic needs every locale and, unless `partial`, every theme. */
 function assertComplete(manifest: Tree, catalog: MediaCatalog, partial: boolean): void {
   for (const [topic, byLocale] of Object.entries(manifest)) {
-    assertKnown("topic", topic, Object.keys(catalog.topics));
-    for (const [locale, byTheme] of Object.entries(byLocale)) {
-      assertKnown("locale", locale, catalog.locales);
-      for (const theme of Object.keys(byTheme)) assertKnown("theme", theme, catalog.themes);
-    }
     for (const locale of catalog.locales) {
       const byTheme = byLocale[locale];
       if (!byTheme) throw new Error(`Help media: missing locale for ${topic} ${locale}`);
@@ -137,16 +174,43 @@ function assertComplete(manifest: Tree, catalog: MediaCatalog, partial: boolean)
 }
 
 export function buildManifest(input: BuildManifestInput): HelpMediaManifest {
-  const { catalog, built, existing = {}, partial = false } = input;
-  const manifest = structuredClone(existing) as Tree;
-  for (const item of built) {
-    const entry = toEntry(item, catalog);
-    const byLocale = (manifest[item.topic] ??= {});
-    const byTheme = (byLocale[item.locale] ??= {});
-    byTheme[item.theme] = entry;
+  const { catalog, built, existing = {}, partial = false, onRemove = () => {} } = input;
+  const merged = new Map<string, ManifestItem>();
+
+  for (const item of flatten(existing)) {
+    const part = removedPart(item, catalog);
+    if (part) onRemove(`${mediaBaseName(item)}: removed ${part}`);
+    else merged.set(mediaBaseName(item), item);
   }
+  for (const item of built) {
+    const { topic, locale, theme } = item;
+    merged.set(mediaBaseName(item), { topic, locale, theme, entry: toEntry(item, catalog) });
+  }
+  for (const [name, item] of merged) {
+    try {
+      assertCurrentSteps(item, catalog);
+    } catch (error) {
+      if (!partial) throw error;
+      onRemove((error as Error).message);
+      merged.delete(name);
+    }
+  }
+
+  const manifest = nest(merged.values());
   assertComplete(manifest, catalog, partial);
   return manifest as HelpMediaManifest;
+}
+
+/** Media files (`topic.locale.theme.mp4|webp`) that no entry points at; other files never. */
+export function unreferencedFiles(manifest: object, files: readonly string[]): string[] {
+  const referenced = new Set(
+    flatten(manifest)
+      .flatMap(({ entry }) => [entry.src, entry.poster])
+      .map((url) => url?.split("?")[0].split("/").pop()),
+  );
+  return files.filter(
+    (file) => /^[^.]+\.[^.]+\.[^.]+\.(mp4|webp)$/.test(file) && !referenced.has(file),
+  );
 }
 
 function sortKeys(value: unknown): unknown {

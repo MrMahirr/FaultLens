@@ -1,10 +1,11 @@
 /**
  * `pnpm help:build [--partial]`: turns the raw recordings in `e2e/help/.out` into
  * `public/help/<topic>.<locale>.<theme>.{mp4,webp}` and updates the media manifest. Nothing is
- * written unless every recording passes the checks of `manifest.ts`.
+ * written unless every recording passes the checks of `manifest.ts`; media that no entry points at
+ * any more is deleted.
  */
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs, promisify } from "node:util";
@@ -16,9 +17,9 @@ import {
   buildManifest,
   mediaBaseName,
   parseMediaBaseName,
-  serializeManifest,
   type BuiltVideo,
 } from "./manifest.ts";
+import { publishMedia } from "./publish.ts";
 
 const root = join(import.meta.dirname, "../..");
 const recordingsDir = join(root, RECORDINGS_DIR);
@@ -137,15 +138,17 @@ async function main(): Promise<void> {
       existing: JSON.parse(await readFile(manifestPath, "utf8")) as object,
       partial: values.partial,
       built,
+      onRemove: (message) => console.warn(`Warning: dropped from the manifest, ${message}`),
     });
 
-    await mkdir(publicDir, { recursive: true });
-    for (const name of names) {
-      for (const file of [`${name}.mp4`, `${name}.webp`]) {
-        await copyFile(join(workDir, file), join(publicDir, file));
-      }
-    }
-    await writeFile(manifestPath, serializeManifest(manifest));
+    const removed = await publishMedia({
+      workDir,
+      files: names.flatMap((name) => [`${name}.mp4`, `${name}.webp`]),
+      publicDir,
+      manifestPath,
+      manifest,
+    });
+    for (const file of removed) console.log(`Removed unreferenced public/help/${file}`);
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }

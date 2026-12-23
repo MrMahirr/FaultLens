@@ -8,6 +8,8 @@ import {
   mediaBaseName,
   parseMediaBaseName,
   serializeManifest,
+  unreferencedFiles,
+  type BuildManifestInput,
   type BuiltVideo,
   type MediaCatalog,
 } from "./manifest";
@@ -43,7 +45,7 @@ function fullSet(): BuiltVideo[] {
   );
 }
 
-function build(built: BuiltVideo[], options: { partial?: boolean; existing?: object } = {}) {
+function build(built: BuiltVideo[], options: Partial<Omit<BuildManifestInput, "built">> = {}) {
   return buildManifest({ catalog, built, ...options });
 }
 
@@ -108,11 +110,6 @@ describe("completeness", () => {
     expect(() => build([...fullSet(), video(overrides)])).toThrow(new RegExp(`unknown ${kind}`));
   });
 
-  it("rejects an unknown topic left in the existing manifest", () => {
-    const existing = { "old-topic": {} };
-    expect(() => build(fullSet(), { existing })).toThrow(/unknown topic.*old-topic/);
-  });
-
   it("rejects a missing locale, also with partial", () => {
     const trOnly = fullSet().filter((item) => item.locale === "tr");
     expect(() => build(trOnly)).toThrow(/missing locale.*alarm-rule en/);
@@ -146,6 +143,96 @@ describe("completeness", () => {
   it("rejects chapters that do not match the topic steps", () => {
     const reordered = video({ chapters: [...video().chapters].reverse() });
     expect(() => entry(reordered)).toThrow(/expected steps open, save/);
+  });
+});
+
+describe("kept entries", () => {
+  /** The topic gained a step after `existing` was built. */
+  const changed: MediaCatalog = {
+    ...catalog,
+    topics: { "alarm-rule": { steps: ["open", "review", "save"] } },
+  };
+  const retaken = (locale: string) =>
+    video({
+      locale,
+      chapters: [
+        { step: "open", startMs: 100 },
+        { step: "review", startMs: 4_000 },
+        { step: "save", startMs: 9_000 },
+      ],
+    });
+  const existing = () => build(fullSet());
+
+  it("fails a full build when a kept entry no longer matches the topic steps", () => {
+    const built = [retaken("tr"), retaken("en")];
+    expect(() => build(built, { catalog: changed, existing: existing() })).toThrow(
+      /alarm-rule\.(tr|en)\.siyah: expected steps open, review, save/,
+    );
+  });
+
+  it("drops stale entries with a warning when partial", () => {
+    const removed: string[] = [];
+    const result = build([retaken("tr"), retaken("en")], {
+      catalog: changed,
+      existing: existing(),
+      partial: true,
+      onRemove: (message) => removed.push(message),
+    });
+
+    expect(Object.keys(result["alarm-rule"]?.tr ?? {})).toEqual(["sahil"]);
+    expect(Object.keys(result["alarm-rule"]?.en ?? {})).toEqual(["sahil"]);
+    expect(removed).toHaveLength(2);
+    expect(removed.join("\n")).toMatch(/alarm-rule\.tr\.siyah.*expected steps/);
+    expect(removed.join("\n")).toMatch(/alarm-rule\.en\.siyah.*expected steps/);
+  });
+
+  it("forgets a topic whose entries are all stale", () => {
+    const result = build([], { catalog: changed, existing: existing(), partial: true });
+    expect(result).toEqual({});
+  });
+
+  it.each([
+    ["topic", { ...catalog, topics: {} }, 4],
+    ["locale", { ...catalog, locales: ["tr"] }, 2],
+    ["theme", { ...catalog, themes: ["sahil"] }, 2],
+  ])("prunes the entries of a removed %s", (kind, smaller, count) => {
+    const removed: string[] = [];
+    const result = build([], {
+      catalog: smaller,
+      existing: existing(),
+      onRemove: (message) => removed.push(message),
+    });
+
+    expect(removed).toHaveLength(count);
+    for (const message of removed) expect(message).toContain(`removed ${kind}`);
+    const names = Object.entries(result).flatMap(([topic, byLocale]) =>
+      Object.entries(byLocale).flatMap(([locale, byTheme]) =>
+        Object.keys(byTheme).map((theme) => `${topic}.${locale}.${theme}`),
+      ),
+    );
+    expect(names).toHaveLength(4 - count);
+  });
+});
+
+describe("unreferencedFiles", () => {
+  const manifest = build(fullSet());
+  const referenced = ["alarm-rule.tr.sahil.mp4", "alarm-rule.tr.sahil.webp"];
+
+  it("lists media files that no entry points at", () => {
+    const stale = ["alarm-rule.tr.neon.mp4", "old-topic.en.sahil.webp"];
+    expect(unreferencedFiles(manifest, [...referenced, ...stale])).toEqual(stale);
+  });
+
+  it("never lists files outside the topic.locale.theme pattern", () => {
+    const other = [
+      "README.md",
+      "logo.webp",
+      "intro.tr.mp4",
+      "alarm-rule.tr.neon.png",
+      "alarm-rule.tr.neon.extra.mp4",
+      ".alarm-rule.tr.neon.mp4",
+    ];
+    expect(unreferencedFiles(manifest, other)).toEqual([]);
   });
 });
 

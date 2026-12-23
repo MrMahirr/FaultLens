@@ -82,17 +82,26 @@ function translator(locale: Locale): Translator {
   });
 }
 
+const NETWORK_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
+
+function isExternal(url: URL): boolean {
+  return NETWORK_PROTOCOLS.has(url.protocol) && !LOCAL_HOSTS.has(url.hostname);
+}
+
 /** Recordings must not reach anything outside this machine; returns the attempts. */
-async function blockExternalRequests(context: BrowserContext): Promise<string[]> {
-  const blocked: string[] = [];
-  const isExternal = (url: URL) => !LOCAL_HOSTS.has(url.hostname);
+async function blockExternalRequests(context: BrowserContext): Promise<Set<string>> {
+  const blocked = new Set<string>();
   await context.route(isExternal, (route) => {
-    blocked.push(route.request().url());
+    blocked.add(route.request().url());
     return route.abort();
   });
   await context.routeWebSocket(isExternal, (socket) => {
-    blocked.push(socket.url());
+    blocked.add(socket.url());
     void socket.close();
+  });
+  // Routes only see the first URL of a request; this also catches where a redirect leads.
+  context.on("request", (request) => {
+    if (isExternal(new URL(request.url()))) blocked.add(request.url());
   });
   return blocked;
 }
@@ -138,6 +147,8 @@ async function record(
     deviceScaleFactor: 1,
     locale: locale === "tr" ? "tr-TR" : "en-GB",
     timezoneId: TIME_ZONE,
+    // A service worker would answer requests out of reach of the block above.
+    serviceWorkers: "block",
   });
   try {
     const blocked = await blockExternalRequests(context);
@@ -177,6 +188,8 @@ async function record(
       pause,
       point,
       step: async (id, target) => {
+        // The field typed into keeps the app's focus outline, which reads as a second highlight.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
         await point(target);
         steps.push({ step: id, startMs: Date.now() - startedAt });
         await restPointer(target);
@@ -191,7 +204,7 @@ async function record(
       steps.map((entry) => entry.step),
       name,
     );
-    expect(blocked, "requests to external hosts").toEqual([]);
+    expect([...blocked], "requests to external hosts").toEqual([]);
 
     if (!dry) {
       const durationMs = Date.now() - startedAt;

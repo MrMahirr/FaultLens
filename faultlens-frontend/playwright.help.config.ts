@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { E2E_BASE_URL } from "./e2e/helpers/env";
+import { helpWorkers } from "./scripts/help/workers";
 
 /**
  * Records the help videos (P12 / 6): `pnpm help:record`. Needs the same E2E stack as
@@ -9,8 +10,9 @@ export default defineConfig({
   testDir: "./e2e/help",
   testMatch: "**/*.record.ts",
   outputDir: "./test-results/help",
-  fullyParallel: false,
-  workers: 1,
+  // Each variant has its own user and browser context, so they are recorded side by side.
+  fullyParallel: true,
+  workers: helpWorkers(process.env.HELP_WORKERS),
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   timeout: 120_000,
