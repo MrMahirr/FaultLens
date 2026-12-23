@@ -4,7 +4,7 @@ import com.faultlens.common.exception.FaultLensException;
 import org.springframework.http.HttpStatus;
 
 /**
- * A push that is refused as a whole, with its HTTP status (400 / 403 / 409 / 413 / 429 / 503). Except
+ * A push that is refused as a whole, with its HTTP status (400 / 403 / 409 / 413 / 415 / 429 / 503). Except
  * after a 503, nothing of the request was written.
  */
 public class IngestRejectedException extends FaultLensException {

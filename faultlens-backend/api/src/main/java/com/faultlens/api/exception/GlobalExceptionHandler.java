@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -101,6 +102,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorEnvelope> handleRateLimitExceeded(
             com.faultlens.api.security.RateLimitExceededException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.APPLICATION_JSON)
                 .header("Retry-After", Long.toString(ex.getRetryAfterSeconds()))
                 .body(ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage()));
     }
@@ -110,7 +112,8 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(com.faultlens.api.ingest.IngestRejectedException.class)
     public ResponseEntity<ErrorEnvelope> handleIngestRejected(com.faultlens.api.ingest.IngestRejectedException ex) {
-        ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.getStatus());
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.getStatus())
+                .contentType(MediaType.APPLICATION_JSON);
         if (ex.getRetryAfterSeconds() != null) {
             response.header("Retry-After", Long.toString(ex.getRetryAfterSeconds()));
         }
@@ -131,7 +134,9 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(FaultLensException.class)
     public ResponseEntity<ErrorEnvelope> handlefaultlens(FaultLensException ex) {
-        return ResponseEntity.badRequest().body(ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage()));
+        return ResponseEntity.badRequest()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ErrorEnvelope.of(ex.getErrorCode(), ex.getMessage()));
     }
 
     /**
@@ -186,7 +191,9 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorEnvelope> handleAccessDenied(AccessDeniedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorEnvelope.of("ACCESS_DENIED", ex.getMessage()));
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ErrorEnvelope.of("ACCESS_DENIED", ex.getMessage()));
     }
 
     /**
@@ -212,10 +219,13 @@ public class GlobalExceptionHandler {
         if (ex instanceof ErrorResponse errorResponse) {
             HttpStatusCode status = errorResponse.getStatusCode();
             String code = status.value() == HttpStatus.NOT_FOUND.value() ? "NOT_FOUND" : "REQUEST_REJECTED";
-            return ResponseEntity.status(status).body(ErrorEnvelope.of(code, errorResponse.getBody().getDetail()));
+            return ResponseEntity.status(status)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(ErrorEnvelope.of(code, errorResponse.getBody().getDetail()));
         }
         log.error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ErrorEnvelope.of("INTERNAL_ERROR", "An unexpected error occurred"));
     }
 }

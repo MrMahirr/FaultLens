@@ -364,9 +364,14 @@ curl -fsS -X POST https://api.faultlens.com/api/v1/ingest/logs \
 Cevap: `202 {"data": {"accepted": n}}`.
 
 ### 2b. OpenTelemetry (OTLP/HTTP) — `POST /v1/logs`
-Protobuf (`application/x-protobuf`) ve JSON desteklenir. OpenTelemetry Collector'ın `otlphttp` exporter'ı doğrudan FaultLens'e yazabilir (`/v1/logs` yolunu exporter kendisi ekler):
+Protobuf (`application/x-protobuf`) ve JSON desteklenir. Her iki ingest uç noktası da `Content-Encoding: gzip` (`x-gzip` dahil, büyük/küçük harf duyarsız) sıkıştırmasını destekler; dolayısıyla OpenTelemetry Collector'ın `otlphttp` exporter'ı varsayılan gzip sıkıştırmasıyla doğrudan FaultLens'e yazabilir (`/v1/logs` yolunu exporter kendisi ekler). İstek başına en fazla 5000 kayıt kabul edildiğinden (Collector varsayılanı 8192'dir) `batch` processor'ını 5000 ile sınırlayın:
 
 ```yaml
+processors:
+  batch:
+    send_batch_size: 5000
+    send_batch_max_size: 5000
+
 exporters:
   otlphttp/faultlens:
     endpoint: https://api.faultlens.com
@@ -377,6 +382,7 @@ service:
   pipelines:
     logs:
       receivers: [otlp]
+      processors: [batch]
       exporters: [otlphttp/faultlens]
 ```
 
@@ -386,9 +392,12 @@ Eşleme: `body` → mesaj, `exception.stacktrace` → stack trace, `service.name
 
 | Durum | Cevap |
 |---|---|
-| İstek başına 5000'den fazla kayıt / 5 MB'tan büyük gövde | `413 TOO_MANY_RECORDS` / `413 PAYLOAD_TOO_LARGE` |
-| Mesajı olmayan kayıt, bozuk JSON / protobuf | `400 INVALID_LOG_RECORD` / `INVALID_JSON` / `INVALID_OTLP` (istek tamamen reddedilir) |
+| İstek başına 5000'den fazla kayıt / 5 MB'tan büyük (gönderilen veya açılmış) gövde | `413 TOO_MANY_RECORDS` / `413 PAYLOAD_TOO_LARGE` |
+| Mesajı olmayan kayıt, bozuk JSON / protobuf / gzip | `400 INVALID_LOG_RECORD` / `INVALID_JSON` / `INVALID_OTLP` (istek tamamen reddedilir) |
+| Desteklenmeyen `Content-Encoding` (yalnızca `gzip` / `x-gzip` / `identity` kabul edilir; birden fazla kodlama reddedilir) | `415 UNSUPPORTED_ENCODING` |
 | Kafka zamanında onaylamadı | `503 INGEST_UNAVAILABLE` + `Retry-After` — **yeniden deneyin** (tekrar gönderimde aynı kayıt iki kez görünebilir, kayıp olmaz) |
+| Aynı anda çok fazla ingest isteği işleniyor | `429 INGEST_BUSY` + `Retry-After: 1` — **kısa süre sonra yeniden deneyin** |
+| Çalışma alanının günlük log satırı kotası doldu | `429 QUOTA_EXCEEDED` + `Retry-After` (istek tamamen reddedilir, sayaç UTC gece yarısı sıfırlanır) |
 | Anahtar başına dakikada 600 istek aşıldı | `429 RATE_LIMITED` + `Retry-After` |
 
 Sınırlar `faultlens.ingest.max-records`, `faultlens.ingest.max-body-bytes`, `faultlens.ingest.max-message-chars` ve `faultlens.ingest.kafka-timeout-ms` ile ayarlanabilir.

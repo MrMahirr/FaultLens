@@ -56,7 +56,12 @@ export function IngestSetup({ sourceId, sourceName }: IngestSetupProps) {
   -H "Authorization: Bearer ${keyValue}" \\
   -H "Content-Type: application/json" \\
   -d '[{"severity":"ERROR","message":"Payment failed","service_name":"orders","timestamp":"2026-11-07T10:00:00Z"}]'`;
-  const otel = `exporters:
+  const otel = `processors:
+  batch:
+    send_batch_size: 5000
+    send_batch_max_size: 5000
+
+exporters:
   otlphttp/faultlens:
     endpoint: ${Endpoints.INGEST.OTLP_BASE}
     headers:
@@ -66,6 +71,7 @@ service:
   pipelines:
     logs:
       receivers: [otlp]
+      processors: [batch]
       exporters: [otlphttp/faultlens]`;
 
   const create = () =>

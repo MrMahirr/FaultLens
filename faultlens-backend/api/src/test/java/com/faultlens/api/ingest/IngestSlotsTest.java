@@ -110,7 +110,7 @@ class IngestSlotsTest {
         IngestSlots slots = new IngestSlots(1, 1, SHORT);
         ObjectMapper mapper = new ObjectMapper();
         IngestController controller = new IngestController(service, new JsonLogDecoder(mapper, 10),
-                new OtlpLogDecoder(mapper, 10), slots, 1_000, 1_000_000);
+                new OtlpLogDecoder(mapper, 10), slots, new IngestBodyReader(1_000), 1_000_000);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setContent("{\"message\":\"x\"}".getBytes());
 

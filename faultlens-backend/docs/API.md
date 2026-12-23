@@ -667,20 +667,23 @@ clock is replaced by the current time (collected lines likewise).
 
 | Error | When |
 |---|---|
-| `400 INVALID_JSON` / `INVALID_OTLP` / `INVALID_LOG_RECORD` | malformed body, a record without message, bad timestamp |
+| `400 INVALID_JSON` / `INVALID_OTLP` / `INVALID_LOG_RECORD` | malformed body (with `Content-Encoding: gzip`, corrupt or non-gzip data and a cut-off first member give 400; bytes after the last complete member may be ignored), a record without message, bad timestamp |
 | `403 API_KEY_NO_SOURCE` | key not bound to an existing HTTP source |
 | `409 SOURCE_DISABLED` | the source is disabled |
-| `413 TOO_MANY_RECORDS` / `PAYLOAD_TOO_LARGE` | > `faultlens.ingest.max-records` (5000) / > `faultlens.ingest.max-body-bytes` (5 MB) |
+| `413 TOO_MANY_RECORDS` / `PAYLOAD_TOO_LARGE` | > `faultlens.ingest.max-records` (5000) / > `faultlens.ingest.max-body-bytes` (5 MB, applies to both the sent and the unpacked body) |
 | `413 PAYLOAD_TOO_LARGE` | the records expand to more than `faultlens.ingest.max-expanded-bytes` (32 MiB): OTLP resource attributes and stack traces are copied into every record. Counted are the copied attribute entries, built exception messages and each event's text and labels. Nothing is counted or sent; send smaller batches |
 | `413 RECORD_TOO_LARGE` | a record whose event, as JSON, is over 1,000,000 bytes and would not fit into a Kafka request (control characters take 6 bytes each); the message names the record index, nothing is counted or sent |
+| `415 UNSUPPORTED_ENCODING` | `Content-Encoding` is not `gzip`, `x-gzip` or `identity` (case-insensitive), or lists more than one encoding |
 | `503 INGEST_UNAVAILABLE` + `Retry-After` | Kafka did not acknowledge within `faultlens.ingest.kafka-timeout-ms` (5 s); retry. Daily lines are given back for records whose send failed or never started (a send that failed with a timeout may still have been written); those still pending may yet be delivered and stay counted |
 | `429 INGEST_BUSY` + `Retry-After: 1` | too many requests are being processed at once: more than `faultlens.ingest.max-concurrent-requests` (4) on the instance or `faultlens.ingest.max-concurrent-requests-per-workspace` (2) of the workspace, after waiting up to 2 s (at once when 16 requests of the instance or 4 of the workspace already wait). Nothing is counted or sent; retry |
 | `429 QUOTA_EXCEEDED` + `Retry-After` | The workspace's daily log line limit (set per workspace type in the platform settings) would be passed by this request. Every started 4 KB (4,096 UTF-8 bytes) of each event (the longer of `raw_line` and `message`, plus all label keys and values, minimum 1) counts as one line because the quota protects the shared disk; `accepted`, per-request record limits and ingest metrics still count records. The whole request is refused and nothing is counted, so a smaller one may still fit; `Retry-After` is the time until the next UTC midnight, when the count starts again. A workspace owned by a super owner has no limit but is counted. If Redis is down the logs are accepted |
 
 **OpenTelemetry Collector:** a request may hold at most 5,000 records, so set the batch processor to
 `send_batch_size: 5000` and `send_batch_max_size: 5000` (the maximum must not be below the size,
-whose default is 8192). Compressed request bodies are not decoded at present, so set
-`compression: none` on the `otlphttp` exporter (its default is gzip).
+whose default is 8192). Both endpoints accept `Content-Encoding: gzip` (and `x-gzip`,
+case-insensitive; absent or `identity` for plain), so the `otlphttp` exporter's default gzip
+compression works out of the box; the 5 MB limit (`faultlens.ingest.max-body-bytes`) applies to both
+the sent and the unpacked body.
 
 Metric: `faultlens_ingest_records_total{source, format=json|otlp, result=accepted|rejected}`.
 

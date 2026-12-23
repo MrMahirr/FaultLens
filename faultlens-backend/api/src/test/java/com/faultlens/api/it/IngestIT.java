@@ -15,12 +15,16 @@ import io.opentelemetry.proto.logs.v1.ResourceLogs;
 import io.opentelemetry.proto.logs.v1.ScopeLogs;
 import io.opentelemetry.proto.logs.v1.SeverityNumber;
 import io.opentelemetry.proto.resource.v1.Resource;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -30,6 +34,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * P10 / 1.2 acceptance: applications push logs (simple JSON and OTLP/HTTP protobuf) with a
@@ -257,5 +262,138 @@ class IngestIT extends AbstractIntegrationTest {
         assertThat(collected.getPodName()).hasSize(255);
         assertThat(collected.getMessage()).contains("line" + collectedMarker).doesNotContain("\u0000");
         assertThat(collected.getRawLine()).contains("line" + collectedMarker).doesNotContain("\u0000");
+    }
+
+    @Test
+    void gzipJsonAndOtlpProtobufLogsReachThePipeline() throws IOException {
+        Ingest ingest = httpSourceWithKey();
+        String jsonMarker = "GzipJsonIT-" + UUID.randomUUID();
+        String jsonPayload = "[{\"message\":\"gzipped " + jsonMarker + "\",\"severity\":\"ERROR\",\"service_name\":\"orders\"}]";
+
+        HttpHeaders jsonHeaders = new HttpHeaders();
+        jsonHeaders.setBearerAuth(ingest.token());
+        jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
+        jsonHeaders.set(HttpHeaders.CONTENT_ENCODING, "gzip");
+        ResponseEntity<JsonNode> jsonResponse = rest.exchange("/api/v1/ingest/logs", HttpMethod.POST,
+                new HttpEntity<>(gzip(jsonPayload.getBytes(StandardCharsets.UTF_8)), jsonHeaders), JsonNode.class);
+
+        assertThat(jsonResponse.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(jsonResponse.getBody().at("/data/accepted").asInt()).isEqualTo(1);
+        LogEntry jsonEntry = await().atMost(TIMEOUT)
+                .until(() -> stored(ingest.sourceId(), jsonMarker), Optional::isPresent)
+                .orElseThrow();
+        assertThat(jsonEntry.getServiceName()).isEqualTo("orders");
+
+        String otlpMarker = "GzipOtlpIT-" + UUID.randomUUID();
+        ExportLogsServiceRequest export = ExportLogsServiceRequest.newBuilder()
+                .addResourceLogs(ResourceLogs.newBuilder()
+                        .setResource(Resource.newBuilder().addAttributes(attribute("service.name", "payments")))
+                        .addScopeLogs(ScopeLogs.newBuilder().addLogRecords(LogRecord.newBuilder()
+                                .setTimeUnixNano(Instant.now().toEpochMilli() * 1_000_000L)
+                                .setSeverityNumber(SeverityNumber.SEVERITY_NUMBER_ERROR)
+                                .setBody(AnyValue.newBuilder().setStringValue("gzipped otlp " + otlpMarker)))))
+                .build();
+
+        HttpHeaders otlpHeaders = new HttpHeaders();
+        otlpHeaders.setBearerAuth(ingest.token());
+        otlpHeaders.setContentType(MediaType.parseMediaType("application/x-protobuf"));
+        otlpHeaders.set(HttpHeaders.CONTENT_ENCODING, "gzip");
+        ResponseEntity<byte[]> otlpResponse = rest.exchange("/v1/logs", HttpMethod.POST,
+                new HttpEntity<>(gzip(export.toByteArray()), otlpHeaders), byte[].class);
+
+        assertThat(otlpResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(otlpResponse.getHeaders().getContentType().toString()).startsWith("application/x-protobuf");
+        LogEntry otlpEntry = await().atMost(TIMEOUT)
+                .until(() -> stored(ingest.sourceId(), otlpMarker), Optional::isPresent)
+                .orElseThrow();
+        assertThat(otlpEntry.getServiceName()).isEqualTo("payments");
+        assertThat(otlpEntry.getSeverity().name()).isEqualTo("ERROR");
+    }
+
+    @Test
+    void gzipBombAndUnsupportedEncodingAreRejected() throws IOException {
+        Ingest ingest = httpSourceWithKey();
+
+        byte[] bomb = gzipZeros(10 * 1024 * 1024); // ~10 KB on wire, 10 MB unpacked (> 5 MB limit)
+        HttpHeaders bombHeaders = new HttpHeaders();
+        bombHeaders.setBearerAuth(ingest.token());
+        bombHeaders.setContentType(MediaType.APPLICATION_JSON);
+        bombHeaders.set(HttpHeaders.CONTENT_ENCODING, "gzip");
+        ResponseEntity<JsonNode> bombResponse = rest.exchange("/api/v1/ingest/logs", HttpMethod.POST,
+                new HttpEntity<>(bomb, bombHeaders), JsonNode.class);
+
+        assertThat(bombResponse.getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
+        assertThat(bombResponse.getBody().at("/error/code").asText()).isEqualTo("PAYLOAD_TOO_LARGE");
+        assertThat(bombResponse.getBody().at("/error/message").asText()).containsIgnoringCase("unpacked");
+
+        HttpHeaders unsupportedHeaders = new HttpHeaders();
+        unsupportedHeaders.setBearerAuth(ingest.token());
+        unsupportedHeaders.setContentType(MediaType.APPLICATION_JSON);
+        unsupportedHeaders.set(HttpHeaders.CONTENT_ENCODING, "br");
+        ResponseEntity<JsonNode> unsupportedResponse = rest.exchange("/api/v1/ingest/logs", HttpMethod.POST,
+                new HttpEntity<>("[{\"message\":\"x\"}]".getBytes(StandardCharsets.UTF_8), unsupportedHeaders),
+                JsonNode.class);
+
+        assertThat(unsupportedResponse.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(unsupportedResponse.getBody().at("/error/code").asText()).isEqualTo("UNSUPPORTED_ENCODING");
+    }
+
+    @Test
+    void otlpProtobufErrorsReturnJsonWhenClientAcceptsProtobuf() throws IOException {
+        Ingest ingest = httpSourceWithKey();
+        MediaType protobuf = MediaType.parseMediaType("application/x-protobuf");
+        ObjectMapper mapper = new ObjectMapper();
+
+        HttpHeaders brHeaders = new HttpHeaders();
+        brHeaders.setBearerAuth(ingest.token());
+        brHeaders.setContentType(protobuf);
+        brHeaders.setAccept(List.of(protobuf));
+        brHeaders.set(HttpHeaders.CONTENT_ENCODING, "br");
+        ResponseEntity<byte[]> brResponse = rest.exchange("/v1/logs", HttpMethod.POST,
+                new HttpEntity<>(new byte[] {1, 2, 3}, brHeaders), byte[].class);
+
+        assertThat(brResponse.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(brResponse.getHeaders().getContentType()).isNotNull();
+        assertThat(brResponse.getHeaders().getContentType().isCompatibleWith(MediaType.APPLICATION_JSON)).isTrue();
+        JsonNode brBody = mapper.readTree(brResponse.getBody());
+        assertThat(brBody.at("/error/code").asText()).isEqualTo("UNSUPPORTED_ENCODING");
+
+        byte[] corruptGzip = gzip("corrupt".getBytes(StandardCharsets.UTF_8));
+        corruptGzip[corruptGzip.length - 1] ^= 0x01;
+        HttpHeaders corruptHeaders = new HttpHeaders();
+        corruptHeaders.setBearerAuth(ingest.token());
+        corruptHeaders.setContentType(protobuf);
+        corruptHeaders.setAccept(List.of(protobuf));
+        corruptHeaders.set(HttpHeaders.CONTENT_ENCODING, "gzip");
+        ResponseEntity<byte[]> corruptResponse = rest.exchange("/v1/logs", HttpMethod.POST,
+                new HttpEntity<>(corruptGzip, corruptHeaders), byte[].class);
+
+        assertThat(corruptResponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(corruptResponse.getHeaders().getContentType()).isNotNull();
+        assertThat(corruptResponse.getHeaders().getContentType().isCompatibleWith(MediaType.APPLICATION_JSON)).isTrue();
+        JsonNode corruptBody = mapper.readTree(corruptResponse.getBody());
+        assertThat(corruptBody.at("/error/code").asText()).isEqualTo("INVALID_OTLP");
+    }
+
+    private static byte[] gzip(byte[] data) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (GZIPOutputStream gz = new GZIPOutputStream(out)) {
+            gz.write(data);
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] gzipZeros(int totalBytes) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] chunk = new byte[65_536];
+        try (GZIPOutputStream gz = new GZIPOutputStream(out)) {
+            int remaining = totalBytes;
+            while (remaining > 0) {
+                int n = Math.min(chunk.length, remaining);
+                gz.write(chunk, 0, n);
+                remaining -= n;
+            }
+        }
+        return out.toByteArray();
     }
 }

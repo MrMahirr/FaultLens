@@ -31,9 +31,11 @@ describe("IngestSetup", () => {
 
     // Before a key exists the snippets reference the environment variable.
     expect(screen.getByLabelText("JSON (curl)")).toHaveTextContent("$FAULTLENS_API_KEY");
-    expect(screen.getByLabelText("OpenTelemetry Collector")).toHaveTextContent(
-      "otlphttp/faultlens",
-    );
+    const otelSnippet = screen.getByLabelText("OpenTelemetry Collector");
+    expect(otelSnippet).toHaveTextContent("otlphttp/faultlens");
+    expect(otelSnippet).toHaveTextContent("send_batch_size: 5000");
+    expect(otelSnippet).toHaveTextContent("send_batch_max_size: 5000");
+    expect(otelSnippet).toHaveTextContent("processors: [batch]");
 
     await user.click(screen.getByRole("button", { name: "Ingest anahtarı oluştur" }));
 
