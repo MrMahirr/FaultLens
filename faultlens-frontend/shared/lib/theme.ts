@@ -1,24 +1,54 @@
 /**
- * Theme resolution shared by the pre-paint bootstrap script and the React side.
- * Preference "system" follows `prefers-color-scheme`, live (see useTheme).
+ * Independent named themes shared by the pre-paint bootstrap script, the UI store, and React.
  */
 
-export type ThemePreference = "dark" | "light" | "system";
-export type ResolvedTheme = "dark" | "light";
+export const THEMES = [
+  "beyaz",
+  "siyah",
+  "sahil",
+  "yaban-mersini",
+  "pamuk-seker",
+  "gece-denizi",
+  "limonata",
+  "orman",
+  "fistik",
+  "visne",
+] as const;
+
+export type ThemeId = (typeof THEMES)[number];
+export const DEFAULT_THEME: ThemeId = "sahil";
 export type MotionPreference = "on" | "off";
 
 /** localStorage key of the persisted UI store (zustand `persist`). */
 export const UI_STORE_KEY = "faultlens-ui";
 
-export function resolveTheme(pref: ThemePreference, systemPrefersLight: boolean): ResolvedTheme {
-  if (pref === "system") return systemPrefersLight ? "light" : "dark";
-  return pref;
+const THEME_SET: ReadonlySet<string> = new Set(THEMES);
+
+const LEGACY_THEME_MAP: Readonly<Record<string, ThemeId>> = {
+  light: "beyaz",
+  dark: "siyah",
+};
+
+/**
+ * Maps any stored/unknown theme value to a valid ThemeId
+ * (legacy "light" → "beyaz", "dark" → "siyah"; "system" and unknown → DEFAULT_THEME).
+ */
+export function normalizeTheme(value: unknown): ThemeId {
+  if (typeof value === "string") {
+    if (THEME_SET.has(value)) return value as ThemeId;
+    if (Object.hasOwn(LEGACY_THEME_MAP, value)) return LEGACY_THEME_MAP[value];
+  }
+  return DEFAULT_THEME;
 }
 
 /**
  * Runs synchronously in <head> before hydration so the first paint already has the right
- * theme and motion setting (no flash). Mirrors resolveTheme; kept dependency-free on purpose.
+ * theme and motion setting (no flash). Mirrors normalizeTheme; kept dependency-free on purpose.
  */
-export const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var s=JSON.parse(localStorage.getItem(${JSON.stringify(
+export const THEME_BOOTSTRAP_SCRIPT = `(function(){var d=document.documentElement;var def=${JSON.stringify(
+  DEFAULT_THEME,
+)};var list=${JSON.stringify(THEMES)};var legacy=${JSON.stringify(
+  LEGACY_THEME_MAP,
+)};var t=def;var m="on";try{var s=(JSON.parse(localStorage.getItem(${JSON.stringify(
   UI_STORE_KEY,
-)})||"{}").state||{};var p=s.theme||"dark";var t=p==="system"?(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):p;var d=document.documentElement;d.setAttribute("data-theme",t);d.setAttribute("data-motion",s.motion==="off"?"off":"on");}catch(e){}})();`;
+)})||"{}")||{}).state||{};var p=s.theme;t=typeof p==="string"?list.indexOf(p)!==-1?p:Object.prototype.hasOwnProperty.call(legacy,p)?legacy[p]:def:def;m=s.motion==="off"?"off":"on";}catch(e){}d.setAttribute("data-theme",t);d.setAttribute("data-motion",m);})();`;

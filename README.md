@@ -48,7 +48,7 @@ Aşağıdaki özelliklerin tamamı mevcut kod tabanında uygulanmıştır:
 - **Alarm Kuralları ve Çoklu Bildirim Kanalları:** `THRESHOLD`, `PATTERN` (RE2/J doğrusal zamanlı düzenli ifade motoru), `NEW_GROUP` ve `REGRESSION` kural türleri; analiz tabanlı yerleşik alarmlar; `IN_APP` (WebSocket), `SLACK`, `EMAIL` (SMTP, yalnızca doğrulanmış adreslere) ve `WEBHOOK` bildirimleri; `ACTIVE` → `ACKNOWLEDGED` → `RESOLVED` alarm durumu yönetimi.
 - **Çok Kiracılık, Hesap ve Kimlik Doğrulama:** JWT erişim token'ı (15 dk) + Redis'te tek kullanımlık dönen `HttpOnly` yenileme çerezi; isteğe bağlı kendi kendine kayıt ve şifre sıfırlama (SMTP gerektirir); isteğe bağlı Google OIDC + PKCE girişi ve hesap bağlama; çalışma alanı davetleri ve `COMPANY` çalışma alanları için yönetilen personel hesapları (`staff`); kapsamı sınırlı API anahtarları (`deployments:write`, `logs:ingest`, `logs:read`, `alarms:read`).
 - **Veri Yaşam Döngüsü:** `log_entries` için günlük PostgreSQL partition bakımı, gece çalışan saklama süresi temizliği (`LogRetentionJob`) ve yumuşak silinmiş çalışma alanı/proje/davetler için süreli geri yükleme ve kalıcı temizleme (`WorkspacePurgeJob`).
-- **Arayüz ve Diller:** Koyu/açık tema, Türkçe (`tr`) ve İngilizce (`en`) arayüz ve hesap e-posta şablonları.
+- **Arayüz ve Diller:** Birbirinden bağımsız 10 renk teması (varsayılan Sahil), Türkçe (`tr`) ve İngilizce (`en`) arayüz ve hesap e-posta şablonları.
 
 Backend modül iç yapısı ve veri modeli için [faultlens-backend/README.md](./faultlens-backend/README.md), frontend rotaları, bileşenleri ve durum yönetimi için [faultlens-frontend/README.md](./faultlens-frontend/README.md) dosyalarına bakın.
 

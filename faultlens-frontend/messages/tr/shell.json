@@ -32,9 +32,16 @@
     },
     "theme": "Tema",
     "themes": {
-      "system": "Sistem",
-      "dark": "Koyu",
-      "light": "Açık"
+      "beyaz": "Beyaz",
+      "siyah": "Siyah",
+      "sahil": "Sahil",
+      "yaban-mersini": "Yaban mersini",
+      "pamuk-seker": "Pamuk şeker",
+      "gece-denizi": "Gece denizi",
+      "limonata": "Limonata",
+      "orman": "Orman",
+      "fistik": "Fıstık",
+      "visne": "Vişne"
     },
     "alarms": "Alarmlar",
     "activeAlarms": "{count, plural, one {# aktif alarm} other {# aktif alarm}}",

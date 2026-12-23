@@ -7,12 +7,6 @@
       "title": "Appearance",
       "subtitle": "Theme, language and motion preferences are stored in this browser.",
       "theme": "Theme",
-      "themes": {
-        "system": "System",
-        "dark": "Dark",
-        "light": "Light"
-      },
-      "systemResolved": "Currently: {theme}",
       "language": "Interface language",
       "languageHint": "Your choice applies to you only; admins set the system default.",
       "motion": "Animations",

@@ -7,12 +7,6 @@
       "title": "Görünüm",
       "subtitle": "Tema, dil ve hareket tercihleri bu tarayıcıda saklanır.",
       "theme": "Tema",
-      "themes": {
-        "system": "Sistem",
-        "dark": "Koyu",
-        "light": "Açık"
-      },
-      "systemResolved": "Şu an: {theme}",
       "language": "Arayüz dili",
       "languageHint": "Seçiminiz yalnızca sizin için geçerlidir; sistem varsayılanını yöneticiler ayarlar.",
       "motion": "Animasyonlar",

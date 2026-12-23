@@ -1,12 +1,13 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Languages, Monitor, Moon, Sun } from "lucide-react";
+import { Languages, Palette } from "lucide-react";
 import { Dropdown } from "@/shared/components/ui/Dropdown";
+import { ThemeSwatch } from "@/shared/components/ui/ThemeSwatch";
 import { useTheme } from "@/shared/hooks/useTheme";
 import { useChangeLocale } from "@/shared/lib/locale";
 import { LOCALES, type Locale } from "@/i18n/config";
-import type { ThemePreference } from "@/shared/lib/theme";
+import { THEMES, type ThemeId } from "@/shared/lib/theme";
 
 interface LanguageMenuProps {
   /** Replaces the default switch-the-UI behaviour (e.g. to also save the profile locale). */
@@ -38,36 +39,26 @@ export function LanguageMenu({ onSelectLocale }: LanguageMenuProps = {}) {
   );
 }
 
-/** System / dark / light; "System" shows what it currently resolves to. */
+/** Theme picker: lists all independent themes with a colour swatch preview. */
 export function ThemeMenu() {
   const t = useTranslations("shell");
-  const { theme, resolvedTheme, setTheme } = useTheme();
-  const icon =
-    theme === "system" ? (
-      <Monitor size={16} />
-    ) : resolvedTheme === "dark" ? (
-      <Moon size={16} />
-    ) : (
-      <Sun size={16} />
-    );
+  const { theme, setTheme } = useTheme();
 
   return (
     <Dropdown
       label={t("theme")}
       trigger={
         <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={t("theme")}>
-          <span aria-hidden="true" className="inline-flex">
-            {icon}
-          </span>
+          <Palette size={16} aria-hidden="true" />
         </button>
       }
-      items={(["system", "dark", "light"] as ThemePreference[]).map((value) => ({
-        value,
-        label: t(`themes.${value}`),
-        checked: theme === value,
-        hint: value === "system" ? t(`themes.${resolvedTheme}`) : undefined,
+      items={THEMES.map((id) => ({
+        value: id,
+        icon: <ThemeSwatch theme={id} size="sm" />,
+        label: t(`themes.${id}`),
+        checked: theme === id,
       }))}
-      onSelect={(value) => setTheme(value as ThemePreference)}
+      onSelect={(value) => setTheme(value as ThemeId)}
     />
   );
 }

@@ -32,9 +32,16 @@
     },
     "theme": "Theme",
     "themes": {
-      "system": "System",
-      "dark": "Dark",
-      "light": "Light"
+      "beyaz": "White",
+      "siyah": "Black",
+      "sahil": "Seaside",
+      "yaban-mersini": "Blueberry",
+      "pamuk-seker": "Cotton candy",
+      "gece-denizi": "Night sea",
+      "limonata": "Lemonade",
+      "orman": "Forest",
+      "fistik": "Pistachio",
+      "visne": "Sour cherry"
     },
     "alarms": "Alarms",
     "activeAlarms": "{count, plural, one {# active alarm} other {# active alarms}}",

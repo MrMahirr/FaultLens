@@ -5,7 +5,7 @@
 
 ## 1. İlkeler
 
-1. **Tek sinyal.** Koyu temada asit lime (`--signal #e4f222`), açık temada mürekkep siyahı tek birincil eylemdir. Bir görünümde en fazla bir `btn-primary`.
+1. **Tek sinyal.** Her bağımsız tema kendi birincil eylem (`--primary-bg` / `--primary-fg`) ve sinyal (`--signal` / `--signal-ink`) rengini tanımlar. Bir görünümde en fazla bir `btn-primary`.
 2. **Gölge değil çizgi.** Yüzeyler 1px hairline (`--line*`) ve `well` (sunken) ile ayrılır; gölge yalnızca katmanlarda (modal, menu, toast).
 3. **Önem asla yalnızca renkle anlatılmaz.** Renk + metin etiketi + nokta (`badge .d`).
 4. **Yoğun ama okunur.** 13.5–15px gövde, mono rakamlar (`.num`, `tabular-nums`), 36px kontrol (≤760px'de 44px).
@@ -13,32 +13,36 @@
 
 ## 2. Token'lar ve temalar
 
-Kök: `.fl[data-theme="dark|light"][data-motion="on|off"]`.
+Kök: `[data-theme="<id>"][data-motion="on|off"]` (bağımsız temalar `app/styles/themes.css` içinde tanımlıdır; varsayılan `sahil`).
 
-| Rol                                              | Midnight (koyu)                                           | Paper (açık)                                              |
-| ------------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------- |
-| `--bg / --surface / --raised`                    | #08090a / #0f1011 / #161718                               | #fafafa / #fff / #fff                                     |
-| `--line / --line-2 / --line-3`                   | #1d1f23 / #2a2c31 / #3a3d43                               | #ebebeb / …                                               |
-| `--fg / --fg-2 / --fg-3`                         | #f7f8f8 / #d0d6e0 / #8a8f98                               | #171717 / #4d4d4d / #666                                  |
-| `--primary-bg / --primary-fg`                    | #e4f222 / #08090a                                         | #171717 / #fff                                            |
-| `--signal-ink` (çizgi/ikon vurgusu)              | #e4f222                                                   | #5c6600                                                   |
-| `--ok / --warn / --err / --crit / --info / --ai` | #4cb782 / #f2c94c / #f2994a / #eb5757 / #4ea7fc / #a78bfa | #1a7f37 / #9a6700 / #bc4c00 / #cf222e / #0969da / #8250df |
+| Tema kimliği (`THEMES`) | TR            | EN           |
+| ----------------------- | ------------- | ------------ |
+| `beyaz`                 | Beyaz         | White        |
+| `siyah`                 | Siyah         | Black        |
+| `sahil`                 | Sahil         | Seaside      |
+| `yaban-mersini`         | Yaban mersini | Blueberry    |
+| `pamuk-seker`           | Pamuk şeker   | Cotton candy |
+| `gece-denizi`           | Gece denizi   | Night sea    |
+| `limonata`              | Limonata      | Lemonade     |
+| `orman`                 | Orman         | Forest       |
+| `fistik`                | Fıstık        | Pistachio    |
+| `visne`                 | Vişne         | Sour cherry  |
 
-Diğer: `--sev-*` (TRACE→CRITICAL), `--heat-0..4`, yarıçap 4/6/10/14/999, `--font: Inter`, `--mono: JetBrains Mono`, `--t-1/2/3`, `--ease`.
+Her blok aynı semantik token kümesini tanımlar (`--bg`, `--bg-2`, `--surface`, `--raised`, `--sunken`, `--line*`, `--fg*`, `--primary-bg/fg/hover`, `--signal*`, `--ok/--warn/--err/--crit/--info/--ai`, `--sev-*`, `--heat-0..4`). Diğer ölçek token'ları: yarıçap 4/6/10/14/999, `--font: Inter`, `--mono: JetBrains Mono`, açılış sayfası başlıkları `--font-gabarito: Gabarito`, `--t-1/2/3`, `--ease`.
 
-**Kural:** Bileşenlerde ham hex yok; her zaman semantik token. Açık temadaki durum renkleri 4.5:1 kontrast için ayrı seçildi.
+**Kural:** Bileşenlerde ham hex yok; her zaman semantik token. Tüm temalarda metin ve durum renkleri en az 4.5:1 kontrast için seçilmiştir.
 
-### Tema çözümleme (Sistem / Koyu / Açık)
+### Tema seçimi ve önyükleme
 
 ```
-pref = localStorage['in-theme'] ?? 'system'
-theme = pref === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : pref
+stored = JSON.parse(localStorage['faultlens-ui']).state.theme
+theme = stored in THEMES ? stored : stored === 'light' ? 'beyaz' : stored === 'dark' ? 'siyah' : 'sahil'
 → <html data-theme={theme}>
 ```
 
-- `matchMedia` `change` dinleyicisi ile işletim sistemi değişikliği canlı uygulanır.
-- Menüde Sistem seçeneği o anki çözümü gösterir: "Sistem · Koyu".
-- Next.js: FOUC olmaması için `<head>` içinde senkron inline script tema özniteliğini hydrate'ten önce yazar; `suppressHydrationWarning` kökte.
+- Bağımsız adlandırılmış temalar vardır; açık/koyu çifti veya "sistem" seçeneği yoktur.
+- Eski `"light"` kaydı `"beyaz"`, `"dark"` kaydı `"siyah"` temasına; `"system"` ve diğer bilinmeyen değerler varsayılan `"sahil"` temasına normalize edilir (`normalizeTheme`).
+- Next.js: FOUC olmaması için `<head>` içinde senkron inline script (`THEME_BOOTSTRAP_SCRIPT`) tema özniteliğini hydrate'ten önce yazar; `suppressHydrationWarning` kökte.
 
 ## 3. Çoklu dil (TR/EN)
 
@@ -194,10 +198,10 @@ Uygulama:
 
 ## 14. Teslim öncesi kontrol listesi
 
-- [ ] Her iki temada metin kontrastı ≥ 4.5:1 (büyük metin 3:1)
+- [ ] Tüm temalarda metin kontrastı ≥ 4.5:1 (büyük metin 3:1)
 - [ ] Tüm ikon butonlarında `aria-label`; `:focus-visible` halkası görünür
 - [ ] Kontroller 36px, dokunmatikte 44px; aralar ≥ 8px
-- [ ] Sistem teması işletim sistemi değişince anında güncelleniyor
+- [ ] Seçilen tema ilk boyamadan önce uygulanıyor (FOUC yok) ve bilinmeyen/eski değerler normalize ediliyor
 - [ ] Tüm metinler TR/EN sözlükte; enum'lar çevrilmemiş
 - [ ] Yükleniyor / boş / hata durumları tasarlanmış
 - [ ] Yıkıcı işlemler `alertdialog`; varsayılan odak "Vazgeç"
