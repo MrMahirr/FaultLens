@@ -1,34 +1,18 @@
 import { expect } from "@playwright/test";
 import type { Locale } from "../../../i18n/config";
 import { recordHelp } from "../recorder";
+import { createDemoUser } from "./demo";
 
-/** Everything visible on screen: invented names only, no real person, address or key. */
-const DEMO: Record<Locale, Record<"workspace" | "project" | "source" | "rule", string>> = {
-  tr: {
-    workspace: "Demo Mağaza",
-    project: "Web Sitesi",
-    source: "web-api",
-    rule: "Ödeme servisinde yeni hata",
-  },
-  en: {
-    workspace: "Demo Store",
-    project: "Website",
-    source: "web-api",
-    rule: "New payment service error",
-  },
+const RULE_NAME: Record<Locale, string> = {
+  tr: "Ödeme servisinde yeni hata",
+  en: "New payment service error",
 };
 
 recordHelp("alarm-rule", {
   async setup({ api, locale }) {
-    const user = await api.registerAndVerifyUser({
-      prefix: "demo",
-      workspaceName: DEMO[locale].workspace,
-      locale,
-    });
-    // The default project is named in Turkish for every language.
-    const project = await api.renameProject(user.token, user.project.id, DEMO[locale].project);
-    await api.createHttpSource(user.token, project.id, DEMO[locale].source);
-    return { ...user, project };
+    const user = await createDemoUser(api, locale);
+    await api.createHttpSource(user.token, user.project.id, "web-api");
+    return user;
   },
 
   async open(page, user, t) {
@@ -38,7 +22,7 @@ recordHelp("alarm-rule", {
   },
 
   async run({ page, locale, t, step, point, type, pause }) {
-    const { rule } = DEMO[locale];
+    const rule = RULE_NAME[locale];
     const newRule = page.getByRole("button", { name: t("alarms.newRule"), exact: true });
     const dialog = page.getByRole("dialog", { name: t("alarms.form.title") });
     const name = dialog.getByLabel(t("alarms.form.name"));

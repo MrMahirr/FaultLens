@@ -12,13 +12,16 @@ import type {
 
 export const MAX_VIDEO_BYTES = 900 * 1024;
 export const MAX_DURATION_MS = 60_000;
+export const MAX_IMAGE_BYTES = 100 * 1024;
 
 /** Raw recordings, relative to the frontend root (git-ignored). */
 export const RECORDINGS_DIR = "e2e/help/.out";
 
+export type MediaKind = HelpMediaEntry["kind"];
+
 /** What a manifest may contain; injected so the rules do not depend on the app's modules. */
 export interface MediaCatalog {
-  topics: Readonly<Record<string, { steps: readonly string[] }>>;
+  topics: Readonly<Record<string, { media: MediaKind; steps: readonly string[] }>>;
   locales: readonly string[];
   themes: readonly string[];
 }
@@ -29,19 +32,33 @@ export interface MediaId {
   theme: string;
 }
 
-/** One encoded recording, ready to become a manifest entry. */
-export interface BuiltVideo extends MediaId {
-  video: Uint8Array;
-  poster: Uint8Array;
+interface BuiltFrame extends MediaId {
   width: number;
   height: number;
+}
+
+/** One encoded recording, ready to become a manifest entry. */
+export interface BuiltVideo extends BuiltFrame {
+  kind: "video";
+  video: Uint8Array;
+  poster: Uint8Array;
   durationMs: number;
   chapters: HelpMediaChapter[];
 }
 
+/** One encoded screenshot with its step markers. */
+export interface BuiltImage extends BuiltFrame {
+  kind: "image";
+  image: Uint8Array;
+  /** The step ids of the markers, in the order they are numbered. */
+  steps: string[];
+}
+
+export type BuiltMedia = BuiltVideo | BuiltImage;
+
 export interface BuildManifestInput {
   catalog: MediaCatalog;
-  built: readonly BuiltVideo[];
+  built: readonly BuiltMedia[];
   /** The manifest on disk; its entries are kept unless `built` replaces them. */
   existing?: object;
   /**
@@ -92,33 +109,74 @@ function assertKnown(kind: string, value: string, known: readonly string[]): voi
   }
 }
 
-function toEntry(item: BuiltVideo, catalog: MediaCatalog): HelpMediaEntry {
+/** The files a take becomes; a video's webp is its poster, an image's is the image itself. */
+export function mediaFiles(item: BuiltMedia): string[] {
   const name = mediaBaseName(item);
-  assertKnown("topic", item.topic, Object.keys(catalog.topics));
-  assertKnown("locale", item.locale, catalog.locales);
-  assertKnown("theme", item.theme, catalog.themes);
+  return item.kind === "video" ? [`${name}.mp4`, `${name}.webp`] : [`${name}.webp`];
+}
+
+function assertKind(name: string, expected: MediaKind, actual: MediaKind): void {
+  const words = { video: "a video", image: "an image" };
+  if (expected !== actual) {
+    throw new Error(`${name}: the topic shows ${words[expected]}, not ${words[actual]}`);
+  }
+}
+
+function assertSize(name: string, what: string, bytes: number, limit: number): void {
+  if (bytes > limit) {
+    const size = Math.ceil(bytes / 1024);
+    throw new Error(`${name}: ${what} is ${size} KB, the limit is ${limit / 1024} KB`);
+  }
+}
+
+function publicPath(name: string, extension: "mp4" | "webp", bytes: Uint8Array): string {
+  return `/help/${name}.${extension}?v=${contentHash(bytes)}`;
+}
+
+function toVideoEntry(name: string, item: BuiltVideo, steps: readonly string[]): HelpMediaEntry {
   assertStepOrder(
-    catalog.topics[item.topic].steps,
+    steps,
     item.chapters.map((chapter) => chapter.step),
     name,
   );
-  if (item.video.byteLength > MAX_VIDEO_BYTES) {
-    const size = Math.ceil(item.video.byteLength / 1024);
-    throw new Error(`${name}: video is ${size} KB, the limit is ${MAX_VIDEO_BYTES / 1024} KB`);
-  }
+  assertSize(name, "video", item.video.byteLength, MAX_VIDEO_BYTES);
   if (item.durationMs > MAX_DURATION_MS) {
     const seconds = (item.durationMs / 1000).toFixed(1);
     throw new Error(`${name}: video lasts ${seconds} s, the limit is ${MAX_DURATION_MS / 1000} s`);
   }
   return {
     kind: "video",
-    src: `/help/${name}.mp4?v=${contentHash(item.video)}`,
-    poster: `/help/${name}.webp?v=${contentHash(item.poster)}`,
+    src: publicPath(name, "mp4", item.video),
+    poster: publicPath(name, "webp", item.poster),
     width: item.width,
     height: item.height,
     durationMs: item.durationMs,
     chapters: item.chapters,
   };
+}
+
+function toImageEntry(name: string, item: BuiltImage, steps: readonly string[]): HelpMediaEntry {
+  assertStepOrder(steps, item.steps, name);
+  assertSize(name, "image", item.image.byteLength, MAX_IMAGE_BYTES);
+  return {
+    kind: "image",
+    src: publicPath(name, "webp", item.image),
+    width: item.width,
+    height: item.height,
+    steps: item.steps,
+  };
+}
+
+function toEntry(item: BuiltMedia, catalog: MediaCatalog): HelpMediaEntry {
+  const name = mediaBaseName(item);
+  assertKnown("topic", item.topic, Object.keys(catalog.topics));
+  assertKnown("locale", item.locale, catalog.locales);
+  assertKnown("theme", item.theme, catalog.themes);
+  const topic = catalog.topics[item.topic];
+  assertKind(name, topic.media, item.kind);
+  return item.kind === "video"
+    ? toVideoEntry(name, item, topic.steps)
+    : toImageEntry(name, item, topic.steps);
 }
 
 type ManifestItem = MediaId & { entry: HelpMediaEntry };
@@ -148,14 +206,14 @@ function removedPart({ topic, locale, theme }: MediaId, catalog: MediaCatalog): 
   return catalog.themes.includes(theme) ? null : "theme";
 }
 
-/** A video's chapters must still be the topic's steps: an old take may predate a change. */
-function assertCurrentSteps(item: ManifestItem, catalog: MediaCatalog): void {
-  if (item.entry.kind !== "video") return;
-  assertStepOrder(
-    catalog.topics[item.topic].steps,
-    (item.entry.chapters ?? []).map((chapter) => chapter.step),
-    mediaBaseName(item),
-  );
+/** An old take may predate a change to its topic: another kind of media or other steps. */
+function assertCurrent(item: ManifestItem, catalog: MediaCatalog): void {
+  const name = mediaBaseName(item);
+  const topic = catalog.topics[item.topic];
+  const { kind, chapters, steps } = item.entry;
+  assertKind(name, topic.media, kind);
+  const shown = kind === "video" ? chapters?.map((chapter) => chapter.step) : steps;
+  assertStepOrder(topic.steps, shown ?? [], name);
 }
 
 /** Every listed topic needs every locale and, unless `partial`, every theme. */
@@ -188,7 +246,7 @@ export function buildManifest(input: BuildManifestInput): HelpMediaManifest {
   }
   for (const [name, item] of merged) {
     try {
-      assertCurrentSteps(item, catalog);
+      assertCurrent(item, catalog);
     } catch (error) {
       if (!partial) throw error;
       onRemove((error as Error).message);

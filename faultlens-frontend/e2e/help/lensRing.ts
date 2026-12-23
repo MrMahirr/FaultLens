@@ -2,6 +2,11 @@ import type { Locator, Page } from "@playwright/test";
 
 const GLIDE_MS = 320;
 
+/** The look shared by the gliding ring of the videos and the fixed rings of the screenshots. */
+export const RING_STYLE =
+  "box-sizing:border-box;border:2px solid var(--signal-ink);" +
+  "box-shadow:0 0 0 4px color-mix(in srgb,var(--signal-ink) 16%,transparent),0 6px 20px rgb(0 0 0 / 0.22);";
+
 interface LensRingApi {
   move(target: Element, glideMs: number): void;
 }
@@ -13,7 +18,7 @@ type LensRingWindow = Window & { __faultlensLensRing?: LensRingApi };
  * element. It exists only while recording and never enters application code. Only `transform` and
  * `opacity` are animated; the loop keeps the ring on its target while the layout moves under it.
  */
-function installLensRing(): void {
+function installLensRing(ringStyle: string): void {
   const owner = window as LensRingWindow;
   if (owner.__faultlensLensRing) return;
 
@@ -27,10 +32,7 @@ function installLensRing(): void {
     document.body.appendChild(element);
     return element;
   };
-  const ring = layer(
-    "box-sizing:border-box;border:2px solid var(--signal-ink);transform-origin:0 0;" +
-      "box-shadow:0 0 0 4px color-mix(in srgb,var(--signal-ink) 16%,transparent),0 6px 20px rgb(0 0 0 / 0.22);",
-  );
+  const ring = layer(`transform-origin:0 0;${ringStyle}`);
   const handle = layer(
     "width:18px;height:4px;border-radius:999px;background:var(--signal-ink);transform-origin:0 50%;",
   );
@@ -103,7 +105,7 @@ function installLensRing(): void {
 }
 
 /** Waits until the element stops moving (dialog entrance, smooth scroll, tab transition). */
-async function settle(target: Locator): Promise<void> {
+export async function settle(target: Locator): Promise<void> {
   await target.evaluate(
     (element) =>
       new Promise<void>((resolve) => {
@@ -129,7 +131,7 @@ export async function moveLensRing(page: Page, target: Locator, animate: boolean
     element.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "instant" });
   }, animate);
   await settle(target);
-  await page.evaluate(installLensRing);
+  await page.evaluate(installLensRing, RING_STYLE);
   await target.evaluate(
     (element, glideMs) => (window as LensRingWindow).__faultlensLensRing?.move(element, glideMs),
     animate ? GLIDE_MS : 0,

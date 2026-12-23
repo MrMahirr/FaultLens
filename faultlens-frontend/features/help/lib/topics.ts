@@ -14,7 +14,7 @@ export const HELP_TOPICS: Record<HelpTopicId, HelpTopic> = {
   },
   "source-choose": {
     media: "image",
-    steps: ["what", "push", "pull"],
+    steps: ["what", "pull", "push"],
     problems: ["type-missing"],
     related: ["source-http", "source-ssh", "source-host"],
     requires: "edit",

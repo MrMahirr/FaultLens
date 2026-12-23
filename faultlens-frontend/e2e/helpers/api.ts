@@ -240,13 +240,14 @@ export class FaultLensApi {
   }
 
   async ingestLog(apiKeyToken: string, message: string, serviceName = "e2e-svc"): Promise<void> {
+    await this.ingest(apiKeyToken, { message, severity: "ERROR", service_name: serviceName });
+  }
+
+  /** Posts to the ingest endpoint the way the curl example of an HTTP source does. */
+  async ingest(apiKeyToken: string, body: unknown): Promise<void> {
     const res = await this.request.post(`${this.apiUrl}/ingest/logs`, {
-      headers: { "X-FaultLens-Key": apiKeyToken },
-      data: {
-        message,
-        severity: "ERROR",
-        service_name: serviceName,
-      },
+      headers: { Authorization: `Bearer ${apiKeyToken}` },
+      data: body,
     });
     if (res.status() !== 202) {
       throw new Error(`POST /ingest/logs failed (${res.status()}): ${await res.text()}`);

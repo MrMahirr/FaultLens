@@ -53,6 +53,8 @@ export interface HelpMediaEntry {
   height: number;
   durationMs?: number;
   chapters?: HelpMediaChapter[];
+  /** Images: the step ids of the numbered markers, in order. */
+  steps?: string[];
 }
 
 /** Partial lookup table of generated media assets keyed by topic, locale, and theme. */

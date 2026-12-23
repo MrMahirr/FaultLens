@@ -4,20 +4,20 @@
  * written unless every recording passes the checks of `manifest.ts`; media that no entry points at
  * any more is deleted.
  */
-import { execFile } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseArgs, promisify } from "node:util";
+import { parseArgs } from "node:util";
 import { HELP_TOPICS } from "../../features/help/lib/topics.ts";
 import { LOCALES } from "../../i18n/config.ts";
 import { THEMES } from "../../shared/lib/theme.ts";
+import { encode, tool } from "./encode.ts";
 import {
   RECORDINGS_DIR,
   buildManifest,
   mediaBaseName,
-  parseMediaBaseName,
-  type BuiltVideo,
+  mediaFiles,
+  type BuiltMedia,
 } from "./manifest.ts";
 import { publishMedia } from "./publish.ts";
 
@@ -26,93 +26,32 @@ const recordingsDir = join(root, RECORDINGS_DIR);
 const publicDir = join(root, "public/help");
 const manifestPath = join(root, "features/help/lib/media.manifest.json");
 
-/** The poster is taken this long before the second step begins, when the first one is done. */
-const POSTER_LEAD_MS = 200;
+const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
 
-const execFileAsync = promisify(execFile);
-
-async function tool(command: "ffmpeg" | "ffprobe", args: string[]): Promise<string> {
-  try {
-    const { stdout } = await execFileAsync(command, args, { maxBuffer: 8 * 1024 * 1024 });
-    return stdout;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(`${command} is not installed or not on PATH; install ffmpeg and retry.`);
-    }
-    throw error;
-  }
+function row(name: string, length: string, video: string, webp: string): void {
+  console.log(`${name.padEnd(36)}${length.padStart(8)}${video.padStart(12)}${webp.padStart(12)}`);
 }
 
-interface Timeline {
-  durationMs: number;
-  steps: Array<{ step: string; startMs: number }>;
+/** Bytes of the mp4 (none for an image) and of the webp (the poster or the image itself). */
+function sizes(item: BuiltMedia) {
+  return item.kind === "video"
+    ? { video: item.video.byteLength, webp: item.poster.byteLength }
+    : { video: 0, webp: item.image.byteLength };
 }
 
-async function probe(path: string) {
-  const out = await tool("ffprobe", [
-    ...["-v", "error", "-select_streams", "v:0"],
-    ...["-show_entries", "stream=width,height:format=duration", "-of", "json"],
-    path,
-  ]);
-  const { streams, format } = JSON.parse(out) as {
-    streams: Array<{ width: number; height: number }>;
-    format: { duration: string };
-  };
-  return {
-    width: streams[0].width,
-    height: streams[0].height,
-    durationMs: Math.round(Number(format.duration) * 1000),
-  };
-}
-
-async function encode(name: string, workDir: string): Promise<BuiltVideo> {
-  const source = join(recordingsDir, `${name}.webm`);
-  const timeline = JSON.parse(
-    await readFile(join(recordingsDir, `${name}.json`), "utf8"),
-  ) as Timeline;
-  const videoPath = join(workDir, `${name}.mp4`);
-  const posterPath = join(workDir, `${name}.webp`);
-  const posterMs = (timeline.steps[1]?.startMs ?? timeline.durationMs) - POSTER_LEAD_MS;
-
-  await tool("ffmpeg", [
-    ...["-v", "error", "-y", "-i", source],
-    ...["-c:v", "libx264", "-crf", "28", "-preset", "slow", "-pix_fmt", "yuv420p"],
-    ...["-movflags", "+faststart", "-an", videoPath],
-  ]);
-  await tool("ffmpeg", [
-    ...["-v", "error", "-y", "-ss", (Math.max(posterMs, 0) / 1000).toFixed(3), "-i", source],
-    ...["-frames:v", "1", "-c:v", "libwebp", "-quality", "82", posterPath],
-  ]);
-
-  return {
-    ...parseMediaBaseName(name),
-    ...(await probe(videoPath)),
-    video: await readFile(videoPath),
-    poster: await readFile(posterPath),
-    chapters: timeline.steps,
-  };
-}
-
-function printTable(built: readonly BuiltVideo[]): void {
-  const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
-  const row = (name: string, seconds: string, video: string, poster: string) =>
-    console.log(
-      `${name.padEnd(36)}${seconds.padStart(8)}${video.padStart(12)}${poster.padStart(12)}`,
-    );
-  const videoTotal = built.reduce((sum, item) => sum + item.video.byteLength, 0);
-  const posterTotal = built.reduce((sum, item) => sum + item.poster.byteLength, 0);
+function printTable(built: readonly BuiltMedia[]): void {
+  const videos = built.filter((item) => item.kind === "video").length;
+  const videoTotal = built.reduce((sum, item) => sum + sizes(item).video, 0);
+  const webpTotal = built.reduce((sum, item) => sum + sizes(item).webp, 0);
 
   row("recording", "length", "mp4", "webp");
   for (const item of built) {
-    row(
-      mediaBaseName(item),
-      `${(item.durationMs / 1000).toFixed(1)} s`,
-      kb(item.video.byteLength),
-      kb(item.poster.byteLength),
-    );
+    const { video, webp } = sizes(item);
+    const length = item.kind === "video" ? `${(item.durationMs / 1000).toFixed(1)} s` : "image";
+    row(mediaBaseName(item), length, item.kind === "video" ? kb(video) : "", kb(webp));
   }
-  row(`total (${built.length})`, "", kb(videoTotal), kb(posterTotal));
-  row("mean", "", kb(videoTotal / built.length), kb(posterTotal / built.length));
+  row(`total (${built.length})`, "", kb(videoTotal), kb(webpTotal));
+  row("mean", "", videos ? kb(videoTotal / videos) : "", kb(webpTotal / built.length));
 }
 
 async function main(): Promise<void> {
@@ -129,8 +68,8 @@ async function main(): Promise<void> {
 
   const workDir = await mkdtemp(join(tmpdir(), "faultlens-help-"));
   try {
-    const built: BuiltVideo[] = [];
-    for (const name of names) built.push(await encode(name, workDir));
+    const built: BuiltMedia[] = [];
+    for (const name of names) built.push(await encode(name, { recordingsDir, workDir }));
     printTable(built);
 
     const manifest = buildManifest({
@@ -143,7 +82,7 @@ async function main(): Promise<void> {
 
     const removed = await publishMedia({
       workDir,
-      files: names.flatMap((name) => [`${name}.mp4`, `${name}.webp`]),
+      files: built.flatMap(mediaFiles),
       publicDir,
       manifestPath,
       manifest,

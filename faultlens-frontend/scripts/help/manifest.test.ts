@@ -2,26 +2,31 @@ import { format } from "prettier";
 import { describe, expect, it } from "vitest";
 import {
   MAX_DURATION_MS,
+  MAX_IMAGE_BYTES,
   MAX_VIDEO_BYTES,
   assertStepOrder,
   buildManifest,
   mediaBaseName,
+  mediaFiles,
   parseMediaBaseName,
   serializeManifest,
   unreferencedFiles,
   type BuildManifestInput,
+  type BuiltImage,
+  type BuiltMedia,
   type BuiltVideo,
   type MediaCatalog,
 } from "./manifest";
 
 const catalog: MediaCatalog = {
-  topics: { "alarm-rule": { steps: ["open", "save"] } },
+  topics: { "alarm-rule": { media: "video", steps: ["open", "save"] } },
   locales: ["tr", "en"],
   themes: ["sahil", "siyah"],
 };
 
 function video(overrides: Partial<BuiltVideo> = {}): BuiltVideo {
   return {
+    kind: "video",
     topic: "alarm-rule",
     locale: "tr",
     theme: "sahil",
@@ -45,7 +50,7 @@ function fullSet(): BuiltVideo[] {
   );
 }
 
-function build(built: BuiltVideo[], options: Partial<Omit<BuildManifestInput, "built">> = {}) {
+function build(built: BuiltMedia[], options: Partial<Omit<BuildManifestInput, "built">> = {}) {
   return buildManifest({ catalog, built, ...options });
 }
 
@@ -150,7 +155,7 @@ describe("kept entries", () => {
   /** The topic gained a step after `existing` was built. */
   const changed: MediaCatalog = {
     ...catalog,
-    topics: { "alarm-rule": { steps: ["open", "review", "save"] } },
+    topics: { "alarm-rule": { media: "video", steps: ["open", "review", "save"] } },
   };
   const retaken = (locale: string) =>
     video({
@@ -211,6 +216,123 @@ describe("kept entries", () => {
       ),
     );
     expect(names).toHaveLength(4 - count);
+  });
+});
+
+describe("image topics", () => {
+  const images: MediaCatalog = {
+    ...catalog,
+    topics: { "source-choose": { media: "image", steps: ["what", "push"] } },
+  };
+  function image(overrides: Partial<BuiltImage> = {}): BuiltImage {
+    return {
+      kind: "image",
+      topic: "source-choose",
+      locale: "tr",
+      theme: "sahil",
+      image: new Uint8Array([1, 2, 3]),
+      width: 960,
+      height: 600,
+      steps: ["what", "push"],
+      ...overrides,
+    };
+  }
+  const imageSet = () =>
+    images.locales.flatMap((locale) => images.themes.map((theme) => image({ locale, theme })));
+  const sahil = (manifest: object) =>
+    Object.values(manifest as Record<string, Record<string, Record<string, object>>>)[0].tr.sahil;
+
+  it("builds a versioned image entry without poster, duration or chapters", () => {
+    expect(sahil(build(imageSet(), { catalog: images }))).toEqual({
+      kind: "image",
+      src: expect.stringMatching(/^\/help\/source-choose\.tr\.sahil\.webp\?v=[0-9a-f]{10}$/),
+      width: 960,
+      height: 600,
+      steps: ["what", "push"],
+    });
+  });
+
+  it("accepts an image at the limit and rejects one over 100 KB", () => {
+    const sized = (bytes: number) => [
+      image({ image: new Uint8Array(bytes) }),
+      ...imageSet().slice(1),
+    ];
+    expect(() => build(sized(MAX_IMAGE_BYTES), { catalog: images })).not.toThrow();
+    expect(() => build(sized(MAX_IMAGE_BYTES + 1), { catalog: images })).toThrow(
+      /source-choose\.tr\.sahil.*100 KB/,
+    );
+  });
+
+  it("applies completeness to images", () => {
+    const sahilOnly = imageSet().filter((item) => item.theme === "sahil");
+    expect(() => build(sahilOnly, { catalog: images })).toThrow(/missing theme/);
+    expect(() => build([image()], { catalog: images, partial: true })).toThrow(/missing locale/);
+  });
+
+  it("rejects a take of the wrong kind", () => {
+    expect(() => build([video({ topic: "source-choose" })], { catalog: images })).toThrow(
+      /source-choose\.tr\.sahil: the topic shows an image, not a video/,
+    );
+  });
+
+  it("rejects a screenshot whose marks do not match the topic steps", () => {
+    const reordered = [image({ steps: ["push", "what"] }), ...imageSet().slice(1)];
+    expect(() => build(reordered, { catalog: images })).toThrow(
+      /source-choose\.tr\.sahil: expected steps what, push but got push, what/,
+    );
+  });
+
+  it("checks kept screenshots against the current steps", () => {
+    const existing = build(imageSet(), { catalog: images });
+    const changed: MediaCatalog = {
+      ...catalog,
+      topics: { "source-choose": { media: "image", steps: ["what", "pull", "push"] } },
+    };
+    expect(() => build([], { catalog: changed, existing })).toThrow(
+      /expected steps what, pull, push but got what, push/,
+    );
+
+    const removed: string[] = [];
+    const result = build([], {
+      catalog: changed,
+      existing,
+      partial: true,
+      onRemove: (message) => removed.push(message),
+    });
+    expect(result).toEqual({});
+    expect(removed).toHaveLength(4);
+  });
+
+  it("treats a kept screenshot without recorded steps as stale", () => {
+    const existing = structuredClone(build(imageSet(), { catalog: images }));
+    delete (sahil(existing) as { steps?: string[] }).steps;
+    expect(() => build([], { catalog: images, existing })).toThrow(/but got none/);
+  });
+
+  it("treats entries of a topic whose kind changed as stale", () => {
+    const existing = build(imageSet(), { catalog: images });
+    const asVideo: MediaCatalog = {
+      ...catalog,
+      topics: { "source-choose": { media: "video", steps: ["what", "push"] } },
+    };
+    expect(() => build([], { catalog: asVideo, existing })).toThrow(
+      /the topic shows a video, not an image/,
+    );
+
+    const removed: string[] = [];
+    const result = build([], {
+      catalog: asVideo,
+      existing,
+      partial: true,
+      onRemove: (message) => removed.push(message),
+    });
+    expect(result).toEqual({});
+    expect(removed).toHaveLength(4);
+  });
+
+  it("names the files each kind of take produces", () => {
+    expect(mediaFiles(image())).toEqual(["source-choose.tr.sahil.webp"]);
+    expect(mediaFiles(video())).toEqual(["alarm-rule.tr.sahil.mp4", "alarm-rule.tr.sahil.webp"]);
   });
 });
 
