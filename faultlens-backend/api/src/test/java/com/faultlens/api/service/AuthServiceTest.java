@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -12,14 +13,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.api.account.AccountPasswordLock;
+import com.faultlens.api.account.AccountRecovery;
 import com.faultlens.api.account.AuthProperties;
 import com.faultlens.api.account.AuthRateLimiter;
 import com.faultlens.api.account.AuthTokenService;
 import com.faultlens.api.account.AuthTokenService.TokenType;
+import com.faultlens.api.account.EmailChangeService;
 import com.faultlens.api.account.IdentifierResolver;
 import com.faultlens.api.account.IdentityHasher;
+import com.faultlens.api.account.PendingAccountCleaner;
 import com.faultlens.api.account.PendingAccountPolicy;
 import com.faultlens.api.account.PendingEmailChange;
+import com.faultlens.api.account.UsernameReservationStore;
 import com.faultlens.api.dto.AuthDtos.ChangePasswordRequest;
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
 import com.faultlens.api.dto.AuthDtos.UpdateProfileRequest;
@@ -31,16 +37,25 @@ import com.faultlens.api.security.JwtService;
 import com.faultlens.api.security.LoginAttemptLimiter;
 import com.faultlens.api.security.LoginLockedException;
 import com.faultlens.api.security.RefreshTokenStore;
+import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.time.Duration;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class AuthServiceTest {
     private static final String SECRET = "faultlens-test-secret-needs-at-least-256-bits-value";
@@ -51,13 +66,44 @@ class AuthServiceTest {
     private final IdentityHasher identityHasher = new IdentityHasher("test-pepper", SECRET, new org.springframework.mock.env.MockEnvironment());
     private final AccountMailer mailer = mock(AccountMailer.class);
     private final AuthRateLimiter rateLimiter = mock(AuthRateLimiter.class);
-    private final PendingEmailChange pendingEmailChange = mock(PendingEmailChange.class);
+    private final AccountRecovery accountRecovery = mock(AccountRecovery.class);
+    private final UsernameReservationStore usernameReservations = mock(UsernameReservationStore.class);
+    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    private final TransactionTemplate transaction = immediateTransaction();
+    private final EmailChangeService emailChangeService = new EmailChangeService(
+            new AuthProperties(), tokenService, rateLimiter, identityHasher, mailer,
+            mock(PendingEmailChange.class), mock(PendingAccountCleaner.class), jdbc, transaction);
     private static final String CLIENT_IP = "203.0.113.9";
+
+    private static TransactionTemplate immediateTransaction() {
+        PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+        when(txManager.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> new SimpleTransactionStatus());
+        return new TransactionTemplate(txManager);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void stubFreshUser(UserAccount user) {
+        when(jdbc.query(contains("FOR NO KEY UPDATE"), any(RowMapper.class), eq(user.getId())))
+                .thenAnswer(inv -> {
+                    RowMapper<?> mapper = inv.getArgument(1);
+                    ResultSet rs = mock(ResultSet.class);
+                    when(rs.getLong("id")).thenReturn(user.getId());
+                    when(rs.getString("username")).thenReturn(user.getUsername());
+                    when(rs.getString("role")).thenReturn(user.getRole());
+                    when(rs.getString("password")).thenReturn(user.getPassword());
+                    when(rs.getBoolean("must_change_password")).thenReturn(user.isMustChangePassword());
+                    when(rs.getTimestamp("activated_at")).thenReturn(
+                            user.getActivatedAt() == null ? null : Timestamp.from(user.getActivatedAt()));
+                    when(rs.getTimestamp("deleted_at")).thenReturn(
+                            user.getDeletedAt() == null ? null : Timestamp.from(user.getDeletedAt()));
+                    return List.of(mapper.mapRow(rs, 0));
+                });
+    }
 
     private AuthService authService(UserAccountRepository repository, PasswordEncoder encoder, JwtService jwt) {
         return new AuthService(repository, new IdentifierResolver(repository), encoder, jwt, refreshTokens, loginLimiter,
-                new PendingAccountPolicy(new AuthProperties()), tokenService, identityHasher, mailer, rateLimiter,
-                pendingEmailChange);
+                new PendingAccountPolicy(new AuthProperties()), tokenService, rateLimiter, accountRecovery,
+                emailChangeService, usernameReservations, new AccountPasswordLock(jdbc), transaction);
     }
 
     @Test
@@ -66,6 +112,7 @@ class AuthServiceTest {
         UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
                 .activatedAt(Instant.now()).build();
         when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
+        stubFreshUser(user);
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(loginLimiter.isLocked(4L, "admin")).thenReturn(true);
         when(loginLimiter.lockDuration()).thenReturn(Duration.ofMinutes(15));
@@ -82,6 +129,7 @@ class AuthServiceTest {
         UserAccount user = UserAccount.builder().id(4L).username("admin").password("hash").role("ADMIN")
                 .activatedAt(Instant.now()).build();
         when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
+        stubFreshUser(user);
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.matches("right", "hash")).thenReturn(true);
         when(refreshTokens.issue(4L)).thenReturn(Optional.of("refresh-1"));
@@ -109,6 +157,7 @@ class AuthServiceTest {
                 .email("google@example.com").password(null).role("VIEWER")
                 .activatedAt(Instant.now()).build();
         when(repository.findByEmailIgnoreCase("ADMIN@FAULTLENS.COM")).thenReturn(Optional.of(withPassword));
+        stubFreshUser(withPassword);
         when(repository.findByEmailIgnoreCase("google@example.com")).thenReturn(Optional.of(passwordless));
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.matches(eq("secret-1"), eq(withPassword.getPassword()))).thenReturn(true);
@@ -162,6 +211,7 @@ class AuthServiceTest {
                 .activatedAt(Instant.now())
                 .build();
         when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
+        stubFreshUser(user);
         when(passwordEncoder.matches("secret", "hash")).thenReturn(true);
 
         AuthService service = authService(repository, passwordEncoder, jwtService);
@@ -216,6 +266,7 @@ class AuthServiceTest {
                 .activatedAt(Instant.now())
                 .mustChangePassword(true).build();
         when(repository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(admin));
+        stubFreshUser(admin);
         AuthService service = authService(repository, bcrypt, jwtService);
 
         var response = service.login(new LoginRequest("admin", "Initial-Pass-1")).token();
@@ -496,7 +547,7 @@ class AuthServiceTest {
 
         service.revokeAllSessions(4L);
 
-        verify(pendingEmailChange).discard(4L);
+        verify(accountRecovery).onRecovery(4L);
         verify(refreshTokens).revokeAllStrict(4L);
     }
 
@@ -511,7 +562,7 @@ class AuthServiceTest {
         assertThatThrownBy(() -> service.changePassword(4L, new ChangePasswordRequest("a", "Brand-New-2!")))
                 .isInstanceOf(BadCredentialsException.class);
         verify(repository, never()).saveAndFlush(any());
-        verifyNoInteractions(pendingEmailChange, refreshTokens);
+        verifyNoInteractions(accountRecovery, refreshTokens);
     }
 
     @Test
@@ -525,10 +576,10 @@ class AuthServiceTest {
         AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
 
         service.changePassword(4L, new ChangePasswordRequest("Initial-Pass-1!", "Brand-New-2!"));
-        var order = org.mockito.Mockito.inOrder(repository, tokenService, pendingEmailChange, refreshTokens);
+        var order = org.mockito.Mockito.inOrder(repository, tokenService, accountRecovery, refreshTokens);
         order.verify(repository).saveAndFlush(user);
         order.verify(tokenService).burnOpenTokens(4L, TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
-        order.verify(pendingEmailChange).discard(4L);
+        order.verify(accountRecovery).onRecovery(4L, false);
         order.verify(refreshTokens).revokeAllStrict(4L);
 
         // When Redis fails, revokeAllStrict throws 503 so @Transactional rolls back
@@ -747,5 +798,73 @@ class AuthServiceTest {
         assertThatThrownBy(() -> service.updateProfile(4L, new UpdateProfileRequest("   ", null, null, "tr"), CLIENT_IP))
                 .isInstanceOf(FaultLensException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "INVALID_USERNAME");
+    }
+
+    @Test
+    void loginRejectsWithoutRecordingFailureWhenPasswordHashChangedDuringBcrypt() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount before = UserAccount.builder().id(4L).username("alice").password("old-hash").role("VIEWER")
+                .activatedAt(Instant.now()).build();
+        UserAccount after = UserAccount.builder().id(4L).username("alice").password("new-hash").role("VIEWER")
+                .activatedAt(Instant.now()).build();
+        when(repository.findByUsernameIgnoreCase("alice")).thenReturn(Optional.of(before));
+        stubFreshUser(after);
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        when(encoder.matches("old-pass", "old-hash")).thenReturn(true);
+        AuthService service = authService(repository, encoder, new JwtService(SECRET, 60_000));
+
+        assertThatThrownBy(() -> service.login(new LoginRequest("alice", "old-pass")))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessage("Invalid username or password");
+        verify(loginLimiter, never()).recordFailure(any(), any());
+        verify(loginLimiter, never()).reset(any(), any());
+        verify(refreshTokens, never()).issue(any(Long.class));
+    }
+
+    @Test
+    void profileEmailLimitersRunBeforeEmailTakenLookupAndRenameRespectsReservedUsernames() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount caller = UserAccount.builder().id(4L).username("alice").email("alice@example.test")
+                .password(bcrypt.encode("Right-Pass-1!")).role("VIEWER")
+                .activatedAt(Instant.now()).emailVerifiedAt(Instant.now()).build();
+        UserAccount other = UserAccount.builder().id(5L).username("bob").email("bob@example.test")
+                .activatedAt(Instant.now()).build();
+        when(repository.findByIdForUpdate(4L)).thenReturn(Optional.of(caller));
+        when(repository.findByEmailIgnoreCase("bob@example.test")).thenReturn(Optional.of(other));
+        AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
+
+        assertThatThrownBy(() -> service.updateProfile(
+                4L, new UpdateProfileRequest("alice", "bob@example.test", "Right-Pass-1!"), CLIENT_IP))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "EMAIL_TAKEN");
+        var order = org.mockito.Mockito.inOrder(rateLimiter, repository);
+        order.verify(rateLimiter).checkEmailChangeForUser(4L);
+        order.verify(rateLimiter).checkEmailConfirmIp(CLIENT_IP);
+        order.verify(rateLimiter).checkMailForEmail("bob@example.test");
+        order.verify(repository).findByEmailIgnoreCase("bob@example.test");
+
+        when(usernameReservations.isReservedByOther("reserved-name", null)).thenReturn(true);
+        assertThatThrownBy(() -> service.updateProfile(
+                4L, new UpdateProfileRequest("reserved-name", null), CLIENT_IP))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "USERNAME_TAKEN");
+    }
+
+    @Test
+    void forcedFirstPasswordChangeOfNewStaffAccountPreservesPendingEmailWhileRealRecoveryDropsIt() {
+        UserAccountRepository repository = mock(UserAccountRepository.class);
+        UserAccount staff = UserAccount.builder().id(12L).username("newstaff").email(null)
+                .pendingEmail("staff@corp.test").password(bcrypt.encode("Temp-Pass-1!")).role("VIEWER")
+                .activatedAt(Instant.now()).mustChangePassword(true).managedByWorkspaceId(5L).build();
+        when(repository.findByIdForUpdate(12L)).thenReturn(Optional.of(staff));
+        when(repository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> inv.getArgument(0));
+        AuthService service = authService(repository, bcrypt, new JwtService(SECRET, 60_000));
+
+        service.changePassword(12L, new ChangePasswordRequest("Temp-Pass-1!", "Own-Pass-2!"));
+        verify(accountRecovery).onRecovery(12L, true);
+
+        // Next password change (mustChangePassword is now false) IS a real recovery -> drops pending_email.
+        service.changePassword(12L, new ChangePasswordRequest("Own-Pass-2!", "Own-Pass-3!"));
+        verify(accountRecovery).onRecovery(12L, false);
     }
 }

@@ -139,6 +139,8 @@ public class AccountMailDispatcher {
             case INVITATION -> templates.invitation(
                     event.workspaceName(), event.inviterUsername(), event.token(), locale);
             case QUOTA_NOTICE -> templates.quotaNotice(event.workspaceName(), event.quota(), locale);
+            case GOOGLE_ACCOUNT_LINKED -> templates.googleAccountLinked(
+                    event.username(), event.maskedLinkedEmail(), locale);
         };
     }
 }

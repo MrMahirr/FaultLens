@@ -14,6 +14,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.api.account.AccountPasswordLock.CheckResult;
+import com.faultlens.api.account.AccountPasswordLock.Status;
+import com.faultlens.api.exception.UnauthorizedException;
 import com.faultlens.api.mail.AccountMailer;
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
@@ -47,6 +50,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Unit tests for platform administrator deletion routed through {@link AccountDeletionService#deleteByAdmin}. */
 class AccountDeletionServiceTest {
     private UserAccountRepository userRepository;
+    private AuthService authService;
+    private AccountPasswordLock passwordLock;
     private RefreshTokenStore refreshTokens;
     private UsernameReservationStore usernameReservations;
     private LoginAttemptLimiter loginLimiter;
@@ -63,6 +68,8 @@ class AccountDeletionServiceTest {
     @BeforeEach
     void setUp() {
         userRepository = mock(UserAccountRepository.class);
+        authService = mock(AuthService.class);
+        passwordLock = mock(AccountPasswordLock.class);
         refreshTokens = mock(RefreshTokenStore.class);
         usernameReservations = mock(UsernameReservationStore.class);
         loginLimiter = mock(LoginAttemptLimiter.class);
@@ -78,7 +85,8 @@ class AccountDeletionServiceTest {
         when(txManager.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> new SimpleTransactionStatus());
         service = new AccountDeletionService(
                 userRepository,
-                mock(AuthService.class),
+                authService,
+                passwordLock,
                 new AuthProperties(),
                 mock(AuthTokenService.class),
                 mock(AuthRateLimiter.class),
@@ -303,6 +311,29 @@ class AccountDeletionServiceTest {
 
         assertThat(service.deleteOrphanedStaffAccount(9L, 20L, now, 30)).isFalse();
 
+        verify(nameScrubber, never()).replaceStoredNames(anyLong(), anyString());
+        verify(refreshTokens, never()).revokeAllStrict(anyLong());
+    }
+
+    @Test
+    void passwordConfirmedDeletionRejectsWithoutFailureCountWhenHashChangedDuringBcrypt() {
+        UserAccount user = UserAccount.builder().id(3L).username("alice").email("alice@example.test")
+                .password("old-hash").role("VIEWER").activatedAt(Instant.now()).build();
+        UserAccount resetUser = UserAccount.builder().id(3L).username("alice").email("alice@example.test")
+                .password("new-hash").role("VIEWER").activatedAt(Instant.now()).build();
+        when(userRepository.findById(3L)).thenReturn(Optional.of(user));
+        when(authService.verifyCurrentPassword(user, "old-pass")).thenReturn(true);
+        when(passwordLock.lockAndVerifyHash(3L, "old-hash"))
+                .thenReturn(new CheckResult(Status.PASSWORD_CHANGED, resetUser));
+
+        assertThatThrownBy(() -> service.requestDeletion(3L, "old-pass", "203.0.113.5"))
+                .isInstanceOf(UnauthorizedException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "INVALID_CREDENTIALS");
+
+        var order = inOrder(defaultWorkspace, passwordLock);
+        order.verify(defaultWorkspace).lockDefaultWorkspace();
+        order.verify(passwordLock).lockAndVerifyHash(3L, "old-hash");
+        verify(loginLimiter, never()).recordFailure(any(), any());
         verify(nameScrubber, never()).replaceStoredNames(anyLong(), anyString());
         verify(refreshTokens, never()).revokeAllStrict(anyLong());
     }

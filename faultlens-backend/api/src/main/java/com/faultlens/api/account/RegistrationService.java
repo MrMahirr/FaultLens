@@ -81,6 +81,7 @@ public class RegistrationService {
     private final AccountMailer mailer;
     private final WorkspaceProvisioner workspaceProvisioner;
     private final AuthService authService;
+    private final AccountPasswordLock passwordLock;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final int workspaceRestoreDays;
@@ -98,6 +99,7 @@ public class RegistrationService {
             AccountMailer mailer,
             WorkspaceProvisioner workspaceProvisioner,
             AuthService authService,
+            AccountPasswordLock passwordLock,
             JdbcTemplate jdbc,
             TransactionTemplate transaction,
             @Value("${faultlens.workspaces.purge-after-days:" + DEFAULT_WORKSPACE_RESTORE_DAYS + "}")
@@ -113,6 +115,7 @@ public class RegistrationService {
         this.mailer = mailer;
         this.workspaceProvisioner = workspaceProvisioner;
         this.authService = authService;
+        this.passwordLock = passwordLock;
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.workspaceRestoreDays = Math.max(0, workspaceRestoreDays);
@@ -130,10 +133,11 @@ public class RegistrationService {
             AccountMailer mailer,
             WorkspaceProvisioner workspaceProvisioner,
             AuthService authService,
+            AccountPasswordLock passwordLock,
             JdbcTemplate jdbc,
             TransactionTemplate transaction) {
         this(properties, userRepository, passwordEncoder, tokenService, rateLimiter, usernameReservations,
-                pendingAccounts, pendingAccountCleaner, mailer, workspaceProvisioner, authService, jdbc,
+                pendingAccounts, pendingAccountCleaner, mailer, workspaceProvisioner, authService, passwordLock, jdbc,
                 transaction, DEFAULT_WORKSPACE_RESTORE_DAYS);
     }
 
@@ -350,25 +354,20 @@ public class RegistrationService {
             throw new FaultLensException("Verification failed", "VERIFICATION_FAILED");
         }
 
-        // Phase 2 (serialized on the user row): consume token, conditionally activate, provision.
-        UserAccount verifiedUser = transaction.execute(status -> {
-            List<LockedUser> locked = jdbc.query(
-                    "SELECT id, username, email, role, must_change_password, activated_at, email_verified_at "
-                            + "FROM users WHERE id = ? FOR UPDATE",
-                    (rs, row) -> new LockedUser(
-                            rs.getLong("id"),
-                            rs.getString("username"),
-                            rs.getString("email"),
-                            rs.getString("role"),
-                            rs.getBoolean("must_change_password"),
-                            rs.getTimestamp("activated_at") != null,
-                            rs.getTimestamp("email_verified_at") != null),
-                    targetUserId);
-            if (locked.isEmpty()) {
+        // Phase 2 (serialized on the user row): lock and verify the password hash has not changed
+        // since BCrypt ran, consume token, conditionally activate, provision, and issue the session
+        // while the row lock is still held so any concurrent recovery/deletion invalidates the
+        // issued epoch.
+        return transaction.execute(status -> {
+            AccountPasswordLock.CheckResult checked = passwordLock.lockAndVerifyHash(targetUserId, storedHash);
+            if (checked.isMissingOrDeleted()) {
                 throw new FaultLensException("Verification link is invalid", "INVALID_TOKEN");
             }
-            LockedUser user = locked.getFirst();
-            if (user.emailVerified() || user.activated()) {
+            if (!checked.matched()) {
+                throw new FaultLensException("Verification link is invalid or has already been used", "INVALID_TOKEN");
+            }
+            UserAccount user = checked.user();
+            if (user.getEmailVerifiedAt() != null || user.getActivatedAt() != null) {
                 throw new FaultLensException("Email address is already verified", "ALREADY_VERIFIED");
             }
 
@@ -394,24 +393,16 @@ public class RegistrationService {
             }
 
             PendingRegistration pending = findPendingRegistration(targetUserId)
-                    .orElse(new PendingRegistration(WorkspaceType.PERSONAL, user.username()));
+                    .orElse(new PendingRegistration(WorkspaceType.PERSONAL, user.getUsername()));
 
             workspaceProvisioner.provisionForNewAccount(
-                    user.id(), user.username(), pending.accountType(), pending.workspaceName());
+                    user.getId(), user.getUsername(), pending.accountType(), pending.workspaceName());
 
             jdbc.update("DELETE FROM pending_registrations WHERE user_id = ?", targetUserId);
-            return UserAccount.builder()
-                    .id(user.id())
-                    .username(user.username())
-                    .email(user.email())
-                    .role(user.role())
-                    .mustChangePassword(user.mustChangePassword())
-                    .activatedAt(now)
-                    .emailVerifiedAt(now)
-                    .build();
+            user.setActivatedAt(now);
+            user.setEmailVerifiedAt(now);
+            return authService.issueSession(user);
         });
-
-        return authService.issueSession(verifiedUser);
     }
 
     /**
@@ -548,11 +539,6 @@ public class RegistrationService {
 
     private record ExistingAccount(
             long id, String username, String locale, boolean activated, Instant createdAt, boolean hasMembership) {
-    }
-
-    private record LockedUser(
-            long id, String username, String email, String role, boolean mustChangePassword,
-            boolean activated, boolean emailVerified) {
     }
 
     private record ResendTarget(

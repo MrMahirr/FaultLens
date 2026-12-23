@@ -62,7 +62,7 @@ public class GoogleLoginConfig {
     public static final String MODE_PARAM = "mode";
     public static final String LINK_MODE = "link";
 
-    static final String RESOLVED_LINK_USER_ID_ATTR = GoogleLoginConfig.class.getName() + ".LINK_USER_ID";
+    static final String RESOLVED_LINK_INTENT_ATTR = GoogleLoginConfig.class.getName() + ".LINK_INTENT";
 
     private static final RequestMatcher AUTHORIZE_MATCHER =
             PathPatternRequestMatcher.withDefaults().matcher(AUTHORIZE_BASE_URI + "/{registrationId}");
@@ -213,14 +213,16 @@ public class GoogleLoginConfig {
             if (authRequest == null) {
                 return null;
             }
-            Object linkAttr = request.getAttribute(RESOLVED_LINK_USER_ID_ATTR);
-            if (!(linkAttr instanceof Long userId)) {
+            Object linkAttr = request.getAttribute(RESOLVED_LINK_INTENT_ATTR);
+            if (!(linkAttr instanceof OAuthLinkIntentStore.LinkIntent intent)) {
                 return authRequest;
             }
             return OAuth2AuthorizationRequest.from(authRequest)
                     .additionalParameters(params -> params.put("prompt", "select_account consent"))
-                    .attributes(attrs -> attrs.put(
-                            RedisAuthorizationRequestRepository.LINK_USER_ID_ATTRIBUTE, userId))
+                    .attributes(attrs -> {
+                        attrs.put(RedisAuthorizationRequestRepository.LINK_USER_ID_ATTRIBUTE, intent.userId());
+                        attrs.put(RedisAuthorizationRequestRepository.LINK_EPOCH_ATTRIBUTE, intent.epoch());
+                    })
                     .build();
         }
     }
@@ -265,12 +267,12 @@ public class GoogleLoginConfig {
                     String rawIntent = OAuthLinkIntentStore.readCookie(request);
                     response.addHeader(HttpHeaders.SET_COOKIE, linkIntentStore.clearCookie());
                     try {
-                        Optional<Long> userId = linkIntentStore.consume(rawIntent);
-                        if (userId.isEmpty()) {
+                        Optional<OAuthLinkIntentStore.LinkIntent> intent = linkIntentStore.consume(rawIntent);
+                        if (intent.isEmpty()) {
                             redirects.error(response, OAuthErrorCodes.OAUTH_FAILED);
                             return;
                         }
-                        request.setAttribute(RESOLVED_LINK_USER_ID_ATTR, userId.get());
+                        request.setAttribute(RESOLVED_LINK_INTENT_ATTR, intent.get());
                     } catch (OAuthRedirectException ex) {
                         redirects.error(response, ex.getErrorCode());
                         return;

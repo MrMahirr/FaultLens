@@ -51,6 +51,10 @@ export function MemberRow({
   const actions = memberActions(actorRole, actorId, member, ownerCount);
   const isSelf = actorId !== null && member.userId === actorId;
 
+  const address =
+    member.email ??
+    (member.pendingEmail ? t("pendingEmail", { email: member.pendingEmail }) : t("noEmail"));
+
   return (
     <div
       role="row"
@@ -70,7 +74,7 @@ export function MemberRow({
             {member.username}
             {isSelf && <span className="ml-2 xs t3">{t("you")}</span>}
           </p>
-          <p className="xs t3 truncate">{member.email ?? t("noEmail")}</p>
+          <p className="xs t3 truncate">{address}</p>
           <p className="xs t4 truncate hidden md:block">
             {t("joined", { date: dates.date(member.joinedAt) })}
           </p>

@@ -45,9 +45,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       administrator.</li>
  *   <li>{@link #resetPassword} enforces {@link PasswordPolicy}, re-checks eligibility, atomically
  *       consumes the token and burns any other open {@code PASSWORD_RESET} and {@code ACCOUNT_DELETE}
- *       tokens, drops a pending e-mail change ({@link PendingEmailChange}), updates the
- *       password, and revokes every refresh token/session of the user fail-closed inside the
- *       transaction (Redis failure rolls back and answers 503). It clears login lockout after
+ *       tokens, drops a pending e-mail change and foreign linked identities ({@link AccountRecovery}),
+ *       updates the password, and revokes every refresh token/session of the user fail-closed inside
+ *       the transaction (Redis failure rolls back and answers 503). It clears login lockout after
  *       commit, queues an asynchronous "password changed" notification e-mail, and does not sign
  *       the user in.</li>
  * </ul>
@@ -64,7 +64,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenStore refreshTokens;
     private final LoginAttemptLimiter loginLimiter;
-    private final PendingEmailChange pendingEmailChange;
+    private final AccountRecovery accountRecovery;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
 
@@ -200,9 +200,10 @@ public class PasswordResetService {
                     "UPDATE users SET password = ?, must_change_password = false WHERE id = ?",
                     passwordHash, targetUserId);
             // A reset (or a first password: setup completes here too) takes the account back: an
-            // address change or a deletion link someone else started must not survive it.
+            // address change, a deletion link, or a foreign Google identity someone else added must
+            // not survive it.
             tokenService.burnOpenTokens(targetUserId, TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
-            pendingEmailChange.discard(targetUserId);
+            accountRecovery.onRecovery(targetUserId);
 
             // Fail closed inside the transaction: if Redis is down and sessions cannot be revoked,
             // throw 503 so the password change and token consumption roll back cleanly.

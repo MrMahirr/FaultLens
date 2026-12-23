@@ -7,7 +7,11 @@ import com.faultlens.api.config.DatabaseInitializer;
 import com.faultlens.api.oauth.LinkResult;
 import com.faultlens.api.workspace.WorkspaceProvisioner.ProvisionedWorkspace;
 import com.faultlens.api.workspace.WorkspaceType;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -33,6 +37,10 @@ import tools.jackson.databind.JsonNode;
 class AccountRecoveryIT extends AbstractAccountIT {
     private static final Pattern CANCEL_LINK =
             Pattern.compile("http://localhost:3000/cancel-email-change#token=([A-Za-z0-9_-]+)");
+    private static final Pattern VERIFY_LINK =
+            Pattern.compile("http://localhost:3000/verify-email#token=([A-Za-z0-9_-]+)");
+    private static final Pattern INVITE_LINK =
+            Pattern.compile("http://localhost:3000/invite#token=([A-Za-z0-9_-]+)");
 
     @Autowired
     private DatabaseInitializer databaseInitializer;
@@ -527,6 +535,421 @@ class AccountRecoveryIT extends AbstractAccountIT {
         owner.queryForList("SELECT id FROM users WHERE username = ?", Long.class, registering).forEach(createdUsers::add);
         assertThat(owner.queryForObject("SELECT email FROM users WHERE id = ?", String.class, userId)).isEqualTo(newEmail);
         assertThat(owner.queryForObject("SELECT count(*) FROM users WHERE id = ?", Long.class, expired)).isZero();
+    }
+
+    /* ── P11 / 23 part 3B: foreign Google identities, staff pending e-mail, profile probe limits ── */
+
+    @Test
+    void allFourRecoveriesDropForeignGoogleIdentityWhileKeepingOwnAddressAndPasswordlessUnverified()
+            throws Exception {
+        String admin = adminToken();
+        Map<String, BiFunction<Long, String, ResponseEntity<JsonNode>>> recoveries = new LinkedHashMap<>();
+        recoveries.put("reset-password", (id, email) -> {
+            assertThat(exchange(HttpMethod.POST, "/api/v1/auth/forgot-password", null, Map.of("email", email))
+                    .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+            try {
+                String token = extractToken(RESET_LINK,
+                        awaitMessageFor(email, "Reset your password").at("/HTML").asText());
+                return exchange(HttpMethod.POST, "/api/v1/auth/reset-password", null,
+                        Map.of("token", token, "new_password", "Recovered-Pass-2!"));
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        });
+        recoveries.put("change-password", (id, email) -> {
+            String jwt = login(email, "Initial-Pass-1!").getBody().at("/data/token").asText();
+            return exchange(HttpMethod.PUT, "/api/v1/auth/password", jwt,
+                    Map.of("current_password", "Initial-Pass-1!", "new_password", "Recovered-Pass-2!"));
+        });
+        recoveries.put("revoke-all", (id, email) -> {
+            String jwt = login(email, "Initial-Pass-1!").getBody().at("/data/token").asText();
+            return exchange(HttpMethod.POST, "/api/v1/auth/sessions/revoke-all", jwt, null);
+        });
+        recoveries.put("admin-reset", (id, email) -> exchange(HttpMethod.POST,
+                "/api/v1/platform/users/" + id + "/reset-password", admin,
+                Map.of("password", "Admin-Temp-2!")));
+
+        for (var entry : recoveries.entrySet()) {
+            clearMailpit();
+            clearRedisAuthState();
+            authProperties.setRegistrationEnabled(false);
+            String suffix = shortId();
+            String ownEmail = "own." + suffix + "@example.test";
+            String foreignEmail = "intruder." + suffix + "@gmail.com";
+            String foreignSub = "sub-foreign-" + suffix;
+            long userId = createActivatedUser("fid-" + suffix, ownEmail, "Initial-Pass-1!", "en", null, true);
+
+            // Intruder links their own Google account to the victim's account.
+            long epoch = refreshTokenStore.readEpoch(userId).orElseThrow();
+            LinkResult linked = googleAccountLinker.linkToUser(userId, epoch,
+                    fakeOidcUser(foreignSub, foreignEmail, "en"));
+            assertThat(linked.outcome()).isEqualTo(LinkResult.Outcome.LINKED);
+            assertThat(googleAccountLinker.resolve(fakeOidcUser(foreignSub, foreignEmail, "en")).outcome())
+                    .isEqualTo(LinkResult.Outcome.SIGNED_IN);
+
+            ResponseEntity<JsonNode> done = entry.getValue().apply(userId, ownEmail);
+            assertThat(done.getStatusCode().is2xxSuccessful()).as(entry.getKey()).isTrue();
+
+            // Foreign Google identity row is gone and sign-in with it no longer yields a session.
+            assertThat(owner.queryForObject("SELECT count(*) FROM user_identities WHERE user_id = ?",
+                    Long.class, userId)).as(entry.getKey()).isZero();
+            LinkResult after = googleAccountLinker.resolve(fakeOidcUser(foreignSub, foreignEmail, "en"));
+            assertThat(after.outcome()).as(entry.getKey()).isEqualTo(LinkResult.Outcome.REGISTRATION_DISABLED);
+            assertThat(after.userId()).isNull();
+        }
+
+        // An identity whose stored e-mail matches users.email (case-insensitively) survives recovery.
+        String ownSuffix = shortId();
+        String ownEmail = "same." + ownSuffix + "@example.test";
+        String ownSub = "sub-same-" + ownSuffix;
+        long ownUser = createActivatedUser("same-" + ownSuffix, ownEmail, "Initial-Pass-1!", "en", null, true);
+        owner.update("INSERT INTO user_identities (user_id, provider, subject, email) VALUES (?, 'google', ?, ?)",
+                ownUser, ownSub, ownEmail.toUpperCase(Locale.ROOT));
+        String ownJwt = login(ownEmail, "Initial-Pass-1!").getBody().at("/data/token").asText();
+        assertThat(exchange(HttpMethod.POST, "/api/v1/auth/sessions/revoke-all", ownJwt, null).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(owner.queryForObject("SELECT count(*) FROM user_identities WHERE user_id = ?",
+                Long.class, ownUser)).isEqualTo(1L);
+        assertThat(googleAccountLinker.resolve(fakeOidcUser(ownSub, ownEmail, "en")).outcome())
+                .isEqualTo(LinkResult.Outcome.SIGNED_IN);
+
+        // Passwordless account with unverified e-mail keeps its identity so it is never left locked out.
+        String keepSuffix = shortId();
+        String keepSub = "sub-keep-" + keepSuffix;
+        long keepUser = createActivatedUser("keep-" + keepSuffix, "unver." + keepSuffix + "@example.test",
+                null, "en", null, false);
+        owner.update("INSERT INTO user_identities (user_id, provider, subject, email) VALUES (?, 'google', ?, ?)",
+                keepUser, keepSub, "other." + keepSuffix + "@gmail.com");
+        assertThat(exchange(HttpMethod.POST, "/api/v1/auth/sessions/revoke-all", tokenForUser(keepUser), null)
+                .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(owner.queryForObject("SELECT count(*) FROM user_identities WHERE user_id = ?",
+                Long.class, keepUser)).isEqualTo(1L);
+    }
+
+    @Test
+    void explicitGoogleLinkMailsVerifiedAddressAndSkipsUnverifiedAutoLinkAndCreation() throws Exception {
+        String suffix = shortId();
+        String verifiedEmail = "lnk." + suffix + "@example.test";
+        String googleEmail = "google." + suffix + "@gmail.com";
+        long userId = createActivatedUser("lnk-" + suffix, verifiedEmail, "Link-Pass-1!", "en", null, true);
+
+        long epoch = refreshTokenStore.readEpoch(userId).orElseThrow();
+        assertThat(googleAccountLinker.linkToUser(userId, epoch,
+                fakeOidcUser("sub-mail-" + suffix, googleEmail, "en")).outcome())
+                .isEqualTo(LinkResult.Outcome.LINKED);
+
+        JsonNode mail = awaitMessageFor(verifiedEmail, "A Google account was linked");
+        assertThat(mail.at("/HTML").asText()).contains("g***@g***.com").contains("password");
+        assertThat(mail.at("/Text").asText()).contains("g***@g***.com").contains("password");
+
+        // Turkish locale check
+        clearMailpit();
+        String trEmail = "lnktr." + suffix + "@example.test";
+        long trUser = createActivatedUser("lnktr-" + suffix, trEmail, "Link-Pass-1!", "tr", null, true);
+        assertThat(googleAccountLinker.linkToUser(trUser, refreshTokenStore.readEpoch(trUser).orElseThrow(),
+                fakeOidcUser("sub-mail-tr-" + suffix, "trgoogle." + suffix + "@gmail.com", "tr")).outcome())
+                .isEqualTo(LinkResult.Outcome.LINKED);
+        JsonNode trMail = awaitMessageFor(trEmail, "Bir Google hesabı bağlandı");
+        assertThat(trMail.at("/HTML").asText()).contains("t***@g***.com");
+        assertThat(trMail.at("/Text").asText()).contains("t***@g***.com");
+
+        // Unverified account, automatic same-address link, and new Google account creation send NO link mail.
+        clearMailpit();
+        long unverifiedUser = createActivatedUser("lnkunv-" + suffix, "lnkunv." + suffix + "@example.test",
+                "Link-Pass-1!", "en", null, false);
+        assertThat(googleAccountLinker.linkToUser(unverifiedUser,
+                refreshTokenStore.readEpoch(unverifiedUser).orElseThrow(),
+                fakeOidcUser("sub-unv-" + suffix, "unvg." + suffix + "@gmail.com", "en")).outcome())
+                .isEqualTo(LinkResult.Outcome.LINKED);
+
+        String autoEmail = "auto." + suffix + "@gmail.com";
+        createActivatedUser("auto-" + suffix, autoEmail, "Link-Pass-1!", "en", null, true);
+        assertThat(googleAccountLinker.resolve(fakeOidcUser("sub-auto-" + suffix, autoEmail, "en")).outcome())
+                .isEqualTo(LinkResult.Outcome.SIGNED_IN);
+
+        authProperties.setRegistrationEnabled(true);
+        LinkResult created = googleAccountLinker.resolve(
+                fakeOidcUser("sub-new-" + suffix, "fresh." + suffix + "@gmail.com", "en"));
+        assertThat(created.outcome()).isEqualTo(LinkResult.Outcome.CREATED);
+        createdUsers.add(created.userId());
+        createdWorkspaces.addAll(owner.queryForList(
+                "SELECT workspace_id FROM workspace_members WHERE user_id = ?", Long.class, created.userId()));
+
+        // Trigger one real mail and wait for it so the async mail executor drains, then confirm none of the above sent a link mail.
+        assertThat(exchange(HttpMethod.POST, "/api/v1/auth/forgot-password", null, Map.of("email", verifiedEmail))
+                .getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        awaitMessageFor(verifiedEmail, "Reset your password");
+        assertThat(listMailpitMessages()).noneMatch(m -> m.at("/Subject").asText().contains("Google"));
+    }
+
+    @Test
+    void staffCreatedWithEmailUsesPendingEmailDoesNotBlockOthersAndSurvivesFirstForcedPasswordChange()
+            throws Exception {
+        String suffix = shortId();
+        String bossEmail = "boss." + suffix + "@corp.test";
+        long bossId = createActivatedUser("boss-" + suffix, bossEmail, "Boss-Pass-1!", "en", null, true);
+        String bossJwt = tokenForUser(bossId);
+        ProvisionedWorkspace company = provisionWorkspace(bossId, "boss-" + suffix, WorkspaceType.COMPANY,
+                "StaffCo " + suffix);
+        long wsId = company.workspaceId();
+        long invitedMember = createActivatedUser("invmem-" + suffix, "invmem." + suffix + "@corp.test",
+                "Inv-Pass-1!", "en", null, true);
+        owner.update("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, 'MEMBER')",
+                wsId, invitedMember);
+        owner.update("UPDATE users SET pending_email = ?, pending_email_requested_at = now() WHERE id = ?",
+                "private.pending." + suffix + "@example.test", invitedMember);
+
+        List<Long> staffIds = new ArrayList<>();
+        try {
+            // 1. Company creates staff S1 with address X: email is NULL, pending_email is X, confirmation mailed.
+            String emailX = "owner.x." + suffix + "@example.test";
+            ResponseEntity<JsonNode> s1Resp = createStaff(wsId, bossJwt, "staff1-" + suffix, emailX, "Temp-Pass-1!");
+            assertThat(s1Resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            long s1Id = s1Resp.getBody().at("/data/user_id").asLong();
+            staffIds.add(s1Id);
+            assertThat(s1Resp.getBody().at("/data/email").isNull()).isTrue();
+            assertThat(s1Resp.getBody().at("/data/pending_email").asText()).isEqualTo(emailX);
+            String s1ConfirmToken = extractToken(EMAIL_CHANGE_LINK,
+                    awaitMessageFor(emailX, "Confirm your new e-mail address").at("/HTML").asText());
+
+            // Member list exposes pending_email for managed staff ONLY, never for an unmanaged member.
+            JsonNode membersList = get("/api/v1/workspaces/" + wsId + "/members", bossJwt).getBody().at("/data");
+            Map<Long, JsonNode> byId = new HashMap<>();
+            membersList.forEach(m -> byId.put(m.at("/user_id").asLong(), m));
+            assertThat(byId.get(s1Id).at("/pending_email").asText()).isEqualTo(emailX);
+            assertThat(byId.get(invitedMember).at("/pending_email").isNull()).isTrue();
+
+            // 2. Real owner of X can register and verify while S1 still works.
+            clearMailpit();
+            assertThat(exchange(HttpMethod.POST, "/api/v1/auth/register", null, Map.of(
+                    "username", "realx-" + suffix, "email", emailX, "password", "RealX-Pass-1!",
+                    "account_type", "PERSONAL", "workspace_name", "", "locale", "en")).getStatusCode())
+                    .isEqualTo(HttpStatus.ACCEPTED);
+            long realXId = owner.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, "realx-" + suffix);
+            createdUsers.add(realXId);
+            String verifyTokenX = extractToken(VERIFY_LINK,
+                    awaitMessageFor(emailX, "Verify your e-mail address").at("/HTML").asText());
+            ResponseEntity<JsonNode> verifiedX = exchange(HttpMethod.POST, "/api/v1/auth/verify-email", null,
+                    Map.of("token", verifyTokenX, "password", "RealX-Pass-1!"));
+            assertThat(verifiedX.getStatusCode()).isEqualTo(HttpStatus.OK);
+            createdWorkspaces.addAll(owner.queryForList(
+                    "SELECT workspace_id FROM workspace_members WHERE user_id = ?", Long.class, realXId));
+            assertThat(login("staff1-" + suffix, "Temp-Pass-1!").getStatusCode()).isEqualTo(HttpStatus.OK);
+
+            // Confirming S1's link after real X registered fails with 409 EMAIL_TAKEN and never displaces X.
+            ResponseEntity<JsonNode> lateConfirm = exchange(HttpMethod.POST, "/api/v1/auth/email/change/confirm",
+                    null, Map.of("token", s1ConfirmToken));
+            assertThat(lateConfirm.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(lateConfirm.getBody().at("/error/code").asText()).isEqualTo("EMAIL_TAKEN");
+            assertThat(owner.queryForObject("SELECT email FROM users WHERE id = ?", String.class, realXId))
+                    .isEqualTo(emailX);
+
+            // 3. Creating staff S4 with ALREADY-REGISTERED address X returns identical 201 shape (no EMAIL_TAKEN).
+            ResponseEntity<JsonNode> s4Resp = createStaff(wsId, bossJwt, "staff4-" + suffix, emailX, "Temp-Pass-1!");
+            assertThat(s4Resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            staffIds.add(s4Resp.getBody().at("/data/user_id").asLong());
+            assertThat(s4Resp.getBody().at("/data").propertyNames())
+                    .containsExactlyInAnyOrderElementsOf(s1Resp.getBody().at("/data").propertyNames());
+            assertThat(s4Resp.getBody().at("/data/email").isNull()).isTrue();
+            assertThat(s4Resp.getBody().at("/data/pending_email").asText()).isEqualTo(emailX);
+
+            // 4. Company creates staff S2 with address Y -> owner of Y signs in with Google cleanly; S2 keeps working.
+            String emailY = "owner.y." + suffix + "@gmail.com";
+            ResponseEntity<JsonNode> s2Resp = createStaff(wsId, bossJwt, "staff2-" + suffix, emailY, "Temp-Pass-1!");
+            assertThat(s2Resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            staffIds.add(s2Resp.getBody().at("/data/user_id").asLong());
+            LinkResult googleY = googleAccountLinker.resolve(fakeOidcUser("sub-y-" + suffix, emailY, "en"));
+            assertThat(googleY.outcome()).isEqualTo(LinkResult.Outcome.CREATED);
+            createdUsers.add(googleY.userId());
+            createdWorkspaces.addAll(owner.queryForList(
+                    "SELECT workspace_id FROM workspace_members WHERE user_id = ?", Long.class, googleY.userId()));
+            assertThat(login("staff2-" + suffix, "Temp-Pass-1!").getStatusCode()).isEqualTo(HttpStatus.OK);
+
+            // 5. Company creates staff S3 with address Z -> another workspace invites Z and Z registers; S3 keeps working.
+            String emailZ = "owner.z." + suffix + "@example.test";
+            ResponseEntity<JsonNode> s3Resp = createStaff(wsId, bossJwt, "staff3-" + suffix, emailZ, "Temp-Pass-1!");
+            assertThat(s3Resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            staffIds.add(s3Resp.getBody().at("/data/user_id").asLong());
+            ProvisionedWorkspace otherWs = provisionWorkspace(bossId, "other-" + suffix, WorkspaceType.COMPANY,
+                    "OtherCo " + suffix);
+            clearMailpit();
+            assertThat(exchange(HttpMethod.POST, "/api/v1/workspaces/" + otherWs.workspaceId() + "/invitations",
+                    bossJwt, Map.of("email", emailZ, "role", "MEMBER", "project_roles", List.of())).getStatusCode())
+                    .isEqualTo(HttpStatus.CREATED);
+            String inviteTokenZ = extractToken(INVITE_LINK,
+                    awaitMessageFor(emailZ, "FaultLens").at("/HTML").asText());
+            assertThat(exchange(HttpMethod.POST, "/api/v1/invitations/register", null, Map.of(
+                    "token", inviteTokenZ, "username", "realz-" + suffix, "password", "RealZ-Pass-1!", "locale", "en"))
+                    .getStatusCode()).isEqualTo(HttpStatus.OK);
+            createdUsers.add(owner.queryForObject("SELECT id FROM users WHERE username = ?", Long.class, "realz-" + suffix));
+            assertThat(login("staff3-" + suffix, "Temp-Pass-1!").getStatusCode()).isEqualTo(HttpStatus.OK);
+
+            // 6. Staff S5: re-issued temporary password + first forced password change KEEP pending_email;
+            // confirmation makes it verified; subsequent real recovery drops a later pending_email.
+            clearMailpit();
+            String emailW = "staff.w." + suffix + "@example.test";
+            ResponseEntity<JsonNode> s5Resp = createStaff(wsId, bossJwt, "staff5-" + suffix, emailW, "Temp-Pass-1!");
+            assertThat(s5Resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            long s5Id = s5Resp.getBody().at("/data/user_id").asLong();
+            staffIds.add(s5Id);
+            String wToken = extractToken(EMAIL_CHANGE_LINK,
+                    awaitMessageFor(emailW, "Confirm your new e-mail address").at("/HTML").asText());
+
+            // Manager re-issues temporary password before first login -> pending_email stays.
+            assertThat(exchange(HttpMethod.POST, "/api/v1/workspaces/" + wsId + "/members/" + s5Id + "/reset-password",
+                    bossJwt, Map.of("temporary_password", "Temp-Pass-2!")).getStatusCode())
+                    .isEqualTo(HttpStatus.NO_CONTENT);
+            assertThat(owner.queryForObject("SELECT pending_email FROM users WHERE id = ?", String.class, s5Id))
+                    .isEqualTo(emailW);
+
+            // Staff signs in and performs the forced first password change -> pending_email stays.
+            String restrictedJwt = login("staff5-" + suffix, "Temp-Pass-2!").getBody().at("/data/token").asText();
+            ResponseEntity<JsonNode> changed = exchange(HttpMethod.PUT, "/api/v1/auth/password", restrictedJwt,
+                    Map.of("current_password", "Temp-Pass-2!", "new_password", "Staff5-Own-3!"));
+            assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.OK);
+            String staff5Jwt = changed.getBody().at("/data/token").asText();
+            assertThat(owner.queryForObject("SELECT pending_email FROM users WHERE id = ?", String.class, s5Id))
+                    .isEqualTo(emailW);
+            assertThat(get("/api/v1/auth/profile", staff5Jwt).getBody().at("/data/email_pending").asText())
+                    .isEqualTo(emailW);
+
+            // Confirming makes the address verified (and sends no old-address notice since users.email was NULL).
+            assertThat(exchange(HttpMethod.POST, "/api/v1/auth/email/change/confirm", null, Map.of("token", wToken))
+                    .getStatusCode()).isEqualTo(HttpStatus.OK);
+            JsonNode profileAfter = get("/api/v1/auth/profile", staff5Jwt).getBody().at("/data");
+            assertThat(profileAfter.at("/email").asText()).isEqualTo(emailW);
+            assertThat(profileAfter.at("/email_verified").asBoolean()).isTrue();
+            assertThat(profileAfter.at("/email_pending").isNull()).isTrue();
+        } finally {
+            for (Long staffId : staffIds) {
+                owner.update("UPDATE users SET managed_by_workspace_id = NULL WHERE id = ?", staffId);
+                createdUsers.add(staffId);
+            }
+        }
+    }
+
+    @Test
+    void staffMailLimitStopsOnSixthStaffAccountInADayWithoutAffectingOwnResetMail() throws Exception {
+        String suffix = shortId();
+        long bossId = createActivatedUser("limboss-" + suffix, "limboss." + suffix + "@corp.test",
+                "Boss-Pass-1!", "en", null, true);
+        String bossJwt = tokenForUser(bossId);
+        ProvisionedWorkspace company = provisionWorkspace(bossId, "limboss-" + suffix, WorkspaceType.COMPANY,
+                "LimitCo " + suffix);
+        long wsId = company.workspaceId();
+
+        // An independent verified account owns targetEmail so its own password reset mail can go out.
+        String targetEmail = "target.lim." + suffix + "@example.test";
+        createActivatedUser("limowner-" + suffix, targetEmail, "Owner-Pass-1!", "en", null, true);
+
+        List<Long> staffIds = new ArrayList<>();
+        try {
+            // The first 5 staff accounts with targetEmail in a day spend the daily invitation address cap (5/day).
+            for (int i = 1; i <= 5; i++) {
+                clearMailpit();
+                ResponseEntity<JsonNode> created = createStaff(wsId, bossJwt,
+                        "stflim" + i + "-" + suffix, targetEmail, "Temp-Pass-1!");
+                assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+                staffIds.add(created.getBody().at("/data/user_id").asLong());
+                assertThat(created.getBody().at("/data/pending_email").asText()).isEqualTo(targetEmail);
+                awaitMessageFor(targetEmail, "Confirm your new e-mail address");
+            }
+
+            // The 6th staff account with targetEmail in the same day is still created with pending_email,
+            // but sends NO confirmation mail (and issues no EMAIL_CHANGE token).
+            clearMailpit();
+            ResponseEntity<JsonNode> sixth = createStaff(wsId, bossJwt,
+                    "stflim6-" + suffix, targetEmail, "Temp-Pass-1!");
+            assertThat(sixth.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            long sixthId = sixth.getBody().at("/data/user_id").asLong();
+            staffIds.add(sixthId);
+            assertThat(sixth.getBody().at("/data/email").isNull()).isTrue();
+            assertThat(sixth.getBody().at("/data/pending_email").asText()).isEqualTo(targetEmail);
+            assertThat(owner.queryForObject(
+                    "SELECT count(*) FROM auth_tokens WHERE user_id = ? AND type = 'EMAIL_CHANGE'",
+                    Long.class, sixthId)).isZero();
+
+            // Because staff creation uses the separate invitation mail budget, the address's own
+            // password reset mail still goes out (and waiting for it drains the async mail executor).
+            assertThat(exchange(HttpMethod.POST, "/api/v1/auth/forgot-password", null,
+                    Map.of("email", targetEmail)).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+            awaitMessageFor(targetEmail, "Reset your password");
+            assertThat(listMailpitMessages())
+                    .noneMatch(m -> m.at("/Subject").asText().contains("Confirm your new e-mail address"));
+        } finally {
+            for (Long staffId : staffIds) {
+                owner.update("UPDATE users SET managed_by_workspace_id = NULL WHERE id = ?", staffId);
+                createdUsers.add(staffId);
+            }
+        }
+    }
+
+    @Test
+    void profileEmailProbeIsRateLimitedForBothRegisteredAndUnregisteredAndRespectsReservedUsernames() {
+        String suffix = shortId();
+        String callerUser = "prb-" + suffix;
+        String callerEmail = "prb." + suffix + "@example.test";
+        String password = "Probe-Pass-1!";
+        createActivatedUser(callerUser, callerEmail, password, "en", null, true);
+        String jwt = login(callerEmail, password).getBody().at("/data/token").asText();
+
+        String registeredA = "reg.a." + suffix + "@example.test";
+        String registeredB = "reg.b." + suffix + "@example.test";
+        String registeredC = "reg.c." + suffix + "@example.test";
+        createActivatedUser("rega-" + suffix, registeredA, password, "en", null, true);
+        createActivatedUser("regb-" + suffix, registeredB, password, "en", null, true);
+        createActivatedUser("regc-" + suffix, registeredC, password, "en", null, true);
+
+        // Per-address limit (3/hr) applies to a registered address just like an unregistered one.
+        for (int i = 0; i < 3; i++) {
+            ResponseEntity<JsonNode> taken = changeEmail(jwt, callerUser, registeredA, password);
+            assertThat(taken.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(taken.getBody().at("/error/code").asText()).isEqualTo("EMAIL_TAKEN");
+        }
+        ResponseEntity<JsonNode> fourthRegistered = changeEmail(jwt, callerUser, registeredA, password);
+        assertThat(fourthRegistered.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(fourthRegistered.getBody().at("/error/code").asText()).isEqualTo("RATE_LIMITED");
+
+        // Per-user budget (5/hr) is spent by both registered and unregistered addresses; both answer 429 afterwards.
+        clearRedisAuthState();
+        assertThat(changeEmail(jwt, callerUser, registeredA, password).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(changeEmail(jwt, callerUser, registeredB, password).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(changeEmail(jwt, callerUser, registeredC, password).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(changeEmail(jwt, callerUser, "unreg.1." + suffix + "@example.test", password).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(changeEmail(jwt, callerUser, "unreg.2." + suffix + "@example.test", password).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        ResponseEntity<JsonNode> overRegistered = changeEmail(jwt, callerUser, registeredA, password);
+        ResponseEntity<JsonNode> overUnregistered = changeEmail(jwt, callerUser, "unreg.3." + suffix + "@example.test", password);
+        assertThat(overRegistered.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(overUnregistered.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(overRegistered.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNotBlank();
+        assertThat(overUnregistered.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNotBlank();
+
+        // A rename on PUT /auth/profile respects UsernameReservationStore (409 USERNAME_TAKEN).
+        clearRedisAuthState();
+        String reservedName = "rsv-" + suffix;
+        assertThat(exchange(HttpMethod.POST, "/api/v1/auth/register", null, Map.of(
+                "username", reservedName, "email", registeredA, "password", "Probe-Pass-2!",
+                "account_type", "PERSONAL", "workspace_name", "", "locale", "en")).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+
+        ResponseEntity<JsonNode> renameToReserved = exchange(HttpMethod.PUT, "/api/v1/auth/profile", jwt,
+                Map.of("username", reservedName));
+        assertThat(renameToReserved.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(renameToReserved.getBody().at("/error/code").asText()).isEqualTo("USERNAME_TAKEN");
+    }
+
+    private ResponseEntity<JsonNode> createStaff(long workspaceId, String actorJwt, String username,
+                                                 String email, String temporaryPassword) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("username", username);
+        body.put("email", email);
+        body.put("role", "MEMBER");
+        body.put("project_roles", List.of());
+        body.put("temporary_password", temporaryPassword);
+        return exchange(HttpMethod.POST, "/api/v1/workspaces/" + workspaceId + "/staff", actorJwt, body);
     }
 
     /* ── Helpers ────────────────────────────────────────────── */

@@ -7653,6 +7653,9 @@
           "must_change_password" : {
             "type" : "boolean"
           },
+          "pending_email" : {
+            "type" : "string"
+          },
           "project_roles" : {
             "type" : "array",
             "items" : {

@@ -8,6 +8,7 @@ import com.faultlens.api.dto.AuthDtos.ConfirmEmailChangeResponse;
 import com.faultlens.api.dto.AuthDtos.ConfirmEmailRequest;
 import com.faultlens.api.dto.AuthDtos.EmailChangePreviewResponse;
 import com.faultlens.api.mail.AccountMailer;
+import com.faultlens.api.security.RateLimitExceededException;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import java.sql.Timestamp;
@@ -19,6 +20,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -132,6 +135,55 @@ public class EmailChangeService {
             }
             pendingEmailChange.discard(userId);
         });
+    }
+
+    /**
+     * Issues a bound {@code EMAIL_CHANGE} confirmation token for {@code newPendingEmail} and queues
+     * the confirmation e-mail after commit; when {@code oldEmail} is non-blank, also issues a bound
+     * {@code EMAIL_CHANGE_CANCEL} token and queues the notice to the old address. Must run inside
+     * the caller's active transaction while the user row is locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void issueAndSendConfirmation(
+            long userId, String username, String newPendingEmail, String oldEmail, String locale) {
+        String boundHash = identityHasher.pseudonym(newPendingEmail);
+        String rawToken = tokenService.issue(userId, TokenType.EMAIL_CHANGE, null, boundHash);
+        publishEmailChangeSafely(newPendingEmail, username, rawToken, locale);
+        if (oldEmail != null && !oldEmail.isBlank()) {
+            String cancelToken = tokenService.issue(userId, TokenType.EMAIL_CHANGE_CANCEL, null, boundHash);
+            publishEmailChangeRequestedSafely(
+                    oldEmail,
+                    username,
+                    AccountMailer.maskEmail(newPendingEmail),
+                    cancelToken,
+                    locale);
+        }
+    }
+
+    /**
+     * Best-effort initial confirmation mail for a newly created staff account whose address was
+     * stored in {@code users.pending_email} (P11 / 23). Shares the daily invitation mail budget
+     * ({@link AuthRateLimiter#checkInvitationMail}: 50 per workspace and day, 5 per address and
+     * day, counted together or not at all) so creating staff cannot mail strangers without bound or
+     * use up an address's registration and reset mails. Skips silently when SMTP is not configured
+     * or when that budget is exhausted so staff creation never fails or leaks address state; the
+     * staff member can request a fresh link later from account settings.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void trySendInitialConfirmation(
+            long workspaceId, long userId, String username, String pendingEmail, String locale) {
+        if (pendingEmail == null || pendingEmail.isBlank() || !mailer.isConfigured()) {
+            return;
+        }
+        try {
+            rateLimiter.checkInvitationMail(workspaceId, pendingEmail);
+        } catch (RateLimitExceededException ex) {
+            log.info("Skipping initial staff e-mail confirmation due to invitation mail rate limit "
+                            + "(workspaceId={}, recipient={})",
+                    workspaceId, AccountMailer.maskEmail(pendingEmail));
+            return;
+        }
+        issueAndSendConfirmation(userId, username, pendingEmail, null, locale);
     }
 
     private ConfirmOutcome confirmInTransaction(long targetUserId, String rawToken) {
@@ -289,6 +341,25 @@ public class EmailChangeService {
             mailer.sendEmailChanged(oldEmail, username, maskedNewEmail, locale);
         } catch (RuntimeException ex) {
             log.error("Failed to queue e-mail changed notification (recipient={}, error={})",
+                    AccountMailer.maskEmail(oldEmail), ex.getClass().getSimpleName());
+        }
+    }
+
+    private void publishEmailChangeSafely(String newEmail, String username, String rawToken, String locale) {
+        try {
+            mailer.sendEmailChange(newEmail, username, rawToken, locale);
+        } catch (RuntimeException ex) {
+            log.error("Failed to queue e-mail change confirmation (recipient={}, error={})",
+                    AccountMailer.maskEmail(newEmail), ex.getClass().getSimpleName());
+        }
+    }
+
+    private void publishEmailChangeRequestedSafely(
+            String oldEmail, String username, String maskedNewEmail, String cancelToken, String locale) {
+        try {
+            mailer.sendEmailChangeRequested(oldEmail, username, maskedNewEmail, cancelToken, locale);
+        } catch (RuntimeException ex) {
+            log.error("Failed to queue e-mail change requested notification (recipient={}, error={})",
                     AccountMailer.maskEmail(oldEmail), ex.getClass().getSimpleName());
         }
     }

@@ -5,8 +5,10 @@ import com.faultlens.api.account.EmailPolicy;
 import com.faultlens.api.account.PendingAccountCleaner;
 import com.faultlens.api.account.UsernamePolicy;
 import com.faultlens.api.account.UsernameReservationStore;
+import com.faultlens.api.mail.AccountMailer;
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
+import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.api.security.Roles;
 import com.faultlens.api.workspace.WorkspaceProvisioner;
 import com.faultlens.api.workspace.WorkspaceType;
@@ -16,12 +18,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalLong;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -47,6 +51,8 @@ public class GoogleAccountLinker {
     private final UsernameReservationStore usernameReservations;
     private final WorkspaceProvisioner workspaceProvisioner;
     private final AuthProperties authProperties;
+    private final RefreshTokenStore refreshTokens;
+    private final AccountMailer mailer;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final SecureRandom random = new SecureRandom();
@@ -77,20 +83,26 @@ public class GoogleAccountLinker {
         final String email = normalizedEmail;
 
         try {
-            return transaction.execute(status -> resolveInTransaction(subject, emailVerified, email, hostedDomain, locale));
+            return transaction.execute(status -> resolveInTransaction(status, subject, emailVerified, email, hostedDomain, locale));
         } catch (DataIntegrityViolationException ex) {
-            // Concurrent callback race on (provider, subject): re-read the winning identity row.
-            return identityRepository.findByProviderAndSubject(UserIdentity.PROVIDER_GOOGLE, subject)
-                    .map(this::signInExistingIdentity)
-                    .orElseThrow(() -> ex);
+            // Concurrent callback race on (provider, subject): re-read and lock the winning identity row.
+            return transaction.execute(status -> identityRepository
+                    .findByProviderAndSubject(UserIdentity.PROVIDER_GOOGLE, subject)
+                    .map(identity -> signInExistingIdentity(identity, status))
+                    .orElseThrow(() -> ex));
         }
     }
 
     /**
      * Links a verified Google OIDC identity directly to an authenticated user (explicit link flow
      * initiated via {@code POST /api/v1/account/identities/google}).
+     *
+     * <p>Compares the user's current session epoch against {@code expectedEpoch} (captured when the
+     * link intent was created) under the user's row lock: a recovery that ran in between bumped the
+     * epoch and refuses the link like an expired intent; a Redis outage refuses fail-closed. On a
+     * new explicit link, queues a post-commit notification to the account's verified e-mail address.
      */
-    public LinkResult linkToUser(long userId, OidcUser oidcUser) {
+    public LinkResult linkToUser(long userId, long expectedEpoch, OidcUser oidcUser) {
         String subject = oidcUser.getSubject();
         if (subject == null || subject.isBlank()) {
             return LinkResult.emailUnverified();
@@ -120,6 +132,14 @@ public class GoogleAccountLinker {
                     return LinkResult.accountManaged();
                 }
 
+                OptionalLong currentEpoch = refreshTokens.readEpoch(userId);
+                if (currentEpoch.isEmpty()) {
+                    return LinkResult.unavailable();
+                }
+                if (currentEpoch.getAsLong() != expectedEpoch) {
+                    return LinkResult.linkExpired();
+                }
+
                 Optional<UserIdentity> existingBySub = identityRepository
                         .findByProviderAndSubject(UserIdentity.PROVIDER_GOOGLE, subject);
                 if (existingBySub.isPresent()) {
@@ -136,6 +156,13 @@ public class GoogleAccountLinker {
                 }
 
                 saveIdentity(userId, subject, normalizedEmail);
+                if (user.getEmail() != null && !user.getEmail().isBlank() && user.getEmailVerifiedAt() != null) {
+                    publishGoogleAccountLinkedSafely(
+                            user.getEmail(),
+                            user.getUsername(),
+                            AccountMailer.maskEmail(normalizedEmail),
+                            user.getLocale());
+                }
                 return LinkResult.linked(userId);
             });
         } catch (DataIntegrityViolationException ex) {
@@ -151,6 +178,7 @@ public class GoogleAccountLinker {
     }
 
     private LinkResult resolveInTransaction(
+            TransactionStatus status,
             String subject, boolean emailVerified, String email, String hostedDomain, String locale) {
         // Lock order: oauth subject first, then normalized email. Username locks during account
         // creation use pg_try_advisory_xact_lock so this path can never deadlock with
@@ -164,7 +192,7 @@ public class GoogleAccountLinker {
         Optional<UserIdentity> existingIdentity = identityRepository
                 .findByProviderAndSubject(UserIdentity.PROVIDER_GOOGLE, subject);
         if (existingIdentity.isPresent()) {
-            return signInExistingIdentity(existingIdentity.get());
+            return signInExistingIdentity(existingIdentity.get(), status);
         }
 
         // Rule 2: Google email_verified must be true and e-mail valid before matching or creating.
@@ -213,12 +241,12 @@ public class GoogleAccountLinker {
                 boolean deleted = pendingAccountCleaner.deletePendingAndReleaseUsername(
                         existing.getId(), existing.getUsername());
                 if (deleted) {
-                    return createNewAccount(subject, email, locale);
+                    return createNewAccount(status, subject, email, locale);
                 }
                 // Concurrently activated between read and delete: re-read and evaluate active rules.
                 UserAccount reloaded = userRepository.findByEmailIgnoreCase(email).orElse(null);
                 if (reloaded == null) {
-                    return createNewAccount(subject, email, locale);
+                    return createNewAccount(status, subject, email, locale);
                 }
                 existing = reloaded;
                 if (existing.getManagedByWorkspaceId() != null) {
@@ -235,8 +263,12 @@ public class GoogleAccountLinker {
                 if (googleAuthoritative
                         && identityRepository.findByUserIdAndProvider(
                                 existing.getId(), UserIdentity.PROVIDER_GOOGLE).isEmpty()) {
+                    OptionalLong epoch = refreshTokens.readEpoch(existing.getId());
+                    if (epoch.isEmpty()) {
+                        return LinkResult.unavailable();
+                    }
                     saveIdentity(existing.getId(), subject, email);
-                    return LinkResult.signedIn(existing.getId());
+                    return LinkResult.signedIn(existing.getId(), epoch.getAsLong());
                 }
                 return LinkResult.linkRequired();
             }
@@ -250,21 +282,37 @@ public class GoogleAccountLinker {
         if (!authProperties.isRegistrationEnabled()) {
             return LinkResult.registrationDisabled();
         }
-        return createNewAccount(subject, email, locale);
+        return createNewAccount(status, subject, email, locale);
     }
 
-    private LinkResult signInExistingIdentity(UserIdentity identity) {
-        UserAccount user = userRepository.findById(identity.getUserId()).orElse(null);
+    /**
+     * Locks the user row, re-verifies in PostgreSQL that the identity row was not just removed by a
+     * concurrent recovery or unlink, checks account liveness, and captures the current session epoch
+     * before the lock is released.
+     */
+    private LinkResult signInExistingIdentity(UserIdentity identity, TransactionStatus status) {
+        UserAccount user = userRepository.findByIdForUpdate(identity.getUserId()).orElse(null);
+        Boolean stillLinked = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM user_identities WHERE provider = ? AND subject = ? AND user_id = ?)",
+                Boolean.class, identity.getProvider(), identity.getSubject(), identity.getUserId());
+        if (!Boolean.TRUE.equals(stillLinked)) {
+            return LinkResult.linkExpired();
+        }
         if (user == null || user.getActivatedAt() == null || user.isDeleted()) {
             return LinkResult.accountDisabled();
         }
         if (user.getManagedByWorkspaceId() != null) {
             return LinkResult.accountManaged();
         }
-        return LinkResult.signedIn(user.getId());
+        OptionalLong epoch = refreshTokens.readEpoch(user.getId());
+        if (epoch.isEmpty()) {
+            status.setRollbackOnly();
+            return LinkResult.unavailable();
+        }
+        return LinkResult.signedIn(user.getId(), epoch.getAsLong());
     }
 
-    private LinkResult createNewAccount(String subject, String email, String locale) {
+    private LinkResult createNewAccount(TransactionStatus status, String subject, String email, String locale) {
         Instant now = Instant.now();
         String username = allocateUsername(email);
 
@@ -286,7 +334,22 @@ public class GoogleAccountLinker {
         workspaceProvisioner.provisionForNewAccount(
                 saved.getId(), saved.getUsername(), WorkspaceType.PERSONAL, saved.getUsername());
         saveIdentity(saved.getId(), subject, email);
-        return LinkResult.created(saved.getId());
+        OptionalLong epoch = refreshTokens.readEpoch(saved.getId());
+        if (epoch.isEmpty()) {
+            status.setRollbackOnly();
+            return LinkResult.unavailable();
+        }
+        return LinkResult.created(saved.getId(), epoch.getAsLong());
+    }
+
+    private void publishGoogleAccountLinkedSafely(
+            String email, String username, String maskedGoogleEmail, String locale) {
+        try {
+            mailer.sendGoogleAccountLinked(email, username, maskedGoogleEmail, locale);
+        } catch (RuntimeException ex) {
+            log.error("Failed to queue Google account linked notification (recipient={}, error={})",
+                    AccountMailer.maskEmail(email), ex.getClass().getSimpleName());
+        }
     }
 
     private void saveIdentity(long userId, String subject, String email) {

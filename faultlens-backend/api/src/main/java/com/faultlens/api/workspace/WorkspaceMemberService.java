@@ -3,6 +3,7 @@ package com.faultlens.api.workspace;
 import com.faultlens.api.account.AccountCreator.NewAccount;
 import com.faultlens.api.account.AccountDeletionService;
 import com.faultlens.api.account.AuthRateLimiter;
+import com.faultlens.api.account.EmailChangeService;
 import com.faultlens.api.account.StaffAccounts;
 import com.faultlens.api.account.TemporaryPassword;
 import com.faultlens.api.dto.WorkspaceMemberDtos.CreateStaffRequest;
@@ -72,6 +73,7 @@ public class WorkspaceMemberService {
     private final ProjectRoleAssignments projectRoleRules;
     private final DefaultWorkspaceMembership defaultWorkspace;
     private final StaffAccounts staffAccounts;
+    private final EmailChangeService emailChangeService;
     private final TemporaryPassword temporaryPassword;
     private final AccountDeletionService accountDeletion;
     private final UserAccountRepository users;
@@ -108,6 +110,11 @@ public class WorkspaceMemberService {
             long id = staffAccounts.create(staff, workspaceId);
             members.insert(workspaceId, id, role);
             members.replaceProjectRoles(workspaceId, id, projectRoles);
+            if (staff.email() != null) {
+                // A new account has no language yet: the mail is in that of the manager who made it.
+                String locale = users.findById(actorId).map(UserAccount::getLocale).orElse(null);
+                emailChangeService.trySendInitialConfirmation(workspaceId, id, staff.username(), staff.email(), locale);
+            }
             return id;
         });
         return members.find(workspaceId, userId).orElseThrow();

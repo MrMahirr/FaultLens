@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import com.faultlens.api.account.AccountCreator.NewAccount;
 import com.faultlens.api.account.AccountDeletionService;
 import com.faultlens.api.account.AuthRateLimiter;
+import com.faultlens.api.account.EmailChangeService;
 import com.faultlens.api.account.StaffAccounts;
 import com.faultlens.api.account.TemporaryPassword;
 import com.faultlens.api.dto.WorkspaceMemberDtos.CreateStaffRequest;
@@ -55,6 +56,7 @@ class WorkspaceMemberServiceTest {
     private WorkspaceAccessPolicy policy;
     private DefaultWorkspaceMembership defaultWorkspace;
     private StaffAccounts staffAccounts;
+    private EmailChangeService emailChangeService;
     private TemporaryPassword temporaryPassword;
     private AccountDeletionService accountDeletion;
     private UserAccountRepository users;
@@ -69,6 +71,7 @@ class WorkspaceMemberServiceTest {
         policy = mock(WorkspaceAccessPolicy.class);
         defaultWorkspace = mock(DefaultWorkspaceMembership.class);
         staffAccounts = mock(StaffAccounts.class);
+        emailChangeService = mock(EmailChangeService.class);
         temporaryPassword = mock(TemporaryPassword.class);
         accountDeletion = mock(AccountDeletionService.class);
         users = mock(UserAccountRepository.class);
@@ -77,7 +80,7 @@ class WorkspaceMemberServiceTest {
         PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
         when(transactions.getTransaction(any(TransactionDefinition.class))).thenAnswer(inv -> new SimpleTransactionStatus());
         service = new WorkspaceMemberService(catalog, members, policy, new ProjectRoleAssignments(members),
-                defaultWorkspace, staffAccounts, temporaryPassword,
+                defaultWorkspace, staffAccounts, emailChangeService, temporaryPassword,
                 accountDeletion, users, rateLimiter, new TransactionTemplate(transactions), events,
                 mock(SuperOwners.class), mock(QuotaService.class));
 
@@ -90,7 +93,7 @@ class WorkspaceMemberServiceTest {
         when(members.membership(WS, MEMBER)).thenReturn(Optional.of(new Membership(MEMBER, WorkspaceRole.MEMBER, null)));
         when(members.membership(WS, STAFF)).thenReturn(Optional.of(new Membership(STAFF, WorkspaceRole.MEMBER, WS)));
         when(members.find(eq(WS), anyLong())).thenAnswer(inv -> Optional.of(new WorkspaceMemberResponse(
-                inv.getArgument(1), "someone", null, WorkspaceRole.MEMBER, false, false, null, List.of())));
+                inv.getArgument(1), "someone", null, null, WorkspaceRole.MEMBER, false, false, null, List.of())));
     }
 
     /** The policy as the real one answers for this caller: their role, 403 for a member managing, 404 otherwise. */
@@ -131,6 +134,14 @@ class WorkspaceMemberServiceTest {
         order.verify(staffAccounts).create(prepared, WS);
         order.verify(members).insert(WS, STAFF, WorkspaceRole.MEMBER);
         order.verify(members).replaceProjectRoles(WS, STAFF, roles);
+        verify(emailChangeService, never()).trySendInitialConfirmation(anyLong(), anyLong(), any(), any(), any());
+
+        NewAccount withEmail = new NewAccount("ayse", "ayse@corp.test", "hash");
+        when(staffAccounts.prepare("ayse", "ayse@corp.test", "temporary-1")).thenReturn(withEmail);
+        when(staffAccounts.create(withEmail, WS)).thenReturn(STAFF);
+        when(users.findById(ADMIN)).thenReturn(Optional.of(UserAccount.builder().id(ADMIN).locale("en").build()));
+        service.createStaff(ADMIN, WS, new CreateStaffRequest("ayse", "ayse@corp.test", "MEMBER", roles, "temporary-1"));
+        verify(emailChangeService).trySendInitialConfirmation(WS, STAFF, "ayse", "ayse@corp.test", "en");
     }
 
     @Test

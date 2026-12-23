@@ -364,6 +364,32 @@ class WorkspaceDeletionIT extends AbstractIntegrationTest {
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
+    @Test
+    void platformRoleChangeDuringSoftDeleteRestoreWindowDoesNotMakeCompanyOwnerManaged() {
+        assertThat(owner.queryForObject("SELECT managed_by_workspace_id FROM users WHERE id = ?",
+                Long.class, wsOwner.id())).isNull();
+        assertThat(deleteWorkspace(wsOwner, workspace, workspaceName).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+
+        // Changing the owner's platform role while their only company is soft-deleted must NOT hand
+        // the account to the default workspace.
+        assertThat(exchange(HttpMethod.PUT, "/api/v1/platform/users/" + wsOwner.id() + "/role", adminToken(),
+                Map.of("role", "EDITOR")).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(owner.queryForObject("SELECT managed_by_workspace_id FROM users WHERE id = ?",
+                Long.class, wsOwner.id())).isNull();
+
+        User defaultAdmin = tenants.workspaceMember(DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID, "ADMIN");
+        assertError(exchange(HttpMethod.POST,
+                        "/api/v1/workspaces/" + DefaultWorkspaceMembership.DEFAULT_WORKSPACE_ID
+                                + "/members/" + wsOwner.id() + "/reset-password",
+                        defaultAdmin.token(), Map.of("temporary_password", "Hijack-Pass-1!")),
+                HttpStatus.FORBIDDEN, "NOT_MANAGED", "default workspace admin cannot reset soft-deleted company owner");
+
+        // Owner still restores their company intact.
+        assertThat(exchange(HttpMethod.POST, "/api/v1/workspaces/" + workspace + "/restore", wsOwner.token(), null)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
     private ResponseEntity<JsonNode> deleteWorkspace(User actor, long workspaceId, String confirmName) {
         String query = confirmName == null ? "" : "?confirm_name=" + encode(confirmName);
         return exchange(HttpMethod.DELETE, "/api/v1/workspaces/" + workspaceId + query, actor.token(), null);

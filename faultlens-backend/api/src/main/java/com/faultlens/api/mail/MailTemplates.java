@@ -553,6 +553,40 @@ public class MailTemplates {
         return new RenderedMail(subject, html, text);
     }
 
+    public RenderedMail googleAccountLinked(String username, String maskedGoogleEmail, String locale) {
+        String lang = normalizeLocale(locale);
+        String safeUser = safeText(username);
+        String safeGoogleEmail = safeText(maskedGoogleEmail);
+
+        Context ctx = context(lang);
+        ctx.setVariable("username", safeUser);
+        ctx.setVariable("maskedGoogleEmail", safeGoogleEmail);
+
+        String html = htmlEngine.process("google-account-linked_" + lang, ctx);
+        if ("en".equals(lang)) {
+            String subject = "FaultLens — A Google account was linked";
+            String text = """
+                    Hi %s,
+
+                    The Google account %s was linked to your FaultLens account.
+
+                    If this wasn't you, change or reset your password and sign out everywhere immediately.
+                    Recovering your account will also disconnect any foreign Google account.
+                    """.formatted(safeUser, safeGoogleEmail);
+            return new RenderedMail(subject, html, text);
+        }
+        String subject = "FaultLens — Bir Google hesabı bağlandı";
+        String text = """
+                Merhaba %s,
+
+                %s Google hesabı FaultLens hesabınıza bağlandı.
+
+                Bu işlemi siz yapmadıysanız hemen şifrenizi değiştirin veya sıfırlayın ve tüm cihazlardan çıkış yapın.
+                Hesabınızı kurtardığınızda yabancı Google hesabı bağlantısı da kaldırılır.
+                """.formatted(safeUser, safeGoogleEmail);
+        return new RenderedMail(subject, html, text);
+    }
+
     /** Whitelists supported locales so raw input can never traverse template paths. */
     static String normalizeLocale(String locale) {
         if (locale != null && "en".equalsIgnoreCase(locale.trim())) {

@@ -40,6 +40,7 @@ public class RedisAuthorizationRequestRepository
     public static final String COOKIE_NAME = OAuthCookieFactory.STATE_COOKIE_NAME;
     public static final String COOKIE_PATH = OAuthCookieFactory.COOKIE_PATH;
     public static final String LINK_USER_ID_ATTRIBUTE = "fl_link_user_id";
+    public static final String LINK_EPOCH_ATTRIBUTE = "fl_link_epoch";
 
     static final String KEY_PREFIX = "faultlens:oauth-authz-req:";
     static final Duration TTL = Duration.ofMinutes(5);
@@ -136,9 +137,12 @@ public class RedisAuthorizationRequestRepository
         });
         Map<String, String> attrs = new HashMap<>();
         Long linkUserId = null;
+        Long linkEpoch = null;
         for (Map.Entry<String, Object> entry : req.getAttributes().entrySet()) {
             if (LINK_USER_ID_ATTRIBUTE.equals(entry.getKey()) && entry.getValue() instanceof Number n) {
                 linkUserId = n.longValue();
+            } else if (LINK_EPOCH_ATTRIBUTE.equals(entry.getKey()) && entry.getValue() instanceof Number n) {
+                linkEpoch = n.longValue();
             } else if (entry.getKey() != null && entry.getValue() != null) {
                 attrs.put(entry.getKey(), String.valueOf(entry.getValue()));
             }
@@ -152,7 +156,8 @@ public class RedisAuthorizationRequestRepository
                 req.getAuthorizationRequestUri(),
                 additional,
                 attrs,
-                linkUserId);
+                linkUserId,
+                linkEpoch);
         return objectMapper.writeValueAsString(stored);
     }
 
@@ -173,6 +178,9 @@ public class RedisAuthorizationRequestRepository
         if (request != null && stored.linkUserId() != null) {
             request.setAttribute(LINK_USER_ID_ATTRIBUTE, stored.linkUserId());
         }
+        if (request != null && stored.linkEpoch() != null) {
+            request.setAttribute(LINK_EPOCH_ATTRIBUTE, stored.linkEpoch());
+        }
         return OAuth2AuthorizationRequest.authorizationCode()
                 .authorizationUri(stored.authorizationUri())
                 .clientId(stored.clientId())
@@ -191,6 +199,9 @@ public class RedisAuthorizationRequestRepository
                     }
                     if (stored.linkUserId() != null) {
                         attrs.put(LINK_USER_ID_ATTRIBUTE, stored.linkUserId());
+                    }
+                    if (stored.linkEpoch() != null) {
+                        attrs.put(LINK_EPOCH_ATTRIBUTE, stored.linkEpoch());
                     }
                 })
                 .build();
@@ -224,6 +235,7 @@ public class RedisAuthorizationRequestRepository
             String authorizationRequestUri,
             Map<String, String> additionalParameters,
             Map<String, String> attributes,
-            Long linkUserId) {
+            Long linkUserId,
+            Long linkEpoch) {
     }
 }

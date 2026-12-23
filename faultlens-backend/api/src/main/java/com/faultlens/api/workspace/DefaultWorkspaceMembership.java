@@ -112,16 +112,18 @@ public class DefaultWorkspaceMembership {
 
     /**
      * Single source of truth mirroring V35's {@code managed_by_workspace_id} rule: platform
-     * administrators and owners of any live workspace have {@code managed_by_workspace_id = NULL};
-     * all other accounts are managed by the default workspace (preserving an existing workspace if
-     * already set). Must run after membership updates so ownership transfers are reflected.
+     * administrators and owners of any workspace (live or soft-deleted within its restore window)
+     * have {@code managed_by_workspace_id = NULL}; all other accounts are managed by the default
+     * workspace (preserving an existing workspace if already set). Must run after membership updates
+     * so ownership transfers are reflected.
      *
-     * <p>An unmanaged account stays unmanaged when it is a member of another live workspace or ever
-     * accepted an invitation (P11 / 19, V50): the managers of the default workspace could otherwise
-     * reset its password and act in that workspace. {@code users.joined_by_invitation} keeps this
-     * durable even after the inviting workspace and its {@code workspace_invitations} rows are purged.
-     * The caller holds the account's row lock, which accepting an invitation takes as well: either the
-     * acceptance is committed and seen here, or it comes second and finds the account managed.
+     * <p>An unmanaged account stays unmanaged when it is a member of another workspace (live or
+     * soft-deleted) or ever accepted an invitation (P11 / 19, V50): the managers of the default
+     * workspace could otherwise reset its password and act in (or restore) that workspace.
+     * {@code users.joined_by_invitation} keeps this durable even after the inviting workspace and
+     * its {@code workspace_invitations} rows are purged. The caller holds the account's row lock,
+     * which accepting an invitation takes as well: either the acceptance is committed and seen here,
+     * or it comes second and finds the account managed.
      */
     private void syncAccountManagement(long userId, boolean admin) {
         jdbc.update("""
@@ -132,7 +134,7 @@ public class DefaultWorkspaceMembership {
                            WHEN EXISTS (
                                SELECT 1
                                  FROM workspace_members wm
-                                 JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
+                                 JOIN workspaces w ON w.id = wm.workspace_id
                                 WHERE wm.user_id = users.id
                                   AND wm.role = ?
                            ) THEN NULL
@@ -140,7 +142,7 @@ public class DefaultWorkspaceMembership {
                                EXISTS (
                                    SELECT 1
                                      FROM workspace_members wm
-                                     JOIN workspaces w ON w.id = wm.workspace_id AND w.deleted_at IS NULL
+                                     JOIN workspaces w ON w.id = wm.workspace_id
                                     WHERE wm.user_id = users.id
                                       AND wm.workspace_id <> ?
                                )

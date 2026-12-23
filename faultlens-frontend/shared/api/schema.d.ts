@@ -2621,6 +2621,7 @@ export interface components {
       joined_at?: string;
       managed?: boolean;
       must_change_password?: boolean;
+      pending_email?: string;
       project_roles?: components["schemas"]["ProjectRoleAssignment"][];
       /** @enum {string} */
       role?: "OWNER" | "ADMIN" | "MEMBER";

@@ -16,7 +16,21 @@ public record AccountMailEvent(
         String workspaceName,
         String inviterUsername,
         String maskedNewEmail,
-        QuotaFigures quota) {
+        QuotaFigures quota,
+        String maskedLinkedEmail) {
+
+    public AccountMailEvent(
+            Kind kind,
+            String email,
+            String username,
+            String token,
+            String locale,
+            String workspaceName,
+            String inviterUsername,
+            String maskedNewEmail,
+            QuotaFigures quota) {
+        this(kind, email, username, token, locale, workspaceName, inviterUsername, maskedNewEmail, quota, null);
+    }
 
     /** What a quota notice says: the threshold that was reached (80 or 100), and the lines used against the limit. */
     public record QuotaFigures(int threshold, long used, long limit) {
@@ -35,7 +49,8 @@ public record AccountMailEvent(
         ACCOUNT_DELETE("account_delete"),
         ACCOUNT_DELETED("account_deleted"),
         INVITATION("invitation"),
-        QUOTA_NOTICE("quota_notice");
+        QUOTA_NOTICE("quota_notice"),
+        GOOGLE_ACCOUNT_LINKED("google_account_linked");
 
         private final String metricTag;
 
@@ -105,6 +120,12 @@ public record AccountMailEvent(
     public static AccountMailEvent quotaNotice(
             String email, String workspaceName, QuotaFigures figures, String locale) {
         return new AccountMailEvent(Kind.QUOTA_NOTICE, email, null, null, locale, workspaceName, null, null, figures);
+    }
+
+    public static AccountMailEvent googleAccountLinked(
+            String email, String username, String maskedGoogleEmail, String locale) {
+        return new AccountMailEvent(
+                Kind.GOOGLE_ACCOUNT_LINKED, email, username, null, locale, null, null, null, null, maskedGoogleEmail);
     }
 
     @Override

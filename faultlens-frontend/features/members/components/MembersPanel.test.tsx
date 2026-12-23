@@ -53,6 +53,14 @@ describe("MembersPanel", () => {
     expect(within(table).getByText("Sen")).toBeInTheDocument();
   });
 
+  it("marks the address of a staff account as unconfirmed until its holder confirms it", async () => {
+    serve([OWNER, { ...STAFF, pending_email: "staff@acme.com" }]);
+    renderWithQuery(<MembersPanel workspace={workspace()} />);
+
+    expect(await screen.findByText("Onay bekliyor: staff@acme.com")).toBeInTheDocument();
+    expect(screen.queryByText("E-posta yok")).not.toBeInTheDocument();
+  });
+
   it("explains a failed load and tries again", async () => {
     let calls = 0;
     server.use(

@@ -51,7 +51,12 @@ public class OAuthSuccessHandler implements AuthenticationSuccessHandler {
 
             Object linkAttr = request.getAttribute(RedisAuthorizationRequestRepository.LINK_USER_ID_ATTRIBUTE);
             if (linkAttr instanceof Long linkUserId) {
-                handleLinkCallback(response, linkUserId, oidcUser);
+                Object epochAttr = request.getAttribute(RedisAuthorizationRequestRepository.LINK_EPOCH_ATTRIBUTE);
+                if (!(epochAttr instanceof Long expectedEpoch)) {
+                    redirects.error(response, OAuthErrorCodes.OAUTH_FAILED);
+                    return;
+                }
+                handleLinkCallback(response, linkUserId, expectedEpoch, oidcUser);
                 return;
             }
 
@@ -64,9 +69,10 @@ public class OAuthSuccessHandler implements AuthenticationSuccessHandler {
         }
     }
 
-    private void handleLinkCallback(HttpServletResponse response, long linkUserId, OidcUser oidcUser)
+    private void handleLinkCallback(
+            HttpServletResponse response, long linkUserId, long expectedEpoch, OidcUser oidcUser)
             throws IOException {
-        LinkResult result = linker.linkToUser(linkUserId, oidcUser);
+        LinkResult result = linker.linkToUser(linkUserId, expectedEpoch, oidcUser);
         if (result.outcome() == Outcome.LINKED) {
             redirects.accountLinked(response, UserIdentity.PROVIDER_GOOGLE);
             return;
@@ -80,8 +86,12 @@ public class OAuthSuccessHandler implements AuthenticationSuccessHandler {
             redirects.error(response, OAuthErrorCodes.mapOutcomeError(result.outcome()));
             return;
         }
+        if (result.sessionEpoch() == null) {
+            redirects.error(response, OAuthErrorCodes.OAUTH_UNAVAILABLE);
+            return;
+        }
 
-        Optional<String> refreshToken = refreshTokenStore.issue(result.userId());
+        Optional<String> refreshToken = refreshTokenStore.issue(result.userId(), result.sessionEpoch());
         if (refreshToken.isEmpty()) {
             redirects.error(response, OAuthErrorCodes.OAUTH_UNAVAILABLE);
             return;

@@ -68,6 +68,7 @@ class RedisAuthorizationRequestRepositoryTest {
                     a.put(PkceParameterNames.CODE_VERIFIER, "verifier-secret");
                     a.put(OidcParameterNames.NONCE, "raw-nonce-1");
                     a.put(RedisAuthorizationRequestRepository.LINK_USER_ID_ATTRIBUTE, 77L);
+                    a.put(RedisAuthorizationRequestRepository.LINK_EPOCH_ATTRIBUTE, 4L);
                 })
                 .build();
 
@@ -104,6 +105,7 @@ class RedisAuthorizationRequestRepositoryTest {
         assertThat(restored.<String>getAttribute(PkceParameterNames.CODE_VERIFIER)).isEqualTo("verifier-secret");
         assertThat(restored.<String>getAttribute(OidcParameterNames.NONCE)).isEqualTo("raw-nonce-1");
         assertThat(cbReq.getAttribute(RedisAuthorizationRequestRepository.LINK_USER_ID_ATTRIBUTE)).isEqualTo(77L);
+        assertThat(cbReq.getAttribute(RedisAuthorizationRequestRepository.LINK_EPOCH_ATTRIBUTE)).isEqualTo(4L);
         assertThat(cbResp.getHeader(HttpHeaders.SET_COOKIE)).contains("fl_oauth_state=").contains("Max-Age=0");
     }
 

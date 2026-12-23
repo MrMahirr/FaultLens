@@ -22,8 +22,10 @@ import org.springframework.stereotype.Component;
  *
  * <p>The raw 32-byte random intent travels exclusively in the {@code HttpOnly}
  * {@code fl_oauth_link} cookie ({@code SameSite=Lax}, {@code Path=/api/v1/auth/oauth2}), never in
- * a URL. Redis stores only {@code sha256(intent) -> userId} for 2 minutes and consumption uses
- * atomic {@code GETDEL} so an intent can never be replayed or transferred across browsers.
+ * a URL. Redis stores {@code sha256(intent) -> userId:epoch} for 2 minutes (capturing the user's
+ * session epoch at link start so an account recovery invalidates any link already in flight) and
+ * consumption uses atomic {@code GETDEL} so an intent can never be replayed or transferred across
+ * browsers.
  */
 @Slf4j
 @Component
@@ -36,20 +38,25 @@ public class OAuthLinkIntentStore {
     static final Duration TTL = Duration.ofMinutes(2);
     private static final int TOKEN_BYTES = 32;
 
+    /** The account that started the link and its session epoch at that moment. */
+    public record LinkIntent(long userId, long epoch) {
+    }
+
     private final StringRedisTemplate redis;
     private final OAuthCookieFactory oauthCookies;
     private final SecureRandom random = new SecureRandom();
 
     /**
-     * Creates a single-use link intent bound to {@code userId}. Fails closed (503) if Redis is
+     * Creates a single-use link intent bound to {@code userId} and {@code epoch} (captured under
+     * the account's row lock after re-verifying the password hash). Fails closed (503) if Redis is
      * unavailable.
      */
-    public String create(long userId) {
+    public String create(long userId, long epoch) {
         byte[] bytes = new byte[TOKEN_BYTES];
         random.nextBytes(bytes);
         String intent = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         try {
-            redis.opsForValue().set(KEY_PREFIX + sha256(intent), Long.toString(userId), TTL);
+            redis.opsForValue().set(KEY_PREFIX + sha256(intent), userId + ":" + epoch, TTL);
             return intent;
         } catch (RuntimeException ex) {
             log.warn("OAuth link intent store unavailable (Redis)", ex);
@@ -60,11 +67,11 @@ public class OAuthLinkIntentStore {
     }
 
     /**
-     * Atomically consumes {@code intent} via {@code GETDEL}, returning the bound user id or empty
-     * when unknown/expired/already used. Fails closed with {@link OAuthRedirectException}
-     * ({@code OAUTH_UNAVAILABLE}) when Redis is unreachable.
+     * Atomically consumes {@code intent} via {@code GETDEL}, returning the bound user id and
+     * starting session epoch, or empty when unknown/expired/already used. Fails closed with
+     * {@link OAuthRedirectException} ({@code OAUTH_UNAVAILABLE}) when Redis is unreachable.
      */
-    public Optional<Long> consume(String intent) {
+    public Optional<LinkIntent> consume(String intent) {
         if (intent == null || intent.isBlank()) {
             return Optional.empty();
         }
@@ -73,7 +80,13 @@ public class OAuthLinkIntentStore {
             if (stored == null || stored.isBlank()) {
                 return Optional.empty();
             }
-            return Optional.of(Long.parseLong(stored));
+            int colon = stored.indexOf(':');
+            if (colon <= 0 || colon == stored.length() - 1) {
+                return Optional.empty();
+            }
+            return Optional.of(new LinkIntent(
+                    Long.parseLong(stored.substring(0, colon)),
+                    Long.parseLong(stored.substring(colon + 1))));
         } catch (NumberFormatException ex) {
             return Optional.empty();
         } catch (RuntimeException ex) {

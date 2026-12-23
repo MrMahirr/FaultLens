@@ -215,15 +215,24 @@ class WorkspaceMemberIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void anEmailIsOptionalButFollowsTheEmailRules() {
+    void anEmailIsOptionalStoredAsPendingAndDoesNotRevealOrBlockExistingHolders() {
         String takenEmail = "wmit-taken-" + suffix() + "@corp.test";
         owner.update("UPDATE users SET email = ? WHERE id = ?", takenEmail, memberB.id());
-        assertError(createStaff(ownerA, workspaceA, staffName(), takenEmail.toUpperCase(Locale.ROOT), "MEMBER", List.of()),
-                HttpStatus.CONFLICT, "EMAIL_TAKEN", "an activated account holds it");
+        // Non-ASCII addresses are still rejected by EmailPolicy.
         assertError(createStaff(ownerA, workspaceA, staffName(), "wmit@gmaİl.com", "MEMBER", List.of()),
                 HttpStatus.BAD_REQUEST, "INVALID_EMAIL", "non-ASCII");
 
-        // A registration that was never confirmed does not hold the address (task 17).
+        // An address already held by an activated account no longer answers 409 EMAIL_TAKEN: it goes
+        // into pending_email and never displaces or reveals the existing holder.
+        ResponseEntity<JsonNode> forTaken = createStaff(ownerA, workspaceA, staffName(),
+                takenEmail.toUpperCase(Locale.ROOT), "MEMBER", List.of());
+        assertThat(forTaken.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(forTaken.getBody().at("/data/email").isNull()).isTrue();
+        assertThat(forTaken.getBody().at("/data/pending_email").asText()).isEqualTo(takenEmail);
+        assertThat(owner.queryForObject("SELECT email FROM users WHERE id = ?", String.class, memberB.id()))
+                .isEqualTo(takenEmail);
+
+        // A registration that was never confirmed is left untouched until confirmation.
         String pendingEmail = "wmit-pending-" + suffix() + "@corp.test";
         long pending = owner.queryForObject("INSERT INTO users (username, email, password, role, activated_at) "
                 + "VALUES (?, ?, 'x', 'VIEWER', NULL) RETURNING id", Long.class, STAFF + "pending-" + suffix(), pendingEmail);
@@ -231,15 +240,33 @@ class WorkspaceMemberIT extends AbstractIntegrationTest {
         ResponseEntity<JsonNode> created = createStaff(ownerA, workspaceA, staffName(),
                 pendingEmail.toUpperCase(Locale.ROOT), "MEMBER", List.of());
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(created.getBody().at("/data/email").asText()).isEqualTo(pendingEmail);
-        assertThat(owner.queryForObject("SELECT count(*) FROM users WHERE id = ?", Long.class, pending)).isZero();
-        assertThat(owner.queryForObject("SELECT email_verified_at IS NULL FROM users WHERE id = ?", Boolean.class,
-                created.getBody().at("/data/user_id").asLong())).isTrue();
+        assertThat(created.getBody().at("/data/email").isNull()).isTrue();
+        assertThat(created.getBody().at("/data/pending_email").asText()).isEqualTo(pendingEmail);
+        assertThat(owner.queryForObject("SELECT count(*) FROM users WHERE id = ?", Long.class, pending)).isEqualTo(1L);
+        assertThat(owner.queryForObject("SELECT email IS NULL AND email_verified_at IS NULL FROM users WHERE id = ?",
+                Boolean.class, created.getBody().at("/data/user_id").asLong())).isTrue();
 
         ResponseEntity<JsonNode> withoutEmail = createStaff(ownerA, workspaceA, staffName(), null, "ADMIN", List.of());
         assertThat(withoutEmail.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(withoutEmail.getBody().at("/data/email").isNull()).isTrue();
+        assertThat(withoutEmail.getBody().at("/data/pending_email").isNull()).isTrue();
         assertThat(withoutEmail.getBody().at("/data/role").asText()).isEqualTo("ADMIN");
+
+        // Without a mail server (this IT has no SMTP configured), the staff account created with a
+        // pending address still signs in, completes its forced password change, and keeps pending_email.
+        String noMailUser = staffName();
+        String noMailAddress = "wmit-nomail-" + suffix() + "@corp.test";
+        ResponseEntity<JsonNode> noMailCreated = createStaff(ownerA, workspaceA, noMailUser, noMailAddress,
+                "MEMBER", List.of());
+        assertThat(noMailCreated.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(noMailCreated.getBody().at("/data/pending_email").asText()).isEqualTo(noMailAddress);
+        String restricted = login(noMailUser, TEMPORARY).getBody().at("/data/token").asText();
+        ResponseEntity<JsonNode> changed = exchange(HttpMethod.PUT, "/api/v1/auth/password", restricted,
+                Map.of("current_password", TEMPORARY, "new_password", "own-nomail-123"));
+        assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode profile = get("/api/v1/auth/profile", changed.getBody().at("/data/token").asText()).getBody().at("/data");
+        assertThat(profile.at("/email").isNull()).isTrue();
+        assertThat(profile.at("/email_pending").asText()).isEqualTo(noMailAddress);
     }
 
     @Test

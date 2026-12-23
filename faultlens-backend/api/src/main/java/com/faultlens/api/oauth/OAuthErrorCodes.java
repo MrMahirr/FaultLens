@@ -31,6 +31,8 @@ public final class OAuthErrorCodes {
             case ACCOUNT_DISABLED -> ACCOUNT_DISABLED;
             case IDENTITY_IN_USE -> IDENTITY_IN_USE;
             case IDENTITY_ALREADY_LINKED -> IDENTITY_ALREADY_LINKED;
+            case LINK_EXPIRED -> OAUTH_FAILED;
+            case UNAVAILABLE -> OAUTH_UNAVAILABLE;
             default -> OAUTH_FAILED;
         };
     }

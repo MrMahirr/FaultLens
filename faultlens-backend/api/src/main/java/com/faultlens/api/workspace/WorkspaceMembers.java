@@ -33,7 +33,7 @@ class WorkspaceMembers {
     }
 
     private static final String MEMBERS = """
-            SELECT u.id, u.username, u.email, wm.role, wm.joined_at, u.must_change_password,
+            SELECT u.id, u.username, u.email, u.pending_email, wm.role, wm.joined_at, u.must_change_password,
                    u.managed_by_workspace_id IS NOT NULL AND u.managed_by_workspace_id = wm.workspace_id AS managed
               FROM workspace_members wm
               JOIN users u ON u.id = wm.user_id AND u.deleted_at IS NULL
@@ -143,6 +143,7 @@ class WorkspaceMembers {
             boolean managed = rs.getBoolean("managed");
             Timestamp joined = rs.getTimestamp("joined_at");
             return new WorkspaceMemberResponse(userId, rs.getString("username"), rs.getString("email"),
+                    managed ? rs.getString("pending_email") : null,
                     WorkspaceRole.valueOf(rs.getString("role")), managed,
                     managed && rs.getBoolean("must_change_password"),
                     joined == null ? null : joined.toInstant(),

@@ -16,6 +16,8 @@ export interface WorkspaceMember {
   userId: number;
   username: string;
   email: string | null;
+  /** Typed for a staff account of this workspace, not yet confirmed by its holder. */
+  pendingEmail?: string | null;
   role: WorkspaceRole;
   /** The workspace made this account: it may reset the password, and removing it closes the account. */
   managed: boolean;

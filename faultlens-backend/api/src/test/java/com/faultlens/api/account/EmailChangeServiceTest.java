@@ -18,6 +18,7 @@ import com.faultlens.api.account.AuthTokenService.ConsumeStatus;
 import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.dto.AuthDtos.ConfirmEmailRequest;
 import com.faultlens.api.mail.AccountMailer;
+import com.faultlens.api.security.RateLimitExceededException;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
 import java.sql.ResultSet;
@@ -206,6 +207,29 @@ class EmailChangeServiceTest {
         assertThatThrownBy(() -> service.confirmEmailChange(new ConfirmEmailRequest("tok"), CLIENT_IP))
                 .isInstanceOf(ConflictException.class).hasFieldOrPropertyWithValue("errorCode", "EMAIL_TAKEN");
         verify(pendingEmailChange).discard(7L);
+    }
+
+    @Test
+    void trySendInitialConfirmationSkipsWithoutMailServerOrWhenRateLimitedAndSendsOtherwise() {
+        when(mailer.isConfigured()).thenReturn(false);
+        service.trySendInitialConfirmation(11L, 7L, "staff", "staff@corp.test", null);
+        verify(tokenService, never()).issue(anyLong(), any(), any(), any());
+        verify(mailer, never()).sendEmailChange(any(), any(), any(), any());
+
+        when(mailer.isConfigured()).thenReturn(true);
+        org.mockito.Mockito.doThrow(new RateLimitExceededException(60, "limited"))
+                .when(rateLimiter).checkInvitationMail(11L, "busy@corp.test");
+        service.trySendInitialConfirmation(11L, 7L, "staff", "busy@corp.test", null);
+        verify(tokenService, never()).issue(anyLong(), any(), any(), any());
+        verify(mailer, never()).sendEmailChange(any(), any(), any(), any());
+
+        when(tokenService.issue(eq(7L), eq(TokenType.EMAIL_CHANGE), eq(null), eq(identityHasher.pseudonym("ok@corp.test"))))
+                .thenReturn("tok-staff-1");
+        service.trySendInitialConfirmation(11L, 7L, "staff", "ok@corp.test", null);
+        verify(rateLimiter).checkInvitationMail(11L, "ok@corp.test");
+        verify(rateLimiter, never()).checkMailForEmail(anyString());
+        verify(mailer).sendEmailChange("ok@corp.test", "staff", "tok-staff-1", null);
+        verify(mailer, never()).sendEmailChangeRequested(any(), any(), any(), any(), any());
     }
 
     /** Who holds the address when it is first read and when it is read again: activated or not, null for nobody. */

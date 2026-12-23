@@ -86,9 +86,9 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("WorkspaceRef", Set.of("slug", "name")),
             Map.entry("EmailChangePreviewResponse", Set.of("username", "new_email_masked")),
             Map.entry("CancelEmailChangeResponse", Set.of("status")),
-            // P11 / 18: WorkspaceMemberIT reads these on the wire.
-            Map.entry("WorkspaceMemberResponse", Set.of("user_id", "username", "email", "role", "managed",
-                    "must_change_password", "joined_at", "project_roles")),
+            // P11 / 18, 23: WorkspaceMemberIT reads these on the wire.
+            Map.entry("WorkspaceMemberResponse", Set.of("user_id", "username", "email", "pending_email", "role",
+                    "managed", "must_change_password", "joined_at", "project_roles")),
             Map.entry("ProjectRoleAssignment", Set.of("project_id", "role")),
             Map.entry("CreateStaffRequest", Set.of("username", "email", "role", "project_roles", "temporary_password")),
             Map.entry("UpdateMemberRequest", Set.of("role", "project_roles")),

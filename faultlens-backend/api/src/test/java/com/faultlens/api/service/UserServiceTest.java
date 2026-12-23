@@ -11,8 +11,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.faultlens.api.account.AccountDeletionService;
+import com.faultlens.api.account.AccountRecovery;
 import com.faultlens.api.account.AuthTokenService;
-import com.faultlens.api.account.PendingEmailChange;
 import com.faultlens.api.account.TemporaryPassword;
 import com.faultlens.api.account.AuthTokenService.TokenType;
 import com.faultlens.api.dto.UserDtos.CreateUserRequest;
@@ -39,7 +39,7 @@ class UserServiceTest {
     private DefaultWorkspaceMembership workspaceMembership;
     private AccountDeletionService accountDeletion;
     private AuthTokenService tokenService;
-    private PendingEmailChange pendingEmailChange;
+    private AccountRecovery accountRecovery;
 
     @BeforeEach
     void setUp() {
@@ -58,9 +58,9 @@ class UserServiceTest {
         workspaceMembership = mock(DefaultWorkspaceMembership.class);
         accountDeletion = mock(AccountDeletionService.class);
         tokenService = mock(AuthTokenService.class);
-        pendingEmailChange = mock(PendingEmailChange.class);
+        accountRecovery = mock(AccountRecovery.class);
         service = new UserService(repository, encoder, workspaceMembership, accountDeletion,
-                new TemporaryPassword(repository, encoder, tokenService, pendingEmailChange, refreshTokens),
+                new TemporaryPassword(repository, encoder, tokenService, accountRecovery, refreshTokens),
                 mock(SuperOwners.class));
     }
 
@@ -232,12 +232,12 @@ class UserServiceTest {
         assertThat(service.resetPassword(3L, "temporary-1", 1L).mustChangePassword()).isTrue();
         assertThat(stored.getPassword()).isEqualTo("hashed:temporary-1");
         // Lock order: the default workspace (acting admin check), then the account's row.
-        var order = inOrder(workspaceMembership, repository, tokenService, pendingEmailChange, refreshTokens);
+        var order = inOrder(workspaceMembership, repository, tokenService, accountRecovery, refreshTokens);
         order.verify(workspaceMembership).lockAndVerifyActingAdmin(1L);
         order.verify(repository).findByIdForUpdate(3L);
         order.verify(repository).saveAndFlush(stored);
         order.verify(tokenService).burnOpenTokens(3L, TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
-        order.verify(pendingEmailChange).discard(3L);
+        order.verify(accountRecovery).onRecovery(3L, false);
         order.verify(refreshTokens).revokeAllStrict(3L);
     }
 

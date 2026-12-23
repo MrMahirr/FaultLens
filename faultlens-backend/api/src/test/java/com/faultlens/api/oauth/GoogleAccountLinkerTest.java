@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,9 +15,11 @@ import com.faultlens.api.account.AuthProperties;
 import com.faultlens.api.account.PendingAccountCleaner;
 import com.faultlens.api.account.UsernamePolicy;
 import com.faultlens.api.account.UsernameReservationStore;
+import com.faultlens.api.mail.AccountMailer;
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.oauth.LinkResult.Outcome;
 import com.faultlens.api.repository.UserAccountRepository;
+import com.faultlens.api.security.RefreshTokenStore;
 import com.faultlens.api.workspace.WorkspaceProvisioner;
 import com.faultlens.api.workspace.WorkspaceType;
 import java.time.Instant;
@@ -24,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +50,8 @@ class GoogleAccountLinkerTest {
     private UsernameReservationStore usernameReservations;
     private WorkspaceProvisioner workspaceProvisioner;
     private AuthProperties authProperties;
+    private RefreshTokenStore refreshTokens;
+    private AccountMailer mailer;
     private JdbcTemplate jdbc;
     private TransactionTemplate transaction;
     private GoogleAccountLinker linker;
@@ -60,11 +66,16 @@ class GoogleAccountLinkerTest {
         workspaceProvisioner = mock(WorkspaceProvisioner.class);
         authProperties = new AuthProperties();
         authProperties.setRegistrationEnabled(true);
+        refreshTokens = mock(RefreshTokenStore.class);
+        mailer = mock(AccountMailer.class);
         jdbc = mock(JdbcTemplate.class);
         transaction = new ImmediateTransactionTemplate();
         nextUserId = new AtomicLong(100L);
 
+        when(refreshTokens.readEpoch(anyLong())).thenReturn(OptionalLong.of(0L));
         when(jdbc.queryForObject(anyString(), eq(Boolean.class), any())).thenReturn(Boolean.TRUE);
+        when(jdbc.queryForObject(contains("FROM user_identities"), eq(Boolean.class), any(), any(), any()))
+                .thenReturn(Boolean.TRUE);
         when(userRepository.findAndLockByEmailOrLegacyUsername(anyString())).thenReturn(List.of());
         when(userRepository.saveAndFlush(any(UserAccount.class))).thenAnswer(inv -> {
             UserAccount u = inv.getArgument(0);
@@ -83,6 +94,8 @@ class GoogleAccountLinkerTest {
                 usernameReservations,
                 workspaceProvisioner,
                 authProperties,
+                refreshTokens,
+                mailer,
                 jdbc,
                 transaction);
     }
@@ -107,7 +120,7 @@ class GoogleAccountLinkerTest {
         UserAccount user = activatedUser(42L, "alice", "alice@gmail.com", Instant.now(), null);
         when(identityRepository.findByProviderAndSubject("google", "sub-existing"))
                 .thenReturn(Optional.of(identity));
-        when(userRepository.findById(42L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(user));
 
         LinkResult result = linker.resolve(oidcUser("sub-existing", "alice@gmail.com", true, null, "en"));
 
@@ -130,7 +143,7 @@ class GoogleAccountLinkerTest {
         UserAccount user = activatedUser(43L, "alice43", "alice@gmail.com", Instant.now(), null);
         when(identityRepository.findByProviderAndSubject("google", "sub-nonascii"))
                 .thenReturn(Optional.of(identity));
-        when(userRepository.findById(43L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(43L)).thenReturn(Optional.of(user));
 
         LinkResult result = linker.resolve(oidcUser("sub-nonascii", "üser@example.com", true, null, "en"));
 
@@ -164,7 +177,7 @@ class GoogleAccountLinkerTest {
                 .build();
         when(identityRepository.findByProviderAndSubject("google", "sub-disabled"))
                 .thenReturn(Optional.of(identity));
-        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         LinkResult deletedResult = linker.resolve(oidcUser("sub-disabled", "gone@gmail.com", true, null, "en"));
         assertThat(deletedResult.outcome()).isEqualTo(Outcome.ACCOUNT_DISABLED);
@@ -176,7 +189,7 @@ class GoogleAccountLinkerTest {
                 .email("gone@gmail.com")
                 .activatedAt(null)
                 .build();
-        when(userRepository.findById(99L)).thenReturn(Optional.of(inactive));
+        when(userRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(inactive));
 
         LinkResult inactiveResult = linker.resolve(oidcUser("sub-disabled", "gone@gmail.com", true, null, "en"));
         assertThat(inactiveResult.outcome()).isEqualTo(Outcome.ACCOUNT_DISABLED);
@@ -450,11 +463,74 @@ class GoogleAccountLinkerTest {
         when(identityRepository.findByProviderAndSubject("google", "sub-different")).thenReturn(Optional.empty());
         when(identityRepository.findByUserIdAndProvider(20L, "google")).thenReturn(Optional.of(existingGoogle));
 
-        LinkResult result = linker.linkToUser(20L, oidcUser("sub-different", "erin2@gmail.com", true, null, "en"));
+        LinkResult result = linker.linkToUser(20L, 0L, oidcUser("sub-different", "erin2@gmail.com", true, null, "en"));
 
         assertThat(result.outcome()).isEqualTo(Outcome.IDENTITY_ALREADY_LINKED);
         assertThat(result.userId()).isNull();
         verify(identityRepository, never()).saveAndFlush(any());
+        verify(mailer, never()).sendGoogleAccountLinked(any(), any(), any(), any());
+    }
+
+    @Test
+    void linkToUserRefusesChangedEpochAndRedisOutageAndSendsMailOnlyToVerifiedAddress() {
+        UserAccount verified = activatedUser(21L, "alice", "alice@example.org", Instant.now(), null);
+        when(userRepository.findByIdForUpdate(21L)).thenReturn(Optional.of(verified));
+        when(identityRepository.findByProviderAndSubject("google", "sub-new-link")).thenReturn(Optional.empty());
+        when(identityRepository.findByUserIdAndProvider(21L, "google")).thenReturn(Optional.empty());
+
+        // Recovery bumped session epoch from 0 to 1 -> refused like an expired intent.
+        when(refreshTokens.readEpoch(21L)).thenReturn(OptionalLong.of(1L));
+        LinkResult stale = linker.linkToUser(21L, 0L, oidcUser("sub-new-link", "other@gmail.com", true, null, "en"));
+        assertThat(stale.outcome()).isEqualTo(Outcome.LINK_EXPIRED);
+        assertThat(OAuthErrorCodes.mapOutcomeError(stale.outcome())).isEqualTo(OAuthErrorCodes.OAUTH_FAILED);
+        verify(identityRepository, never()).saveAndFlush(any());
+        verify(mailer, never()).sendGoogleAccountLinked(any(), any(), any(), any());
+
+        // Redis unavailable -> refused fail-closed.
+        when(refreshTokens.readEpoch(21L)).thenReturn(OptionalLong.empty());
+        LinkResult down = linker.linkToUser(21L, 0L, oidcUser("sub-new-link", "other@gmail.com", true, null, "en"));
+        assertThat(down.outcome()).isEqualTo(Outcome.UNAVAILABLE);
+        assertThat(OAuthErrorCodes.mapOutcomeError(down.outcome())).isEqualTo(OAuthErrorCodes.OAUTH_UNAVAILABLE);
+        verify(identityRepository, never()).saveAndFlush(any());
+
+        // Matching epoch -> saves identity and notifies verified address with masked Google e-mail.
+        when(refreshTokens.readEpoch(21L)).thenReturn(OptionalLong.of(1L));
+        LinkResult linked = linker.linkToUser(21L, 1L, oidcUser("sub-new-link", "other@gmail.com", true, null, "en"));
+        assertThat(linked.outcome()).isEqualTo(Outcome.LINKED);
+        verify(identityRepository).saveAndFlush(any(UserIdentity.class));
+        verify(mailer).sendGoogleAccountLinked("alice@example.org", "alice", "o***@g***.com", "en");
+
+        // Unverified account e-mail -> still links, but sends no mail.
+        UserAccount unverified = activatedUser(22L, "bob", "bob@example.org", null, null);
+        when(userRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(unverified));
+        when(identityRepository.findByProviderAndSubject("google", "sub-unver")).thenReturn(Optional.empty());
+        when(identityRepository.findByUserIdAndProvider(22L, "google")).thenReturn(Optional.empty());
+        when(refreshTokens.readEpoch(22L)).thenReturn(OptionalLong.of(0L));
+
+        LinkResult linkedUnver = linker.linkToUser(22L, 0L, oidcUser("sub-unver", "bob2@gmail.com", true, null, "en"));
+        assertThat(linkedUnver.outcome()).isEqualTo(Outcome.LINKED);
+        verify(mailer, never()).sendGoogleAccountLinked(eq("bob@example.org"), any(), any(), any());
+    }
+
+    @Test
+    void existingIdentitySignInRefusesWhenRecoveryRemovedIdentityBeforeUserRowLock() {
+        UserIdentity identity = UserIdentity.builder()
+                .id(5L)
+                .userId(42L)
+                .provider("google")
+                .subject("sub-raced")
+                .email("intruder@gmail.com")
+                .build();
+        UserAccount user = activatedUser(42L, "alice", "alice@example.org", Instant.now(), null);
+        when(identityRepository.findByProviderAndSubject("google", "sub-raced")).thenReturn(Optional.of(identity));
+        when(userRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(user));
+        when(jdbc.queryForObject(contains("FROM user_identities"), eq(Boolean.class), eq("google"), eq("sub-raced"), eq(42L)))
+                .thenReturn(Boolean.FALSE);
+
+        LinkResult result = linker.resolve(oidcUser("sub-raced", "intruder@gmail.com", true, null, "en"));
+
+        assertThat(result.outcome()).isEqualTo(Outcome.LINK_EXPIRED);
+        assertThat(result.userId()).isNull();
     }
 
     private static UserAccount activatedUser(

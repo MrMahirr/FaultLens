@@ -180,6 +180,30 @@ class MailTemplatesTest {
         assertThat(deletedEn.subject()).contains("account was deleted");
         assertThat(deletedEn.html()).contains("mahir");
         assertThat(deletedEn.text()).contains("mahir");
+
+        RenderedMail linkedTr = templates.googleAccountLinked("mahir", "g***@g***.com", "tr");
+        assertThat(linkedTr.subject()).contains("Google hesabı bağlandı");
+        assertThat(linkedTr.html())
+                .contains("lang=\"tr\"")
+                .contains("mahir")
+                .contains("g***@g***.com")
+                .doesNotContain("<img")
+                .doesNotContain("<script");
+        assertThat(linkedTr.text())
+                .contains("Merhaba mahir")
+                .contains("g***@g***.com")
+                .contains("şifrenizi");
+
+        RenderedMail linkedEn = templates.googleAccountLinked("mahir", "g***@g***.com", "en");
+        assertThat(linkedEn.subject()).contains("Google account was linked");
+        assertThat(linkedEn.html())
+                .contains("lang=\"en\"")
+                .contains("mahir")
+                .contains("g***@g***.com");
+        assertThat(linkedEn.text())
+                .contains("Hi mahir")
+                .contains("g***@g***.com")
+                .contains("password");
     }
 
     @Test
@@ -246,6 +270,12 @@ class MailTemplatesTest {
 
         RenderedMail acctDeleted = templates.accountDeleted(xssUser, "tr");
         assertThat(acctDeleted.html()).doesNotContain("<script>alert");
+
+        RenderedMail linked = templates.googleAccountLinked(xssUser, "<b>g***@g***.com</b>", "en");
+        assertThat(linked.html())
+                .doesNotContain("<script>alert")
+                .doesNotContain("<b>g***")
+                .contains("&lt;b&gt;g***@g***.com&lt;/b&gt;");
     }
 
     @Test

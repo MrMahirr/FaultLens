@@ -1,24 +1,25 @@
 package com.faultlens.api.service;
 
+import com.faultlens.api.account.AccountPasswordLock;
+import com.faultlens.api.account.AccountRecovery;
 import com.faultlens.api.account.AuthRateLimiter;
 import com.faultlens.api.account.AuthTokenService;
 import com.faultlens.api.account.AuthTokenService.TokenType;
+import com.faultlens.api.account.EmailChangeService;
 import com.faultlens.api.account.EmailPolicy;
 import com.faultlens.api.account.IdentifierResolver;
-import com.faultlens.api.account.IdentityHasher;
 import com.faultlens.api.account.LocalePolicy;
 import com.faultlens.api.account.PasswordPolicy;
-import com.faultlens.api.account.PendingEmailChange;
 import com.faultlens.api.account.PendingAccountPolicy;
 import com.faultlens.api.account.UserAccountConflicts;
 import com.faultlens.api.account.UsernamePolicy;
+import com.faultlens.api.account.UsernameReservationStore;
 import com.faultlens.api.dto.AuthDtos.ChangePasswordRequest;
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
 import com.faultlens.api.dto.AuthDtos.ProfileResponse;
 import com.faultlens.api.dto.AuthDtos.ProfileUpdateResponse;
 import com.faultlens.api.dto.AuthDtos.TokenResponse;
 import com.faultlens.api.dto.AuthDtos.UpdateProfileRequest;
-import com.faultlens.api.mail.AccountMailer;
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.api.security.JwtService;
@@ -39,6 +40,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Login, token refresh and the caller's own account.
@@ -67,10 +69,12 @@ public class AuthService {
     private final LoginAttemptLimiter loginLimiter;
     private final PendingAccountPolicy pendingAccounts;
     private final AuthTokenService tokenService;
-    private final IdentityHasher identityHasher;
-    private final AccountMailer mailer;
     private final AuthRateLimiter rateLimiter;
-    private final PendingEmailChange pendingEmailChange;
+    private final AccountRecovery accountRecovery;
+    private final EmailChangeService emailChangeService;
+    private final UsernameReservationStore usernameReservations;
+    private final AccountPasswordLock passwordLock;
+    private final TransactionTemplate transaction;
 
     /** Response body plus the refresh token for the cookie ({@code null}: none issued). */
     public record AuthSession(TokenResponse token, String refreshToken) {
@@ -80,6 +84,14 @@ public class AuthService {
      * Authenticates a user by username or e-mail. After too many failures the resolved account
      * (or unknown identifier) is locked for a while, whether or not the next password is right.
      *
+     * <p>Runs outside the class-level read-only transaction ({@link Propagation#NOT_SUPPORTED}) so
+     * BCrypt never holds a database connection or row lock. Once BCrypt succeeds, a short read-write
+     * transaction locks the user row ({@code FOR NO KEY UPDATE}), reads the stored hash freshly from
+     * PostgreSQL (bypassing the persistence context), verifies the hash is unchanged and the account
+     * is still live and activated, and issues the refresh token before the lock is released. That
+     * prevents an in-flight login from obtaining a new-epoch session after a concurrent password reset
+     * or change.
+     *
      * <p>Anti-enumeration: sign-in always runs BCrypt (against {@link #DUMMY_PASSWORD_HASH} when no
      * account or no password exists) and answers {@code 401 AUTH_FAILED} for every failure,
      * including a never-activated (pending) self-registered account whose password IS correct. A
@@ -88,6 +100,7 @@ public class AuthService {
      * (401) or new (403). The UI shows a neutral hint about verifying the e-mail instead. A
      * pending account past its 48h life is treated as non-existent.
      */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public AuthSession login(LoginRequest request) {
         String identifier = request.username();
         UserAccount user = identifierResolver.resolve(identifier).orElse(null);
@@ -115,11 +128,29 @@ public class AuthService {
             loginLimiter.recordFailure(accountId, identifier);
             throw new BadCredentialsException("Invalid username or password");
         }
+        long userId = user.getId();
+        AuthSession session = transaction.execute(status -> {
+            AccountPasswordLock.CheckResult checked = passwordLock.lockAndVerifyHash(userId, storedHash);
+            if (!checked.matched() || checked.user().getActivatedAt() == null) {
+                return null;
+            }
+            return sessionFor(checked.user());
+        });
+        if (session == null) {
+            // Password changed or account was deleted/deactivated while BCrypt ran: answer generically
+            // without recording a failed attempt.
+            throw new BadCredentialsException("Invalid username or password");
+        }
         loginLimiter.reset(accountId, identifier);
-        return sessionFor(user);
+        return session;
     }
 
-    /** Issues an access JWT and refresh token for an already-authenticated/verified account. */
+    /**
+     * Issues an access JWT and refresh token for an already-authenticated/verified account. Callers
+     * should invoke this while still holding the account's row lock so any concurrent recovery
+     * invalidates the issued epoch.
+     */
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public AuthSession issueSession(UserAccount user) {
         return sessionFor(user);
     }
@@ -146,14 +177,15 @@ public class AuthService {
 
     /**
      * Bumps the user's session epoch and revokes every refresh token fail-closed (503 if Redis is
-     * unavailable), and drops a pending e-mail change: signing out everywhere is how an account is
-     * taken back, so an address change the intruder started must not survive it. Access tokens
-     * already issued stay valid for at most their lifetime (15 minutes, ADR 0005).
+     * unavailable), and drops a pending e-mail change and any foreign linked identities: signing out
+     * everywhere is how an account is taken back, so an address change or foreign Google link an
+     * intruder started must not survive it. Access tokens already issued stay valid for at most
+     * their lifetime (15 minutes, ADR 0005).
      */
     @Transactional
     public void revokeAllSessions(long userId) {
         lockLiveUser(userId);
-        pendingEmailChange.discard(userId);
+        accountRecovery.onRecovery(userId);
         refreshTokens.revokeAllStrict(userId);
     }
 
@@ -242,13 +274,15 @@ public class AuthService {
                 if (!verifyCurrentPassword(user, currentPassword)) {
                     throw new FaultLensException("Current password is incorrect", "INVALID_CURRENT_PASSWORD");
                 }
+                // Run per-user, per-IP and per-address limiters BEFORE the lookup so registered and
+                // unregistered addresses spend the same budget and neither can be probed freely.
+                rateLimiter.checkEmailChangeForUser(userId);
+                rateLimiter.checkEmailConfirmIp(clientIp);
+                rateLimiter.checkMailForEmail(normalizedNew);
                 if (isOtherActivatedUser(userRepository.findByEmailIgnoreCase(normalizedNew), userId)
                         || isOtherActivatedUser(userRepository.findByUsernameIgnoreCase(normalizedNew), userId)) {
                     throw new ConflictException("Email is already in use", "EMAIL_TAKEN");
                 }
-                rateLimiter.checkEmailChangeForUser(userId);
-                rateLimiter.checkEmailConfirmIp(clientIp);
-                rateLimiter.checkMailForEmail(normalizedNew);
                 newPendingEmail = normalizedNew;
                 emailChangeRequested = true;
             }
@@ -256,7 +290,8 @@ public class AuthService {
 
         if (!newUsername.equalsIgnoreCase(user.getUsername())
                 && (isOtherUser(userRepository.findByUsernameIgnoreCase(newUsername), userId)
-                        || isOtherUser(userRepository.findByEmailIgnoreCase(newUsername), userId))) {
+                        || isOtherUser(userRepository.findByEmailIgnoreCase(newUsername), userId)
+                        || usernameReservations.isReservedByOther(newUsername, null))) {
             throw new ConflictException("Username is already taken", "USERNAME_TAKEN");
         }
 
@@ -276,18 +311,8 @@ public class AuthService {
             throw ex;
         }
         if (emailChangeRequested) {
-            String boundHash = identityHasher.pseudonym(newPendingEmail);
-            String rawToken = tokenService.issue(userId, TokenType.EMAIL_CHANGE, null, boundHash);
-            publishEmailChangeSafely(newPendingEmail, saved.getUsername(), rawToken, saved.getLocale());
-            if (oldEmail != null && !oldEmail.isBlank()) {
-                String cancelToken = tokenService.issue(userId, TokenType.EMAIL_CHANGE_CANCEL, null, boundHash);
-                publishEmailChangeRequestedSafely(
-                        oldEmail,
-                        saved.getUsername(),
-                        AccountMailer.maskEmail(newPendingEmail),
-                        cancelToken,
-                        saved.getLocale());
-            }
+            emailChangeService.issueAndSendConfirmation(
+                    userId, saved.getUsername(), newPendingEmail, oldEmail, saved.getLocale());
         }
         TokenResponse token = accessTokenFor(saved);
         return new ProfileUpdateResponse(
@@ -327,13 +352,21 @@ public class AuthService {
             throw new FaultLensException("New password must differ from the current password", "PASSWORD_REUSED");
         }
         PasswordPolicy.validate(request.newPassword());
+        // The first forced password change of a new staff account (never had a confirmed address)
+        // is not a recovery: preserve its initial pending_email. A pre-reset access token can still
+        // reach PUT /auth/profile for up to 15 minutes (JwtAuthFilter checks the token claim), but
+        // updateProfile verifies the current password under the user's row lock so an intruder who
+        // does not know the new password cannot plant a pending_email. Real recoveries always drop it.
+        boolean keepInitialPendingEmail = user.isMustChangePassword()
+                && (user.getEmail() == null || user.getEmail().isBlank())
+                && user.getEmailVerifiedAt() == null;
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         // Flushed before the JDBC writes below, so the entity cannot write its stale pending address back.
         UserAccount saved = userRepository.saveAndFlush(user);
         if (saved.getId() != null) {
             tokenService.burnOpenTokens(saved.getId(), TokenType.PASSWORD_RESET, TokenType.ACCOUNT_DELETE);
-            pendingEmailChange.discard(saved.getId());
+            accountRecovery.onRecovery(saved.getId(), keepInitialPendingEmail);
             refreshTokens.revokeAllStrict(saved.getId());
         }
         return sessionFor(saved);
@@ -369,25 +402,6 @@ public class AuthService {
         }
         loginLimiter.reset(user.getId(), user.getUsername());
         return true;
-    }
-
-    private void publishEmailChangeSafely(String newEmail, String username, String rawToken, String locale) {
-        try {
-            mailer.sendEmailChange(newEmail, username, rawToken, locale);
-        } catch (RuntimeException ex) {
-            log.error("Failed to queue e-mail change confirmation (recipient={}, error={})",
-                    AccountMailer.maskEmail(newEmail), ex.getClass().getSimpleName());
-        }
-    }
-
-    private void publishEmailChangeRequestedSafely(
-            String oldEmail, String username, String maskedNewEmail, String cancelToken, String locale) {
-        try {
-            mailer.sendEmailChangeRequested(oldEmail, username, maskedNewEmail, cancelToken, locale);
-        } catch (RuntimeException ex) {
-            log.error("Failed to queue e-mail change requested notification (recipient={}, error={})",
-                    AccountMailer.maskEmail(oldEmail), ex.getClass().getSimpleName());
-        }
     }
 
     private static boolean isOtherUser(Optional<UserAccount> match, long userId) {

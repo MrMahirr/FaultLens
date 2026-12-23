@@ -160,4 +160,10 @@ public class SmtpAccountMailer implements AccountMailer {
             String email, String workspaceName, AccountMailEvent.QuotaFigures figures, String locale) {
         eventPublisher.publishEvent(AccountMailEvent.quotaNotice(email, workspaceName, figures, locale));
     }
+
+    @Override
+    public void sendGoogleAccountLinked(String email, String username, String maskedGoogleEmail, String locale) {
+        eventPublisher.publishEvent(
+                AccountMailEvent.googleAccountLinked(email, username, maskedGoogleEmail, locale));
+    }
 }

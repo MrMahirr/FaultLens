@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.faultlens.api.account.AccountPasswordLock;
 import com.faultlens.api.account.AuthProperties;
 import com.faultlens.api.account.AuthRateLimiter;
 import com.faultlens.api.account.AuthTokenService;
@@ -51,6 +52,7 @@ class AccountControllerConfigTest {
                 mailer,
                 mock(WorkspaceProvisioner.class),
                 mock(AuthService.class),
+                mock(AccountPasswordLock.class),
                 mock(JdbcTemplate.class),
                 mock(TransactionTemplate.class),
                 days);

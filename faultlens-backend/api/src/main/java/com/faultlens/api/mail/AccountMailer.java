@@ -89,6 +89,12 @@ public interface AccountMailer {
      */
     void sendQuotaNotice(String email, String workspaceName, AccountMailEvent.QuotaFigures figures, String locale);
 
+    /**
+     * Notifies the account's verified e-mail address that a Google account was explicitly linked to it.
+     * {@code maskedGoogleEmail} is already masked.
+     */
+    void sendGoogleAccountLinked(String email, String username, String maskedGoogleEmail, String locale);
+
     /** Masks an e-mail address for safe operational logging (never exposes full local/domain). */
     static String maskEmail(String email) {
         if (email == null || email.isBlank()) {

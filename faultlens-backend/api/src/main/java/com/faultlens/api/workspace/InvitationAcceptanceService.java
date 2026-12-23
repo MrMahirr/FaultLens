@@ -97,7 +97,7 @@ public class InvitationAcceptanceService {
         Invitation invited = find(request.token()).requireUsable(Instant.now());
         String locale = LocalePolicy.normalizeOptional(request.locale());
         NewAccount newAccount = accounts.prepare(request.username(), invited.email(), request.password());
-        UserAccount registered = transaction.execute(status -> {
+        return transaction.execute(status -> {
             accounts.lockNames(newAccount);
             Instant now = Instant.now();
             Invitation invitation = lockInvitation(invited.workspaceId(), request.token()).requireUsable(now);
@@ -106,9 +106,8 @@ public class InvitationAcceptanceService {
                     .locale(locale)
                     .joinedByInvitation(true));
             join(invitation, account);
-            return account;
+            return authService.issueSession(account);
         });
-        return authService.issueSession(registered);
     }
 
     private Invitation find(String token) {

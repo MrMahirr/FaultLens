@@ -1,8 +1,13 @@
 package com.faultlens.api.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
 
 import com.faultlens.api.account.AuthProperties;
+import com.faultlens.api.oauth.GoogleAccountLinker;
+import com.faultlens.api.oauth.LinkResult;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.jsonwebtoken.Jwts;
@@ -28,7 +33,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
@@ -48,6 +56,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -121,6 +130,9 @@ class GoogleLoginIT {
         @Autowired
         private StringRedisTemplate redis;
 
+        @MockitoSpyBean
+        private GoogleAccountLinker googleAccountLinker;
+
         private final JdbcTemplate owner = ownerJdbc();
         private final List<Long> createdUsers = new ArrayList<>();
         private final List<Long> createdWorkspaces = new ArrayList<>();
@@ -146,12 +158,14 @@ class GoogleLoginIT {
             originalOAuthRateLimit = authProperties.getOauthAuthorizeRateLimitPerHourPerIp();
             authProperties.setRegistrationEnabled(true);
             authProperties.setOauthAuthorizeRateLimitPerHourPerIp(30);
+            reset(googleAccountLinker);
             oidc.reset();
             clearOAuthRedisState();
         }
 
         @AfterEach
         void cleanUp() {
+            reset(googleAccountLinker);
             authProperties.setRegistrationEnabled(originalRegistrationEnabled);
             authProperties.setOauthAuthorizeRateLimitPerHourPerIp(originalOAuthRateLimit);
             clearOAuthRedisState();
@@ -737,6 +751,152 @@ class GoogleLoginIT {
                     .noneMatch(c -> c.startsWith("faultlens_refresh="));
         }
 
+        @Test
+        void linkStartedBeforeRecoveryIsRefusedAtCallbackAndLeavesNoIdentity() throws Exception {
+            String suffix = shortId();
+            String username = "epochlink-" + suffix;
+            String password = "Epoch-Link-1!";
+            long userId = createActivatedUser(username, "epochlink." + suffix + "@example.org", password, null);
+            String token = login(username, password).getBody().at("/data/token").asText();
+
+            // 1. Intruder starts link flow and completes authorize redirect while epoch = 0.
+            ResponseEntity<JsonNode> start = exchange(
+                    HttpMethod.POST, "/api/v1/account/identities/google", token, Map.of("password", password));
+            assertThat(start.getStatusCode()).isEqualTo(HttpStatus.OK);
+            URI uri = URI.create(start.getBody().at("/data/authorize_url").asText());
+            String linkCookieVal = extractCookieValue(
+                    findSetCookie(start.getHeaders().get(HttpHeaders.SET_COOKIE), "fl_oauth_link="));
+            AuthorizeResult auth = startAuthorizeWithLinkCookie(
+                    uri.getRawPath() + "?" + uri.getRawQuery(), linkCookieVal);
+            assertThat(auth.status()).isEqualTo(302);
+
+            oidc.setNextUser(new FakeUser("sub-stale-link-" + suffix, "stale." + suffix + "@gmail.com",
+                    Boolean.TRUE, null, "en"));
+            String code = oidc.issueCodeFor(
+                    auth.authorizeParams().get("state"),
+                    auth.authorizeParams().get("nonce"),
+                    auth.authorizeParams().get("code_challenge"),
+                    auth.authorizeParams().get("redirect_uri"));
+
+            // 2. Owner recovers the account (bumps session epoch) before the callback arrives.
+            assertThat(exchange(HttpMethod.POST, "/api/v1/auth/sessions/revoke-all", token, null)
+                    .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+            // 3. Stale link callback is refused like an expired intent and creates no identity row.
+            HttpResponse<String> callback = sendCallback(
+                    code, auth.authorizeParams().get("state"), auth.stateCookieValue());
+            assertThat(callback.statusCode()).isEqualTo(302);
+            assertThat(callback.headers().firstValue("Location").orElse(""))
+                    .isEqualTo(APP_URL + "/auth/callback?error=OAUTH_FAILED");
+            assertThat(callback.headers().allValues("Set-Cookie"))
+                    .noneMatch(c -> c.startsWith("faultlens_refresh="));
+            assertThat(owner.queryForObject("SELECT count(*) FROM user_identities WHERE user_id = ?",
+                    Integer.class, userId)).isZero();
+        }
+
+        @Test
+        void googleSignInRacingRecoveryCannotYieldUsableSession() throws Exception {
+            authProperties.setRegistrationEnabled(false);
+
+            // 1. Recovery runs while the OIDC token exchange is in flight (before resolve starts):
+            //    foreign identity is deleted, callback refuses sign-in with no refresh cookie.
+            String suffix1 = shortId();
+            String password = "Google-Race-1!";
+            long user1 = createActivatedUser("gsr1-" + suffix1, "gsr1." + suffix1 + "@example.org", password, null);
+            String token1 = login("gsr1-" + suffix1, password).getBody().at("/data/token").asText();
+            String sub1 = "sub-gsr1-" + suffix1;
+            String foreignEmail1 = "intruder1." + suffix1 + "@gmail.com";
+            owner.update("INSERT INTO user_identities (user_id, provider, subject, email) VALUES (?, 'google', ?, ?)",
+                    user1, sub1, foreignEmail1);
+
+            oidc.setNextUser(new FakeUser(sub1, foreignEmail1, Boolean.TRUE, null, "en"));
+            AuthorizeResult auth1 = startAuthorize("/api/v1/auth/oauth2/authorize/google");
+            String code1 = oidc.issueCodeFor(
+                    auth1.authorizeParams().get("state"),
+                    auth1.authorizeParams().get("nonce"),
+                    auth1.authorizeParams().get("code_challenge"),
+                    auth1.authorizeParams().get("redirect_uri"));
+
+            CountDownLatch tokenEntered = new CountDownLatch(1);
+            CountDownLatch allowTokenReturn = new CountDownLatch(1);
+            oidc.pauseTokenExchange(tokenEntered, allowTokenReturn);
+            CompletableFuture<HttpResponse<String>> cb1Future = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return sendCallback(code1, auth1.authorizeParams().get("state"), auth1.stateCookieValue());
+                } catch (Exception ex) {
+                    throw new RuntimeException(ex);
+                }
+            });
+            assertThat(tokenEntered.await(20, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(exchange(HttpMethod.POST, "/api/v1/auth/sessions/revoke-all", token1, null)
+                    .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            allowTokenReturn.countDown();
+
+            HttpResponse<String> cb1 = cb1Future.get(20, TimeUnit.SECONDS);
+            assertThat(cb1.statusCode()).isEqualTo(302);
+            assertThat(cb1.headers().firstValue("Location").orElse(""))
+                    .isEqualTo(APP_URL + "/auth/callback?error=REGISTRATION_DISABLED");
+            assertThat(cb1.headers().allValues("Set-Cookie"))
+                    .noneMatch(c -> c.startsWith("faultlens_refresh="));
+            assertThat(owner.queryForObject("SELECT count(*) FROM user_identities WHERE user_id = ?",
+                    Integer.class, user1)).isZero();
+
+            // 2. Recovery runs AFTER GoogleAccountLinker.resolve commits under the user row lock
+            //    (capturing epoch 0) and BEFORE OAuthSuccessHandler issues the refresh cookie:
+            //    the issued cookie is bound to epoch 0 and rejected with 401 at /auth/refresh.
+            String suffix2 = shortId();
+            long user2 = createActivatedUser("gsr2-" + suffix2, "gsr2." + suffix2 + "@example.org", password, null);
+            String token2 = login("gsr2-" + suffix2, password).getBody().at("/data/token").asText();
+            String sub2 = "sub-gsr2-" + suffix2;
+            String foreignEmail2 = "intruder2." + suffix2 + "@gmail.com";
+            owner.update("INSERT INTO user_identities (user_id, provider, subject, email) VALUES (?, 'google', ?, ?)",
+                    user2, sub2, foreignEmail2);
+
+            oidc.setNextUser(new FakeUser(sub2, foreignEmail2, Boolean.TRUE, null, "en"));
+            AuthorizeResult auth2 = startAuthorize("/api/v1/auth/oauth2/authorize/google");
+            String code2 = oidc.issueCodeFor(
+                    auth2.authorizeParams().get("state"),
+                    auth2.authorizeParams().get("nonce"),
+                    auth2.authorizeParams().get("code_challenge"),
+                    auth2.authorizeParams().get("redirect_uri"));
+
+            CountDownLatch resolveDone = new CountDownLatch(1);
+            CountDownLatch allowIssue = new CountDownLatch(1);
+            doAnswer(inv -> {
+                LinkResult result = (LinkResult) inv.callRealMethod();
+                resolveDone.countDown();
+                assertThat(allowIssue.await(20, TimeUnit.SECONDS)).isTrue();
+                return result;
+            }).when(googleAccountLinker).resolve(any());
+
+            CompletableFuture<HttpResponse<String>> cb2Future = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return sendCallback(code2, auth2.authorizeParams().get("state"), auth2.stateCookieValue());
+                } catch (Exception ex) {
+                    throw new RuntimeException(ex);
+                }
+            });
+            assertThat(resolveDone.await(20, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(exchange(HttpMethod.POST, "/api/v1/auth/sessions/revoke-all", token2, null)
+                    .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            allowIssue.countDown();
+
+            HttpResponse<String> cb2 = cb2Future.get(20, TimeUnit.SECONDS);
+            assertThat(cb2.statusCode()).isEqualTo(302);
+            String staleRefresh = findSetCookie(cb2.headers().allValues("Set-Cookie"), "faultlens_refresh=");
+            HttpResponse<String> refreshed = NO_REDIRECT_HTTP.send(
+                    HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/refresh"))
+                            .header("Cookie", "faultlens_refresh=" + extractCookieValue(staleRefresh))
+                            .POST(HttpRequest.BodyPublishers.noBody())
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(refreshed.statusCode()).isEqualTo(401);
+            assertThat(owner.queryForObject("SELECT count(*) FROM user_identities WHERE user_id = ?",
+                    Integer.class, user2)).isZero();
+        }
+
         private AuthorizeResult startAuthorize(String pathAndQuery) throws Exception {
             return startAuthorizeWithLinkCookie(pathAndQuery, null);
         }
@@ -789,7 +949,8 @@ class GoogleLoginIT {
                     "faultlens:oauth-authz-req:*",
                     "faultlens:oauth-link-intent:*",
                     "faultlens:auth-rate:oauth-authorize-ip:*",
-                    "faultlens:login-failures:*")) {
+                    "faultlens:login-failures:*",
+                    "faultlens:refresh*")) {
                 Set<String> keys = redis.keys(pattern);
                 if (keys != null && !keys.isEmpty()) {
                     redis.delete(keys);
@@ -842,6 +1003,8 @@ class GoogleLoginIT {
         private final AtomicReference<TokenOverrides> nextOverrides = new AtomicReference<>(TokenOverrides.NONE);
         private final AtomicReference<String> lastVerifiedCodeVerifier = new AtomicReference<>();
         private final AtomicInteger tokenEndpointCalls = new AtomicInteger();
+        private final AtomicReference<CountDownLatch> tokenEntered = new AtomicReference<>();
+        private final AtomicReference<CountDownLatch> allowTokenReturn = new AtomicReference<>();
 
         FakeOidcProvider() throws Exception {
             KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
@@ -869,6 +1032,13 @@ class GoogleLoginIT {
             nextOverrides.set(TokenOverrides.NONE);
             lastVerifiedCodeVerifier.set(null);
             tokenEndpointCalls.set(0);
+            tokenEntered.set(null);
+            allowTokenReturn.set(null);
+        }
+
+        void pauseTokenExchange(CountDownLatch entered, CountDownLatch allowReturn) {
+            tokenEntered.set(entered);
+            allowTokenReturn.set(allowReturn);
         }
 
         void setNextUser(FakeUser user) {
@@ -936,6 +1106,17 @@ class GoogleLoginIT {
                 return;
             }
             lastVerifiedCodeVerifier.set(codeVerifier);
+
+            CountDownLatch entered = tokenEntered.getAndSet(null);
+            CountDownLatch allow = allowTokenReturn.getAndSet(null);
+            if (entered != null && allow != null) {
+                entered.countDown();
+                try {
+                    allow.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            }
 
             FakeUser user = issued.user();
             TokenOverrides ov = issued.overrides();

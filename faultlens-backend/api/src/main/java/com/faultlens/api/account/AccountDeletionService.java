@@ -104,6 +104,7 @@ public class AccountDeletionService {
 
     private final UserAccountRepository userRepository;
     private final AuthService authService;
+    private final AccountPasswordLock passwordLock;
     private final AuthProperties properties;
     private final AuthTokenService tokenService;
     private final AuthRateLimiter rateLimiter;
@@ -125,6 +126,7 @@ public class AccountDeletionService {
     public AccountDeletionService(
             UserAccountRepository userRepository,
             AuthService authService,
+            AccountPasswordLock passwordLock,
             AuthProperties properties,
             AuthTokenService tokenService,
             AuthRateLimiter rateLimiter,
@@ -143,6 +145,7 @@ public class AccountDeletionService {
             @Value("${faultlens.workspaces.purge-after-days:" + DEFAULT_PURGE_AFTER_DAYS + "}") int purgeAfterDays) {
         this.userRepository = userRepository;
         this.authService = authService;
+        this.passwordLock = passwordLock;
         this.properties = properties;
         this.tokenService = tokenService;
         this.rateLimiter = rateLimiter;
@@ -177,13 +180,13 @@ public class AccountDeletionService {
         superOwners.requireNotSuperOwner(userId, SELF_DELETION_REFUSED); // early: before a mail is sent
 
         if (user.hasPassword()) {
+            String verifiedHash = user.getPassword();
             // Verify password outside any DB transaction so BCrypt never holds a DB lock.
             if (!authService.verifyCurrentPassword(user, password)) {
                 throw new UnauthorizedException("Invalid credentials", "INVALID_CREDENTIALS");
             }
             retryOnNameClash(NAME_ATTEMPTS, attempt -> transaction.execute(status -> {
-                UserAccount locked = lockForDeletion(userId)
-                        .orElseThrow(() -> new BadCredentialsException("User not found"));
+                UserAccount locked = lockForPasswordDeletion(userId, verifiedHash);
                 anonymize(locked, lockDeletableWorkspaces(locked), attempt);
                 return DeleteOutcome.DELETED;
             }));
@@ -410,6 +413,26 @@ public class AccountDeletionService {
                         lockFailure.getClass().getSimpleName());
             }
         }
+    }
+
+    /**
+     * Locks in the order of the class comment (default workspace, then the live account via JDBC)
+     * and confirms the password hash has not changed since BCrypt ran outside the transaction.
+     */
+    private UserAccount lockForPasswordDeletion(long userId, String verifiedHash) {
+        defaultWorkspace.lockDefaultWorkspace();
+        AccountPasswordLock.CheckResult checked = passwordLock.lockAndVerifyHash(userId, verifiedHash);
+        if (checked.isMissingOrDeleted()) {
+            throw new BadCredentialsException("User not found");
+        }
+        if (!checked.matched()) {
+            throw new UnauthorizedException("Invalid credentials", "INVALID_CREDENTIALS");
+        }
+        UserAccount locked = checked.user();
+        requireSelfManaged(locked);
+        // Still under the account's lock; a refusal rolls the transaction back.
+        superOwners.requireNotSuperOwner(locked.getId(), SELF_DELETION_REFUSED);
+        return locked;
     }
 
     /** Locks in the order of the class comment: the default workspace, then the live account. */

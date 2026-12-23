@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -163,6 +164,20 @@ public class RefreshTokenStore {
             redis.delete(hashes.stream().map(h -> TOKEN_PREFIX + h).toList());
         }
         redis.delete(userKey);
+    }
+
+    /**
+     * Reads the user's current session epoch from Redis, failing closed (empty) when Redis is
+     * unreachable or the stored value cannot be parsed. Returns {@code 0} when no revocation has
+     * occurred yet.
+     */
+    public OptionalLong readEpoch(long userId) {
+        try {
+            return OptionalLong.of(currentEpoch(userId));
+        } catch (RuntimeException ex) {
+            log.warn("Session epoch unavailable for user {} (Redis)", userId, ex);
+            return OptionalLong.empty();
+        }
     }
 
     private long currentEpoch(long userId) {

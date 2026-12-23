@@ -18,8 +18,6 @@ import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
 import com.faultlens.common.exception.ConflictException;
 import com.faultlens.common.exception.FaultLensException;
-import java.sql.ResultSet;
-import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -71,7 +69,7 @@ class StaffAccountsTest {
     }
 
     @Test
-    void createsAnActiveManagedAccountThatMustChangeItsPassword() {
+    void createsAnActiveManagedAccountWithPendingEmailThatMustChangeItsPassword() {
         long id = staff.create(new NewAccount("ayse", "ayse@corp.test", "hash"), 20L);
 
         assertThat(id).isEqualTo(50L);
@@ -81,7 +79,10 @@ class StaffAccountsTest {
         assertThat(account.getManagedByWorkspaceId()).isEqualTo(20L);
         assertThat(account.isMustChangePassword()).isTrue();
         assertThat(account.getActivatedAt()).isNotNull();
+        assertThat(account.getEmail()).isNull();
         assertThat(account.getEmailVerifiedAt()).isNull();
+        assertThat(account.getPendingEmail()).isEqualTo("ayse@corp.test");
+        assertThat(account.getPendingEmailRequestedAt()).isNotNull();
         assertThat(account.isPlatformAdmin()).isFalse();
         assertThat(account.getRole()).isEqualTo("VIEWER");
         assertThat(account.getPassword()).isEqualTo("hash");
@@ -90,20 +91,19 @@ class StaffAccountsTest {
         verify(pendingAccounts, never()).purgeExpiredPending();
         staff.prepare("ayse", null, "temporary-1");
         verify(pendingAccounts).purgeExpiredPending();
-        // Holders of the address are read, never locked: deletions lock live accounts.
+        // Staff creation never locks or reads existing holders of the typed address.
         verify(jdbc, never()).query(contains("FOR UPDATE"), any(RowMapper.class), anyString(), anyString());
     }
 
     @Test
-    void theNameLocksAreThoseOfRegistrationUsernameFirst() {
+    void onlyTheUsernameAdvisoryLockIsTakenBecauseEmailGoesToPending() {
         staff.lockNames(new NewAccount("ayse", "ayse@corp.test", "hash"));
         staff.lockNames(new NewAccount("ali", null, "hash"));
 
         var order = inOrder(jdbc);
         order.verify(jdbc).queryForList(contains("pg_advisory_xact_lock"), eq(String.class), eq("username:ayse"));
-        order.verify(jdbc).queryForList(contains("pg_advisory_xact_lock"), eq(String.class), eq("email:ayse@corp.test"));
         order.verify(jdbc).queryForList(contains("pg_advisory_xact_lock"), eq(String.class), eq("username:ali"));
-        verify(jdbc, org.mockito.Mockito.times(3)).queryForList(contains("pg_advisory_xact_lock"), eq(String.class),
+        verify(jdbc, org.mockito.Mockito.times(2)).queryForList(contains("pg_advisory_xact_lock"), eq(String.class),
                 anyString());
     }
 
@@ -122,34 +122,9 @@ class StaffAccountsTest {
     }
 
     @Test
-    void anActiveHolderKeepsItsAddressAndANeverConfirmedRegistrationGivesWay() {
-        stubHolders(new Object[] {7L, "someone", true});
-        assertThatThrownBy(() -> staff.create(new NewAccount("ayse", "ayse@corp.test", "hash"), 20L))
-                .isInstanceOf(ConflictException.class).extracting("errorCode").isEqualTo("EMAIL_TAKEN");
+    void typedEmailDoesNotCheckOrRemoveExistingHolders() {
+        assertThat(staff.create(new NewAccount("ayse", "taken@corp.test", "hash"), 20L)).isEqualTo(50L);
+        verify(jdbc, never()).query(contains("lower(u.email) = lower(?)"), any(RowMapper.class), anyString(), anyString());
         verify(pendingAccounts, never()).deletePendingAndReleaseUsername(anyLong(), anyString());
-
-        stubHolders(new Object[] {8L, "pending-one", false});
-        when(pendingAccounts.tryLock(8L)).thenReturn(true);
-        when(pendingAccounts.deletePendingAndReleaseUsername(8L, "pending-one")).thenReturn(true);
-        assertThat(staff.create(new NewAccount("ayse", "ayse@corp.test", "hash"), 20L)).isEqualTo(50L);
-        verify(pendingAccounts).deletePendingAndReleaseUsername(8L, "pending-one");
-    }
-
-    @SuppressWarnings("unchecked")
-    private void stubHolders(Object[]... rows) {
-        when(jdbc.query(contains("lower(u.email) = lower(?)"), any(RowMapper.class), anyString(), anyString())).thenAnswer(inv -> {
-            RowMapper<?> mapper = inv.getArgument(1);
-            return List.of(rows).stream().map(row -> {
-                try {
-                    ResultSet rs = mock(ResultSet.class);
-                    when(rs.getLong("id")).thenReturn((Long) row[0]);
-                    when(rs.getString("username")).thenReturn((String) row[1]);
-                    when(rs.getBoolean("active")).thenReturn((Boolean) row[2]);
-                    return mapper.mapRow(rs, 0);
-                } catch (Exception ex) {
-                    throw new RuntimeException(ex);
-                }
-            }).toList();
-        });
     }
 }

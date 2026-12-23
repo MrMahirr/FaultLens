@@ -40,14 +40,15 @@ public final class WorkspaceMemberDtos {
 
     /**
      * One member of the workspace. {@code managed}: the workspace made the account (staff), so it may
-     * reset its password and removing it closes the account. {@code must_change_password} is only
-     * reported for such accounts (false for everyone else). {@code project_roles} lists the member's
-     * live projects of this workspace; owners and admins are admins of every project whatever is listed.
+     * reset its password and removing it closes the account. {@code pending_email} and
+     * {@code must_change_password} are only reported for such accounts (null / false for everyone else).
+     * {@code project_roles} lists the member's live projects of this workspace; owners and admins are
+     * admins of every project whatever is listed.
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record WorkspaceMemberResponse(long userId, String username, String email, WorkspaceRole role,
-                                          boolean managed, boolean mustChangePassword, Instant joinedAt,
-                                          List<ProjectRoleAssignment> projectRoles) {
+    public record WorkspaceMemberResponse(long userId, String username, String email, String pendingEmail,
+                                          WorkspaceRole role, boolean managed, boolean mustChangePassword,
+                                          Instant joinedAt, List<ProjectRoleAssignment> projectRoles) {
     }
 
     /**
