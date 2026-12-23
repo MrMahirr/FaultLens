@@ -6,6 +6,10 @@ services:
     image: faultlens-backend:latest
     container_name: faultlens-backend-prod
     restart: always
+    # The JVM heap is 75% of this limit (-XX:MaxRAMPercentage=75 in faultlens-backend/Dockerfile);
+    # memswap_limit equals mem_limit so the container cannot swap.
+    mem_limit: ${BACKEND_MEMORY:-3g}
+    memswap_limit: ${BACKEND_MEMORY:-3g}
     # Published on loopback only; host Nginx (deploy/nginx.conf) is the sole public entry point.
     ports:
       - "127.0.0.1:${BACKEND_PORT:-3500}:3500"
@@ -85,7 +89,7 @@ services:
 
   # Daily pg_dump of the database (P08); dumps in the faultlens_backups volume, 14 days kept.
   # Back up that volume (or BACKUP_DIR) off the host as well. One-off run:
-  #   docker compose -f docker-compose.prod.yml run --rm db-backup /pg-backup.sh --now
+  #   docker compose -f docker-compose.prod.yml run --rm db-backup --now
   db-backup:
     image: postgres:18-alpine
     restart: always
