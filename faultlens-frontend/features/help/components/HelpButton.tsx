@@ -46,7 +46,7 @@ export interface HelpButtonProps {
 export function HelpButton({ topic, className }: HelpButtonProps) {
   const t = useTranslations("help.ui");
   const topicText = useHelpTopic(topic);
-  const hintId = useId();
+  const descriptionId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -128,18 +128,25 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
       closeHintNow();
     };
 
-    const onViewportChange = () => {
+    const onScroll = (event: Event) => {
+      const button = buttonRef.current;
+      const target = event.target;
+      // A page scroll is dispatched on `document`, which contains the button as well.
+      if (button && target instanceof Node && target.contains(button)) closeHintNow();
+    };
+
+    const onResize = () => {
       closeHintNow();
     };
 
     document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("scroll", onViewportChange, true);
-    window.addEventListener("resize", onViewportChange);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
 
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("scroll", onViewportChange, true);
-      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
     };
   }, [hintOpen, closeHintNow]);
 
@@ -159,6 +166,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
 
   const onButtonPointerLeave = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.pointerType === "touch") return;
+    if (buttonRef.current && isFocusVisible(buttonRef.current)) return;
     scheduleClose();
   };
 
@@ -169,6 +177,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
 
   const onHintPointerLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "touch") return;
+    if (buttonRef.current && isFocusVisible(buttonRef.current)) return;
     scheduleClose();
   };
 
@@ -182,16 +191,20 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
     closeHintNow();
   };
 
+  const openPanel = () => {
+    // Ensure this trigger is the active element before HelpPanel captures its focus opener,
+    // even on browsers where clicking a button does not move focus first.
+    if (document.activeElement !== buttonRef.current) {
+      buttonRef.current?.focus({ preventScroll: true });
+    }
+    closeHintNow();
+    setInsideModal(Boolean(buttonRef.current?.closest('[aria-modal="true"]')));
+    setPanelOpen(true);
+  };
+
   const onClick = () => {
     if (!panelOpen) {
-      // Ensure this trigger is the active element before HelpPanel captures its focus opener,
-      // even on browsers where clicking a button does not move focus first.
-      if (document.activeElement !== buttonRef.current) {
-        buttonRef.current?.focus({ preventScroll: true });
-      }
-      closeHintNow();
-      setInsideModal(Boolean(buttonRef.current?.closest('[aria-modal="true"]')));
-      setPanelOpen(true);
+      openPanel();
     } else {
       closeHintNow();
       setPanelOpen(false);
@@ -207,7 +220,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
         aria-label={t("buttonLabel", { topic: topicText.title })}
         aria-haspopup="dialog"
         aria-expanded={panelOpen}
-        aria-describedby={hintOpen ? hintId : undefined}
+        aria-describedby={descriptionId}
         onPointerDown={onButtonPointerDown}
         onPointerEnter={onButtonPointerEnter}
         onPointerLeave={onButtonPointerLeave}
@@ -230,11 +243,17 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
         <CircleQuestionMark size={16} aria-hidden="true" />
       </button>
 
+      {/* Always mounted so screen readers get the summary immediately on focus; aria-hidden keeps
+          browse-mode navigation from reading it a second time while aria-describedby still does. */}
+      <span id={descriptionId} className="sr-only" aria-hidden="true">
+        {topicText.summary}
+      </span>
+
       {hintOpen && (
         <HelpHint
-          id={hintId}
           anchorRef={buttonRef}
           summary={topicText.summary}
+          onClick={openPanel}
           onPointerEnter={onHintPointerEnter}
           onPointerLeave={onHintPointerLeave}
         />

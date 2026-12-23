@@ -17,7 +17,7 @@ describe("HelpButton", () => {
     delete document.documentElement.dataset.motion;
   });
 
-  it("exposes accessible label, dialog attributes, type='button', and data-autofocus-skip", () => {
+  it("exposes accessible label, hidden description, dialog attributes, and button attrs", () => {
     render(<HelpButton topic="alarm-rule" />);
 
     const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
@@ -25,7 +25,14 @@ describe("HelpButton", () => {
     expect(button).toHaveAttribute("aria-haspopup", "dialog");
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveAttribute("data-autofocus-skip");
-    expect(button).not.toHaveAttribute("aria-describedby");
+
+    const descriptionId = button.getAttribute("aria-describedby");
+    expect(descriptionId).toBeTruthy();
+    const description = document.getElementById(descriptionId!);
+    expect(description).toHaveClass("sr-only");
+    expect(description).toHaveAttribute("aria-hidden", "true");
+    expect(description).toHaveTextContent(ALARM_RULE.summary);
+    expect(button).toHaveAccessibleDescription(ALARM_RULE.summary);
   });
 
   it("does not submit an enclosing form when clicked", () => {
@@ -48,16 +55,18 @@ describe("HelpButton", () => {
     expect(button).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("shows the summary hint in document.body after 250 ms and links aria-describedby", () => {
+  it("shows the hint in document.body after 250 ms without changing aria-describedby", () => {
     const { container } = render(<HelpButton topic="alarm-rule" />);
     const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+    const descriptionId = button.getAttribute("aria-describedby");
+    expect(descriptionId).toBeTruthy();
 
     fireEvent.pointerEnter(button, { pointerType: "mouse" });
     act(() => {
       vi.advanceTimersByTime(249);
     });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    expect(button).not.toHaveAttribute("aria-describedby");
+    expect(button).toHaveAttribute("aria-describedby", descriptionId);
 
     act(() => {
       vi.advanceTimersByTime(1);
@@ -65,7 +74,9 @@ describe("HelpButton", () => {
     const hint = screen.getByRole("tooltip");
     expect(hint).toHaveTextContent(ALARM_RULE.summary);
     expect(hint).toHaveTextContent(CLICK_FOR_STEPS);
-    expect(button).toHaveAttribute("aria-describedby", hint.id);
+    // Visible tooltip is not the described-by target; the always-mounted sr-only span stays linked.
+    expect(button).toHaveAttribute("aria-describedby", descriptionId);
+    expect(hint.id).not.toBe(descriptionId);
     // Portaled to document.body, outside the component's mount container.
     expect(hint.parentElement).toBe(document.body);
     expect(container).not.toContainElement(hint);
@@ -112,7 +123,7 @@ describe("HelpButton", () => {
       vi.advanceTimersByTime(200);
     });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    expect(button).not.toHaveAttribute("aria-describedby");
+    expect(button).toHaveAccessibleDescription(ALARM_RULE.summary);
   });
 
   it("closes the hint on Escape", () => {
@@ -127,7 +138,7 @@ describe("HelpButton", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    expect(button).not.toHaveAttribute("aria-describedby");
+    expect(button).toHaveAccessibleDescription(ALARM_RULE.summary);
   });
 
   it("closes only the hint on Escape inside a Modal even when focus is elsewhere", () => {
@@ -206,6 +217,25 @@ describe("HelpButton", () => {
     expect(screen.getByRole("dialog", { name: ALARM_RULE.title })).toBeInTheDocument();
   });
 
+  it("opens the help panel when clicking the hint and prevents mousedown blur", () => {
+    render(<HelpButton topic="alarm-rule" />);
+    const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+
+    fireEvent.pointerEnter(button, { pointerType: "mouse" });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    const hint = screen.getByRole("tooltip");
+
+    // preventDefault on mousedown stops the trigger button from blurring before click fires.
+    expect(fireEvent.mouseDown(hint)).toBe(false);
+    fireEvent.click(hint);
+
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("dialog", { name: ALARM_RULE.title })).toBeInTheDocument();
+  });
+
   it("shows the hint on keyboard focus only when :focus-visible matches", () => {
     render(<HelpButton topic="alarm-rule" />);
     const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
@@ -238,10 +268,44 @@ describe("HelpButton", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("closes the hint on scroll and resize", () => {
+  it("keeps the hint open on pointer leave while the button still matches :focus-visible", () => {
+    render(<HelpButton topic="alarm-rule" />);
+    const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+
+    vi.spyOn(button, "matches").mockReturnValue(true);
+    fireEvent.focus(button);
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    const hint = screen.getByRole("tooltip");
+
+    // Passing the pointer over and off the button must not close a keyboard-focused hint.
+    fireEvent.pointerEnter(button, { pointerType: "mouse" });
+    fireEvent.pointerLeave(button, { pointerType: "mouse" });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+    // Leaving the hint itself must also keep it open while :focus-visible still holds.
+    fireEvent.pointerEnter(hint, { pointerType: "mouse" });
+    fireEvent.pointerLeave(hint, { pointerType: "mouse" });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+    fireEvent.blur(button);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("closes the hint on ancestor/window scroll and resize, ignoring unrelated scrollers", () => {
     render(
-      <div data-testid="scroller">
-        <HelpButton topic="alarm-rule" />
+      <div>
+        <div data-testid="unrelated-scroller" />
+        <div data-testid="scroller">
+          <HelpButton topic="alarm-rule" />
+        </div>
       </div>,
     );
     const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
@@ -252,8 +316,21 @@ describe("HelpButton", () => {
     });
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
 
-    // Scroll on a nested container fires only in capture phase.
+    // An unrelated scrolling list must not dismiss the hint.
+    fireEvent.scroll(screen.getByTestId("unrelated-scroller"));
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+    // Scroll on an ancestor container fires only in capture phase and closes the hint.
     fireEvent.scroll(screen.getByTestId("scroller"));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+    fireEvent.pointerEnter(button, { pointerType: "mouse" });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+    fireEvent.scroll(document);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
     fireEvent.pointerEnter(button, { pointerType: "mouse" });
@@ -266,8 +343,7 @@ describe("HelpButton", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("clears pending timers on unmount and respects reduced motion", () => {
-    document.documentElement.dataset.motion = "off";
+  it("clears pending timers on unmount and toggles pop animation with motion setting", () => {
     const { unmount } = render(<HelpButton topic="alarm-rule" />);
     const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
 
@@ -275,10 +351,22 @@ describe("HelpButton", () => {
     act(() => {
       vi.advanceTimersByTime(250);
     });
-    expect(screen.getByRole("tooltip")).toHaveStyle({ animation: "none" });
+    expect(screen.getByRole("tooltip")).toHaveStyle({
+      animation: "pop var(--t-1) var(--ease) both",
+    });
 
     fireEvent.pointerLeave(button, { pointerType: "mouse" });
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+
+    document.documentElement.dataset.motion = "off";
+    render(<HelpButton topic="alarm-rule" />);
+    const buttonOff = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+
+    fireEvent.pointerEnter(buttonOff, { pointerType: "mouse" });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByRole("tooltip")).toHaveStyle({ animation: "none" });
   });
 });
