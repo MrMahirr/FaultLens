@@ -52,6 +52,7 @@ export function QuotaLimitsSection({ draft, onChange, disabled }: QuotaLimitsSec
                     key={field}
                     id={`sys-limit-${kind}-${field}`}
                     label={t(`fields.${field}`)}
+                    hint={field === "dailyLines" ? t("dailyLinesHint") : undefined}
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"

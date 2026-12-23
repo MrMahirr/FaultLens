@@ -94,6 +94,7 @@ export function WorkspaceUsageCard({ workspace }: { workspace: Workspace }) {
                     ? undefined
                     : t("resetsAt", { time: dates.dateTime(data.resetsAt) })
                 }
+                note={t("dailyLinesHint")}
               />
               <UsageMeterRow kind="projects" meter={data.projects} unlimited={data.unlimited} />
               <UsageMeterRow

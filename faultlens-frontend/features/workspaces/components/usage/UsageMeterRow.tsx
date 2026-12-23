@@ -15,6 +15,8 @@ interface UsageMeterRowProps {
   unlimited: boolean;
   /** Extra line under the bar (when the lines reset, what members count). */
   hint?: string;
+  /** Additional note below the status row (e.g. how daily lines are counted). */
+  note?: string;
 }
 
 const BAR_COLOR: Record<UsageLevel, string> = {
@@ -30,7 +32,7 @@ const BAR_COLOR: Record<UsageLevel, string> = {
  * never replaces them. Over the limit (a limit lowered below what exists) the bar stays full and
  * the numbers stay true. Unlimited has no bar; an unreadable counter says so instead of 0.
  */
-export function UsageMeterRow({ kind, meter, unlimited, hint }: UsageMeterRowProps) {
+export function UsageMeterRow({ kind, meter, unlimited, hint, note }: UsageMeterRowProps) {
   const t = useTranslations("workspaces.usage");
   const format = useFormatter();
   const labelId = useId();
@@ -96,6 +98,7 @@ export function UsageMeterRow({ kind, meter, unlimited, hint }: UsageMeterRowPro
         </span>
         {hint && <span className="t3 text-right">{hint}</span>}
       </div>
+      {note && <p className="xs t3">{note}</p>}
     </li>
   );
 }

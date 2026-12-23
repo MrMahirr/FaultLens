@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
 class JsonLogDecoderTest {
-    private final JsonLogDecoder decoder = new JsonLogDecoder(new ObjectMapper());
+    private final JsonLogDecoder decoder = new JsonLogDecoder(new ObjectMapper(), 5000);
 
     private List<PushedLog> decode(String json) {
         return decoder.decode(json.getBytes(StandardCharsets.UTF_8));
@@ -41,6 +41,24 @@ class JsonLogDecoderTest {
         assertThat(decode("{\"logs\":[{\"message\":\"a\"},{\"message\":\"b\"}]}")).hasSize(2);
         assertThat(decode("{\"message\":\"only one\"}")).singleElement()
                 .satisfies(log -> assertThat(log.severity()).isNull()); // left to the processor
+    }
+
+    @Test
+    void stopsAtTheRecordLimitBeforeMappingAnyRecord() {
+        JsonLogDecoder two = new JsonLogDecoder(new ObjectMapper(), 2);
+        byte[] three = "[1, 2, 3]".getBytes(StandardCharsets.UTF_8); // none of them is a record
+
+        assertThatThrownBy(() -> two.decode(three))
+                .isInstanceOfSatisfying(IngestRejectedException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo("TOO_MANY_RECORDS"));
+    }
+
+    @Test
+    void refusesATimestampOfTheWrongShapeAsInvalidInput() {
+        for (String timestamp : new String[] {"{}", "[1]", "1e300"}) {
+            assertThatThrownBy(() -> decode("[{\"message\":\"x\",\"timestamp\":" + timestamp + "}]")).as(timestamp)
+                    .isInstanceOf(IngestRejectedException.class);
+        }
     }
 
     @Test

@@ -241,6 +241,7 @@
       "limits": {
         "title": "Çalışma alanı başına limitler",
         "hint": "Bir çalışma alanının türüne göre taşıyabileceği en çok değerler. Bir limiti düşürmek hiçbir şeyi silmez: var olanlar kalır, kullanım limitin altına inene kadar yalnızca yeni eklemeler reddedilir.",
+        "dailyLinesHint": "Bir log kaydının başlayan her 4 KB'ı bir satır sayılır.",
         "kinds": {
           "personal": "Kişisel çalışma alanları",
           "company": "Firma çalışma alanları"

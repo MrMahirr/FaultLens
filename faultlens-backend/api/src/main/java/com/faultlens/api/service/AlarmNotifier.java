@@ -30,14 +30,15 @@ import org.springframework.stereotype.Service;
  * <p>{@code @Async}: these are outgoing network calls (Slack, SMTP, webhooks) that must not hold
  * up alarm processing. Project channels are sent once; personal channels go to every user who has
  * access to the project when the alarm is sent and opted in (P11 / 7). Each delivery is retried a
- * few times; one channel or recipient failing never stops the others. Personal outgoing sends are
- * bounded per project (concurrency, waiting queue, and wait time) so one project's alarm storm
- * cannot starve others or pile up virtual threads; project channels (in-app) take no permit.
+ * few times; one channel or recipient failing never stops the others. The personal part is bounded
+ * per project (alarms in flight, concurrent sends and wait time) so one project's alarm storm cannot
+ * starve others or pile up virtual threads; project channels (in-app) are outside of all bounds.
  */
 @Slf4j
 @Service
 public class AlarmNotifier {
-    static final int MAX_WAITING_SENDS_PER_PROJECT = 500;
+    /** Alarms in their personal part at once: loading the audience, waiting, sending or backing off. */
+    static final int MAX_IN_FLIGHT_ALARMS_PER_PROJECT = 500;
     static final Duration DEFAULT_PERMIT_WAIT_TIMEOUT = Duration.ofSeconds(30);
 
     private final ProjectAudienceLoader audiences;
@@ -46,7 +47,7 @@ public class AlarmNotifier {
     private final int attempts;
     private final long backoffMs;
     private final int maxConcurrentSendsPerProject;
-    private final int maxWaitingSendsPerProject;
+    private final int maxInFlightAlarmsPerProject;
     private final long permitWaitTimeoutMs;
     private final ProjectWarningThrottle unverifiedEmailWarnings;
     private final ProjectWarningThrottle droppedSendWarnings;
@@ -61,7 +62,7 @@ public class AlarmNotifier {
             @Value("${faultlens.alarms.notify-backoff-ms:2000}") long backoffMs,
             @Value("${faultlens.alarms.max-concurrent-sends-per-project:20}") int maxConcurrentSendsPerProject) {
         this(audiences, projectChannels, personalChannels, attempts, backoffMs,
-                maxConcurrentSendsPerProject, MAX_WAITING_SENDS_PER_PROJECT, DEFAULT_PERMIT_WAIT_TIMEOUT,
+                maxConcurrentSendsPerProject, MAX_IN_FLIGHT_ALARMS_PER_PROJECT, DEFAULT_PERMIT_WAIT_TIMEOUT,
                 new ProjectWarningThrottle(), new ProjectWarningThrottle());
     }
 
@@ -72,7 +73,7 @@ public class AlarmNotifier {
             int attempts,
             long backoffMs,
             int maxConcurrentSendsPerProject,
-            int maxWaitingSendsPerProject,
+            int maxInFlightAlarmsPerProject,
             Duration permitWaitTimeout,
             ProjectWarningThrottle unverifiedEmailWarnings,
             ProjectWarningThrottle droppedSendWarnings) {
@@ -82,7 +83,7 @@ public class AlarmNotifier {
         this.attempts = Math.max(1, attempts);
         this.backoffMs = Math.max(0, backoffMs);
         this.maxConcurrentSendsPerProject = Math.max(1, maxConcurrentSendsPerProject);
-        this.maxWaitingSendsPerProject = Math.max(0, maxWaitingSendsPerProject);
+        this.maxInFlightAlarmsPerProject = Math.max(1, maxInFlightAlarmsPerProject);
         this.permitWaitTimeoutMs = Math.max(0L, Objects.requireNonNull(permitWaitTimeout, "permitWaitTimeout").toMillis());
         this.unverifiedEmailWarnings = Objects.requireNonNull(unverifiedEmailWarnings, "unverifiedEmailWarnings");
         this.droppedSendWarnings = Objects.requireNonNull(droppedSendWarnings, "droppedSendWarnings");
@@ -102,6 +103,20 @@ public class AlarmNotifier {
         if (personal.isEmpty()) {
             return;
         }
+        ProjectLimiter limiter = limiterFor(projectId);
+        if (!limiter.inFlight().tryAcquire()) {
+            drop(projectId);
+            return;
+        }
+        try {
+            notifyPersonally(projectId, notification, personal, limiter);
+        } finally {
+            limiter.inFlight().release();
+        }
+    }
+
+    private void notifyPersonally(long projectId, Notification notification, List<PersonalChannel> personal,
+                                  ProjectLimiter limiter) {
         ProjectAudience audience = audienceOf(projectId);
         if (audience.unverifiedEmailCount() > 0 && hasEmailChannel(personal)
                 && unverifiedEmailWarnings.shouldLog(projectId)) {
@@ -118,7 +133,7 @@ public class AlarmNotifier {
                     return;
                 }
                 if (accepts(channel, recipient)
-                        && !withRetry(projectId, channel.type() + " → " + recipient.username(), attempts,
+                        && !withRetry(projectId, limiter, channel.type() + " → " + recipient.username(), attempts,
                                 () -> channel.send(named, recipient))) {
                     return;
                 }
@@ -182,22 +197,10 @@ public class AlarmNotifier {
 
     private ProjectLimiter limiterFor(long projectId) {
         return projectLimiters.computeIfAbsent(projectId,
-                id -> new ProjectLimiter(maxConcurrentSendsPerProject, maxWaitingSendsPerProject));
+                id -> new ProjectLimiter(maxConcurrentSendsPerProject, maxInFlightAlarmsPerProject));
     }
 
     private AcquireResult acquirePermit(ProjectLimiter limiter) {
-        try {
-            // Fair fast path: acquires without taking a waiting slot when free and nobody is queued.
-            if (limiter.permits().tryAcquire(0, TimeUnit.NANOSECONDS)) {
-                return AcquireResult.ACQUIRED;
-            }
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            return AcquireResult.INTERRUPTED;
-        }
-        if (!limiter.waitingSlots().tryAcquire()) {
-            return AcquireResult.DROPPED;
-        }
         try {
             return limiter.permits().tryAcquire(permitWaitTimeoutMs, TimeUnit.MILLISECONDS)
                     ? AcquireResult.ACQUIRED
@@ -205,8 +208,15 @@ public class AlarmNotifier {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return AcquireResult.INTERRUPTED;
-        } finally {
-            limiter.waitingSlots().release();
+        }
+    }
+
+    /** The personal notifications of an alarm over a bound: counted, and logged at most hourly per project. */
+    private void drop(long projectId) {
+        Metrics.counter("faultlens.alarms.notifications.dropped").increment();
+        if (droppedSendWarnings.shouldLog(projectId)) {
+            log.warn("Dropped personal alarm notifications for project {} because outgoing sends are saturated",
+                    projectId);
         }
     }
 
@@ -216,19 +226,14 @@ public class AlarmNotifier {
      * @return {@code false} when interrupted or a per-project send bound is hit, stopping the rest
      *         of this alarm's personal notifications
      */
-    private boolean withRetry(long projectId, String label, int tries, BooleanSupplier send) {
-        ProjectLimiter limiter = limiterFor(projectId);
+    private boolean withRetry(long projectId, ProjectLimiter limiter, String label, int tries, BooleanSupplier send) {
         for (int attempt = 1; attempt <= tries; attempt++) {
             AcquireResult acquired = acquirePermit(limiter);
             if (acquired == AcquireResult.INTERRUPTED) {
                 return false;
             }
             if (acquired == AcquireResult.DROPPED) {
-                Metrics.counter("faultlens.alarms.notifications.dropped").increment();
-                if (droppedSendWarnings.shouldLog(projectId)) {
-                    log.warn("Dropped personal alarm notifications for project {} because outgoing sends are saturated",
-                            projectId);
-                }
+                drop(projectId);
                 return false;
             }
             try {
@@ -263,9 +268,9 @@ public class AlarmNotifier {
         INTERRUPTED
     }
 
-    private record ProjectLimiter(Semaphore permits, Semaphore waitingSlots) {
-        ProjectLimiter(int maxConcurrent, int maxWaiting) {
-            this(new Semaphore(maxConcurrent, true), new Semaphore(maxWaiting, false));
+    private record ProjectLimiter(Semaphore permits, Semaphore inFlight) {
+        ProjectLimiter(int maxConcurrent, int maxInFlight) {
+            this(new Semaphore(maxConcurrent, true), new Semaphore(maxInFlight, false));
         }
     }
 }

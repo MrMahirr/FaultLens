@@ -1,6 +1,8 @@
 package com.faultlens.collector.service;
 
+import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.tenant.DailyLineQuota;
+import com.faultlens.common.tenant.QuotaLines;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -14,10 +16,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Counts the lines this instance has delivered per workspace and UTC day (P11 / 22): in memory per event,
- * and added to the {@link DailyLineQuota} in batches by {@link #flush()}, instead of one Redis call per
- * line. A batch whose adding fails goes back into the counter, so nothing is lost; one that succeeded is
- * taken out first, so nothing is counted twice. The day is part of the key: a backlog that built up while
+ * Counts the quota lines this instance has delivered per workspace and UTC day (P11 / 22): in memory
+ * per event via {@link QuotaLines#of} (every started 4 KB counts as one line), and added to the
+ * {@link DailyLineQuota} in batches by {@link #flush()}, instead of one Redis call per event. A batch
+ * whose adding fails goes back into the counter, so nothing is lost; one that succeeded is taken out
+ * first, so nothing is counted twice. The day is part of the key: a backlog that built up while
  * Redis was down is added to the day it was delivered on, and dropped once that counter is gone.
  */
 @Slf4j
@@ -43,10 +46,11 @@ class LineUsageRecorder {
         this.clock = clock;
     }
 
-    /** One delivered event (a multi-line event is one line). */
-    void count(Long workspaceId) {
+    /** Counts one delivered event by {@link QuotaLines#of} (every started 4 KB counts as one line). */
+    void count(Long workspaceId, LogEventDto event) {
         if (workspaceId != null) {
-            pending.computeIfAbsent(new Day(workspaceId, today()), key -> new AtomicLong()).incrementAndGet();
+            pending.computeIfAbsent(new Day(workspaceId, today()), key -> new AtomicLong())
+                    .addAndGet(QuotaLines.of(event));
         }
     }
 

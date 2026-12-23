@@ -329,7 +329,7 @@ class AlarmNotifierTest {
         };
         AlarmNotifier throttled = new AlarmNotifier(audiences, List.of(),
                 List.of(new SlackChannel(slack), email), 1, 0, 20,
-                AlarmNotifier.MAX_WAITING_SENDS_PER_PROJECT, AlarmNotifier.DEFAULT_PERMIT_WAIT_TIMEOUT,
+                AlarmNotifier.MAX_IN_FLIGHT_ALARMS_PER_PROJECT, AlarmNotifier.DEFAULT_PERMIT_WAIT_TIMEOUT,
                 new ProjectWarningThrottle(clock), new ProjectWarningThrottle(clock));
 
         when(audiences.load(7L)).thenReturn(new ProjectAudience("Acme / Shop",
@@ -386,7 +386,7 @@ class AlarmNotifierTest {
     void deliversInAppImmediatelyEvenWhenProjectPermitsAreAllTaken() throws Exception {
         AlarmNotifier limited = new AlarmNotifier(
                 audiences, List.of(new InAppChannel(inApp)), List.of(new SlackChannel(slack)),
-                1, 0, 1, 1, Duration.ofSeconds(5),
+                1, 0, 1, 2, Duration.ofSeconds(5),
                 new ProjectWarningThrottle(), new ProjectWarningThrottle());
         audience(recipient(1L, null, true, "https://hooks.slack.com/p7", false));
 
@@ -427,6 +427,7 @@ class AlarmNotifierTest {
             releasePermit.countDown();
             assertThat(blocker.join(Duration.ofSeconds(5))).isTrue();
             assertThat(mixed.join(Duration.ofSeconds(5))).isTrue();
+            assertThat(slackCalls.get()).isEqualTo(2);
         } finally {
             releasePermit.countDown();
             blocker.join(Duration.ofSeconds(5));
@@ -437,7 +438,7 @@ class AlarmNotifierTest {
     }
 
     @Test
-    void dropsPersonalNotificationsImmediatelyWhenWaitingBoundIsFullWithoutAffectingOtherProjects() throws Exception {
+    void dropsPersonalNotificationsImmediatelyWhenInFlightBoundIsFullWithoutAffectingOtherProjects() throws Exception {
         AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-23T10:00:00Z"));
         Clock clock = new Clock() {
             @Override
@@ -457,7 +458,7 @@ class AlarmNotifierTest {
         };
         AlarmNotifier limited = new AlarmNotifier(
                 audiences, List.of(), List.of(new SlackChannel(slack), email),
-                1, 0, 1, 1, Duration.ofSeconds(5),
+                1, 0, 1, 2, Duration.ofSeconds(5),
                 new ProjectWarningThrottle(clock), new ProjectWarningThrottle(clock));
 
         when(audiences.load(7L)).thenReturn(new ProjectAudience("Acme / Shop",
@@ -499,9 +500,10 @@ class AlarmNotifierTest {
                     () -> limited.notifyProject(7L, alarm, EnumSet.of(AlarmChannel.SLACK)));
             awaitTimedWaiting(waiter);
 
-            // Waiting bound (1) is full: returns immediately, stops remaining channels of this alarm, and counts once.
+            // In-flight bound (2) is full: returns immediately without loading the audience, and counts once.
             limited.notifyProject(7L, alarm, EnumSet.of(AlarmChannel.SLACK, AlarmChannel.EMAIL));
             verify(email, never()).send(any(), any());
+            verify(audiences, times(2)).load(7L);
             assertThat(registry.counter("faultlens.alarms.notifications.dropped").count()).isEqualTo(1.0);
 
             // Second drop within the same hour increments the counter but does not emit another WARN.
@@ -539,10 +541,10 @@ class AlarmNotifierTest {
     }
 
     @Test
-    void givesUpAfterWaitTimeoutAndFreesWaitingSlot() throws Exception {
+    void givesUpAfterWaitTimeoutAndFreesItsPlaceInFlight() throws Exception {
         AlarmNotifier limited = new AlarmNotifier(
                 audiences, List.of(), List.of(new SlackChannel(slack), email),
-                1, 0, 1, 1, Duration.ofMillis(200),
+                1, 0, 1, 2, Duration.ofMillis(200),
                 new ProjectWarningThrottle(), new ProjectWarningThrottle());
         audience(recipient(1L, "ops@example.com", true, "https://hooks.slack.com/p7", true));
 
@@ -570,12 +572,12 @@ class AlarmNotifierTest {
         try {
             assertThat(firstInFlight.await(5, TimeUnit.SECONDS)).isTrue();
 
-            // Waits for the 200 ms limit, gives up without calling email, and releases its waiting place.
+            // Waits for the 200 ms limit, gives up without calling email, and releases its place in flight.
             limited.notifyProject(7L, alarm, EnumSet.of(AlarmChannel.SLACK, AlarmChannel.EMAIL));
             verify(email, never()).send(any(), any());
             assertThat(registry.counter("faultlens.alarms.notifications.dropped").count()).isEqualTo(1.0);
 
-            // While the first send still holds the permit, a new waiter can take the freed waiting place.
+            // While the first send still holds the permit, a new waiter can take the freed place.
             third = Thread.startVirtualThread(
                     () -> limited.notifyProject(7L, alarm, EnumSet.of(AlarmChannel.SLACK)));
             awaitTimedWaiting(third);
@@ -593,6 +595,73 @@ class AlarmNotifierTest {
             }
             Metrics.removeRegistry(registry);
         }
+    }
+
+    @Test
+    void anAlarmSleepingInBackOffIsInFlightAndInterruptionReleasesIt() throws Exception {
+        AlarmNotifier limited = new AlarmNotifier(
+                audiences, List.of(new InAppChannel(inApp)), List.of(new SlackChannel(slack)),
+                2, 30_000, 20, 1, Duration.ofSeconds(5),
+                new ProjectWarningThrottle(), new ProjectWarningThrottle());
+        audience(recipient(1L, null, true, "https://hooks.slack.com/p7", false));
+        CountDownLatch firstAttempt = new CountDownLatch(1);
+        when(slack.sendNotification(anyString(), anyString())).thenAnswer(inv -> {
+            firstAttempt.countDown();
+            return false;
+        }).thenReturn(true);
+
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        Metrics.addRegistry(registry);
+        Notification alarm = Notification.of(TITLE, MESSAGE);
+        Thread sleeping = Thread.startVirtualThread(
+                () -> limited.notifyProject(7L, alarm, EnumSet.of(AlarmChannel.SLACK)));
+        try {
+            assertThat(firstAttempt.await(5, TimeUnit.SECONDS)).isTrue();
+            awaitTimedWaiting(sleeping);
+
+            // No send permit is held, yet the alarm is dropped before its audience is loaded.
+            limited.notifyProject(7L, alarm, EnumSet.of(AlarmChannel.IN_APP, AlarmChannel.SLACK));
+            verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), anyString());
+            verify(audiences, times(1)).load(7L);
+            assertThat(registry.counter("faultlens.alarms.notifications.dropped").count()).isEqualTo(1.0);
+
+            sleeping.interrupt();
+            assertThat(sleeping.join(Duration.ofSeconds(5))).isTrue();
+
+            limited.notifyProject(7L, alarm, EnumSet.of(AlarmChannel.SLACK));
+            verify(audiences, times(2)).load(7L);
+            assertThat(registry.counter("faultlens.alarms.notifications.dropped").count()).isEqualTo(1.0);
+        } finally {
+            sleeping.interrupt();
+            sleeping.join(Duration.ofSeconds(5));
+            Metrics.removeRegistry(registry);
+        }
+    }
+
+    @Test
+    void releasesThePlaceInFlightAfterSuccessFailureAndAFailedAudienceLoad() {
+        AlarmNotifier single = new AlarmNotifier(
+                audiences, List.of(), List.of(new SlackChannel(slack)),
+                1, 0, 1, 1, Duration.ofSeconds(5),
+                new ProjectWarningThrottle(), new ProjectWarningThrottle());
+        ProjectAudience audience = new ProjectAudience("Acme / Shop",
+                List.of(recipient(1L, null, true, "https://hooks.slack.com/p7", false)));
+        when(audiences.load(7L))
+                .thenReturn(audience)
+                .thenReturn(audience)
+                .thenThrow(new RuntimeException("database down"))
+                .thenReturn(audience);
+        when(slack.sendNotification(anyString(), anyString()))
+                .thenReturn(true)
+                .thenThrow(new RuntimeException("slack down"))
+                .thenReturn(true);
+
+        for (int i = 0; i < 4; i++) {
+            single.notifyProject(7L, Notification.of(TITLE, MESSAGE), EnumSet.of(AlarmChannel.SLACK));
+        }
+
+        verify(audiences, times(4)).load(7L);
+        verify(slack, times(3)).sendNotification(anyString(), anyString());
     }
 
     private static void awaitTimedWaiting(Thread thread) {

@@ -211,9 +211,12 @@ error codes of these endpoints.
             "sources": { "used": 1, "limit": 5 } } }
 ```
 
-`members.used` is the number the limit for invitations is held against (members plus open, unexpired
-invitations). `daily_lines.used` is `null` while the counter cannot be read; every `limit` is `null` and
-`unlimited` is `true` for a super owner's workspace. `resets_at` is the next UTC midnight.
+`daily_lines` counts every started 4 KB (4,096 UTF-8 bytes) of each log event — the longer of
+`raw_line` and `message`, plus all label keys and values, at least 1 line per event — because the
+quota protects the shared disk from oversized events. `members.used` is the number the limit for
+invitations is held against (members plus open, unexpired invitations). `daily_lines.used` is `null`
+while the counter cannot be read; every `limit` is `null` and `unlimited` is `true` for a super
+owner's workspace. `resets_at` is the next UTC midnight.
 
 **Notices.** When a workspace has used 80 % and when it has used up 100 % of its daily lines, its live
 owners and admins are told once per UTC day and threshold: by e-mail (verified addresses only, in the
@@ -652,7 +655,9 @@ ms), `severity`, `stack_trace`, `service_name`, `namespace`, `pod_name`, `contai
 `attributes` (string map, max 32). `service_name`, `namespace`, `pod_name`, `container_name`, and
 `cluster` are truncated to 255 characters without splitting surrogate pairs, and `\u0000` (NUL)
 characters are stripped from all texts and attributes (and from collected lines in the processor)
-before storage.
+before storage. Attribute keys are truncated to 255 characters too; when two keys become the same,
+the last one wins. A missing `timestamp`, one before 1970 or one more than a day ahead of the server
+clock is replaced by the current time (collected lines likewise).
 
 **OTLP mapping:** body → message; `exception.stacktrace` → stack trace; `service.name`,
 `k8s.namespace.name`, `k8s.pod.name`, `k8s.container.name` / `container.name`, `k8s.cluster.name`
@@ -666,8 +671,16 @@ before storage.
 | `403 API_KEY_NO_SOURCE` | key not bound to an existing HTTP source |
 | `409 SOURCE_DISABLED` | the source is disabled |
 | `413 TOO_MANY_RECORDS` / `PAYLOAD_TOO_LARGE` | > `faultlens.ingest.max-records` (5000) / > `faultlens.ingest.max-body-bytes` (5 MB) |
-| `503 INGEST_UNAVAILABLE` + `Retry-After` | Kafka did not acknowledge within `faultlens.ingest.kafka-timeout-ms` (5 s); retry |
-| `429 QUOTA_EXCEEDED` + `Retry-After` | The workspace's daily log line limit (set per workspace type in the platform settings) would be passed by this request. The whole request is refused and nothing is counted, so a smaller one may still fit; `Retry-After` is the time until the next UTC midnight, when the count starts again. A workspace owned by a super owner has no limit but is counted. If Redis is down the logs are accepted |
+| `413 PAYLOAD_TOO_LARGE` | the records expand to more than `faultlens.ingest.max-expanded-bytes` (32 MiB): OTLP resource attributes and stack traces are copied into every record. Counted are the copied attribute entries, built exception messages and each event's text and labels. Nothing is counted or sent; send smaller batches |
+| `413 RECORD_TOO_LARGE` | a record whose event, as JSON, is over 1,000,000 bytes and would not fit into a Kafka request (control characters take 6 bytes each); the message names the record index, nothing is counted or sent |
+| `503 INGEST_UNAVAILABLE` + `Retry-After` | Kafka did not acknowledge within `faultlens.ingest.kafka-timeout-ms` (5 s); retry. Daily lines are given back for records whose send failed or never started (a send that failed with a timeout may still have been written); those still pending may yet be delivered and stay counted |
+| `429 INGEST_BUSY` + `Retry-After: 1` | too many requests are being processed at once: more than `faultlens.ingest.max-concurrent-requests` (4) on the instance or `faultlens.ingest.max-concurrent-requests-per-workspace` (2) of the workspace, after waiting up to 2 s (at once when 16 requests of the instance or 4 of the workspace already wait). Nothing is counted or sent; retry |
+| `429 QUOTA_EXCEEDED` + `Retry-After` | The workspace's daily log line limit (set per workspace type in the platform settings) would be passed by this request. Every started 4 KB (4,096 UTF-8 bytes) of each event (the longer of `raw_line` and `message`, plus all label keys and values, minimum 1) counts as one line because the quota protects the shared disk; `accepted`, per-request record limits and ingest metrics still count records. The whole request is refused and nothing is counted, so a smaller one may still fit; `Retry-After` is the time until the next UTC midnight, when the count starts again. A workspace owned by a super owner has no limit but is counted. If Redis is down the logs are accepted |
+
+**OpenTelemetry Collector:** a request may hold at most 5,000 records, so set the batch processor to
+`send_batch_size: 5000` and `send_batch_max_size: 5000` (the maximum must not be below the size,
+whose default is 8192). Compressed request bodies are not decoded at present, so set
+`compression: none` on the `otlphttp` exporter (its default is gzip).
 
 Metric: `faultlens_ingest_records_total{source, format=json|otlp, result=accepted|rejected}`.
 

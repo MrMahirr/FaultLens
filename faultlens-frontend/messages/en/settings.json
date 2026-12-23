@@ -241,6 +241,7 @@
       "limits": {
         "title": "Limits per workspace",
         "hint": "What one workspace may hold, by type. Lowering a limit deletes nothing: what exists stays, and only new additions are refused until usage is below the limit.",
+        "dailyLinesHint": "Every started 4 KB of a log entry counts as one line.",
         "kinds": {
           "personal": "Personal workspaces",
           "company": "Company workspaces"

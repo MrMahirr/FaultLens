@@ -59,6 +59,9 @@ describe("WorkspaceUsageCard", () => {
     expect(meterEl).toHaveAttribute("aria-valuemax", "10000");
     expect(meterEl).toHaveAttribute("aria-valuetext", expect.stringContaining("%10 kullanıldı"));
     expect(within(row).getByText(/Sıfırlanma:/)).toBeInTheDocument();
+    expect(
+      within(row).getByText("Bir log kaydının başlayan her 4 KB'ı bir satır sayılır."),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/log istekleri reddediliyor/)).not.toBeInTheDocument();
     expect(within(rowOf("Üyeler")).getByText("Bekleyen davetler de sayılır.")).toBeInTheDocument();
   });
@@ -111,6 +114,9 @@ describe("WorkspaceUsageCard", () => {
     expect(within(lines).getByTestId("usage-dailyLines-numbers")).toHaveTextContent("1.234");
     expect(within(lines).getByText("Sınırsız")).toBeInTheDocument();
     expect(within(lines).queryByText(/Sıfırlanma/)).not.toBeInTheDocument();
+    expect(
+      within(lines).getByText("Bir log kaydının başlayan her 4 KB'ı bir satır sayılır."),
+    ).toBeInTheDocument();
   });
 
   it("says the counter is unavailable instead of showing 0", async () => {

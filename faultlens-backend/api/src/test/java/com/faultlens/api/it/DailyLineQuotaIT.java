@@ -190,6 +190,31 @@ class DailyLineQuotaIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aSingleLargeRecordIsRefusedWith429WhenTooFewLinesRemain() {
+        limit(5);
+        Space space = space();
+
+        assertThat(push(space, 3).getStatusCode().value()).isEqualTo(202);
+        // 9000 bytes + labels (~20 bytes) = 3 quota lines, but only 2 remain.
+        ResponseEntity<JsonNode> refused = pushRecords(space, List.of(
+                Map.of("message", "x".repeat(9_000), "severity", "INFO")));
+
+        assertThat(refused.getStatusCode().value()).isEqualTo(429);
+        assertThat(refused.getBody().at("/error/code").asText()).isEqualTo("QUOTA_EXCEEDED");
+        long retryAfter = Long.parseLong(refused.getHeaders().getFirst("Retry-After"));
+        assertThat(retryAfter).isBetween(1L, 86_400L);
+        assertThat(quota.used(space.workspace).orElseThrow()).isEqualTo(3);
+
+        // A single 2-line record (5000 bytes + labels) fits in the remaining 2 lines and reports 1 record accepted.
+        ResponseEntity<JsonNode> accepted = pushRecords(space, List.of(
+                Map.of("message", "x".repeat(5_000), "severity", "INFO")));
+        assertThat(accepted.getStatusCode().value()).isEqualTo(202);
+        assertThat(accepted.getBody().at("/data/accepted").asInt()).isEqualTo(1);
+        assertThat(quota.used(space.workspace).orElseThrow()).isEqualTo(5);
+        assertThat(quota.exhausted(Set.of(space.workspace))).containsExactly(space.workspace);
+    }
+
+    @Test
     void linesAlreadyDeliveredAreAddedWithoutRefusalAndExhaustTheWorkspace() {
         limit(5);
         long workspace = tenants.workspace();
@@ -233,6 +258,10 @@ class DailyLineQuotaIT extends AbstractIntegrationTest {
         for (int i = 0; i < lines; i++) {
             records.add(Map.of("message", "quota line " + i, "severity", "INFO"));
         }
+        return pushRecords(space, records);
+    }
+
+    private ResponseEntity<JsonNode> pushRecords(Space space, List<Map<String, Object>> records) {
         return exchangeWithProjectHeader(null, HttpMethod.POST, "/api/v1/ingest/logs", space.key, records);
     }
 }

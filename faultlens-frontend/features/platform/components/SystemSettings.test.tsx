@@ -51,6 +51,15 @@ describe("SystemSettings limits", () => {
 
     expect(await screen.findByText("Çalışma alanı başına limitler")).toBeInTheDocument();
     expect(field("Kişisel", "dailyLines")).toHaveValue("1000");
+    expect(field("Kişisel", "dailyLines")).toHaveAccessibleDescription(
+      "Bir log kaydının başlayan her 4 KB'ı bir satır sayılır.",
+    );
+    expect(field("Firma", "dailyLines")).toHaveAccessibleDescription(
+      "Bir log kaydının başlayan her 4 KB'ı bir satır sayılır.",
+    );
+    expect(
+      screen.getAllByText("Bir log kaydının başlayan her 4 KB'ı bir satır sayılır."),
+    ).toHaveLength(2);
     expect(field("Firma", "members")).toHaveValue("50");
     expect(screen.getByText(/hiçbir şeyi silmez/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Değişiklikleri kaydet" })).toBeDisabled();

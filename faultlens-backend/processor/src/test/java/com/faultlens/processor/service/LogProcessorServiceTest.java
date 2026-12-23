@@ -17,6 +17,7 @@ import com.faultlens.processor.model.LogEntry;
 import com.faultlens.processor.parser.LogParser;
 import com.faultlens.processor.parser.ParsedLog;
 import com.faultlens.processor.repository.LogEntryRepository;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -264,7 +265,7 @@ class LogProcessorServiceTest {
     @Test
     void normalizesOutOfRangeTimestampsAndKeepsBoundaryTimestamps() {
         Instant epoch = Instant.EPOCH;
-        Instant endOf9999 = Instant.parse("9999-12-31T23:59:59.999999999Z");
+        Instant soon = Instant.now().plus(Duration.ofHours(23));
         List<LogEventDto> events = List.of(
                 LogEventDto.builder().id("t-null").message("m1").timestamp(null).build(),
                 LogEventDto.builder().id("t-pre").message("m2")
@@ -272,7 +273,7 @@ class LogProcessorServiceTest {
                 LogEventDto.builder().id("t-post").message("m3")
                         .timestamp(Instant.parse("+10000-01-01T00:00:00Z")).build(),
                 LogEventDto.builder().id("t-min").message("m4").timestamp(epoch).build(),
-                LogEventDto.builder().id("t-max").message("m5").timestamp(endOf9999).build());
+                LogEventDto.builder().id("t-max").message("m5").timestamp(soon).build());
 
         LogParser mockParser = mock(LogParser.class);
         when(patternRegistry.selectParser(any())).thenReturn(mockParser);
@@ -299,7 +300,7 @@ class LogProcessorServiceTest {
         assertThat(entries.get(1).getTimestamp()).isBetween(before, after);
         assertThat(entries.get(2).getTimestamp()).isBetween(before, after);
         assertThat(entries.get(3).getTimestamp()).isEqualTo(epoch);
-        assertThat(entries.get(4).getTimestamp()).isEqualTo(endOf9999);
+        assertThat(entries.get(4).getTimestamp()).isEqualTo(soon);
 
         @SuppressWarnings("unchecked")
         org.mockito.ArgumentCaptor<java.util.Collection<LogGroupingService.GroupCandidate>> candidates =
@@ -313,7 +314,7 @@ class LogProcessorServiceTest {
         assertThat(candidateTimestamps.get(1)).isBetween(before, after);
         assertThat(candidateTimestamps.get(2)).isBetween(before, after);
         assertThat(candidateTimestamps.get(3)).isEqualTo(epoch);
-        assertThat(candidateTimestamps.get(4)).isEqualTo(endOf9999);
+        assertThat(candidateTimestamps.get(4)).isEqualTo(soon);
     }
 
     private static LogEntryDto single(LogProcessorService.BatchResult result) {

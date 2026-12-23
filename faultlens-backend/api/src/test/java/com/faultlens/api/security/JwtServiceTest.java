@@ -39,9 +39,13 @@ class JwtServiceTest {
 
     @Test
     void refusesToStartWithThePublishedExampleSecret() {
-        assertThatThrownBy(() -> new JwtService("faultlens-secret-change-in-production-needs-256-bits-minimum", 60_000))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("example value");
+        for (String published : List.of(
+                "faultlens-secret-change-in-production-needs-256-bits-minimum",
+                "loglens-secret-change-in-production-needs-256-bits-minimum")) {
+            assertThatThrownBy(() -> new JwtService(published, 60_000))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("example value");
+        }
     }
 
     @Test

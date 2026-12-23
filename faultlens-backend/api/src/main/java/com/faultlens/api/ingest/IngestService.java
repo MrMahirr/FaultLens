@@ -9,6 +9,7 @@ import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.tenant.DailyLineQuota;
 import com.faultlens.common.tenant.DailyLineQuota.Reservation;
+import com.faultlens.common.tenant.QuotaLines;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.text.LogTextSanitizer;
 import com.faultlens.common.text.LogTimestamps;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -36,8 +38,9 @@ import org.springframework.stereotype.Service;
  * are not).
  *
  * <p>P11 / 22: after the checks and before Kafka the request reserves its lines in the workspace's
- * daily quota. Over the limit the whole request is {@code 429 QUOTA_EXCEEDED} and nothing is counted;
- * when Kafka does not acknowledge, the lines are given back, so a retry is not counted twice.
+ * daily quota. Over the limit the whole request is {@code 429 QUOTA_EXCEEDED} and nothing is counted.
+ * When Kafka does not acknowledge, the lines of events whose send failed or never started are given
+ * back; a send still pending may yet be delivered, so it stays counted.
  */
 @Slf4j
 @Service
@@ -50,6 +53,7 @@ public class IngestService {
     private final LogSourceRepository sources;
     private final CollectorOrchestrator orchestrator;
     private final DailyLineQuota dailyLines;
+    private final EventSizeLimit sizeLimit = new EventSizeLimit();
     private final int maxRecords;
     private final int maxMessageChars;
     private final long kafkaTimeoutMs;
@@ -72,47 +76,72 @@ public class IngestService {
      * Publishes the records of one request under the key's source.
      *
      * @param format "json" or "otlp" (metrics label)
+     * @param budget the request's, already charged by its decoder
      * @return number of records accepted
      */
-    public int ingest(Long sourceId, List<PushedLog> records, String format) {
+    int ingest(Long sourceId, List<PushedLog> records, String format, ExpansionBudget budget) {
         LogSource source = requirePushSource(sourceId);
         if (records.isEmpty()) {
             return 0;
         }
         if (records.size() > maxRecords) {
             reject(sourceId, format, records.size());
-            throw new IngestRejectedException(HttpStatus.CONTENT_TOO_LARGE, "TOO_MANY_RECORDS",
-                    "At most " + maxRecords + " records per request (got " + records.size() + ")");
+            throw IngestRejectedException.tooManyRecords(maxRecords);
         }
 
         List<LogEventDto> events = new ArrayList<>(records.size());
+        long quotaLines = 0;
         for (int i = 0; i < records.size(); i++) {
             PushedLog record = records.get(i);
+            // Raw lengths before cleaning, which scans and copies a text however little of it is kept.
+            long rawChars = rawLength(record);
+            charge(budget, rawChars, sourceId, format, records.size());
             String cleanedMessage = LogTextSanitizer.stripNul(record.message());
             if (cleanedMessage == null || cleanedMessage.isBlank()) {
                 reject(sourceId, format, records.size());
                 throw new IngestRejectedException(HttpStatus.BAD_REQUEST, "INVALID_LOG_RECORD",
                         "Record " + i + " has no message");
             }
-            events.add(toEvent(source, record, format));
+            LogEventDto event = toEvent(source, record, format);
+            if (!sizeLimit.fits(event)) {
+                reject(sourceId, format, records.size());
+                throw new IngestRejectedException(HttpStatus.CONTENT_TOO_LARGE, "RECORD_TOO_LARGE",
+                        "Record " + i + " is too large to be queued");
+            }
+            long bytes = QuotaLines.bytesOf(event);
+            // Only what the event measures beyond the raw text, so nothing is charged twice.
+            charge(budget, Math.max(0, bytes - rawChars), sourceId, format, records.size());
+            events.add(event);
+            quotaLines += QuotaLines.ofBytes(bytes);
         }
 
-        Reservation reservation = dailyLines.reserve(source.getWorkspaceId(), records.size());
+        Reservation reservation = dailyLines.reserve(source.getWorkspaceId(), quotaLines);
         if (!reservation.accepted()) {
             reject(sourceId, format, records.size());
             throw new IngestRejectedException(HttpStatus.TOO_MANY_REQUESTS, DailyLineQuota.CODE,
                     "This workspace has used up its daily log line limit; it counts again after midnight UTC",
                     reservation.retryAfterSeconds(), null);
         }
+        List<CompletableFuture<?>> sends = new ArrayList<>(events.size());
         try {
-            CompletableFuture.allOf(events.stream().map(producer::send).toArray(CompletableFuture[]::new))
+            // A synchronous throw leaves this and the later events unsent, as does a send that blocked
+            // until the timeout had passed.
+            long started = System.nanoTime();
+            for (LogEventDto event : events) {
+                if (System.nanoTime() - started >= TimeUnit.MILLISECONDS.toNanos(kafkaTimeoutMs)) {
+                    throw new TimeoutException("Sending took longer than " + kafkaTimeoutMs + " ms");
+                }
+                sends.add(producer.send(event));
+            }
+            CompletableFuture.allOf(sends.toArray(CompletableFuture[]::new))
                     .get(kafkaTimeoutMs, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ex) {
+            // Before the flag is set again: the Redis call would not wait on an interrupted thread.
+            releaseUnstored(reservation, events, sends);
             Thread.currentThread().interrupt();
-            dailyLines.release(reservation);
             throw unavailable(sourceId, format, records.size(), ex);
         } catch (Exception ex) {
-            dailyLines.release(reservation);
+            releaseUnstored(reservation, events, sends);
             throw unavailable(sourceId, format, records.size(), ex);
         }
 
@@ -120,6 +149,26 @@ public class IngestService {
         Metrics.counter("faultlens.ingest.records", "source", sourceId.toString(), "format", format,
                 "result", "accepted").increment(records.size());
         return records.size();
+    }
+
+    /**
+     * Gives back the lines of the events whose send failed or never started. A future that failed
+     * with a timeout can still have been written; its lines are given back too.
+     *
+     * @param sends the futures of the first {@code sends.size()} events
+     */
+    private void releaseUnstored(Reservation reservation, List<LogEventDto> events,
+                                 List<CompletableFuture<?>> sends) {
+        long lines = 0;
+        for (int i = 0; i < events.size(); i++) {
+            if (i >= sends.size() || sends.get(i).isCompletedExceptionally()) {
+                lines += QuotaLines.of(events.get(i));
+            }
+        }
+        if (lines > 0) {
+            dailyLines.release(new Reservation(true, reservation.workspaceId(), lines, reservation.day(),
+                    reservation.retryAfterSeconds()));
+        }
     }
 
     private LogSource requirePushSource(Long sourceId) {
@@ -157,7 +206,7 @@ public class IngestService {
                     .filter(e -> e.getKey() != null && e.getValue() != null)
                     .limit(MAX_ATTRIBUTES)
                     .forEach(e -> labels.put(
-                            LogTextSanitizer.stripNul(e.getKey()),
+                            LogTextSanitizer.sanitizeMetadata(e.getKey()),
                             LogTextSanitizer.truncateWithEllipsis(
                                     LogTextSanitizer.stripNul(e.getValue()), MAX_ATTRIBUTE_VALUE)));
         }
@@ -198,6 +247,29 @@ public class IngestService {
             case "CRITICAL", "CRIT", "FATAL", "ALERT", "EMERG", "EMERGENCY" -> Severity.CRITICAL;
             default -> null;
         };
+    }
+
+    private static long rawLength(PushedLog record) {
+        long chars = length(record.message()) + length(record.stackTrace()) + length(record.serviceName())
+                + length(record.namespace()) + length(record.podName()) + length(record.containerName())
+                + length(record.cluster());
+        if (record.attributes() != null) {
+            for (Map.Entry<String, String> attribute : record.attributes().entrySet()) {
+                chars += length(attribute.getKey()) + length(attribute.getValue());
+            }
+        }
+        return chars;
+    }
+
+    private static long length(String value) {
+        return value == null ? 0 : value.length();
+    }
+
+    private static void charge(ExpansionBudget budget, long bytes, Long sourceId, String format, int count) {
+        if (!budget.tryCharge(bytes)) {
+            reject(sourceId, format, count);
+            throw budget.exceeded();
+        }
     }
 
     private IngestRejectedException unavailable(Long sourceId, String format, int count, Exception cause) {

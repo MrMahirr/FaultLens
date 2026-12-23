@@ -47,7 +47,8 @@ import org.springframework.stereotype.Service;
  * {@link HostSourcePermissions the permission}. The API refuses such sources too, but rows can be
  * older than that check, and the permission can be taken away while a source runs.
  *
- * <p>P11 / 22: each delivered event counts as a line for its workspace ({@link LineUsageRecorder}).
+ * <p>P11 / 22: each delivered event counts toward its workspace's daily lines ({@link LineUsageRecorder},
+ * {@link com.faultlens.common.tenant.QuotaLines}).
  * {@link #enforceQuota()} adds the counts to the daily quota and stops the running sources of workspaces
  * that have used it up; they are handed back with a {@code QUOTA_EXCEEDED} health error (not a halt), no
  * source of such a workspace starts, and they start by themselves at a later reconcile once the UTC day
@@ -458,7 +459,7 @@ public class CollectorOrchestrator {
             // A line that Kafka did not take is not used up; the callback only bumps a counter.
             producer.send(event).whenComplete((result, error) -> {
                 if (error == null) {
-                    usage.count(source.getWorkspaceId());
+                    usage.count(source.getWorkspaceId(), event);
                 }
             });
         });

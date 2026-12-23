@@ -10,6 +10,9 @@ import java.util.Set;
  * The log lines a workspace may take in per UTC day (P11 / 22). The collector does not know the
  * limits; the api module implements this, in Redis, so that all instances count together.
  *
+ * <p>Every started 4 KB of a log event counts as one line ({@link QuotaLines#of}), so oversized
+ * events cannot fill the shared disk within a workspace's quota.
+ *
  * <p>The quota never costs logs: when the counter or the limits cannot be read, lines are accepted,
  * nothing is reported as used up and the usage is unknown.
  */

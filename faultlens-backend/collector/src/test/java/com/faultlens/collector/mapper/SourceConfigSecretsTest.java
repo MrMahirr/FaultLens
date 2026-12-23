@@ -245,9 +245,10 @@ class SourceConfigSecretsTest {
         SecretCipher cipher1 = new SecretCipher("k1", key1);
         SecretCipher cipher2 = new SecretCipher("k2", key2, Map.of("k1", key1));
 
+        // "!" and "." never occur in base64url, so doesNotContain cannot hit ciphertext by chance.
         String plain = "{\"host\":\"93.184.216.34\",\"port\":22,\"username\":\"deploy\","
-                + "\"hosts\":[{\"host\":\"a\",\"password\":\"p1\"},{\"host\":\"b\",\"password\":\"p2\"}],"
-                + "\"tokens\":[\"tok1\",\"\",42,true,null],"
+                + "\"hosts\":[{\"host\":\"a\",\"password\":\"p1!\"},{\"host\":\"b\",\"password\":\"p2!\"}],"
+                + "\"tokens\":[\"tok1\",\"\",42.5,true,null],"
                 + "\"password\":12345,\"secret\":true,\"apiKey\":null,"
                 + "\"tags\":[\"prod\",\"eu\"]}";
 
@@ -278,19 +279,19 @@ class SourceConfigSecretsTest {
         String encPw = enc.get("password").asText();
         String encSecret = enc.get("secret").asText();
 
-        assertThat(encHost0).startsWith("enc:v1:k1:").doesNotContain("p1");
-        assertThat(encHost1).startsWith("enc:v1:k1:").doesNotContain("p2");
+        assertThat(encHost0).startsWith("enc:v1:k1:").doesNotContain("p1!");
+        assertThat(encHost1).startsWith("enc:v1:k1:").doesNotContain("p2!");
         assertThat(encTok0).startsWith("enc:v1:k1:").doesNotContain("tok1");
-        assertThat(encTok2).startsWith("enc:v1:k1:").doesNotContain("42");
+        assertThat(encTok2).startsWith("enc:v1:k1:").doesNotContain("42.5");
         assertThat(encTok3).startsWith("enc:v1:k1:").doesNotContain("true");
         assertThat(encPw).startsWith("enc:v1:k1:").doesNotContain("12345");
         assertThat(encSecret).startsWith("enc:v1:k1:").doesNotContain("true");
 
         // Verify exact AAD binding for array element paths (swapping indices must fail).
-        assertThat(cipher1.decrypt(encHost0, SecretAad.logSource(10L, "hosts[0].password"))).isEqualTo("p1");
-        assertThat(cipher1.decrypt(encHost1, SecretAad.logSource(10L, "hosts[1].password"))).isEqualTo("p2");
+        assertThat(cipher1.decrypt(encHost0, SecretAad.logSource(10L, "hosts[0].password"))).isEqualTo("p1!");
+        assertThat(cipher1.decrypt(encHost1, SecretAad.logSource(10L, "hosts[1].password"))).isEqualTo("p2!");
         assertThat(cipher1.decrypt(encTok0, SecretAad.logSource(10L, "tokens[0]"))).isEqualTo("tok1");
-        assertThat(cipher1.decrypt(encTok2, SecretAad.logSource(10L, "tokens[2]"))).isEqualTo("42");
+        assertThat(cipher1.decrypt(encTok2, SecretAad.logSource(10L, "tokens[2]"))).isEqualTo("42.5");
         assertThat(cipher1.decrypt(encTok3, SecretAad.logSource(10L, "tokens[3]"))).isEqualTo("true");
         assertThat(cipher1.decrypt(encPw, SecretAad.logSource(10L, "password"))).isEqualTo("12345");
         assertThat(cipher1.decrypt(encSecret, SecretAad.logSource(10L, "secret"))).isEqualTo("true");
@@ -308,9 +309,9 @@ class SourceConfigSecretsTest {
         // decryptSecrets returns the encrypted legacy scalars as strings while preserving non-secret types and null.
         JsonNode decrypted = json.readTree(SourceConfigSecrets.decryptSecrets(encryptedJson, 10L, cipher1));
         assertThat(decrypted.get("port").isNumber()).isTrue();
-        assertThat(decrypted.get("hosts").get(0).get("password").asText()).isEqualTo("p1");
+        assertThat(decrypted.get("hosts").get(0).get("password").asText()).isEqualTo("p1!");
         assertThat(decrypted.get("tokens").get(0).asText()).isEqualTo("tok1");
-        assertThat(decrypted.get("tokens").get(2).asText()).isEqualTo("42");
+        assertThat(decrypted.get("tokens").get(2).asText()).isEqualTo("42.5");
         assertThat(decrypted.get("tokens").get(3).asText()).isEqualTo("true");
         assertThat(decrypted.get("tokens").get(4).isNull()).isTrue();
         assertThat(decrypted.get("password").asText()).isEqualTo("12345");

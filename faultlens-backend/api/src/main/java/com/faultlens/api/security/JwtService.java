@@ -28,7 +28,8 @@ public class JwtService {
     static final int MIN_SECRET_BYTES = 32;
     /** Secrets that were committed to this repository; anyone could forge tokens with them. */
     static final Set<String> PUBLISHED_SECRETS = Set.of(
-            "faultlens-secret-change-in-production-needs-256-bits-minimum");
+            "faultlens-secret-change-in-production-needs-256-bits-minimum",
+            "loglens-secret-change-in-production-needs-256-bits-minimum");
 
     private final SecretKey key;
     private final long expirationMs;

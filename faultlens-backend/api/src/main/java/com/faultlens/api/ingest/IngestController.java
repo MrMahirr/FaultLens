@@ -2,6 +2,7 @@ package com.faultlens.api.ingest;
 
 import com.faultlens.api.security.ApiKeyAuthFilter;
 import com.faultlens.common.dto.ApiResponse;
+import com.faultlens.common.tenant.TenantContext;
 import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -42,13 +43,19 @@ public class IngestController {
     private final JsonLogDecoder jsonDecoder;
     private final OtlpLogDecoder otlpDecoder;
     private final int maxBodyBytes;
+    private final long maxExpandedBytes;
+    private final IngestSlots slots;
 
     public IngestController(IngestService service, JsonLogDecoder jsonDecoder, OtlpLogDecoder otlpDecoder,
-                            @Value("${faultlens.ingest.max-body-bytes:5242880}") int maxBodyBytes) {
+                            IngestSlots slots,
+                            @Value("${faultlens.ingest.max-body-bytes:5242880}") int maxBodyBytes,
+                            @Value("${faultlens.ingest.max-expanded-bytes:33554432}") long maxExpandedBytes) {
         this.service = service;
         this.jsonDecoder = jsonDecoder;
         this.otlpDecoder = otlpDecoder;
         this.maxBodyBytes = maxBodyBytes;
+        this.maxExpandedBytes = maxExpandedBytes;
+        this.slots = slots;
     }
 
     @PostMapping(path = "/api/v1/ingest/logs", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -58,9 +65,12 @@ public class IngestController {
             schema = @Schema(implementation = IngestLogRequest.class)))
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ResponseEntity<ApiResponse<Map<String, Integer>>> ingestJson(HttpServletRequest request) throws IOException {
-        List<PushedLog> records = jsonDecoder.decode(readBody(request));
-        int accepted = service.ingest(sourceOf(request), records, "json");
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.ok(Map.of("accepted", accepted)));
+        byte[] body = readBody(request); // before the slot: a slow upload must not hold one
+        try (IngestSlots.Slot slot = acquireSlot()) {
+            List<PushedLog> records = jsonDecoder.decode(body);
+            int accepted = service.ingest(sourceOf(request), records, "json", new ExpansionBudget(maxExpandedBytes));
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.ok(Map.of("accepted", accepted)));
+        }
     }
 
     // One OTLP operation with two encodings: both handlers share the id (OpenApiConfig).
@@ -69,7 +79,11 @@ public class IngestController {
             content = @Content(mediaType = "application/x-protobuf", schema = @Schema(type = "string", format = "binary")))
     @PostMapping(path = "/v1/logs", consumes = "application/x-protobuf", produces = "application/x-protobuf")
     public ResponseEntity<byte[]> ingestOtlpProtobuf(HttpServletRequest request) throws IOException {
-        service.ingest(sourceOf(request), otlpDecoder.decodeProtobuf(readBody(request)), "otlp");
+        byte[] body = readBody(request);
+        try (IngestSlots.Slot slot = acquireSlot()) {
+            ExpansionBudget budget = new ExpansionBudget(maxExpandedBytes);
+            service.ingest(sourceOf(request), otlpDecoder.decodeProtobuf(body, budget), "otlp", budget);
+        }
         return ResponseEntity.ok().contentType(PROTOBUF)
                 .body(ExportLogsServiceResponse.getDefaultInstance().toByteArray());
     }
@@ -81,8 +95,17 @@ public class IngestController {
                     description = "OTLP/HTTP JSON (resourceLogs[].scopeLogs[].logRecords[]), see opentelemetry-proto")))
     @PostMapping(path = "/v1/logs", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> ingestOtlpJson(HttpServletRequest request) throws IOException {
-        service.ingest(sourceOf(request), otlpDecoder.decodeJson(readBody(request)), "otlp");
+        byte[] body = readBody(request);
+        try (IngestSlots.Slot slot = acquireSlot()) {
+            ExpansionBudget budget = new ExpansionBudget(maxExpandedBytes);
+            service.ingest(sourceOf(request), otlpDecoder.decodeJson(body, budget), "otlp", budget);
+        }
         return ResponseEntity.ok(Map.of()); // ExportLogsServiceResponse with no partial_success
+    }
+
+    /** A slot of the workspace of the API key (its filter set the tenant context). */
+    private IngestSlots.Slot acquireSlot() {
+        return slots.acquire(TenantContext.requireProjectScope().workspaceId());
     }
 
     private static Long sourceOf(HttpServletRequest request) {

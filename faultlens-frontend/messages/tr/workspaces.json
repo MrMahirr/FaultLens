@@ -229,6 +229,7 @@
         "unknown": "Sayaç şu an okunamıyor"
       },
       "resetsAt": "Sıfırlanma: {time} (00:00 UTC)",
+      "dailyLinesHint": "Bir log kaydının başlayan her 4 KB'ı bir satır sayılır.",
       "membersHint": "Bekleyen davetler de sayılır.",
       "linesFull": "Bugünkü log satırı hakkı doldu: log istekleri reddediliyor ve kaynaklar sıfırlanmaya kadar duraklıyor. Toplanan SSH ve dosya kaynakları bu arada yazılanları atlar.",
       "error": "Kullanım yüklenemedi.",

@@ -14,14 +14,23 @@ import io.opentelemetry.proto.logs.v1.SeverityNumber;
 import io.opentelemetry.proto.resource.v1.Resource;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import tools.jackson.databind.ObjectMapper;
 
 class OtlpLogDecoderTest {
     private static final long NANOS = 1_762_509_600_123_456_789L; // 2025-11-07T10:00:00.123456789Z
 
-    private final OtlpLogDecoder decoder = new OtlpLogDecoder(new ObjectMapper());
+    private final OtlpLogDecoder decoder = new OtlpLogDecoder(new ObjectMapper(), 5000);
+
+    private static ExpansionBudget budget() {
+        return new ExpansionBudget(32L * 1024 * 1024);
+    }
 
     private static KeyValue attr(String key, String value) {
         return KeyValue.newBuilder().setKey(key).setValue(AnyValue.newBuilder().setStringValue(value)).build();
@@ -48,7 +57,7 @@ class OtlpLogDecoderTest {
                                                 .setValue(AnyValue.newBuilder().setIntValue(3))))))
                 .build();
 
-        List<PushedLog> logs = decoder.decodeProtobuf(request.toByteArray());
+        List<PushedLog> logs = decoder.decodeProtobuf(request.toByteArray(), budget());
 
         assertThat(logs).hasSize(1);
         PushedLog log = logs.getFirst();
@@ -75,7 +84,7 @@ class OtlpLogDecoderTest {
                     {"observedTimeUnixNano":"%d","severityText":"fatal","body":{"stringValue":"out of memory"}}
                   ]}]}]}""".formatted(NANOS, NANOS);
 
-        List<PushedLog> logs = decoder.decodeJson(json.getBytes(StandardCharsets.UTF_8));
+        List<PushedLog> logs = decoder.decodeJson(json.getBytes(StandardCharsets.UTF_8), budget());
 
         assertThat(logs).hasSize(2);
         assertThat(logs.get(0).severity()).isEqualTo(Severity.WARN);
@@ -88,7 +97,7 @@ class OtlpLogDecoderTest {
     @Test
     void usesTheExceptionWhenTheRecordHasNoBody() {
         PushedLog log = OtlpLogDecoder.toPushedLog(0, 17, null, null, new java.util.LinkedHashMap<>(java.util.Map.of(
-                "exception.type", "java.net.SocketTimeoutException", "exception.message", "Read timed out")));
+                "exception.type", "java.net.SocketTimeoutException", "exception.message", "Read timed out")), budget());
 
         assertThat(log.message()).isEqualTo("java.net.SocketTimeoutException: Read timed out");
         assertThat(log.timestamp()).isNull();
@@ -107,9 +116,97 @@ class OtlpLogDecoderTest {
 
     @Test
     void rejectsGarbage() {
-        assertThatThrownBy(() -> decoder.decodeProtobuf(new byte[] {(byte) 0xff, 0x01, 0x02}))
+        assertThatThrownBy(() -> decoder.decodeProtobuf(new byte[] {(byte) 0xff, 0x01, 0x02}, budget()))
                 .isInstanceOf(IngestRejectedException.class).hasMessageContaining("OTLP");
-        assertThatThrownBy(() -> decoder.decodeJson("{not json".getBytes(StandardCharsets.UTF_8)))
+        assertThatThrownBy(() -> decoder.decodeJson("{not json".getBytes(StandardCharsets.UTF_8), budget()))
                 .isInstanceOf(IngestRejectedException.class);
+    }
+
+    /** A resource with these attributes and {@code records} records that have no body. */
+    private static byte[] bodyless(int records, List<KeyValue> resource) {
+        ScopeLogs.Builder scope = ScopeLogs.newBuilder();
+        for (int i = 0; i < records; i++) {
+            scope.addLogRecords(LogRecord.getDefaultInstance());
+        }
+        return ExportLogsServiceRequest.newBuilder()
+                .addResourceLogs(ResourceLogs.newBuilder()
+                        .setResource(Resource.newBuilder().addAllAttributes(resource))
+                        .addScopeLogs(scope))
+                .build().toByteArray();
+    }
+
+    private static String bodylessJson(int records, String resourceAttributes) {
+        return "{\"resourceLogs\":[{\"resource\":{\"attributes\":[" + resourceAttributes + "]},"
+                + "\"scopeLogs\":[{\"logRecords\":[" + String.join(",", Collections.nCopies(records, "{}")) + "]}]}]}";
+    }
+
+    private static String jsonAttr(String key, String value) {
+        return "{\"key\":\"" + key + "\",\"value\":{\"stringValue\":\"" + value + "\"}}";
+    }
+
+    private static void assertRefused(ThrowingCallable decode, String code) {
+        assertThatThrownBy(decode).isInstanceOfSatisfying(IngestRejectedException.class, ex -> {
+            assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
+            assertThat(ex.getErrorCode()).isEqualTo(code);
+        });
+    }
+
+    @Test
+    void skipsAKvlistItemWithoutAKey() {
+        String json = """
+                {"resourceLogs":[{"scopeLogs":[{"logRecords":[{"body":{"kvlistValue":{"values":[
+                  {"value":{"stringValue":"orphan"}},"text",{"key":"a","value":{"stringValue":"b"}}]}}}]}]}]}""";
+
+        assertThat(decoder.decodeJson(json.getBytes(StandardCharsets.UTF_8), budget()))
+                .singleElement().satisfies(log -> assertThat(log.message()).isEqualTo("{a=b}"));
+    }
+
+    @Test
+    void answers400ForNodesOfTheWrongShape() {
+        for (String record : new String[] {
+                "{\"body\":{\"stringValue\":{}}}", "{\"severityText\":[]}", "{\"timeUnixNano\":{}}",
+                "{\"timeUnixNano\":1e300}", "{\"attributes\":[{\"key\":{},\"value\":{\"stringValue\":\"v\"}}]}"}) {
+            byte[] json = ("{\"resourceLogs\":[{\"scopeLogs\":[{\"logRecords\":[" + record + "]}]}]}")
+                    .getBytes(StandardCharsets.UTF_8);
+
+            assertThatThrownBy(() -> decoder.decodeJson(json, budget())).as(record)
+                    .isInstanceOfSatisfying(IngestRejectedException.class,
+                            ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+    }
+
+    @Test
+    void refusesASharedExceptionTextThatEveryRecordWouldCopy() {
+        String large = "x".repeat(100_000);
+        byte[] proto = bodyless(1_000, List.of(attr("exception.type", "Boom"), attr("exception.message", large)));
+        String json = bodylessJson(1_000, jsonAttr("exception.type", "Boom") + "," + jsonAttr("exception.message", large));
+        ExpansionBudget small = new ExpansionBudget(1_000_000);
+
+        assertRefused(() -> decoder.decodeProtobuf(proto, small), "PAYLOAD_TOO_LARGE");
+        assertRefused(() -> decoder.decodeJson(json.getBytes(StandardCharsets.UTF_8), new ExpansionBudget(1_000_000)),
+                "PAYLOAD_TOO_LARGE");
+    }
+
+    @Test
+    void refusesManyResourceAttributesCopiedForManyRecords() {
+        List<KeyValue> resource = IntStream.range(0, 1_000).mapToObj(i -> attr("a" + i, "v")).toList();
+        String jsonResource = IntStream.range(0, 1_000).mapToObj(i -> jsonAttr("a" + i, "v"))
+                .collect(Collectors.joining(","));
+        byte[] proto = bodyless(1_000, resource);
+        byte[] json = bodylessJson(1_000, jsonResource).getBytes(StandardCharsets.UTF_8);
+
+        assertRefused(() -> decoder.decodeProtobuf(proto, budget()), "PAYLOAD_TOO_LARGE");
+        assertRefused(() -> decoder.decodeJson(json, budget()), "PAYLOAD_TOO_LARGE");
+    }
+
+    @Test
+    void stopsAtTheRecordLimitBeforeMappingFurtherRecords() {
+        OtlpLogDecoder two = new OtlpLogDecoder(new ObjectMapper(), 2);
+
+        assertThat(two.decodeProtobuf(bodyless(2, List.of()), budget())).hasSize(2);
+        assertRefused(() -> two.decodeProtobuf(bodyless(3, List.of()), budget()), "TOO_MANY_RECORDS");
+        assertThat(two.decodeJson(bodylessJson(2, "").getBytes(StandardCharsets.UTF_8), budget())).hasSize(2);
+        assertRefused(() -> two.decodeJson(bodylessJson(3, "").getBytes(StandardCharsets.UTF_8), budget()),
+                "TOO_MANY_RECORDS");
     }
 }
