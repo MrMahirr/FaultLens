@@ -1,0 +1,237 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent as ReactFocusEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { CircleQuestionMark } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { cn } from "@/shared/lib/utils";
+import { useHelpTopic } from "../hooks/useHelpTopic";
+import type { HelpTopicId } from "../types/help.types";
+import { HelpHint } from "./HelpHint";
+
+const OPEN_DELAY_MS = 250;
+const CLOSE_DELAY_MS = 150;
+
+function isFocusVisible(element: HTMLElement): boolean {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return false;
+  }
+}
+
+export interface HelpButtonProps {
+  topic: HelpTopicId;
+  className?: string;
+}
+
+/**
+ * Contextual help trigger rendered beside a page or dialog title. Hovering or keyboard-focusing
+ * reveals a short summary (`HelpHint`); clicking toggles the help panel state.
+ */
+export function HelpButton({ topic, className }: HelpButtonProps) {
+  const t = useTranslations("help.ui");
+  const topicText = useHelpTopic(topic);
+  const hintId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ignoreNextMouseRef = useRef(false);
+
+  const [hintOpen, setHintOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+
+  const clearOpenTimer = useCallback(() => {
+    if (openTimerRef.current !== null) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+  }, []);
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    clearOpenTimer();
+    clearCloseTimer();
+  }, [clearOpenTimer, clearCloseTimer]);
+
+  const closeHintNow = useCallback(() => {
+    clearTimers();
+    setHintOpen(false);
+  }, [clearTimers]);
+
+  const scheduleOpen = useCallback(() => {
+    if (panelOpen) return;
+    clearCloseTimer();
+    if (hintOpen || openTimerRef.current !== null) return;
+    openTimerRef.current = setTimeout(() => {
+      openTimerRef.current = null;
+      setHintOpen(true);
+    }, OPEN_DELAY_MS);
+  }, [panelOpen, hintOpen, clearCloseTimer]);
+
+  const scheduleClose = useCallback(() => {
+    clearOpenTimer();
+    if (!hintOpen || closeTimerRef.current !== null) return;
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setHintOpen(false);
+    }, CLOSE_DELAY_MS);
+  }, [hintOpen, clearOpenTimer]);
+
+  useEffect(() => clearTimers, [clearTimers]);
+
+  useEffect(() => {
+    if (!hintOpen) return;
+
+    // Capture phase ensures Escape dismisses only the hint before Modal's bubble-phase listener,
+    // even when the pointer is hovering and focus lives elsewhere inside the dialog.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeHintNow();
+    };
+
+    const onViewportChange = () => {
+      closeHintNow();
+    };
+
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("scroll", onViewportChange, true);
+    window.addEventListener("resize", onViewportChange);
+
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("scroll", onViewportChange, true);
+      window.removeEventListener("resize", onViewportChange);
+    };
+  }, [hintOpen, closeHintNow]);
+
+  const onButtonPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "touch") {
+      ignoreNextMouseRef.current = true;
+      closeHintNow();
+    }
+  };
+
+  const onButtonPointerEnter = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "touch") {
+      ignoreNextMouseRef.current = true;
+      clearOpenTimer();
+      return;
+    }
+    ignoreNextMouseRef.current = false;
+    scheduleOpen();
+  };
+
+  const onButtonMouseEnter = () => {
+    if (ignoreNextMouseRef.current) return;
+    scheduleOpen();
+  };
+
+  const onButtonPointerLeave = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === "touch") return;
+    scheduleClose();
+  };
+
+  const onButtonMouseLeave = () => {
+    if (ignoreNextMouseRef.current) return;
+    scheduleClose();
+  };
+
+  const onHintPointerEnter = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "touch") return;
+    clearCloseTimer();
+  };
+
+  const onHintMouseEnter = () => {
+    if (ignoreNextMouseRef.current) return;
+    clearCloseTimer();
+  };
+
+  const onHintPointerLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "touch") return;
+    scheduleClose();
+  };
+
+  const onHintMouseLeave = () => {
+    if (ignoreNextMouseRef.current) return;
+    scheduleClose();
+  };
+
+  const onFocus = (event: ReactFocusEvent<HTMLButtonElement>) => {
+    if (isFocusVisible(event.currentTarget)) {
+      scheduleOpen();
+    }
+  };
+
+  const onBlur = () => {
+    closeHintNow();
+  };
+
+  const onClick = () => {
+    closeHintNow();
+    setPanelOpen((open) => !open);
+  };
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        data-autofocus-skip=""
+        aria-label={t("buttonLabel", { topic: topicText.title })}
+        aria-haspopup="dialog"
+        aria-expanded={panelOpen}
+        aria-describedby={hintOpen ? hintId : undefined}
+        onPointerDown={onButtonPointerDown}
+        onPointerEnter={onButtonPointerEnter}
+        onPointerLeave={onButtonPointerLeave}
+        onMouseEnter={onButtonMouseEnter}
+        onMouseLeave={onButtonMouseLeave}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onClick={onClick}
+        className={cn(
+          "btn btn-ghost btn-sm btn-icon relative shrink-0",
+          // Expand touch hit area to 44 px at <=760 px without inflating the header's visual size.
+          "[@media(max-width:760px)]:before:content-['']",
+          "[@media(max-width:760px)]:before:absolute",
+          "[@media(max-width:760px)]:before:left-1/2",
+          "[@media(max-width:760px)]:before:top-1/2",
+          "[@media(max-width:760px)]:before:-translate-x-1/2",
+          "[@media(max-width:760px)]:before:-translate-y-1/2",
+          "[@media(max-width:760px)]:before:size-[44px]",
+          className,
+        )}
+      >
+        <CircleQuestionMark size={16} aria-hidden="true" />
+      </button>
+
+      {hintOpen && (
+        <HelpHint
+          id={hintId}
+          anchorRef={buttonRef}
+          summary={topicText.summary}
+          onPointerEnter={onHintPointerEnter}
+          onPointerLeave={onHintPointerLeave}
+          onMouseEnter={onHintMouseEnter}
+          onMouseLeave={onHintMouseLeave}
+        />
+      )}
+    </>
+  );
+}
