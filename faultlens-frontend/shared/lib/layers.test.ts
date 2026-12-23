@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { isTopLayer, pushLayer, removeLayer, type LayerToken } from "./layers";
+import { describe, expect, it, vi } from "vitest";
+import {
+  isTopLayer,
+  pushLayer,
+  removeLayer,
+  subscribeLayers,
+  trackNewLayers,
+  type LayerToken,
+} from "./layers";
 
 describe("layers", () => {
   it("marks only the most recently pushed layer as topmost", () => {
@@ -46,5 +53,32 @@ describe("layers", () => {
     removeLayer(active);
     removeLayer(active);
     expect(isTopLayer(active)).toBe(false);
+  });
+
+  it("reports whether a layer opened since tracking started is still open", () => {
+    const before = pushLayer();
+    const hasNewLayer = trackNewLayers();
+    expect(hasNewLayer()).toBe(false);
+
+    const after = pushLayer();
+    expect(hasNewLayer()).toBe(true);
+
+    removeLayer(after);
+    expect(hasNewLayer()).toBe(false);
+    removeLayer(before);
+  });
+
+  it("notifies subscribers when the stack changes, until they unsubscribe", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeLayers(listener);
+
+    const token = pushLayer();
+    removeLayer(token);
+    removeLayer(token);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    removeLayer(pushLayer());
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

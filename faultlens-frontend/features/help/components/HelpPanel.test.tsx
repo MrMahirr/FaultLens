@@ -1,16 +1,17 @@
 import { http, HttpResponse } from "msw";
 import { NextIntlClientProvider } from "next-intl";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateRuleModal } from "@/features/alarms/components/CreateRuleModal";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { MESSAGES, type Messages } from "@/messages";
+import { Modal } from "@/shared/components/ui/Modal";
 import { DESKTOP_QUERY } from "@/shared/hooks/useMediaQuery";
 import { DEFAULT_THEME, type ThemeId } from "@/shared/lib/theme";
 import { useUIStore } from "@/shared/store/ui.store";
 import { API, ok, server } from "@/test/msw/server";
-import { act, fireEvent, render, screen, within } from "@/test/rtl";
+import { act, fireEvent, render, screen, waitFor, within } from "@/test/rtl";
 import { renderWithQuery, signInAs } from "@/test/utils";
 import { HELP_TOPICS } from "../lib/topics";
 import type {
@@ -67,6 +68,20 @@ function mockDesktopMedia(initialDesktop: boolean) {
       }
     },
   };
+}
+
+function HostDialog({ isOpen = true }: { isOpen?: boolean }) {
+  const [closed, setClosed] = useState(false);
+  return (
+    <Modal
+      isOpen={isOpen && !closed}
+      onClose={() => setClosed(true)}
+      title="Ev sahibi pencere"
+      help={<HelpButton topic="alarm-rule" />}
+    >
+      <p>İçerik</p>
+    </Modal>
+  );
 }
 
 describe("HelpPanel", () => {
@@ -408,6 +423,109 @@ describe("HelpPanel", () => {
     expect(onFormKeyDown).not.toHaveBeenCalled();
   });
 
+  it("restores body scrolling after the help panel and then its host dialog close", async () => {
+    const user = userEvent.setup();
+    render(<HostDialog />);
+
+    await user.click(screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" }));
+    expect(document.body.style.overflow).toBe("hidden");
+
+    await user.keyboard("{Escape}");
+    expect(document.body.style.overflow).toBe("hidden");
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  it("restores body scrolling when the host dialog closes while help is open", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<HostDialog />);
+
+    await user.click(screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" }));
+    rerender(<HostDialog isOpen={false} />);
+
+    // The exit animation keeps the dialog's content, help panel included, mounted for a while.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  it("restores body scrolling when the whole tree unmounts with help open", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<HostDialog />);
+
+    await user.click(screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" }));
+    unmount();
+
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  it("closes a modal panel on Escape while focus is outside of it", async () => {
+    const user = userEvent.setup();
+    mockDesktopMedia(false);
+    render(<HelpButton topic="alarm-rule" />);
+
+    await user.click(screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" }));
+    act(() => {
+      (document.activeElement as HTMLElement).blur();
+    });
+    expect(document.body).toHaveFocus();
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+  });
+
+  it("stays below a dialog opened over it when the viewport shrinks", async () => {
+    const user = userEvent.setup();
+    const viewport = mockDesktopMedia(true);
+
+    function PageWithDialog() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <HelpButton topic="alarm-rule" />
+          <button type="button" onClick={() => setOpen(true)}>
+            Pencere aç
+          </button>
+          <Modal isOpen={open} onClose={() => setOpen(false)} title="Üstteki pencere">
+            <input aria-label="Kural adı" autoFocus />
+          </Modal>
+        </>
+      );
+    }
+
+    render(<PageWithDialog />);
+    await user.click(screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" }));
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    await user.click(screen.getByRole("button", { name: "Pencere aç" }));
+    const input = screen.getByLabelText("Kural adı");
+    expect(input).toHaveFocus();
+
+    act(() => {
+      viewport.setDesktop(false);
+    });
+
+    expect(panel).not.toHaveAttribute("aria-modal");
+    expect(panel.parentElement?.className).toContain("z-50");
+    expect(input).toHaveFocus();
+
+    // Once the dialog is gone the narrow screen gets the modal panel after all.
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(panel).toHaveAttribute("aria-modal", "true"));
+    expect(panel.parentElement?.className).toContain("z-[65]");
+    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(document.body.style.overflow).toBe("hidden");
+  });
+
+  it("animates the panel and scrim when motion is on", () => {
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const scrim = dialog.previousElementSibling as HTMLElement;
+    expect(dialog).toHaveStyle({ animation: "slide-in-right var(--t-2) var(--ease) both" });
+    expect(scrim).toHaveStyle({ animation: "fade var(--t-1) var(--ease) both" });
+  });
+
   it("disables panel and scrim animations when motion is off", () => {
     document.documentElement.dataset.motion = "off";
     render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal />);
@@ -548,18 +666,6 @@ describe("HelpPanel media and step sync", () => {
 
     fireEvent.loadedMetadata(video);
     expect(video.currentTime).toBe(7);
-
-    // An AbortError during load retries play once loadedmetadata arrives.
-    mediaStub.play.mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
-    const conditionButton = within(dialog).getByRole("button", {
-      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps.condition.title}`,
-    });
-    await user.click(conditionButton);
-    await Promise.resolve();
-    fireEvent.loadedMetadata(video);
-
-    expect(video.currentTime).toBe(15);
-    expect(mediaStub.play).toHaveBeenCalledTimes(3);
   });
 
   it("sets aria-current on timeupdate and seeked and keeps the last step on ended", () => {
@@ -778,9 +884,168 @@ describe("HelpPanel media and step sync", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "İlgili konu başlığı" }));
 
-    expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent(MESSAGES.tr.help.ui.videoFailed);
     const relatedVideo = dialog.querySelector("video");
     expect(relatedVideo).toHaveAttribute("src", "/help/related.tr.sahil.mp4?v=fedcba9876");
     expect(dialog.querySelector('[aria-current="step"]')).toBeNull();
+  });
+
+  const stepButton = (step: "open" | "type") =>
+    screen.getByRole("button", {
+      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps[step].title}`,
+    });
+
+  function renderPlayingAtType(manifest: Partial<Record<ThemeId, HelpMediaEntry>>) {
+    mockManifest["alarm-rule"] = { tr: manifest };
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+    const video = document.querySelector("video")!;
+    fireEvent.play(video);
+    video.currentTime = 10;
+    fireEvent.timeUpdate(video);
+    return video;
+  }
+
+  const setTheme = (theme: ThemeId) => act(() => useUIStore.getState().setTheme(theme));
+
+  const bothThemes = () => ({
+    sahil: makeVideoEntry("tr", "sahil", 7_000),
+    siyah: makeVideoEntry("tr", "siyah", 7_500),
+  });
+
+  it("keeps the step when timeupdate reports 0 right after the src swap", () => {
+    mockManifest["alarm-rule"] = { tr: bothThemes() };
+
+    // A parent's layout effect runs after the panel's own, but before any passive effect: the
+    // earliest moment at which the browser can report the freshly loaded source.
+    function ReportsZeroAfterSwap() {
+      const theme = useUIStore((state) => state.theme);
+      useLayoutEffect(() => {
+        if (theme !== "siyah") return;
+        const video = document.querySelector("video")!;
+        video.currentTime = 0;
+        fireEvent.timeUpdate(video);
+      }, [theme]);
+      return <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />;
+    }
+
+    render(<ReportsZeroAfterSwap />);
+    const video = document.querySelector("video")!;
+    fireEvent.play(video);
+    video.currentTime = 10;
+    fireEvent.timeUpdate(video);
+
+    setTheme("siyah");
+
+    expect(stepButton("type")).toHaveAttribute("aria-current", "step");
+    fireEvent.loadedMetadata(video);
+    expect(video.currentTime).toBe(7.5);
+  });
+
+  it("keeps the step when the browser reads an exact seek slightly low", () => {
+    const video = renderPlayingAtType(bothThemes());
+    setTheme("siyah");
+    fireEvent.loadedMetadata(video);
+
+    video.currentTime = 7.5 - 0.000002;
+    fireEvent.seeked(video);
+    expect(stepButton("type")).toHaveAttribute("aria-current", "step");
+
+    fireEvent.play(video);
+    expect(stepButton("type")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("stays paused when paused before the metadata arrives", async () => {
+    mockManifest["alarm-rule"] = { tr: bothThemes() };
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+    const video = document.querySelector("video")!;
+
+    // pause() rejects the pending play() with an AbortError.
+    mediaStub.play.mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+    fireEvent.click(stepButton("type"));
+    fireEvent.pause(video);
+    await act(() => Promise.resolve());
+    fireEvent.loadedMetadata(video);
+
+    expect(video.currentTime).toBe(7);
+    expect(mediaStub.play).toHaveBeenCalledOnce();
+
+    // A later source swap must not resume it either.
+    setTheme("siyah");
+    expect(mediaStub.play).toHaveBeenCalledOnce();
+  });
+
+  it("resets an active step when navigating to a related topic", () => {
+    topicRegistry["alarm-rule"] = { ...ORIGINAL_ALARM_RULE, related: [RELATED_TOPIC_ID] };
+    // Shares a step id with the first topic, so a step carried over would show up.
+    topicRegistry[RELATED_TOPIC_ID] = {
+      media: "video",
+      steps: ["type"],
+      problems: [],
+      related: [],
+    };
+    mockManifest["alarm-rule"] = { tr: { sahil: makeVideoEntry("tr", "sahil") } };
+    mockManifest[RELATED_TOPIC_ID] = {
+      tr: {
+        sahil: {
+          ...makeVideoEntry("tr", "sahil"),
+          src: "/help/related.tr.sahil.mp4?v=fedcba9876",
+          chapters: [{ step: "type", startMs: 0 }],
+        },
+      },
+    };
+    const messages = {
+      ...MESSAGES.tr,
+      help: {
+        ...MESSAGES.tr.help,
+        topics: {
+          ...MESSAGES.tr.help.topics,
+          [RELATED_TOPIC_ID]: {
+            title: "İlgili konu başlığı",
+            summary: "İlgili konu özeti.",
+            steps: { type: { title: "İlk adım", body: "İlk adım açıklaması." } },
+            problems: {},
+          },
+        },
+      },
+    } as unknown as Messages;
+
+    render(
+      <NextIntlClientProvider locale="tr" timeZone="Europe/Istanbul" messages={messages}>
+        <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />
+      </NextIntlClientProvider>,
+    );
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = dialog.querySelector("video")!;
+    video.currentTime = 8;
+    fireEvent.timeUpdate(video);
+    expect(stepButton("type")).toHaveAttribute("aria-current", "step");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "İlgili konu başlığı" }));
+
+    expect(dialog.querySelector('[aria-current="step"]')).toBeNull();
+  });
+
+  it("forgets the step when the new theme has no recording", () => {
+    renderPlayingAtType({ sahil: makeVideoEntry("tr", "sahil") });
+
+    setTheme("siyah");
+    expect(document.querySelector("video")).toBeNull();
+    setTheme("sahil");
+
+    expect(stepButton("type")).not.toHaveAttribute("aria-current");
+  });
+
+  it("offers the video again when the theme changes after a failure", () => {
+    const video = renderPlayingAtType(bothThemes());
+    fireEvent.error(video);
+    expect(document.querySelector("video")).toBeNull();
+
+    setTheme("siyah");
+
+    expect(document.querySelector("video")).toHaveAttribute(
+      "src",
+      "/help/alarm-rule.tr.siyah.mp4?v=0123456789",
+    );
+    expect(screen.queryByText(MESSAGES.tr.help.ui.videoFailed)).not.toBeInTheDocument();
   });
 });

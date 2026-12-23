@@ -16,7 +16,9 @@ import { useCan, type Permission } from "@/features/auth/hooks/useCan";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
+import { lockScroll } from "@/shared/lib/scrollLock";
 import { useUIStore } from "@/shared/store/ui.store";
+import { useHelpModality } from "../hooks/useHelpModality";
 import { useHelpPlayback } from "../hooks/useHelpPlayback";
 import { useHelpTopic } from "../hooks/useHelpTopic";
 import { helpMedia } from "../lib/media";
@@ -49,7 +51,8 @@ function stopPortalEvent(event: SyntheticEvent) {
   event.stopPropagation();
 }
 
-function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
+function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelProps) {
+  const modal = useHelpModality(requestedModal);
   const t = useTranslations("help.ui");
   const locale = useLocale();
   const theme = useUIStore((state) => state.theme);
@@ -121,7 +124,8 @@ function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
     (closeButtonRef.current ?? root).focus({ preventScroll: true });
   }, [modal]);
 
-  // Modal mode: Escape closes only when topmost on the layer stack, and body scroll is locked.
+  // Modal mode: body scroll is locked, and Escape pressed with focus outside the panel closes it
+  // when topmost on the layer stack. Escape from inside is handled by `handlePortalKeyDown`.
   useEffect(() => {
     if (!modal) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -131,28 +135,12 @@ function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
       onClose();
     };
     document.addEventListener("keydown", onKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockScroll();
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
     };
   }, [modal, onClose, isTop]);
-
-  // Non-modal mode: Escape closes only while focus stays inside the panel.
-  useEffect(() => {
-    if (modal) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (!panelRef.current?.contains(document.activeElement)) return;
-      event.preventDefault();
-      onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [modal, onClose]);
 
   useEffect(() => {
     if (navigationCount === 0) return;
@@ -170,12 +158,8 @@ function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
   // Stop React portal event bubbling so keydowns inside the panel never reach a host dialog/form.
   const handlePortalKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
-      if (modal) {
-        if (!event.defaultPrevented && isTop()) {
-          event.preventDefault();
-          onClose();
-        }
-      } else if (!event.defaultPrevented && panelRef.current?.contains(document.activeElement)) {
+      // Non-modal Escape closes only from inside the panel, which is where this event comes from.
+      if (!event.defaultPrevented && (!modal || isTop())) {
         event.preventDefault();
         onClose();
       }
@@ -246,6 +230,7 @@ function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
               entry={media}
               title={topicText.title}
               summary={topicText.summary}
+              failed={playback.mediaFailed}
               videoRef={playback.videoRef}
               onPlay={playback.onPlay}
               onPause={playback.onPause}

@@ -37,6 +37,13 @@ describe("HelpProblems", () => {
     expect(screen.queryByText(NO_ALARM.answer)).not.toBeInTheDocument();
   });
 
+  it("transitions the chevron when motion is on", () => {
+    render(<HelpProblems topic="alarm-rule" />);
+
+    const trigger = screen.getByRole("button", { name: NO_ALARM.question });
+    expect(trigger.querySelector("svg")).toHaveClass("transition-transform");
+  });
+
   it("omits chevron transition classes when motion is disabled", () => {
     document.documentElement.dataset.motion = "off";
     render(<HelpProblems topic="alarm-rule" />);

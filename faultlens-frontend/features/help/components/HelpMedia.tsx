@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject, type SyntheticEvent } from "react";
 import { VideoOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/lib/utils";
@@ -11,6 +11,8 @@ export interface HelpMediaProps {
   entry: HelpMediaEntry | null;
   title: string;
   summary: string;
+  /** The video could not be loaded; owned by the caller, which hears of it through `onError`. */
+  failed?: boolean;
   videoRef?: RefObject<HTMLVideoElement | null>;
   onPlay?: () => void;
   onPause?: () => void;
@@ -29,6 +31,7 @@ export function HelpMedia({
   entry,
   title,
   summary,
+  failed = false,
   videoRef,
   onPlay,
   onPause,
@@ -39,14 +42,16 @@ export function HelpMedia({
   onError,
 }: HelpMediaProps) {
   const t = useTranslations("help.ui");
-  const src = entry?.src ?? null;
-  const [prevSrc, setPrevSrc] = useState<string | null>(src);
-  const [failed, setFailed] = useState(false);
+  const [hasPlayed, setHasPlayed] = useState(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const refocusRef = useRef(false);
 
-  if (src !== prevSrc) {
-    setPrevSrc(src);
-    setFailed(false);
-  }
+  // The removed video had focus: hand it to the notice that took its place.
+  useLayoutEffect(() => {
+    if (!failed || !refocusRef.current) return;
+    refocusRef.current = false;
+    noticeRef.current?.focus({ preventScroll: true });
+  }, [failed]);
 
   if (!entry) return null;
 
@@ -72,56 +77,66 @@ export function HelpMedia({
     );
   }
 
-  if (failed) {
-    return (
-      <div className="banner c-warn" role="status">
-        <VideoOff size={15} aria-hidden="true" />
-        <p className="small">{t("videoFailed")}</p>
-      </div>
-    );
-  }
+  const handlePlay = () => {
+    setHasPlayed(true);
+    onPlay?.();
+  };
 
-  const handleError = () => {
-    setFailed(true);
+  const handleError = (event: SyntheticEvent<HTMLVideoElement>) => {
+    refocusRef.current = document.activeElement === event.currentTarget;
+    setHasPlayed(false);
     onError?.();
   };
 
   return (
-    <div
-      className="relative overflow-hidden rounded-[var(--r-md)] border border-border-strong bg-bg-secondary"
-      style={{ aspectRatio }}
-    >
-      <video
-        ref={videoRef}
-        src={entry.src}
-        poster={entry.poster}
-        width={entry.width}
-        height={entry.height}
-        controls
-        muted
-        playsInline
-        preload="none"
-        aria-label={title}
-        style={{ aspectRatio }}
-        className="block h-full w-full"
-        onPlay={onPlay}
-        onPause={onPause}
-        onTimeUpdate={onTimeUpdate}
-        onSeeked={onSeeked}
-        onEnded={onEnded}
-        onLoadedMetadata={onLoadedMetadata}
-        onError={handleError}
-      />
-      {entry.durationMs !== undefined && (
-        <span
-          className={cn(
-            "pointer-events-none absolute right-2 top-2 rounded-[var(--r-xs)] border border-border-strong bg-bg-raised",
-            "px-1.5 py-0.5 mono text-xs leading-none tabular-nums text-text-secondary",
-          )}
+    <>
+      {/* Mounted before any failure so the notice is announced; out of the flow while empty. */}
+      <div role="status" className={failed ? undefined : "sr-only"}>
+        {failed && (
+          <div ref={noticeRef} tabIndex={-1} className="banner c-warn">
+            <VideoOff size={15} aria-hidden="true" />
+            <p className="small">{t("videoFailed")}</p>
+          </div>
+        )}
+      </div>
+      {!failed && (
+        <div
+          className="relative overflow-hidden rounded-[var(--r-md)] border border-border-strong bg-bg-secondary"
+          style={{ aspectRatio }}
         >
-          {formatMediaTime(entry.durationMs)}
-        </span>
+          <video
+            ref={videoRef}
+            src={entry.src}
+            poster={entry.poster}
+            width={entry.width}
+            height={entry.height}
+            controls
+            muted
+            playsInline
+            preload="none"
+            aria-label={title}
+            style={{ aspectRatio }}
+            className="block h-full w-full"
+            onPlay={handlePlay}
+            onPause={onPause}
+            onTimeUpdate={onTimeUpdate}
+            onSeeked={onSeeked}
+            onEnded={onEnded}
+            onLoadedMetadata={onLoadedMetadata}
+            onError={handleError}
+          />
+          {!hasPlayed && entry.durationMs !== undefined && (
+            <span
+              className={cn(
+                "pointer-events-none absolute right-2 top-2 rounded-[var(--r-xs)] border border-border-strong bg-bg-raised",
+                "px-1.5 py-0.5 mono text-xs leading-none tabular-nums text-text-secondary",
+              )}
+            >
+              {formatMediaTime(entry.durationMs)}
+            </span>
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }

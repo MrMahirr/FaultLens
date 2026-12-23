@@ -1,17 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { stepAt } from "../lib/media";
 import type { HelpMediaEntry, HelpTopicId } from "../types/help.types";
 
 /** `HTMLMediaElement.HAVE_METADATA` — safe threshold for direct `currentTime` assignment. */
 const HAVE_METADATA = 1;
-
-interface PendingSeek {
-  timeSec: number;
-  shouldPlay: boolean;
-  playCalled: boolean;
-}
 
 export interface HelpPlaybackController {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -39,65 +33,43 @@ export function useHelpPlayback(
   const src = entry?.src;
   const chapters = entry?.kind === "video" ? entry.chapters : undefined;
 
-  const [prevTopic, setPrevTopic] = useState(topic);
-  const [prevSrc, setPrevSrc] = useState(src);
+  const [shown, setShown] = useState({ topic, src });
   const [activeStep, setActiveStep] = useState<string | null>(null);
   const [mediaFailed, setMediaFailed] = useState(false);
 
-  if (topic !== prevTopic) {
-    setPrevTopic(topic);
-    setPrevSrc(src);
-    setActiveStep(null);
+  if (shown.topic !== topic || shown.src !== src) {
+    setShown({ topic, src });
     setMediaFailed(false);
-  } else if (src !== prevSrc) {
-    setPrevSrc(src);
-    setMediaFailed(false);
+    // A new topic, or no recording for this locale and theme: there is no step to keep.
+    if (shown.topic !== topic || !src) setActiveStep(null);
   }
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const prevTopicRef = useRef(topic);
-  const prevSrcRef = useRef(src);
-  const activeStepRef = useRef<string | null>(null);
+  const appliedRef = useRef({ topic, src });
   const hasStartedRef = useRef(false);
+  // The user's wish to play. `video.paused` cannot tell: a new `src` pauses the element.
   const isPlayingRef = useRef(false);
-  const pendingSeekRef = useRef<PendingSeek | null>(null);
+  /** Position to apply once the metadata of a (re)loading source arrives. */
+  const pendingSeekRef = useRef<number | null>(null);
   const playRequestIdRef = useRef(0);
 
-  const playVideo = useCallback((video: HTMLVideoElement, requestId: number) => {
-    const result = video.play();
-    if (result && typeof result.catch === "function") {
-      result.catch((error: unknown) => {
-        if (playRequestIdRef.current !== requestId) return;
-        const name =
-          typeof error === "object" && error !== null && "name" in error
-            ? String((error as { name: unknown }).name)
-            : "";
-        if (name === "AbortError" && pendingSeekRef.current?.shouldPlay) {
-          // Load interrupted this play attempt; retry once metadata arrives.
-          pendingSeekRef.current.playCalled = false;
-          return;
-        }
-        isPlayingRef.current = false;
-      });
-    }
+  // A `play()` issued right after `load()` stays pending by itself; a rejection means playback
+  // did not start (autoplay policy, or a pause before the metadata, which must win).
+  const playVideo = useCallback((video: HTMLVideoElement) => {
+    const requestId = ++playRequestIdRef.current;
+    video.play()?.catch(() => {
+      if (playRequestIdRef.current === requestId) isPlayingRef.current = false;
+    });
   }, []);
 
-  useEffect(() => {
-    if (topic !== prevTopicRef.current) {
-      prevTopicRef.current = topic;
-      prevSrcRef.current = entry?.src;
-      activeStepRef.current = null;
-      hasStartedRef.current = false;
-      isPlayingRef.current = false;
-      pendingSeekRef.current = null;
-      playRequestIdRef.current += 1;
-      return;
-    }
+  // A layout effect: the reloading element reports `timeupdate` at 0 before a passive effect of a
+  // transition would run, which would overwrite the step to resume from.
+  useLayoutEffect(() => {
+    const applied = appliedRef.current;
+    if (applied.topic === topic && applied.src === entry?.src) return;
+    appliedRef.current = { topic, src: entry?.src };
 
-    if (entry?.src === prevSrcRef.current) return;
-    prevSrcRef.current = entry?.src;
-
-    if (!entry || entry.kind !== "video") {
+    if (applied.topic !== topic || entry?.kind !== "video") {
       hasStartedRef.current = false;
       isPlayingRef.current = false;
       pendingSeekRef.current = null;
@@ -105,65 +77,30 @@ export function useHelpPlayback(
     }
 
     // Video has not started yet: React already swapped `poster` and `src`.
-    if (!hasStartedRef.current) return;
-
     const video = videoRef.current;
-    if (!video) return;
+    if (!hasStartedRef.current || !video) return;
 
-    const wasPlaying = isPlayingRef.current || !video.paused;
-    const currentStep = activeStepRef.current;
-    const targetChapter = currentStep
-      ? entry.chapters?.find((chapter) => chapter.step === currentStep)
-      : undefined;
-    const targetSec = targetChapter ? targetChapter.startMs / 1000 : 0;
-
-    playRequestIdRef.current += 1;
-    const requestId = playRequestIdRef.current;
-    isPlayingRef.current = wasPlaying;
-
+    const chapter = entry.chapters?.find((item) => item.step === activeStep);
+    pendingSeekRef.current = chapter ? chapter.startMs / 1000 : 0;
     video.load();
-    if (video.readyState >= HAVE_METADATA) {
-      pendingSeekRef.current = null;
-      video.currentTime = targetSec;
-      if (wasPlaying) {
-        playVideo(video, requestId);
-      }
-    } else {
-      pendingSeekRef.current = {
-        timeSec: targetSec,
-        shouldPlay: wasPlaying,
-        playCalled: wasPlaying,
-      };
-      if (wasPlaying) {
-        playVideo(video, requestId);
-      }
-    }
-  }, [topic, entry, playVideo]);
+    if (isPlayingRef.current) playVideo(video);
+  }, [topic, entry, activeStep, playVideo]);
 
   const syncFromVideo = useCallback(() => {
     const video = videoRef.current;
-    if (!video || !chapters || pendingSeekRef.current) return;
+    if (!video || !chapters || pendingSeekRef.current !== null) return;
     hasStartedRef.current = true;
-    if (video.ended) {
-      const last = chapters.length > 0 ? chapters[chapters.length - 1].step : null;
-      activeStepRef.current = last;
-      setActiveStep(last);
-      return;
-    }
-    const next = stepAt(chapters, video.currentTime * 1000);
-    activeStepRef.current = next;
-    setActiveStep(next);
+    // Chromium truncates `currentTime` to microseconds, so an exact seek reads slightly low.
+    const currentMs = Math.round(video.currentTime * 1000);
+    const lastStep = chapters[chapters.length - 1]?.step ?? null;
+    setActiveStep(video.ended ? lastStep : stepAt(chapters, currentMs));
   }, [chapters]);
 
   const onPlay = useCallback(() => {
     hasStartedRef.current = true;
     isPlayingRef.current = true;
-    const video = videoRef.current;
-    if (!video || !chapters || pendingSeekRef.current) return;
-    const next = stepAt(chapters, video.currentTime * 1000);
-    activeStepRef.current = next;
-    setActiveStep(next);
-  }, [chapters]);
+    syncFromVideo();
+  }, [syncFromVideo]);
 
   const onPause = useCallback(() => {
     isPlayingRef.current = false;
@@ -173,64 +110,46 @@ export function useHelpPlayback(
     hasStartedRef.current = true;
     isPlayingRef.current = false;
     if (!chapters || chapters.length === 0) return;
-    const last = chapters[chapters.length - 1].step;
-    activeStepRef.current = last;
-    setActiveStep(last);
+    setActiveStep(chapters[chapters.length - 1].step);
   }, [chapters]);
 
   const onLoadedMetadata = useCallback(() => {
     const video = videoRef.current;
-    const pending = pendingSeekRef.current;
-    if (!video || !pending) return;
+    const timeSec = pendingSeekRef.current;
+    if (!video || timeSec === null) return;
     pendingSeekRef.current = null;
-    video.currentTime = pending.timeSec;
-    if (pending.shouldPlay && !pending.playCalled) {
-      isPlayingRef.current = true;
-      playRequestIdRef.current += 1;
-      playVideo(video, playRequestIdRef.current);
-    }
-  }, [playVideo]);
+    video.currentTime = timeSec;
+  }, []);
 
   const onError = useCallback(() => {
     hasStartedRef.current = false;
     isPlayingRef.current = false;
     pendingSeekRef.current = null;
-    activeStepRef.current = null;
     setMediaFailed(true);
     setActiveStep(null);
   }, []);
 
   const selectStep = useCallback(
     (stepId: string) => {
-      if (mediaFailed || !chapters) return;
-      const chapter = chapters.find((item) => item.step === stepId);
+      const chapter = chapters?.find((item) => item.step === stepId);
       const video = videoRef.current;
       if (!chapter || !video) return;
 
       const targetSec = chapter.startMs / 1000;
       hasStartedRef.current = true;
       isPlayingRef.current = true;
-      activeStepRef.current = stepId;
       setActiveStep(stepId);
-
-      playRequestIdRef.current += 1;
-      const requestId = playRequestIdRef.current;
 
       if (video.readyState >= HAVE_METADATA) {
         pendingSeekRef.current = null;
         video.currentTime = targetSec;
-        playVideo(video, requestId);
       } else {
-        pendingSeekRef.current = {
-          timeSec: targetSec,
-          shouldPlay: true,
-          playCalled: true,
-        };
+        pendingSeekRef.current = targetSec;
         video.load();
-        playVideo(video, requestId);
       }
+      playVideo(video);
     },
-    [chapters, mediaFailed, playVideo],
+    [chapters, playVideo],
   );
 
   return {

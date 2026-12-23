@@ -94,4 +94,26 @@ describe("HelpSteps", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText(ALARM_RULE.steps.save.title)).toBeInTheDocument();
   });
+
+  it("sizes the step number with the text-xs token", () => {
+    render(<HelpSteps topic="alarm-rule" activeStep={null} />);
+
+    const badge = within(screen.getAllByRole("listitem")[0]).getByText("1");
+    expect(badge).toHaveClass("text-xs");
+  });
+
+  it("includes the chapter time in the step button's description", () => {
+    render(
+      <HelpSteps
+        topic="alarm-rule"
+        activeStep={null}
+        onSelect={() => {}}
+        chapters={[{ step: "type", startMs: 7_000 }]}
+      />,
+    );
+
+    expect(screen.getByRole("button")).toHaveAccessibleDescription(
+      `${ALARM_RULE.steps.type.body} 0:07`,
+    );
+  });
 });

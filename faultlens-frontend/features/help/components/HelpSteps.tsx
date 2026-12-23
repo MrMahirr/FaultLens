@@ -52,13 +52,15 @@ export function HelpSteps({ topic, activeStep, chapters, onSelect }: HelpStepsPr
           const isSelectable =
             Boolean(onSelect) && (chapters === undefined || startMs !== undefined);
           const bodyId = `${listId}-${stepId}-body`;
+          const timeId = `${listId}-${stepId}-time`;
+          const describedBy = startMs === undefined ? bodyId : `${bodyId} ${timeId}`;
 
           const content = (
             <>
               <span
                 aria-hidden="true"
                 className={cn(
-                  "mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium tabular-nums",
+                  "mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
                   isActive
                     ? "border-accent bg-accent-glow text-accent"
                     : "border-border-strong text-text-muted",
@@ -80,7 +82,7 @@ export function HelpSteps({ topic, activeStep, chapters, onSelect }: HelpStepsPr
               {(startMs !== undefined || isSelectable) && (
                 <span className="mt-0.5 flex shrink-0 items-center gap-1.5">
                   {startMs !== undefined && (
-                    <span className="mono text-xs tabular-nums text-text-muted">
+                    <span id={timeId} className="mono text-xs tabular-nums text-text-muted">
                       {formatMediaTime(startMs)}
                     </span>
                   )}
@@ -111,7 +113,7 @@ export function HelpSteps({ topic, activeStep, chapters, onSelect }: HelpStepsPr
                   type="button"
                   onClick={() => onSelect(stepId)}
                   aria-label={t("playFromStep", { step: step.title })}
-                  aria-describedby={bodyId}
+                  aria-describedby={describedBy}
                   aria-current={isActive ? "step" : undefined}
                   style={itemStyle}
                   className={cn(

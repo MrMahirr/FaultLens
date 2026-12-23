@@ -50,6 +50,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ignoreFocusRef = useRef(false);
 
   const [hintOpen, setHintOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -92,8 +93,15 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
   }, [clearTimers]);
 
   const closePanel = useCallback(() => {
+    // The closing panel gives focus back to the button; that focus must not reopen the hint.
+    ignoreFocusRef.current = true;
     setPanelOpen(false);
   }, []);
+
+  // Effects run after the closed panel's cleanup has moved focus, so only that focus is ignored.
+  useEffect(() => {
+    if (!panelOpen) ignoreFocusRef.current = false;
+  }, [panelOpen]);
 
   const scheduleOpen = useCallback(() => {
     if (panelOpen) return;
@@ -182,7 +190,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
   };
 
   const onFocus = (event: ReactFocusEvent<HTMLButtonElement>) => {
-    if (isFocusVisible(event.currentTarget)) {
+    if (!ignoreFocusRef.current && isFocusVisible(event.currentTarget)) {
       scheduleOpen();
     }
   };
@@ -207,7 +215,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
       openPanel();
     } else {
       closeHintNow();
-      setPanelOpen(false);
+      closePanel();
     }
   };
 

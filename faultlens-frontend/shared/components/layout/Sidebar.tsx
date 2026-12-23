@@ -19,6 +19,7 @@ import {
   ServerCog,
   X,
 } from "lucide-react";
+import { lockScroll } from "@/shared/lib/scrollLock";
 import { cn } from "@/shared/lib/utils";
 import { SidebarRoleBadge } from "./SidebarRoleBadge";
 import { useUIStore } from "@/shared/store/ui.store";
@@ -144,11 +145,10 @@ function Sidebar() {
       setMobileNavOpen(false);
     };
     document.addEventListener("keydown", onKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockScroll();
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
     };
   }, [drawerOpen, setMobileNavOpen, isTop]);
 

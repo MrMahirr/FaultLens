@@ -1,7 +1,11 @@
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CreateRuleModal } from "@/features/alarms/components/CreateRuleModal";
 import { MESSAGES } from "@/messages";
 import { Modal } from "@/shared/components/ui/Modal";
+import { API, ok, server } from "@/test/msw/server";
 import { act, fireEvent, render, screen, within } from "@/test/rtl";
+import { renderWithQuery } from "@/test/utils";
 import { HelpButton } from "./HelpButton";
 
 const ALARM_RULE = MESSAGES.tr.help.topics["alarm-rule"];
@@ -341,6 +345,68 @@ describe("HelpButton", () => {
 
     fireEvent.resize(window);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("does not reopen the hint when the closing panel gives focus back", () => {
+    server.use(http.get(`${API}/sources`, () => HttpResponse.json(ok([]))));
+    const onModalClose = vi.fn();
+    renderWithQuery(<CreateRuleModal isOpen onClose={onModalClose} />);
+
+    const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+    const matches = button.matches.bind(button);
+    vi.spyOn(button, "matches").mockImplementation(
+      (selector) => selector === ":focus-visible" || matches(selector),
+    );
+
+    fireEvent.click(button);
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE.title });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(panel).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(button, { key: "Escape" });
+    expect(onModalClose).toHaveBeenCalledOnce();
+
+    // Only that one focus is ignored: the next real one shows the hint again.
+    act(() => {
+      button.blur();
+      button.focus();
+    });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+  });
+
+  it("shows the hint on the next focus when the panel closed without moving focus", () => {
+    render(<HelpButton topic="alarm-rule" />);
+    const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+    const matches = button.matches.bind(button);
+    vi.spyOn(button, "matches").mockImplementation(
+      (selector) => selector === ":focus-visible" || matches(selector),
+    );
+
+    fireEvent.click(button);
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE.title });
+    // Safari does not focus a clicked button, so focus can be outside when the panel closes.
+    act(() => {
+      (document.activeElement as HTMLElement).blur();
+    });
+    fireEvent.click(within(panel).getByRole("button", { name: MESSAGES.tr.help.ui.close }));
+    expect(button).not.toHaveFocus();
+
+    act(() => {
+      button.focus();
+    });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
   });
 
   it("clears pending timers on unmount and toggles pop animation with motion setting", () => {

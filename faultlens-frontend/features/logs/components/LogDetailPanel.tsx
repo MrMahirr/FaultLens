@@ -8,6 +8,7 @@ import { X, ExternalLink } from "lucide-react";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
+import { lockScroll } from "@/shared/lib/scrollLock";
 import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import type { LogEntryDto } from "@/features/logs/types/log.types";
 import { useLogDetailQuery } from "@/features/logs/api/useLogQuery";
@@ -48,11 +49,10 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
     };
     document.addEventListener("keydown", onKeyDown);
     // The page behind a modal drawer must not scroll under the pointer.
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockScroll();
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
     };
   }, [log, onClose, isTop]);
 

@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { MESSAGES } from "@/messages";
 import { fireEvent, render, screen } from "@/test/rtl";
 import type { HelpMediaEntry } from "../types/help.types";
-import { HelpMedia } from "./HelpMedia";
+import { HelpMedia, type HelpMediaProps } from "./HelpMedia";
 
 const ALARM_RULE_TEXT = MESSAGES.tr.help.topics["alarm-rule"];
+const VIDEO_FAILED = MESSAGES.tr.help.ui.videoFailed;
 
 const VIDEO_ENTRY: HelpMediaEntry = {
   kind: "video",
@@ -76,37 +78,82 @@ describe("HelpMedia", () => {
     expect(img.parentElement?.className).toContain("border-border-strong");
   });
 
-  it("replaces the video with a status notice on error and recovers when src changes", () => {
-    const onError = vi.fn();
-    const { container, rerender } = render(
-      <HelpMedia
-        entry={VIDEO_ENTRY}
-        title={ALARM_RULE_TEXT.title}
-        summary={ALARM_RULE_TEXT.summary}
-        onError={onError}
-      />,
-    );
+  const media = (props: Partial<HelpMediaProps> = {}) => (
+    <HelpMedia
+      entry={VIDEO_ENTRY}
+      title={ALARM_RULE_TEXT.title}
+      summary={ALARM_RULE_TEXT.summary}
+      {...props}
+    />
+  );
 
+  /** Holds the failure state the way the playback hook does. */
+  function FailingMedia() {
+    const [failed, setFailed] = useState(false);
+    return media({ failed, onError: () => setFailed(true) });
+  }
+
+  it("replaces the video with the notice while failed", () => {
+    const onError = vi.fn();
+    const { container, rerender } = render(media({ onError }));
+
+    fireEvent.error(container.querySelector("video")!);
+    expect(onError).toHaveBeenCalledOnce();
+
+    rerender(media({ onError, failed: true }));
+    expect(container.querySelector("video")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(VIDEO_FAILED);
+
+    rerender(media({ onError, failed: false }));
+    expect(container.querySelector("video")).not.toBeNull();
+    expect(screen.queryByText(VIDEO_FAILED)).not.toBeInTheDocument();
+  });
+
+  it("announces the failure through a status region that exists beforehand", () => {
+    const { container } = render(<FailingMedia />);
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+    // Out of the flow while empty, so it adds no gap to the panel.
+    expect(status).toHaveClass("sr-only");
+
+    fireEvent.error(container.querySelector("video")!);
+
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent(VIDEO_FAILED);
+    expect(status).not.toHaveClass("sr-only");
+  });
+
+  it("moves focus to the notice when the focused video is removed", () => {
+    const { container } = render(<FailingMedia />);
     const video = container.querySelector("video")!;
+    video.tabIndex = -1; // jsdom does not focus a video by itself
+    video.focus();
+    expect(video).toHaveFocus();
+
     fireEvent.error(video);
 
-    expect(onError).toHaveBeenCalledOnce();
-    expect(container.querySelector("video")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent(MESSAGES.tr.help.ui.videoFailed);
+    const notice = screen.getByText(VIDEO_FAILED).closest("[tabindex='-1']");
+    expect(notice).toHaveFocus();
+  });
 
-    rerender(
-      <HelpMedia
-        entry={{ ...VIDEO_ENTRY, src: "/help/alarm-rule.tr.siyah.mp4?v=abcdef1234" }}
-        title={ALARM_RULE_TEXT.title}
-        summary={ALARM_RULE_TEXT.summary}
-        onError={onError}
-      />,
-    );
+  it("leaves focus alone when the failing video did not have it", () => {
+    const { container } = render(<FailingMedia />);
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(container.querySelector("video")).toHaveAttribute(
-      "src",
-      "/help/alarm-rule.tr.siyah.mp4?v=abcdef1234",
-    );
+    fireEvent.error(container.querySelector("video")!);
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it("shows the duration badge only until the first play", () => {
+    const onPlay = vi.fn();
+    const { container } = render(media({ onPlay }));
+    expect(screen.getByText("0:38")).toBeInTheDocument();
+
+    const video = container.querySelector("video")!;
+    fireEvent.play(video);
+    fireEvent.pause(video);
+
+    expect(onPlay).toHaveBeenCalledOnce();
+    expect(screen.queryByText("0:38")).not.toBeInTheDocument();
   });
 });

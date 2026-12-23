@@ -9,12 +9,25 @@ const FOCUSABLE = [
   "input:not([disabled]):not([type=hidden])",
   "select:not([disabled])",
   "textarea:not([disabled])",
+  "video[controls]",
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
 function focusables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
     (el) => !el.hasAttribute("inert") && el.getAttribute("aria-hidden") !== "true",
+  );
+}
+
+/** The first of `items` (in document order) that comes after `from`. */
+function nextInDocument(items: HTMLElement[], from: Node): HTMLElement | undefined {
+  return items.find((el) => from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+/** The last of `items` (in document order) that comes before `from`. */
+function previousInDocument(items: HTMLElement[], from: Node): HTMLElement | undefined {
+  return items.findLast(
+    (el) => from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING,
   );
 }
 
@@ -112,13 +125,22 @@ export function useFocusTrap(
       }
       const first = items[0];
       const last = items[items.length - 1];
-      const current = document.activeElement;
-      if (e.shiftKey && (current === first || !root.contains(current))) {
+      const current = document.activeElement as HTMLElement | null;
+      let target: HTMLElement | undefined;
+      if (!current || !root.contains(current)) {
+        target = e.shiftKey ? last : first;
+      } else if (!items.includes(current)) {
+        // The container or a heading with tabIndex -1: the browser's own Tab from there could
+        // leave the dialog, so the target is picked here.
+        target = e.shiftKey
+          ? (previousInDocument(items, current) ?? last)
+          : (nextInDocument(items, current) ?? first);
+      } else if (current === (e.shiftKey ? first : last)) {
+        target = e.shiftKey ? last : first;
+      }
+      if (target) {
         e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (current === last || !root.contains(current))) {
-        e.preventDefault();
-        first.focus();
+        target.focus();
       }
     };
 
