@@ -129,7 +129,7 @@ function Sidebar() {
   const expanded = isDesktop ? sidebarOpen : true;
   const asideRef = useRef<HTMLElement>(null);
 
-  useFocusTrap(asideRef, drawerOpen);
+  const isTop = useFocusTrap(asideRef, drawerOpen);
 
   // A link was followed, or the window grew past lg: the drawer has done its job.
   useEffect(() => {
@@ -138,7 +138,11 @@ function Sidebar() {
 
   useEffect(() => {
     if (!drawerOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && setMobileNavOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !isTop()) return;
+      e.preventDefault();
+      setMobileNavOpen(false);
+    };
     document.addEventListener("keydown", onKeyDown);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -146,7 +150,7 @@ function Sidebar() {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [drawerOpen, setMobileNavOpen]);
+  }, [drawerOpen, setMobileNavOpen, isTop]);
 
   const isActive = (item: NavItem) => {
     // Items outside a project are matched against the whole address.

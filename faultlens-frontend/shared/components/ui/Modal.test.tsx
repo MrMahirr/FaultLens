@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from "@/test/rtl";
+import { act, render, screen, waitFor, within } from "@/test/rtl";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
@@ -59,6 +59,206 @@ describe("Modal", () => {
     expect(trigger).toHaveFocus();
     // Removed after the exit animation.
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("Escape closes only the topmost of two open modals", async () => {
+    const user = userEvent.setup();
+    const outer = vi.fn();
+    const inner = vi.fn();
+    render(
+      <>
+        <Modal isOpen onClose={outer} title="A">
+          a
+        </Modal>
+        <Modal isOpen onClose={inner} title="B">
+          b
+        </Modal>
+      </>,
+    );
+
+    await user.keyboard("{Escape}");
+    expect(inner).toHaveBeenCalledOnce();
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  it("keeps the order when the outer modal re-renders with a new onClose", async () => {
+    const user = userEvent.setup();
+    const outer1 = vi.fn();
+    const outer2 = vi.fn();
+    const inner = vi.fn();
+    const { rerender } = render(
+      <>
+        <Modal isOpen onClose={outer1} title="A">
+          a
+        </Modal>
+        <Modal isOpen onClose={inner} title="B">
+          b
+        </Modal>
+      </>,
+    );
+
+    // Re-rendering the outer modal with a new onClose re-registers its document listener after
+    // the inner modal's; the inner modal must remain topmost and handle Escape alone.
+    rerender(
+      <>
+        <Modal isOpen onClose={outer2} title="A">
+          a
+        </Modal>
+        <Modal isOpen onClose={inner} title="B">
+          b
+        </Modal>
+      </>,
+    );
+
+    await user.keyboard("{Escape}");
+    expect(inner).toHaveBeenCalledOnce();
+    expect(outer1).not.toHaveBeenCalled();
+    expect(outer2).not.toHaveBeenCalled();
+  });
+
+  it("closes two stacked dialogs one at a time across two Escape presses", async () => {
+    const user = userEvent.setup();
+    const onOuterClose = vi.fn();
+
+    function NestedHarness({ tick }: { tick: number }) {
+      const [outerOpen, setOuterOpen] = useState(true);
+      const [innerOpen, setInnerOpen] = useState(true);
+      const closeInner = useCallback(() => setInnerOpen(false), []);
+      return (
+        <>
+          <Modal
+            isOpen={outerOpen}
+            onClose={() => {
+              onOuterClose(tick);
+              setOuterOpen(false);
+            }}
+            title="A"
+          >
+            a
+          </Modal>
+          <Modal isOpen={innerOpen} onClose={closeInner} title="B">
+            b
+          </Modal>
+        </>
+      );
+    }
+
+    const { rerender } = render(<NestedHarness tick={0} />);
+    // Outer's fresh onClose re-registers its Escape listener after inner's.
+    rerender(<NestedHarness tick={1} />);
+
+    await user.keyboard("{Escape}");
+    expect(onOuterClose).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "B" })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("dialog", { name: "A" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(onOuterClose).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "A" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("ignores Escape when another handler already prevented default", () => {
+    const onClose = vi.fn();
+    render(
+      <Modal isOpen onClose={onClose} title="Başlık">
+        içerik
+      </Modal>,
+    );
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    event.preventDefault();
+    expect(event.defaultPrevented).toBe(true);
+    act(() => {
+      document.dispatchEvent(event);
+    });
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Tab stays inside the topmost modal", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Modal isOpen onClose={() => {}} title="A">
+          <input aria-label="A alanı" />
+        </Modal>
+        <Modal isOpen onClose={() => {}} title="B">
+          <input aria-label="B alanı" />
+        </Modal>
+      </>,
+    );
+
+    const dialogB = screen.getByRole("dialog", { name: "B" });
+    const closeB = within(dialogB).getByRole("button", { name: "Kapat" });
+    const inputB = within(dialogB).getByLabelText("B alanı");
+
+    expect(closeB).toHaveFocus();
+    await user.tab();
+    expect(inputB).toHaveFocus();
+    await user.tab();
+    expect(closeB).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(inputB).toHaveFocus();
+  });
+
+  it("does not put initial focus on an element marked data-autofocus-skip", async () => {
+    const user = userEvent.setup();
+    render(
+      <Modal
+        isOpen
+        onClose={() => {}}
+        title="Başlık"
+        help={
+          <button type="button" data-autofocus-skip="">
+            Yardım
+          </button>
+        }
+      >
+        <input aria-label="Alan" />
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Başlık" });
+    const heading = within(dialog).getByRole("heading", { level: 2, name: "Başlık" });
+    const helpButton = within(dialog).getByRole("button", { name: "Yardım" });
+    const closeButton = within(dialog).getByRole("button", { name: "Kapat" });
+    const input = within(dialog).getByLabelText("Alan");
+
+    // Help sits beside the heading, not inside it, and is skipped for default initial focus.
+    expect(heading).not.toContainElement(helpButton);
+    expect(closeButton).toHaveFocus();
+
+    // Tab cycling still reaches the skipped element.
+    await user.tab();
+    expect(input).toHaveFocus();
+    await user.tab();
+    expect(helpButton).toHaveFocus();
+    await user.tab();
+    expect(closeButton).toHaveFocus();
+  });
+
+  it("falls back to a data-autofocus-skip element when nothing else is focusable", () => {
+    render(
+      <Modal
+        isOpen
+        onClose={() => {}}
+        title="Başlık"
+        showCloseButton={false}
+        help={
+          <button type="button" data-autofocus-skip="">
+            Yardım
+          </button>
+        }
+      >
+        <p>Salt metin</p>
+      </Modal>,
+    );
+
+    expect(screen.getByRole("button", { name: "Yardım" })).toHaveFocus();
   });
 });
 

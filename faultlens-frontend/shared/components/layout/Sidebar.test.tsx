@@ -5,6 +5,7 @@ import { renderWithQuery, signInAs } from "@/test/utils";
 import { API, ok, server } from "@/test/msw/server";
 import { WORKSPACES_WIRE } from "@/features/workspaces/components/workspaceFixtures";
 import { useUIStore } from "@/shared/store/ui.store";
+import { Modal } from "@/shared/components/ui/Modal";
 import { clearLastUsedProject, setLastUsedProject } from "@/features/workspaces/hooks/lastProject";
 import { Sidebar } from "./Sidebar";
 
@@ -53,6 +54,44 @@ describe("Sidebar", () => {
 
     act(() => useUIStore.getState().setMobileNavOpen(true));
     fireEvent.click(screen.getByRole("button", { name: "Menüyü kapat" }));
+    expect(useUIStore.getState().mobileNavOpen).toBe(false);
+  });
+
+  it("leaves Escape to a Modal open above the drawer, then closes on the next Escape", () => {
+    mockViewport(false);
+    const onModalClose = vi.fn();
+    const { rerender } = renderWithQuery(
+      <>
+        <Sidebar />
+      </>,
+    );
+
+    act(() => useUIStore.getState().setMobileNavOpen(true));
+    expect(useUIStore.getState().mobileNavOpen).toBe(true);
+
+    // Mount the Modal after the drawer is already open so its layer sits on top and its
+    // document keydown listener is registered after the drawer's.
+    rerender(
+      <>
+        <Sidebar />
+        <Modal isOpen onClose={onModalClose} title="Üst pencere">
+          içerik
+        </Modal>
+      </>,
+    );
+    expect(screen.getByRole("dialog", { name: "Üst pencere" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onModalClose).toHaveBeenCalledOnce();
+    expect(useUIStore.getState().mobileNavOpen).toBe(true);
+
+    rerender(
+      <>
+        <Sidebar />
+      </>,
+    );
+
+    fireEvent.keyDown(document, { key: "Escape" });
     expect(useUIStore.getState().mobileNavOpen).toBe(false);
   });
 

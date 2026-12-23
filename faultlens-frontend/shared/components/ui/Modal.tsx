@@ -17,6 +17,8 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  /** Optional help trigger rendered beside the title, outside the heading. */
+  help?: ReactNode;
   description?: string;
   /** Id of further content that describes the dialog (e.g. the effects list of a confirmation). */
   describedBy?: string;
@@ -49,6 +51,7 @@ function Modal({
   isOpen,
   onClose,
   title,
+  help,
   description,
   describedBy,
   size = "md",
@@ -67,15 +70,15 @@ function Modal({
   const titleId = useId();
   const descriptionId = useId();
 
-  useFocusTrap(modalRef, isOpen, initialFocus);
+  const isTop = useFocusTrap(modalRef, isOpen, initialFocus);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (closeOnEsc && e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
+      if (!closeOnEsc || e.key !== "Escape" || e.defaultPrevented || !isTop()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     const previousOverflow = document.body.style.overflow;
@@ -84,7 +87,7 @@ function Modal({
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [isOpen, closeOnEsc, onClose]);
+  }, [isOpen, closeOnEsc, onClose, isTop]);
 
   if (!isClient) return null;
 
@@ -123,13 +126,18 @@ function Modal({
               className,
             )}
           >
-            {(title || showCloseButton) && (
+            {(title || help || showCloseButton) && (
               <div className="modal-h">
                 <div className="min-w-0">
-                  {title && (
-                    <h2 id={titleId} className="h2">
-                      {title}
-                    </h2>
+                  {(title || help) && (
+                    <div className="flex items-center gap-1.5">
+                      {title && (
+                        <h2 id={titleId} className="h2">
+                          {title}
+                        </h2>
+                      )}
+                      {help}
+                    </div>
                   )}
                   {description && (
                     <p id={descriptionId} className="small t3 mt-1">

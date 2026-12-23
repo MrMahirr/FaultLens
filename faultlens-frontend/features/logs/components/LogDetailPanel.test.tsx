@@ -1,0 +1,86 @@
+import { http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen } from "@/test/rtl";
+import { API, ok, server } from "@/test/msw/server";
+import { renderWithQuery, signInAs } from "@/test/utils";
+import { Modal } from "@/shared/components/ui/Modal";
+import { Severity } from "@/shared/types/common.types";
+import type { LogEntryDto } from "@/features/logs/types/log.types";
+import { LogDetailPanel } from "./LogDetailPanel";
+
+const LOG: LogEntryDto = {
+  id: 42,
+  sourceId: 1,
+  severity: Severity.ERROR,
+  message: "NullPointerException at Handler.java:18",
+  serviceName: "api",
+  timestamp: "2026-11-09T10:00:00Z",
+};
+
+describe("LogDetailPanel", () => {
+  beforeEach(() => {
+    signInAs("VIEWER");
+    server.use(
+      http.get(`${API}/logs/:id`, () =>
+        HttpResponse.json(
+          ok({
+            log: {
+              id: LOG.id,
+              source_id: LOG.sourceId,
+              severity: LOG.severity,
+              message: LOG.message,
+              service_name: LOG.serviceName,
+              timestamp: LOG.timestamp,
+            },
+            analyses: [],
+          }),
+        ),
+      ),
+    );
+  });
+
+  it("closes on Escape when no modal is above it", () => {
+    const onClose = vi.fn();
+    renderWithQuery(<LogDetailPanel log={LOG} onClose={onClose} />);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Escape to a Modal open above it, then closes on the next Escape", () => {
+    const onPanelClose = vi.fn();
+    const onModalClose = vi.fn();
+    const { rerender } = renderWithQuery(
+      <>
+        <LogDetailPanel log={LOG} onClose={onPanelClose} />
+      </>,
+    );
+
+    expect(screen.getByText(LOG.message)).toBeInTheDocument();
+
+    // Mount the Modal after the panel is already open so its layer sits on top and its
+    // document keydown listener is registered after the panel's.
+    rerender(
+      <>
+        <LogDetailPanel log={LOG} onClose={onPanelClose} />
+        <Modal isOpen onClose={onModalClose} title="Üst pencere">
+          içerik
+        </Modal>
+      </>,
+    );
+    expect(screen.getByRole("dialog", { name: "Üst pencere" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onModalClose).toHaveBeenCalledOnce();
+    expect(onPanelClose).not.toHaveBeenCalled();
+
+    rerender(
+      <>
+        <LogDetailPanel log={LOG} onClose={onPanelClose} />
+      </>,
+    );
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onPanelClose).toHaveBeenCalledOnce();
+  });
+});

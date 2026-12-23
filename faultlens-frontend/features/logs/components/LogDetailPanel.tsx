@@ -37,11 +37,15 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
   const titleId = useId();
   const { data: detailData, isLoading } = useLogDetailQuery(log?.id ?? 0);
 
-  useFocusTrap(panelRef, !!log);
+  const isTop = useFocusTrap(panelRef, !!log);
 
   useEffect(() => {
     if (!log) return;
-    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !isTop()) return;
+      e.preventDefault();
+      onClose();
+    };
     document.addEventListener("keydown", onKeyDown);
     // The page behind a modal drawer must not scroll under the pointer.
     const previousOverflow = document.body.style.overflow;
@@ -50,7 +54,7 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [log, onClose]);
+  }, [log, onClose, isTop]);
 
   if (!log) return null;
 
