@@ -75,7 +75,7 @@
         "problems": {
           "type-missing": {
             "question": "Docker, Kubernetes or local file is not listed",
-            "answer": "“Docker”, “Kubernetes” and “Local file” use the access of the machine FaultLens runs on, so they appear only when your workspace has permission to use them. Otherwise use “SSH” or “HTTP / OTLP”. Ask your platform administrator (the person who installed FaultLens) if your workspace needs this access."
+            "answer": "“Docker”, “Kubernetes” and “Local file” collect logs that FaultLens’s own machine can read, so for safety only permitted workspaces see them. Otherwise use “SSH” or “HTTP / OTLP”. Ask your platform administrator (the person who installed FaultLens) if your workspace needs this access."
           }
         }
       },
@@ -101,7 +101,7 @@
           },
           "send": {
             "title": "Send a test log",
-            "body": "Open a terminal (the window where you type commands; on Windows use Git Bash) on the machine running your app. Copy the “JSON (curl)” box, paste it, and press Enter; \"accepted\":1 in the reply means it arrived. The “OpenTelemetry Collector” snippet does not fill the key in—set it in the FAULTLENS_API_KEY environment variable."
+            "body": "Open a terminal (the window where you type commands; on Windows use Git Bash) on the machine running your app. Copy the “JSON (curl)” box, paste it, and press Enter; \"accepted\":1 in the reply means it arrived. The “OpenTelemetry Collector” snippet does not fill the key in—set it in the FAULTLENS_API_KEY environment variable (a setting passed to a program from outside)."
           },
           "verify": {
             "title": "Confirm the log arrived",
@@ -111,7 +111,7 @@
         "problems": {
           "key-lost": {
             "question": "I closed the dialog before copying the key, or lost it",
-            "answer": "A key cannot be viewed again. Open “API keys” in the sidebar and click “Revoke” on the old key. Click “New key”, enter a “Name”, and under “Scopes” (what the key may do) untick deployments:write and tick logs:ingest. Pick this source under “Source”, click “Create key”, and put the new key where your app used the old one."
+            "answer": "A key cannot be viewed again. Open “API keys” in the sidebar and click “Revoke” on the old key. Click “New key”, enter a “Name”, and under “Scopes” (what the key may do) untick deployments:write and tick logs:ingest. Pick this source under “Source”, and click “Create key”. Copy the key right away and put it where your app used the old one."
           },
           "no-key-button": {
             "question": "I don’t see the button to create a key",
@@ -183,7 +183,7 @@
         "problems": {
           "type-missing": {
             "question": "Docker, Kubernetes or local file is not listed",
-            "answer": "Because these three types use the access of the machine FaultLens runs on, they are shown only when your workspace has permission to use them. Otherwise use “SSH” for remote servers or “HTTP / OTLP” for applications that push their own logs. Ask your platform administrator (the person who installed FaultLens) if your workspace needs this access."
+            "answer": "These three types collect logs that FaultLens’s own machine can read, so for safety only permitted workspaces see them. Otherwise use “SSH” for remote servers or “HTTP / OTLP” for applications that push their own logs. Ask your platform administrator (the person who installed FaultLens) if your workspace needs this access."
           }
         }
       }

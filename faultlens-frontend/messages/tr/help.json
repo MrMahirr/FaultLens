@@ -75,7 +75,7 @@
         "problems": {
           "type-missing": {
             "question": "Docker, Kubernetes veya yerel dosya seçenekleri görünmüyor",
-            "answer": "“Docker”, “Kubernetes” ve “Yerel dosya” türleri FaultLens’in çalıştığı makinenin erişimini kullandığı için yalnızca buna izinli çalışma alanlarında görünür. Çalışma alanınızda kapalıysa “SSH” veya “HTTP / OTLP” kullanabilirsiniz. Bu iznin açılması gerekiyorsa platform yöneticinizle (FaultLens’i kuran kişi) iletişime geçin."
+            "answer": "“Docker”, “Kubernetes” ve “Yerel dosya” türleri, FaultLens’in kurulu olduğu makinenin okuyabildiği logları alır; güvenlik için yalnızca izin verilen çalışma alanlarında görünür. Çalışma alanınızda kapalıysa “SSH” veya “HTTP / OTLP” kullanabilirsiniz. Bu iznin açılması gerekiyorsa platform yöneticinizle (FaultLens’i kuran kişi) iletişime geçin."
           }
         }
       },
@@ -101,7 +101,7 @@
           },
           "send": {
             "title": "Örnek bir log gönderin",
-            "body": "Uygulamanızın çalıştığı makinede bir terminal (komut yazılan pencere; Windows’ta Git Bash) açın. “JSON (curl)” kutusunu kopyalayıp yapıştırın ve Enter’a basın; yanıtta \"accepted\":1 görünüyorsa log ulaşmıştır. “OpenTelemetry Collector” örneğinde anahtar içine yazılmaz; FAULTLENS_API_KEY ortam değişkenine tanımlamanız gerekir."
+            "body": "Uygulamanızın çalıştığı makinede bir terminal (komut yazılan pencere; Windows’ta Git Bash) açın. “JSON (curl)” kutusunu kopyalayıp yapıştırın ve Enter’a basın; yanıtta \"accepted\":1 görünüyorsa log ulaşmıştır. “OpenTelemetry Collector” örneğinde anahtar içine yazılmaz; onu FAULTLENS_API_KEY adlı ortam değişkenine (programa dışarıdan verilen ayar) yazın."
           },
           "verify": {
             "title": "Logun geldiğini doğrulayın",
@@ -111,7 +111,7 @@
         "problems": {
           "key-lost": {
             "question": "Anahtarı kopyalamadan kapattım veya kaybettim",
-            "answer": "Aynı anahtar yeniden gösterilmez. Sol menüden “API anahtarları” sayfasını açıp eski anahtarda “İptal et” düğmesine basın. “Yeni anahtar” ile form açın; “Ad” yazın, “Kapsamlar” (anahtarın yetkileri) altında deployments:write işaretini kaldırıp logs:ingest seçin, “Kaynak” alanından bu kaynağı seçip “Anahtarı oluştur” düğmesine basın. Yeni anahtarı uygulamanızda eskisinin yerine koyun."
+            "answer": "Aynı anahtar yeniden gösterilmez. Sol menüden “API anahtarları” sayfasını açıp eski anahtarda “İptal et” düğmesine basın. “Yeni anahtar” ile form açın; “Ad” yazın, “Kapsamlar” (anahtarın yetkileri) altında deployments:write işaretini kaldırıp logs:ingest seçin, “Kaynak” alanından bu kaynağı seçip “Anahtarı oluştur” düğmesine basın. Gösterilen anahtarı hemen kopyalayın ve uygulamanızda eskisinin yerine koyun."
           },
           "no-key-button": {
             "question": "Anahtar oluşturma düğmesi görünmüyor",
@@ -183,7 +183,7 @@
         "problems": {
           "type-missing": {
             "question": "Docker, Kubernetes veya yerel dosya seçenekleri görünmüyor",
-            "answer": "Bu üç tür FaultLens’in çalıştığı makinenin erişimini kullandığı için yalnızca buna izinli çalışma alanlarında gösterilir. İzniniz yoksa uzak sunucular için “SSH”, uygulamanın kendi gönderdiği loglar için “HTTP / OTLP” kullanabilirsiniz. Bu iznin açılması gerekiyorsa platform yöneticinizden (FaultLens’i kuran kişi) talep edin."
+            "answer": "Bu üç tür, FaultLens’in kurulu olduğu makinenin okuyabildiği logları alır; güvenlik için yalnızca izin verilen çalışma alanlarında görünür. İzniniz yoksa uzak sunucular için “SSH”, uygulamanın kendi gönderdiği loglar için “HTTP / OTLP” kullanabilirsiniz. Bu iznin açılması gerekiyorsa platform yöneticinizden (FaultLens’i kuran kişi) talep edin."
           }
         }
       }
