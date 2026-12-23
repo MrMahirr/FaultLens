@@ -24,6 +24,12 @@ desktop.ini
 # Obsidian vault (local project notes / todo list)
 FaultLens-Vault/
 
+# Working notes written by coding agents after each task
+docs/notes/
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
 # Ruflo / Claude Flow runtime state (local memory DB, daemon pid, metrics)
 .claude-flow/
 .swarm/
@@ -34,12 +40,19 @@ FaultLens-Vault/
 *.p12
 *.jks
 id_rsa*
+id_ed25519*
 kubeconfig*
 
 # Temporary & Log files
 *.log
 *.tmp
 *.temp
+__pycache__/
+
+# Database and JVM heap dumps (may hold real customer data)
+*.dump
+*.sql.gz
+*.hprof
 
 # Local environment configuration files
 .env
@@ -47,6 +60,10 @@ kubeconfig*
 .env.development.local
 .env.test.local
 .env.production.local
+.env.*
+!.env.example
+# Public build-time addresses only, no secrets
+!faultlens-frontend/.env.production
 
 # ====================================================================
 # Backend (faultlens-backend)
