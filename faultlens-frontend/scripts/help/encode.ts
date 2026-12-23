@@ -10,8 +10,11 @@ import {
   type BuiltVideo,
 } from "./manifest.ts";
 
-/** The poster is taken this long before the second step begins, when the first one is done. */
-const POSTER_LEAD_MS = 200;
+/**
+ * The poster is taken this long before the second step begins: the first step is done, but the
+ * screen has not started to change to the next one.
+ */
+const POSTER_LEAD_MS = 600;
 
 const execFileAsync = promisify(execFile);
 
