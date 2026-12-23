@@ -7,13 +7,26 @@ import { CreateRuleModal } from "@/features/alarms/components/CreateRuleModal";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { MESSAGES, type Messages } from "@/messages";
 import { DESKTOP_QUERY } from "@/shared/hooks/useMediaQuery";
+import { DEFAULT_THEME, type ThemeId } from "@/shared/lib/theme";
+import { useUIStore } from "@/shared/store/ui.store";
 import { API, ok, server } from "@/test/msw/server";
 import { act, fireEvent, render, screen, within } from "@/test/rtl";
 import { renderWithQuery, signInAs } from "@/test/utils";
 import { HELP_TOPICS } from "../lib/topics";
-import type { HelpTopic, HelpTopicId } from "../types/help.types";
+import type {
+  HelpMediaEntry,
+  HelpMediaManifest,
+  HelpTopic,
+  HelpTopicId,
+} from "../types/help.types";
 import { HelpButton } from "./HelpButton";
 import { HelpPanel } from "./HelpPanel";
+
+const mockManifest = vi.hoisted(() => ({}) as HelpMediaManifest);
+
+vi.mock("../lib/media.manifest.json", () => ({
+  default: mockManifest,
+}));
 
 vi.mock("../lib/topics", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/topics")>();
@@ -403,5 +416,371 @@ describe("HelpPanel", () => {
     const scrim = dialog.previousElementSibling as HTMLElement;
     expect(dialog).toHaveStyle({ animation: "none" });
     expect(scrim).toHaveStyle({ animation: "none" });
+  });
+});
+
+function makeVideoEntry(locale: "tr" | "en", theme: ThemeId, typeStartMs = 7_000): HelpMediaEntry {
+  return {
+    kind: "video",
+    src: `/help/alarm-rule.${locale}.${theme}.mp4?v=0123456789`,
+    poster: `/help/alarm-rule.${locale}.${theme}.webp?v=0123456789`,
+    width: 960,
+    height: 600,
+    durationMs: 38_000,
+    chapters: [
+      { step: "open", startMs: 0 },
+      { step: "type", startMs: typeStartMs },
+      { step: "condition", startMs: 15_000 },
+      { step: "channels", startMs: 22_000 },
+      { step: "cooldown", startMs: 28_000 },
+      { step: "save", startMs: 33_000 },
+    ],
+  };
+}
+
+function stubMediaElement() {
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  return {
+    play,
+    pause,
+    load,
+    restore() {
+      play.mockRestore();
+      pause.mockRestore();
+      load.mockRestore();
+    },
+  };
+}
+
+describe("HelpPanel media and step sync", () => {
+  let mediaStub: ReturnType<typeof stubMediaElement>;
+
+  beforeEach(() => {
+    mockDesktopMedia(true);
+    signInAs("EDITOR");
+    useUIStore.setState({ theme: DEFAULT_THEME });
+    mediaStub = stubMediaElement();
+  });
+
+  afterEach(() => {
+    mediaStub.restore();
+    topicRegistry["alarm-rule"] = ORIGINAL_ALARM_RULE;
+    delete topicRegistry[RELATED_TOPIC_ID];
+    for (const key of Object.keys(mockManifest) as HelpTopicId[]) {
+      delete mockManifest[key];
+    }
+    window.matchMedia = originalMatchMedia;
+    document.body.style.overflow = "";
+    useAuthStore.setState({ token: null, user: null });
+    useUIStore.setState({ theme: DEFAULT_THEME });
+  });
+
+  it("does not render a media area when the manifest has no entry", () => {
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(dialog.querySelector("video")).toBeNull();
+    expect(dialog.querySelector("img")).toBeNull();
+
+    const stepsRegion = within(dialog).getByRole("region", {
+      name: MESSAGES.tr.help.ui.stepsHeading,
+    });
+    const stepList = within(stepsRegion).getByRole("list");
+    expect(within(stepList).getAllByRole("listitem")).toHaveLength(
+      ORIGINAL_ALARM_RULE.steps.length,
+    );
+    expect(within(stepList).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("seeks to the step timestamp and plays when a step is clicked", async () => {
+    const user = userEvent.setup();
+    mockManifest["alarm-rule"] = {
+      tr: { sahil: makeVideoEntry("tr", "sahil") },
+    };
+
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = dialog.querySelector("video")!;
+    expect(video).not.toBeNull();
+    expect(within(dialog).getByText("0:38")).toBeInTheDocument();
+    expect(within(dialog).getByText("0:00")).toBeInTheDocument();
+    expect(within(dialog).getByText("0:07")).toBeInTheDocument();
+    expect(within(dialog).getByText("0:15")).toBeInTheDocument();
+
+    // Before first play, no step is marked active.
+    expect(dialog.querySelector('[aria-current="step"]')).toBeNull();
+
+    Object.defineProperty(video, "readyState", { value: 1, configurable: true });
+    const conditionButton = within(dialog).getByRole("button", {
+      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps.condition.title}`,
+    });
+    await user.click(conditionButton);
+
+    expect(video.currentTime).toBe(15);
+    expect(mediaStub.play).toHaveBeenCalledOnce();
+    expect(conditionButton).toHaveAttribute("aria-current", "step");
+  });
+
+  it("defers seek until loadedmetadata with preload none and swallows rejected play", async () => {
+    const user = userEvent.setup();
+    mockManifest["alarm-rule"] = {
+      tr: { sahil: makeVideoEntry("tr", "sahil") },
+    };
+
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = dialog.querySelector("video")!;
+    expect(video.readyState).toBe(0);
+
+    mediaStub.play.mockRejectedValueOnce(new DOMException("Not allowed", "NotAllowedError"));
+    const typeButton = within(dialog).getByRole("button", {
+      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps.type.title}`,
+    });
+    await user.click(typeButton);
+
+    expect(mediaStub.load).toHaveBeenCalledOnce();
+    expect(mediaStub.play).toHaveBeenCalledOnce();
+    expect(video.currentTime).toBe(0);
+
+    fireEvent.loadedMetadata(video);
+    expect(video.currentTime).toBe(7);
+
+    // An AbortError during load retries play once loadedmetadata arrives.
+    mediaStub.play.mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+    const conditionButton = within(dialog).getByRole("button", {
+      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps.condition.title}`,
+    });
+    await user.click(conditionButton);
+    await Promise.resolve();
+    fireEvent.loadedMetadata(video);
+
+    expect(video.currentTime).toBe(15);
+    expect(mediaStub.play).toHaveBeenCalledTimes(3);
+  });
+
+  it("sets aria-current on timeupdate and seeked and keeps the last step on ended", () => {
+    mockManifest["alarm-rule"] = {
+      tr: { sahil: makeVideoEntry("tr", "sahil") },
+    };
+
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = dialog.querySelector("video")!;
+
+    video.currentTime = 8;
+    fireEvent.timeUpdate(video);
+
+    const typeButton = within(dialog).getByRole("button", {
+      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps.type.title}`,
+    });
+    expect(typeButton).toHaveAttribute("aria-current", "step");
+
+    video.currentTime = 16;
+    fireEvent.seeked(video);
+
+    const conditionButton = within(dialog).getByRole("button", {
+      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps.condition.title}`,
+    });
+    expect(conditionButton).toHaveAttribute("aria-current", "step");
+    expect(typeButton).not.toHaveAttribute("aria-current");
+
+    fireEvent.ended(video);
+    const saveButton = within(dialog).getByRole("button", {
+      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps.save.title}`,
+    });
+    expect(saveButton).toHaveAttribute("aria-current", "step");
+  });
+
+  it("shows the failure notice on video error and keeps all steps as plain text", () => {
+    mockManifest["alarm-rule"] = {
+      tr: { sahil: makeVideoEntry("tr", "sahil") },
+    };
+
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = dialog.querySelector("video")!;
+
+    video.currentTime = 8;
+    fireEvent.timeUpdate(video);
+    fireEvent.error(video);
+
+    expect(dialog.querySelector("video")).toBeNull();
+    expect(within(dialog).getByRole("status")).toHaveTextContent(MESSAGES.tr.help.ui.videoFailed);
+
+    const stepsRegion = within(dialog).getByRole("region", {
+      name: MESSAGES.tr.help.ui.stepsHeading,
+    });
+    const stepList = within(stepsRegion).getByRole("list");
+    expect(within(stepList).getAllByRole("listitem")).toHaveLength(
+      ORIGINAL_ALARM_RULE.steps.length,
+    );
+    expect(within(stepList).queryAllByRole("button")).toHaveLength(0);
+    expect(dialog.querySelector('[aria-current="step"]')).toBeNull();
+  });
+
+  it("updates video src when locale changes without starting an unplayed video", () => {
+    mockManifest["alarm-rule"] = {
+      tr: { sahil: makeVideoEntry("tr", "sahil") },
+      en: { sahil: makeVideoEntry("en", "sahil") },
+    };
+
+    const { rerender } = render(
+      <NextIntlClientProvider locale="tr" messages={MESSAGES.tr} timeZone="Europe/Istanbul">
+        <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />
+      </NextIntlClientProvider>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = dialog.querySelector("video")!;
+    expect(video).toHaveAttribute("src", "/help/alarm-rule.tr.sahil.mp4?v=0123456789");
+    expect(video).toHaveAttribute("poster", "/help/alarm-rule.tr.sahil.webp?v=0123456789");
+
+    rerender(
+      <NextIntlClientProvider locale="en" messages={MESSAGES.en} timeZone="Europe/Istanbul">
+        <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />
+      </NextIntlClientProvider>,
+    );
+
+    expect(video).toHaveAttribute("src", "/help/alarm-rule.en.sahil.mp4?v=0123456789");
+    expect(video).toHaveAttribute("poster", "/help/alarm-rule.en.sahil.webp?v=0123456789");
+    expect(mediaStub.load).not.toHaveBeenCalled();
+    expect(mediaStub.play).not.toHaveBeenCalled();
+  });
+
+  it("switches src from sahil to siyah and continues playing from the same step", () => {
+    mockManifest["alarm-rule"] = {
+      tr: {
+        sahil: makeVideoEntry("tr", "sahil", 7_000),
+        siyah: makeVideoEntry("tr", "siyah", 7_500),
+      },
+    };
+
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = dialog.querySelector("video")!;
+    expect(video).toHaveAttribute("src", "/help/alarm-rule.tr.sahil.mp4?v=0123456789");
+
+    // Start playing and advance into the middle of the "type" step.
+    fireEvent.play(video);
+    video.currentTime = 10;
+    fireEvent.timeUpdate(video);
+
+    act(() => {
+      useUIStore.getState().setTheme("siyah");
+    });
+
+    expect(video).toHaveAttribute("src", "/help/alarm-rule.tr.siyah.mp4?v=0123456789");
+    expect(mediaStub.load).toHaveBeenCalledOnce();
+    expect(mediaStub.play).toHaveBeenCalledOnce();
+
+    fireEvent.loadedMetadata(video);
+    expect(video.currentTime).toBe(7.5);
+    const typeButton = within(dialog).getByRole("button", {
+      name: `Bu adımdan oynat: ${ALARM_RULE_TEXT.steps.type.title}`,
+    });
+    expect(typeButton).toHaveAttribute("aria-current", "step");
+  });
+
+  it("keeps a started but paused video paused at the same step when theme changes", () => {
+    mockManifest["alarm-rule"] = {
+      tr: {
+        sahil: makeVideoEntry("tr", "sahil", 7_000),
+        siyah: makeVideoEntry("tr", "siyah", 7_500),
+      },
+    };
+
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = dialog.querySelector("video")!;
+
+    fireEvent.play(video);
+    video.currentTime = 10;
+    fireEvent.timeUpdate(video);
+    fireEvent.pause(video);
+
+    act(() => {
+      useUIStore.getState().setTheme("siyah");
+    });
+
+    expect(video).toHaveAttribute("src", "/help/alarm-rule.tr.siyah.mp4?v=0123456789");
+    expect(mediaStub.load).toHaveBeenCalledOnce();
+    expect(mediaStub.play).not.toHaveBeenCalled();
+
+    fireEvent.loadedMetadata(video);
+    expect(video.currentTime).toBe(7.5);
+    expect(mediaStub.play).not.toHaveBeenCalled();
+  });
+
+  it("resets error state and active step when navigating to a related topic", async () => {
+    const user = userEvent.setup();
+    topicRegistry["alarm-rule"] = {
+      ...ORIGINAL_ALARM_RULE,
+      related: [RELATED_TOPIC_ID],
+    };
+    topicRegistry[RELATED_TOPIC_ID] = {
+      media: "video",
+      steps: ["first"],
+      problems: [],
+      related: [],
+    };
+    mockManifest["alarm-rule"] = {
+      tr: { sahil: makeVideoEntry("tr", "sahil") },
+    };
+    mockManifest[RELATED_TOPIC_ID] = {
+      tr: {
+        sahil: {
+          kind: "video",
+          src: "/help/related.tr.sahil.mp4?v=fedcba9876",
+          poster: "/help/related.tr.sahil.webp?v=fedcba9876",
+          width: 960,
+          height: 600,
+          durationMs: 12_000,
+          chapters: [{ step: "first", startMs: 0 }],
+        },
+      },
+    };
+
+    const extendedMessages = {
+      ...MESSAGES.tr,
+      help: {
+        ...MESSAGES.tr.help,
+        topics: {
+          ...MESSAGES.tr.help.topics,
+          [RELATED_TOPIC_ID]: {
+            title: "İlgili konu başlığı",
+            summary: "İlgili konu özeti.",
+            steps: {
+              first: { title: "İlk adım", body: "İlk adım açıklaması." },
+            },
+            problems: {},
+          },
+        },
+      },
+    } as unknown as Messages;
+
+    render(
+      <NextIntlClientProvider locale="tr" timeZone="Europe/Istanbul" messages={extendedMessages}>
+        <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />
+      </NextIntlClientProvider>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    fireEvent.error(dialog.querySelector("video")!);
+    expect(within(dialog).getByRole("status")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "İlgili konu başlığı" }));
+
+    expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+    const relatedVideo = dialog.querySelector("video");
+    expect(relatedVideo).toHaveAttribute("src", "/help/related.tr.sahil.mp4?v=fedcba9876");
+    expect(dialog.querySelector('[aria-current="step"]')).toBeNull();
   });
 });

@@ -11,14 +11,18 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
-import { useMessages, useTranslations } from "next-intl";
+import { useLocale, useMessages, useTranslations } from "next-intl";
 import { useCan, type Permission } from "@/features/auth/hooks/useCan";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
+import { useUIStore } from "@/shared/store/ui.store";
+import { useHelpPlayback } from "../hooks/useHelpPlayback";
 import { useHelpTopic } from "../hooks/useHelpTopic";
+import { helpMedia } from "../lib/media";
 import { HELP_TOPICS } from "../lib/topics";
 import type { HelpTopicId } from "../types/help.types";
+import { HelpMedia } from "./HelpMedia";
 import { HelpProblems } from "./HelpProblems";
 import { HelpSteps } from "./HelpSteps";
 
@@ -47,6 +51,8 @@ function stopPortalEvent(event: SyntheticEvent) {
 
 function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
   const t = useTranslations("help.ui");
+  const locale = useLocale();
+  const theme = useUIStore((state) => state.theme);
   const topicsMessages = useMessages().help.topics;
   const motionAllowed = useMotionAllowed();
 
@@ -61,6 +67,11 @@ function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
 
   const topicMeta = HELP_TOPICS[currentTopic];
   const topicText = useHelpTopic(currentTopic);
+  const media = helpMedia(currentTopic, locale, theme);
+  const playback = useHelpPlayback(currentTopic, media);
+  const hasChapters = Boolean(media?.chapters && media.chapters.length > 0);
+  const playableChapters =
+    media?.kind === "video" && !playback.mediaFailed && hasChapters ? media.chapters : undefined;
 
   const panelRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -229,9 +240,29 @@ function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
 
           <p className="small leading-relaxed text-text-secondary">{topicText.summary}</p>
 
-          {/* Media (video/image) renders here in the next task. */}
+          {media && (
+            <HelpMedia
+              key={currentTopic}
+              entry={media}
+              title={topicText.title}
+              summary={topicText.summary}
+              videoRef={playback.videoRef}
+              onPlay={playback.onPlay}
+              onPause={playback.onPause}
+              onTimeUpdate={playback.onTimeUpdate}
+              onSeeked={playback.onSeeked}
+              onEnded={playback.onEnded}
+              onLoadedMetadata={playback.onLoadedMetadata}
+              onError={playback.onError}
+            />
+          )}
 
-          <HelpSteps topic={currentTopic} activeStep={null} />
+          <HelpSteps
+            topic={currentTopic}
+            activeStep={playableChapters ? playback.activeStep : null}
+            chapters={playableChapters}
+            onSelect={playableChapters ? playback.selectStep : undefined}
+          />
 
           <HelpProblems topic={currentTopic} />
 

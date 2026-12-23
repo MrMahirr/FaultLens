@@ -1,4 +1,6 @@
 import type { Permission } from "@/features/auth/hooks/useCan";
+import type { Locale } from "@/i18n/config";
+import type { ThemeId } from "@/shared/lib/theme";
 
 /** Identifier of a contextual help topic; grows as new topics are added. */
 export type HelpTopicId = "alarm-rule";
@@ -33,3 +35,26 @@ export interface HelpTopicText {
   steps: Record<string, HelpStepText>;
   problems: Record<string, HelpProblemText>;
 }
+
+/** Start offset of one help step inside a walkthrough video. */
+export interface HelpMediaChapter {
+  step: string;
+  startMs: number;
+}
+
+/** One generated media asset entry inside `media.manifest.json`. */
+export interface HelpMediaEntry {
+  kind: "video" | "image";
+  /** Versioned public path, e.g. `/help/alarm-rule.tr.sahil.mp4?v=<sha256[:10]>`. */
+  src: string;
+  poster?: string;
+  width: number;
+  height: number;
+  durationMs?: number;
+  chapters?: HelpMediaChapter[];
+}
+
+/** Partial lookup table of generated media assets keyed by topic, locale, and theme. */
+export type HelpMediaManifest = Partial<
+  Record<HelpTopicId, Partial<Record<Locale, Partial<Record<ThemeId, HelpMediaEntry>>>>>
+>;

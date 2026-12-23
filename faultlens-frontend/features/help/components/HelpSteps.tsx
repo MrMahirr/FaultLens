@@ -5,12 +5,14 @@ import { Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/lib/utils";
 import { useHelpTopic } from "../hooks/useHelpTopic";
+import { formatMediaTime } from "../lib/media";
 import { HELP_TOPICS } from "../lib/topics";
-import type { HelpTopicId } from "../types/help.types";
+import type { HelpMediaChapter, HelpTopicId } from "../types/help.types";
 
 export interface HelpStepsProps {
   topic: HelpTopicId;
   activeStep: string | null;
+  chapters?: readonly HelpMediaChapter[];
   onSelect?: (stepId: string) => void;
 }
 
@@ -18,7 +20,7 @@ export interface HelpStepsProps {
  * Numbered walkthrough steps for a help topic. Without `onSelect`, steps render as plain text;
  * with `onSelect`, each step becomes a button that jumps the media player to that step.
  */
-export function HelpSteps({ topic, activeStep, onSelect }: HelpStepsProps) {
+export function HelpSteps({ topic, activeStep, chapters, onSelect }: HelpStepsProps) {
   const t = useTranslations("help.ui");
   const headingId = useId();
   const listId = useId();
@@ -26,6 +28,15 @@ export function HelpSteps({ topic, activeStep, onSelect }: HelpStepsProps) {
   const topicText = useHelpTopic(topic);
 
   if (!topicMeta || topicMeta.steps.length === 0) return null;
+
+  const chapterStartByStep = new Map<string, number>();
+  if (chapters) {
+    for (const chapter of chapters) {
+      if (!chapterStartByStep.has(chapter.step)) {
+        chapterStartByStep.set(chapter.step, chapter.startMs);
+      }
+    }
+  }
 
   return (
     <section aria-labelledby={headingId} className="stack gap-2.5">
@@ -37,6 +48,9 @@ export function HelpSteps({ topic, activeStep, onSelect }: HelpStepsProps) {
           const step = topicText.steps[stepId];
           if (!step) return null;
           const isActive = activeStep === stepId;
+          const startMs = chapterStartByStep.get(stepId);
+          const isSelectable =
+            Boolean(onSelect) && (chapters === undefined || startMs !== undefined);
           const bodyId = `${listId}-${stepId}-body`;
 
           const content = (
@@ -63,12 +77,21 @@ export function HelpSteps({ topic, activeStep, onSelect }: HelpStepsProps) {
                   {step.body}
                 </span>
               </span>
-              {onSelect && (
-                <Play
-                  size={12}
-                  aria-hidden="true"
-                  className={cn("mt-1 shrink-0", isActive ? "text-accent" : "text-text-faint")}
-                />
+              {(startMs !== undefined || isSelectable) && (
+                <span className="mt-0.5 flex shrink-0 items-center gap-1.5">
+                  {startMs !== undefined && (
+                    <span className="mono text-xs tabular-nums text-text-muted">
+                      {formatMediaTime(startMs)}
+                    </span>
+                  )}
+                  {isSelectable && (
+                    <Play
+                      size={12}
+                      aria-hidden="true"
+                      className={cn(isActive ? "text-accent" : "text-text-faint")}
+                    />
+                  )}
+                </span>
               )}
             </>
           );
@@ -81,7 +104,7 @@ export function HelpSteps({ topic, activeStep, onSelect }: HelpStepsProps) {
             borderLeftColor: isActive ? "var(--signal-ink)" : "transparent",
           };
 
-          if (onSelect) {
+          if (isSelectable && onSelect) {
             return (
               <li key={stepId}>
                 <button

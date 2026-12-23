@@ -66,4 +66,32 @@ describe("HelpSteps", () => {
     expect(onSelect).toHaveBeenCalledOnce();
     expect(onSelect).toHaveBeenCalledWith("save");
   });
+
+  it("shows m:ss chapter times and keeps steps without a chapter as plain text", () => {
+    const onSelect = vi.fn();
+    render(
+      <HelpSteps
+        topic="alarm-rule"
+        activeStep="type"
+        onSelect={onSelect}
+        chapters={[
+          { step: "open", startMs: 0 },
+          { step: "type", startMs: 7_000 },
+          { step: "condition", startMs: 15_000 },
+        ]}
+      />,
+    );
+
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(3);
+    expect(buttons[0]).toHaveTextContent("0:00");
+    expect(buttons[1]).toHaveTextContent("0:07");
+    expect(buttons[2]).toHaveTextContent("0:15");
+
+    // Steps absent from chapters remain plain text without a button.
+    expect(
+      screen.queryByRole("button", { name: `Bu adımdan oynat: ${ALARM_RULE.steps.save.title}` }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(ALARM_RULE.steps.save.title)).toBeInTheDocument();
+  });
 });
