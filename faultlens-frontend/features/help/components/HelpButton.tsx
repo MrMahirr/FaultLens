@@ -6,15 +6,18 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type FocusEvent as ReactFocusEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { CircleQuestionMark } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { DESKTOP_QUERY } from "@/shared/hooks/useMediaQuery";
 import { cn } from "@/shared/lib/utils";
 import { useHelpTopic } from "../hooks/useHelpTopic";
 import type { HelpTopicId } from "../types/help.types";
 import { HelpHint } from "./HelpHint";
+import { HelpPanel } from "./HelpPanel";
 
 const OPEN_DELAY_MS = 250;
 const CLOSE_DELAY_MS = 150;
@@ -27,6 +30,10 @@ function isFocusVisible(element: HTMLElement): boolean {
   }
 }
 
+function getDesktopSnapshot(): boolean {
+  return typeof window.matchMedia === "function" ? window.matchMedia(DESKTOP_QUERY).matches : true;
+}
+
 export interface HelpButtonProps {
   topic: HelpTopicId;
   className?: string;
@@ -34,7 +41,7 @@ export interface HelpButtonProps {
 
 /**
  * Contextual help trigger rendered beside a page or dialog title. Hovering or keyboard-focusing
- * reveals a short summary (`HelpHint`); clicking toggles the help panel state.
+ * reveals a short summary (`HelpHint`); clicking toggles the contextual `HelpPanel`.
  */
 export function HelpButton({ topic, className }: HelpButtonProps) {
   const t = useTranslations("help.ui");
@@ -43,10 +50,22 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const ignoreNextMouseRef = useRef(false);
 
   const [hintOpen, setHintOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [insideModal, setInsideModal] = useState(false);
+
+  const subscribeDesktop = useCallback(
+    (onChange: () => void) => {
+      if (!panelOpen || typeof window.matchMedia !== "function") return () => {};
+      const mq = window.matchMedia(DESKTOP_QUERY);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    [panelOpen],
+  );
+
+  const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, () => true);
 
   const clearOpenTimer = useCallback(() => {
     if (openTimerRef.current !== null) {
@@ -71,6 +90,10 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
     clearTimers();
     setHintOpen(false);
   }, [clearTimers]);
+
+  const closePanel = useCallback(() => {
+    setPanelOpen(false);
+  }, []);
 
   const scheduleOpen = useCallback(() => {
     if (panelOpen) return;
@@ -122,23 +145,15 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
 
   const onButtonPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.pointerType === "touch") {
-      ignoreNextMouseRef.current = true;
       closeHintNow();
     }
   };
 
   const onButtonPointerEnter = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.pointerType === "touch") {
-      ignoreNextMouseRef.current = true;
       clearOpenTimer();
       return;
     }
-    ignoreNextMouseRef.current = false;
-    scheduleOpen();
-  };
-
-  const onButtonMouseEnter = () => {
-    if (ignoreNextMouseRef.current) return;
     scheduleOpen();
   };
 
@@ -147,28 +162,13 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
     scheduleClose();
   };
 
-  const onButtonMouseLeave = () => {
-    if (ignoreNextMouseRef.current) return;
-    scheduleClose();
-  };
-
   const onHintPointerEnter = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "touch") return;
     clearCloseTimer();
   };
 
-  const onHintMouseEnter = () => {
-    if (ignoreNextMouseRef.current) return;
-    clearCloseTimer();
-  };
-
   const onHintPointerLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "touch") return;
-    scheduleClose();
-  };
-
-  const onHintMouseLeave = () => {
-    if (ignoreNextMouseRef.current) return;
     scheduleClose();
   };
 
@@ -183,8 +183,19 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
   };
 
   const onClick = () => {
-    closeHintNow();
-    setPanelOpen((open) => !open);
+    if (!panelOpen) {
+      // Ensure this trigger is the active element before HelpPanel captures its focus opener,
+      // even on browsers where clicking a button does not move focus first.
+      if (document.activeElement !== buttonRef.current) {
+        buttonRef.current?.focus({ preventScroll: true });
+      }
+      closeHintNow();
+      setInsideModal(Boolean(buttonRef.current?.closest('[aria-modal="true"]')));
+      setPanelOpen(true);
+    } else {
+      closeHintNow();
+      setPanelOpen(false);
+    }
   };
 
   return (
@@ -200,8 +211,6 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
         onPointerDown={onButtonPointerDown}
         onPointerEnter={onButtonPointerEnter}
         onPointerLeave={onButtonPointerLeave}
-        onMouseEnter={onButtonMouseEnter}
-        onMouseLeave={onButtonMouseLeave}
         onFocus={onFocus}
         onBlur={onBlur}
         onClick={onClick}
@@ -228,9 +237,11 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
           summary={topicText.summary}
           onPointerEnter={onHintPointerEnter}
           onPointerLeave={onHintPointerLeave}
-          onMouseEnter={onHintMouseEnter}
-          onMouseLeave={onHintMouseLeave}
         />
+      )}
+
+      {panelOpen && (
+        <HelpPanel topic={topic} onClose={closePanel} modal={insideModal || !isDesktop} />
       )}
     </>
   );

@@ -190,7 +190,7 @@ describe("HelpButton", () => {
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("hides an open hint when clicked and opens the panel state", () => {
+  it("hides an open hint when clicked and opens the help panel", () => {
     render(<HelpButton topic="alarm-rule" />);
     const button = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
 
@@ -203,6 +203,7 @@ describe("HelpButton", () => {
     fireEvent.click(button);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("dialog", { name: ALARM_RULE.title })).toBeInTheDocument();
   });
 
   it("shows the hint on keyboard focus only when :focus-visible matches", () => {

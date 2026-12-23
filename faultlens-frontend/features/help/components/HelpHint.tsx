@@ -18,19 +18,9 @@ export interface HelpHintProps {
   summary: string;
   onPointerEnter: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerLeave: (event: ReactPointerEvent<HTMLDivElement>) => void;
-  onMouseEnter: () => void;
-  onMouseLeave: () => void;
 }
 
-function HelpHintPortal({
-  id,
-  anchorRef,
-  summary,
-  onPointerEnter,
-  onPointerLeave,
-  onMouseEnter,
-  onMouseLeave,
-}: HelpHintProps) {
+function HelpHintPortal({ id, anchorRef, summary, onPointerEnter, onPointerLeave }: HelpHintProps) {
   const t = useTranslations("help.ui");
   const motionAllowed = useMotionAllowed();
   const hintRef = useRef<HTMLDivElement>(null);
@@ -63,8 +53,6 @@ function HelpHintPortal({
       role="tooltip"
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
       style={{ animation }}
       // z-75 stays above dialogs (.scrim / .modal at z-60) and toasts (z-70).
       className="fixed z-[75] w-[min(280px,calc(100vw-16px))] rounded-xl border border-border-strong bg-bg-raised px-3 py-2.5 text-left shadow-lg"

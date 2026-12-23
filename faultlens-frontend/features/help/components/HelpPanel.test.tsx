@@ -1,0 +1,407 @@
+import { http, HttpResponse } from "msw";
+import { NextIntlClientProvider } from "next-intl";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CreateRuleModal } from "@/features/alarms/components/CreateRuleModal";
+import { useAuthStore } from "@/features/auth/store/auth.store";
+import { MESSAGES, type Messages } from "@/messages";
+import { DESKTOP_QUERY } from "@/shared/hooks/useMediaQuery";
+import { API, ok, server } from "@/test/msw/server";
+import { act, fireEvent, render, screen, within } from "@/test/rtl";
+import { renderWithQuery, signInAs } from "@/test/utils";
+import { HELP_TOPICS } from "../lib/topics";
+import type { HelpTopic, HelpTopicId } from "../types/help.types";
+import { HelpButton } from "./HelpButton";
+import { HelpPanel } from "./HelpPanel";
+
+vi.mock("../lib/topics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/topics")>();
+  return {
+    ...actual,
+    HELP_TOPICS: { ...actual.HELP_TOPICS },
+  };
+});
+
+const ALARM_RULE_TEXT = MESSAGES.tr.help.topics["alarm-rule"];
+const ORIGINAL_ALARM_RULE: HelpTopic = { ...HELP_TOPICS["alarm-rule"] };
+const topicRegistry = HELP_TOPICS as Record<string, HelpTopic>;
+const RELATED_TOPIC_ID = "related-topic" as HelpTopicId;
+
+const originalMatchMedia = window.matchMedia;
+
+function mockDesktopMedia(initialDesktop: boolean) {
+  let matches = initialDesktop;
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query === DESKTOP_QUERY ? matches : false,
+    media: query,
+    addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (query === DESKTOP_QUERY) listeners.add(listener);
+    },
+    removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (query === DESKTOP_QUERY) listeners.delete(listener);
+    },
+  }));
+
+  return {
+    setDesktop(next: boolean) {
+      matches = next;
+      const event = { matches: next, media: DESKTOP_QUERY } as MediaQueryListEvent;
+      for (const listener of listeners) {
+        listener(event);
+      }
+    },
+  };
+}
+
+describe("HelpPanel", () => {
+  beforeEach(() => {
+    mockDesktopMedia(true);
+    signInAs("EDITOR");
+  });
+
+  afterEach(() => {
+    topicRegistry["alarm-rule"] = ORIGINAL_ALARM_RULE;
+    delete topicRegistry[RELATED_TOPIC_ID];
+    window.matchMedia = originalMatchMedia;
+    document.body.style.overflow = "";
+    delete document.documentElement.dataset.motion;
+    useAuthStore.setState({ token: null, user: null });
+  });
+
+  it("stays non-modal on desktop and closes on Escape only when focus is inside", async () => {
+    const user = userEvent.setup();
+    const onPageAction = vi.fn();
+
+    const { container } = render(
+      <div>
+        <button type="button" onClick={onPageAction}>
+          Sayfa düğmesi
+        </button>
+        <HelpButton topic="alarm-rule" />
+      </div>,
+    );
+
+    const helpButton = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+    await user.click(helpButton);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(dialog).not.toHaveAttribute("aria-modal");
+    expect(document.body).toContainElement(dialog);
+    expect(container).not.toContainElement(dialog);
+    expect(dialog.parentElement?.className).toContain("z-50");
+    expect(document.body.style.overflow).not.toBe("hidden");
+
+    // Focus moved inside the panel on open.
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Page buttons still work while the non-modal panel is open.
+    const pageButton = screen.getByRole("button", { name: "Sayfa düğmesi" });
+    await user.click(pageButton);
+    expect(onPageAction).toHaveBeenCalledOnce();
+    expect(pageButton).toHaveFocus();
+
+    // Escape while focus is outside the panel does not close or preventDefault.
+    const outsideEsc = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      pageButton.dispatchEvent(outsideEsc);
+    });
+    expect(outsideEsc.defaultPrevented).toBe(false);
+    expect(screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title })).toBeInTheDocument();
+
+    // Escape while focus is inside the panel closes it, prevents default, and returns focus.
+    const closeButton = within(dialog).getByRole("button", { name: MESSAGES.tr.help.ui.close });
+    closeButton.focus();
+    const insideEsc = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      closeButton.dispatchEvent(insideEsc);
+    });
+    expect(insideEsc.defaultPrevented).toBe(true);
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(helpButton).toHaveFocus();
+  });
+
+  it("keeps focus on the page when a non-modal panel closes with focus outside", async () => {
+    const user = userEvent.setup();
+
+    function ControlledHarness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            Yardımı aç
+          </button>
+          <button type="button" onClick={() => setOpen(false)}>
+            Dışarıdan kapat
+          </button>
+          {open && <HelpPanel topic="alarm-rule" onClose={() => setOpen(false)} modal={false} />}
+        </div>
+      );
+    }
+
+    render(<ControlledHarness />);
+    const openBtn = screen.getByRole("button", { name: "Yardımı aç" });
+    const outsideCloseBtn = screen.getByRole("button", { name: "Dışarıdan kapat" });
+
+    await user.click(openBtn);
+    expect(screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title })).toBeInTheDocument();
+
+    await user.click(outsideCloseBtn);
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(outsideCloseBtn).toHaveFocus();
+  });
+
+  it("opens modal in CreateRuleModal and preserves typed input on Escape", async () => {
+    const user = userEvent.setup();
+    const onModalClose = vi.fn();
+    server.use(http.get(`${API}/sources`, () => HttpResponse.json(ok([]))));
+
+    renderWithQuery(<CreateRuleModal isOpen onClose={onModalClose} />);
+
+    const modalDialog = screen.getByRole("dialog", { name: MESSAGES.tr.alarms.form.title });
+    const nameInput = within(modalDialog).getByLabelText(MESSAGES.tr.alarms.form.name);
+    await user.type(nameInput, "abc");
+    expect(nameInput).toHaveValue("abc");
+
+    const helpButton = within(modalDialog).getByRole("button", {
+      name: "Yardım: Alarm kuralı oluşturma",
+    });
+    await user.click(helpButton);
+
+    const helpDialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(helpDialog).toHaveAttribute("aria-modal", "true");
+    expect(helpDialog.parentElement?.className).toContain("z-[65]");
+    expect(document.body.style.overflow).toBe("hidden");
+
+    // First Escape closes only the help panel; CreateRuleModal stays open with "abc".
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(onModalClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: MESSAGES.tr.alarms.form.title })).toBeInTheDocument();
+    expect(nameInput).toHaveValue("abc");
+    expect(helpButton).toHaveFocus();
+
+    // Second Escape now closes CreateRuleModal.
+    await user.keyboard("{Escape}");
+    expect(onModalClose).toHaveBeenCalledOnce();
+  });
+
+  it("follows DESKTOP_QUERY viewport changes while open", async () => {
+    const user = userEvent.setup();
+    const viewport = mockDesktopMedia(true);
+
+    render(<HelpButton topic="alarm-rule" />);
+    const helpButton = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+
+    await user.click(helpButton);
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(dialog).not.toHaveAttribute("aria-modal");
+    expect(document.body.style.overflow).not.toBe("hidden");
+
+    act(() => {
+      viewport.setDesktop(false);
+    });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog.parentElement?.className).toContain("z-[65]");
+    expect(document.body.style.overflow).toBe("hidden");
+
+    // Tab stays trapped inside the modal panel.
+    const closeBtn = within(dialog).getByRole("button", { name: MESSAGES.tr.help.ui.close });
+    const problemBtn = within(dialog).getByRole("button", {
+      name: ALARM_RULE_TEXT.problems["no-alarm"].question,
+    });
+    closeBtn.focus();
+    await user.tab();
+    expect(problemBtn).toHaveFocus();
+    await user.tab();
+    expect(closeBtn).toHaveFocus();
+
+    act(() => {
+      viewport.setDesktop(true);
+    });
+    expect(dialog).not.toHaveAttribute("aria-modal");
+    expect(dialog.parentElement?.className).toContain("z-50");
+    expect(document.body.style.overflow).toBe("");
+
+    await user.click(closeBtn);
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(helpButton).toHaveFocus();
+  });
+
+  it("returns focus to the help button when closing a modal panel via scrim", async () => {
+    const user = userEvent.setup();
+    mockDesktopMedia(false);
+
+    render(<HelpButton topic="alarm-rule" />);
+    const helpButton = screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" });
+
+    await user.click(helpButton);
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+
+    const scrim = dialog.previousElementSibling as HTMLElement;
+    expect(scrim).toHaveAttribute("aria-hidden", "true");
+    await user.click(scrim);
+
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(helpButton).toHaveFocus();
+  });
+
+  it("shows the role notice for VIEWER on alarm-rule and hides it for EDITOR", () => {
+    signInAs("VIEWER");
+    const { unmount } = render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+
+    expect(screen.getByRole("note")).toHaveTextContent(MESSAGES.tr.help.ui.roleNotice.edit);
+    unmount();
+
+    // Topics without `requires` do not render a role notice even for VIEWER.
+    topicRegistry["alarm-rule"] = { ...ORIGINAL_ALARM_RULE, requires: undefined };
+    const { unmount: unmountUnrestricted } = render(
+      <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />,
+    );
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    unmountUnrestricted();
+
+    topicRegistry["alarm-rule"] = ORIGINAL_ALARM_RULE;
+    signInAs("EDITOR");
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("omits empty related section and navigates related topics in place", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+
+    // Real alarm-rule has no related topics: section is omitted.
+    const { unmount } = render(<HelpPanel topic="alarm-rule" onClose={onClose} modal={false} />);
+    expect(
+      screen.queryByRole("heading", { level: 3, name: MESSAGES.tr.help.ui.relatedHeading }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    // Mock registry and messages with a related topic without modifying the real registry.
+    topicRegistry["alarm-rule"] = {
+      ...ORIGINAL_ALARM_RULE,
+      related: [RELATED_TOPIC_ID],
+    };
+    topicRegistry[RELATED_TOPIC_ID] = {
+      media: "image",
+      steps: ["first"],
+      problems: [],
+      related: [],
+    };
+
+    const extendedMessages = {
+      ...MESSAGES.tr,
+      help: {
+        ...MESSAGES.tr.help,
+        topics: {
+          ...MESSAGES.tr.help.topics,
+          [RELATED_TOPIC_ID]: {
+            title: "İlgili konu başlığı",
+            summary: "İlgili konu özeti.",
+            steps: {
+              first: { title: "İlk adım", body: "İlk adım açıklaması." },
+            },
+            problems: {},
+          },
+        },
+      },
+      // The extra topic exists only in this test, so the real message type does not know it.
+    } as unknown as Messages;
+
+    const { rerender } = render(
+      <NextIntlClientProvider locale="tr" timeZone="Europe/Istanbul" messages={extendedMessages}>
+        <HelpPanel topic="alarm-rule" onClose={onClose} modal={false} />
+      </NextIntlClientProvider>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(
+      within(dialog).getByRole("heading", { level: 3, name: MESSAGES.tr.help.ui.relatedHeading }),
+    ).toBeInTheDocument();
+
+    dialog.scrollTop = 240;
+    const relatedButton = within(dialog).getByRole("button", { name: "İlgili konu başlığı" });
+    await user.click(relatedButton);
+
+    expect(onClose).not.toHaveBeenCalled();
+    const newTitle = within(dialog).getByRole("heading", { level: 2, name: "İlgili konu başlığı" });
+    expect(dialog).toHaveAccessibleName("İlgili konu başlığı");
+    expect(dialog).toHaveTextContent("İlgili konu özeti.");
+    expect(dialog.scrollTop).toBe(0);
+    expect(newTitle).toHaveFocus();
+
+    // Follows the topic prop when it changes.
+    rerender(
+      <NextIntlClientProvider locale="tr" timeZone="Europe/Istanbul" messages={extendedMessages}>
+        <HelpPanel topic={RELATED_TOPIC_ID} onClose={onClose} modal={false} />
+      </NextIntlClientProvider>,
+    );
+    rerender(
+      <NextIntlClientProvider locale="tr" timeZone="Europe/Istanbul" messages={extendedMessages}>
+        <HelpPanel topic="alarm-rule" onClose={onClose} modal={false} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title })).toBeInTheDocument();
+  });
+
+  it("stops click, submit, and keydown from bubbling to a host form", async () => {
+    const user = userEvent.setup();
+    const onFormClick = vi.fn();
+    const onFormSubmit = vi.fn();
+    const onFormKeyDown = vi.fn();
+
+    render(
+      <form
+        onClick={onFormClick}
+        onSubmit={(event) => {
+          event.preventDefault();
+          onFormSubmit();
+        }}
+        onKeyDown={onFormKeyDown}
+      >
+        <HelpButton topic="alarm-rule" />
+      </form>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" }));
+    onFormClick.mockClear();
+    onFormSubmit.mockClear();
+    onFormKeyDown.mockClear();
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const problemButton = within(dialog).getByRole("button", {
+      name: ALARM_RULE_TEXT.problems["no-alarm"].question,
+    });
+
+    await user.click(problemButton);
+    fireEvent.submit(dialog);
+    fireEvent.keyDown(problemButton, { key: "Enter" });
+    fireEvent.keyDown(problemButton, { key: "Escape" });
+
+    expect(onFormClick).not.toHaveBeenCalled();
+    expect(onFormSubmit).not.toHaveBeenCalled();
+    expect(onFormKeyDown).not.toHaveBeenCalled();
+  });
+
+  it("disables panel and scrim animations when motion is off", () => {
+    document.documentElement.dataset.motion = "off";
+    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal />);
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const scrim = dialog.previousElementSibling as HTMLElement;
+    expect(dialog).toHaveStyle({ animation: "none" });
+    expect(scrim).toHaveStyle({ animation: "none" });
+  });
+});

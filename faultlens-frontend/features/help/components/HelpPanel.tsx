@@ -1,0 +1,276 @@
+"use client";
+
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type SyntheticEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import { Info, X } from "lucide-react";
+import { useMessages, useTranslations } from "next-intl";
+import { useCan, type Permission } from "@/features/auth/hooks/useCan";
+import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
+import { useIsClient } from "@/shared/hooks/useIsClient";
+import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
+import { useHelpTopic } from "../hooks/useHelpTopic";
+import { HELP_TOPICS } from "../lib/topics";
+import type { HelpTopicId } from "../types/help.types";
+import { HelpProblems } from "./HelpProblems";
+import { HelpSteps } from "./HelpSteps";
+
+export interface HelpPanelProps {
+  topic: HelpTopicId;
+  onClose: () => void;
+  modal: boolean;
+}
+
+function RoleNotice({ requires }: { requires: Permission }) {
+  const allowed = useCan(requires);
+  const t = useTranslations("help.ui.roleNotice");
+  if (allowed) return null;
+
+  return (
+    <div className="banner c-info" role="note">
+      <Info size={15} aria-hidden="true" />
+      <p className="small">{t(requires)}</p>
+    </div>
+  );
+}
+
+function stopPortalEvent(event: SyntheticEvent) {
+  event.stopPropagation();
+}
+
+function HelpPanelPortal({ topic, onClose, modal }: HelpPanelProps) {
+  const t = useTranslations("help.ui");
+  const topicsMessages = useMessages().help.topics;
+  const motionAllowed = useMotionAllowed();
+
+  const [prevTopic, setPrevTopic] = useState(topic);
+  const [currentTopic, setCurrentTopic] = useState(topic);
+  const [navigationCount, setNavigationCount] = useState(0);
+
+  if (topic !== prevTopic) {
+    setPrevTopic(topic);
+    setCurrentTopic(topic);
+  }
+
+  const topicMeta = HELP_TOPICS[currentTopic];
+  const topicText = useHelpTopic(currentTopic);
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const modalRef = useRef(modal);
+  const shouldRestoreOnUnmountRef = useRef(false);
+
+  const titleId = useId();
+  const relatedHeadingId = useId();
+
+  useLayoutEffect(() => {
+    modalRef.current = modal;
+  }, [modal]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && !panel?.contains(active) ? active : null;
+
+    return () => {
+      // Decide before DOM removal while `document.activeElement` still points inside the panel.
+      shouldRestoreOnUnmountRef.current =
+        modalRef.current || Boolean(panel?.contains(document.activeElement));
+    };
+  }, []);
+
+  const isTop = useFocusTrap(panelRef, modal);
+
+  // Declared after `useFocusTrap` so it runs last on unmount, keeping focus on the help trigger
+  // even when `modal` switched while the panel was open.
+  useEffect(
+    () => () => {
+      const opener = openerRef.current;
+      if (shouldRestoreOnUnmountRef.current && opener && document.contains(opener)) {
+        opener.focus({ preventScroll: true });
+      }
+    },
+    [],
+  );
+
+  // In non-modal mode, move focus into the panel on open (and keep it inside if modal turns off).
+  useEffect(() => {
+    if (modal) return;
+    const root = panelRef.current;
+    if (!root || root.contains(document.activeElement)) return;
+    (closeButtonRef.current ?? root).focus({ preventScroll: true });
+  }, [modal]);
+
+  // Modal mode: Escape closes only when topmost on the layer stack, and body scroll is locked.
+  useEffect(() => {
+    if (!modal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || !isTop()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [modal, onClose, isTop]);
+
+  // Non-modal mode: Escape closes only while focus stays inside the panel.
+  useEffect(() => {
+    if (modal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (!panelRef.current?.contains(document.activeElement)) return;
+      event.preventDefault();
+      onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [modal, onClose]);
+
+  useEffect(() => {
+    if (navigationCount === 0) return;
+    if (panelRef.current) {
+      panelRef.current.scrollTop = 0;
+    }
+    titleRef.current?.focus({ preventScroll: true });
+  }, [navigationCount]);
+
+  const handleSelectRelated = (nextTopic: HelpTopicId) => {
+    setCurrentTopic(nextTopic);
+    setNavigationCount((count) => count + 1);
+  };
+
+  // Stop React portal event bubbling so keydowns inside the panel never reach a host dialog/form.
+  const handlePortalKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      if (modal) {
+        if (!event.defaultPrevented && isTop()) {
+          event.preventDefault();
+          onClose();
+        }
+      } else if (!event.defaultPrevented && panelRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        onClose();
+      }
+      event.stopPropagation();
+      return;
+    }
+    // Let Tab reach document in modal mode so `useFocusTrap` can wrap keyboard focus.
+    if (modal && event.key === "Tab") return;
+    event.stopPropagation();
+  };
+
+  const panelAnimation = motionAllowed ? "slide-in-right var(--t-2) var(--ease) both" : "none";
+  const scrimAnimation = motionAllowed ? "fade var(--t-1) var(--ease) both" : "none";
+
+  return createPortal(
+    <div
+      onClick={stopPortalEvent}
+      onSubmit={stopPortalEvent}
+      onKeyDown={handlePortalKeyDown}
+      // Modal: above .scrim (60) and below HelpHint (75); non-modal: above Topbar (30), below 60.
+      className={
+        modal
+          ? "fixed inset-0 z-[65] flex justify-end"
+          : "pointer-events-none fixed inset-0 z-50 flex justify-end"
+      }
+    >
+      {modal && (
+        <div
+          className="absolute inset-0"
+          style={{ background: "var(--scrim)", animation: scrimAnimation }}
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal={modal ? "true" : undefined}
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        style={{ animation: panelAnimation, boxShadow: "var(--pop)" }}
+        className="pointer-events-auto relative flex h-full w-full flex-col overflow-y-auto bg-bg-raised text-text-primary outline-none sm:w-[480px] sm:border-l sm:border-border-strong"
+      >
+        <div className="panel-h sticky top-0 z-10 flex-nowrap bg-bg-raised">
+          <h2 ref={titleRef} id={titleId} tabIndex={-1} data-focus-target="" className="h2 min-w-0">
+            {topicText.title}
+          </h2>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            onClick={onClose}
+            aria-label={t("close")}
+            className="btn btn-ghost btn-sm btn-icon shrink-0 [@media(max-width:760px)]:size-[44px]"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="stack gap-5 p-5">
+          {topicMeta?.requires && <RoleNotice requires={topicMeta.requires} />}
+
+          <p className="small leading-relaxed text-text-secondary">{topicText.summary}</p>
+
+          {/* Media (video/image) renders here in the next task. */}
+
+          <HelpSteps topic={currentTopic} activeStep={null} />
+
+          <HelpProblems topic={currentTopic} />
+
+          {topicMeta && topicMeta.related.length > 0 && (
+            <section aria-labelledby={relatedHeadingId} className="stack gap-2.5">
+              <h3 id={relatedHeadingId} className="h3 text-text-primary">
+                {t("relatedHeading")}
+              </h3>
+              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                {topicMeta.related.map((relatedId) => {
+                  const relatedTitle = topicsMessages[relatedId]?.title ?? relatedId;
+                  return (
+                    <li key={relatedId}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectRelated(relatedId)}
+                        className="btn btn-sm [@media(max-width:760px)]:min-h-[44px]"
+                      >
+                        {relatedTitle}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * Right-hand contextual help drawer portaled to `document.body`.
+ * Runs modal when opened over another modal or below desktop width, and non-modal otherwise.
+ */
+export function HelpPanel(props: HelpPanelProps) {
+  const isClient = useIsClient();
+  if (!isClient) return null;
+  return <HelpPanelPortal {...props} />;
+}
