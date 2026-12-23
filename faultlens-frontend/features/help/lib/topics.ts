@@ -12,4 +12,32 @@ export const HELP_TOPICS: Record<HelpTopicId, HelpTopic> = {
     related: [],
     requires: "edit",
   },
+  "source-choose": {
+    media: "image",
+    steps: ["what", "push", "pull"],
+    problems: ["type-missing"],
+    related: ["source-http", "source-ssh", "source-host"],
+    requires: "edit",
+  },
+  "source-http": {
+    media: "video",
+    steps: ["type", "name", "test", "key", "send", "verify"],
+    problems: ["key-lost", "no-key-button"],
+    related: ["source-choose", "alarm-rule"],
+    requires: "edit",
+  },
+  "source-ssh": {
+    media: "video",
+    steps: ["type", "host", "auth", "read", "fingerprint", "save"],
+    problems: ["address-refused", "fingerprint-mismatch"],
+    related: ["source-choose", "alarm-rule"],
+    requires: "edit",
+  },
+  "source-host": {
+    media: "video",
+    steps: ["type", "fill", "test", "save"],
+    problems: ["type-missing"],
+    related: ["source-choose", "source-ssh"],
+    requires: "edit",
+  },
 };

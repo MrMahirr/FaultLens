@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Server } from "lucide-react";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Button } from "@/shared/components/ui/Button";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
@@ -27,6 +28,7 @@ export default function SourcesPage() {
       <PageHeader
         title={t("title")}
         description={hostAllowed ? t("subtitle") : t("subtitleLimited")}
+        help={<HelpButton topic="source-choose" />}
         action={
           canEdit && (
             <Button

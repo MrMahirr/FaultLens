@@ -54,6 +54,138 @@
             "answer": "First look at the “Alarms” tab. If the alarm is there, only the notification is missing: check that the channel is on and set up under “Notifications” in “My account”. If it is not there, open the “Rules” tab: if the rule is “Inactive”, press “Activate”; if it shows “Not running”, delete it and create it again with a supported pattern. If it is active, check that the logs match your severity and sources and that the error group is not ignored. A new error rule stays silent for errors seen before; a threshold rule waits until the count is reached, and threshold and pattern rules stay silent during their cooldown."
           }
         }
+      },
+      "source-choose": {
+        "title": "Choose a source type",
+        "summary": "Pick the right source type based on where your logs live and how they reach FaultLens.",
+        "steps": {
+          "what": {
+            "title": "Understand what a source is",
+            "body": "A source is the application, server or file that feeds logs into FaultLens. Click “New source” on the “Sources” page; selecting any card under “Source type” takes you straight to the settings step."
+          },
+          "push": {
+            "title": "Your app sends its own logs",
+            "body": "Choose “HTTP / OTLP” when your application or log forwarder can push records over the network. You do not need to open remote access to your server, making this the simplest option."
+          },
+          "pull": {
+            "title": "Logs sit on a remote server",
+            "body": "Choose “SSH” when logs are written to a file or container (an isolated package running your app) on another server and FaultLens should read them from there. SSH is a standard encrypted way to connect to a remote server."
+          }
+        },
+        "problems": {
+          "type-missing": {
+            "question": "Docker, Kubernetes or local file is not listed",
+            "answer": "“Docker”, “Kubernetes” and “Local file” read directly from the machine FaultLens runs on, so they appear only when your workspace has permission to use them. Otherwise use “SSH” or “HTTP / OTLP”. Ask your platform administrator if your workspace needs host access."
+          }
+        }
+      },
+      "source-http": {
+        "title": "Add an HTTP / OTLP source",
+        "summary": "Create an HTTP / OTLP source and an ingest key so your application can send logs straight to FaultLens.",
+        "steps": {
+          "type": {
+            "title": "Pick the source type",
+            "body": "Click “New source” on the “Sources” page and select the “HTTP / OTLP” card. Selecting a card moves straight to the settings step."
+          },
+          "name": {
+            "title": "Name the source",
+            "body": "Enter a short, recognizable name for your application in “Source name”. Click “Test and save” to move to the test step; nothing is saved yet."
+          },
+          "test": {
+            "title": "Test and save the source",
+            "body": "Click “Test connection”. “Save” stays disabled until the test succeeds; once it passes, click “Save” to create the source and open the connection screen."
+          },
+          "key": {
+            "title": "Create an ingest key",
+            "body": "Your application needs an API key (an ingest key) to authenticate when pushing logs to this source. Click “Create ingest key”. The key stays valid for 365 days and is shown only once, so copy and store it right away."
+          },
+          "send": {
+            "title": "Send a test log",
+            "body": "Copy the “JSON (curl)” example and run it on your application’s machine; the key you just created is already filled in. If your stack uses OpenTelemetry, you can use the “OpenTelemetry Collector” snippet below instead."
+          },
+          "verify": {
+            "title": "Confirm the log arrived",
+            "body": "Click “Done” to close the dialog, then open the “Logs” page from the sidebar. The record you sent appears in the list within a few seconds."
+          }
+        },
+        "problems": {
+          "key-lost": {
+            "question": "I closed the dialog before copying the key, or lost it",
+            "answer": "For security, a key cannot be viewed again. Open “API keys” in the sidebar and click “Revoke” on the old key. Then click “New key” to create a replacement with the logs:ingest scope bound to this source, and update your application."
+          },
+          "no-key-button": {
+            "question": "I don’t see the button to create a key",
+            "answer": "Only a project administrator can create an ingest key. Ask an administrator to open “API keys” and create a key with the logs:ingest scope bound to this source."
+          }
+        }
+      },
+      "source-ssh": {
+        "title": "Add an SSH source",
+        "summary": "Connect securely over SSH to follow a log file or Docker container on a remote server.",
+        "steps": {
+          "type": {
+            "title": "Choose the SSH type",
+            "body": "SSH is a standard encrypted way to connect to a remote server. Click “New source” on the “Sources” page and select the “SSH” card to open the settings form immediately."
+          },
+          "host": {
+            "title": "Enter server details",
+            "body": "Give the source a clear label in “Source name”. Fill in the server address in “Host (IP or domain)”, its network port number in “Port” (usually 22), and the account to sign in with in “Username”."
+          },
+          "auth": {
+            "title": "Set up authentication",
+            "body": "Pick “Private key” or “Password”. With a key, paste the text content of the key into “Private key (PEM / OpenSSH)” rather than a file path. Fill in “Key passphrase (optional)” only if the key is encrypted."
+          },
+          "read": {
+            "title": "Choose what to read",
+            "body": "To follow a file, keep “Log file” selected and enter its full absolute path in “Log file path” (such as /var/log/app.log). To follow a container (an isolated package running an app in Docker), switch to “Docker container” and fill in “Container ID or name”. Then click “Test and save” to open the test step."
+          },
+          "fingerprint": {
+            "title": "Verify the server fingerprint",
+            "body": "Click “Test connection” to fetch the server’s fingerprint (a unique cryptographic signature identifying that server). Run the command shown on the server itself and compare both values. Tick “I verified this fingerprint” only if they match exactly."
+          },
+          "save": {
+            "title": "Test login and save",
+            "body": "Click “Verify & test login” to confirm your credentials against the verified server. Once the test succeeds, “Save” becomes available—click it to finish."
+          }
+        },
+        "problems": {
+          "address-refused": {
+            "question": "The SSH address is refused",
+            "answer": "For security, private network addresses (such as 10.x.x.x, 192.168.x.x or localhost) are refused by default. Use a reachable public address instead, or push logs from an internal server with an “HTTP / OTLP” source."
+          },
+          "fingerprint-mismatch": {
+            "question": "The fingerprint does not match",
+            "answer": "Do not tick the confirmation box. A changed fingerprint can mean the server was reinstalled, or that someone is intercepting the connection. Ask the server’s administrator to confirm the real fingerprint before you proceed."
+          }
+        }
+      },
+      "source-host": {
+        "title": "Add a Docker, Kubernetes or local file source",
+        "summary": "Collect logs from a Docker container, a Kubernetes cluster or a local file on the machine running FaultLens.",
+        "steps": {
+          "type": {
+            "title": "Pick the host source type",
+            "body": "Click “New source” on the “Sources” page, then select “Docker”, “Kubernetes” or “Local file” depending on what sits on the machine running FaultLens. Clicking a card opens the settings step at once."
+          },
+          "fill": {
+            "title": "Fill in the source settings",
+            "body": "Start with a short label in “Source name”. For “Docker”, enter the name or ID of the container (the isolated package running your app) in “Container ID or name”; “Docker host (optional)” can stay empty to use Docker on this machine. For “Kubernetes”, enter the namespace (the section that groups apps inside a cluster) in “Namespace”; for “Local file”, enter the full path in “Log file path (absolute)”. Click “Test and save” to move to the test step."
+          },
+          "test": {
+            "title": "Test the connection",
+            "body": "Click “Test connection” so FaultLens can check that it can reach the container, cluster or file. “Save” stays disabled until this test succeeds."
+          },
+          "save": {
+            "title": "Save the source",
+            "body": "Once the test passes, click “Save”. The source appears in your list and starts streaming logs right away."
+          }
+        },
+        "problems": {
+          "type-missing": {
+            "question": "Docker, Kubernetes or local file is not listed",
+            "answer": "Because these three types read directly from the machine FaultLens runs on, they are shown only when your workspace has permission to use them. Otherwise use “SSH” for remote servers or “HTTP / OTLP” for applications that push their own logs. Ask your platform administrator if your workspace needs host access."
+          }
+        }
       }
     }
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { Modal } from "@/shared/components/ui/Modal";
 import { useSourceWizard } from "../hooks/useSourceWizard";
 import { SourceTypeSelectionStep } from "./SourceTypeSelectionStep";
@@ -11,6 +12,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { LogSourceType } from "@/shared/types/common.types";
 import { useHostSourcePolicy } from "../hooks/useHostSourcePolicy";
 import { hostSourcesAllowed } from "../lib/hostSources";
+import { sourceWizardHelpTopic } from "../lib/sourceHelpTopic";
 import type { LogSourceDto } from "../types/source.types";
 
 interface AddSourceModalProps {
@@ -39,12 +41,14 @@ function AddSourceModalContent({
       : [1, 2, 3];
 
   const displayStep = wizard.isEditing ? wizard.step - 1 : wizard.step;
+  const helpTopic = sourceWizardHelpTopic(wizard.step, wizard.selectedType);
 
   return (
     <Modal
       isOpen
       onClose={wizard.handleClose}
       title={wizard.isEditing ? t("editTitle") : t("title")}
+      help={<HelpButton topic={helpTopic} />}
       description={`${t("step", { step: displayStep })} · ${t(`steps.${wizard.step as 1 | 2 | 3 | 4}`)}`}
       size="lg"
     >

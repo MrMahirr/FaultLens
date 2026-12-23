@@ -3,7 +3,8 @@ import type { Locale } from "@/i18n/config";
 import type { ThemeId } from "@/shared/lib/theme";
 
 /** Identifier of a contextual help topic; grows as new topics are added. */
-export type HelpTopicId = "alarm-rule";
+export type HelpTopicId =
+  "alarm-rule" | "source-choose" | "source-http" | "source-ssh" | "source-host";
 
 /** Structural metadata for a help topic; localized copy lives in `messages/<locale>/help.json`. */
 export interface HelpTopic {

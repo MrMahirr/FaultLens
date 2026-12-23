@@ -54,6 +54,138 @@
             "answer": "Önce “Alarmlar” sekmesine bakın. Alarm oradaysa yalnızca bildirim ulaşmamıştır: “Hesabım” içindeki “Bildirimler” bölümünde kanalın açık ve ayarlı olduğunu kontrol edin. Alarm orada yoksa “Kurallar” sekmesine bakın: “Pasif” ise “Aktifleştir” düğmesine basın; “Çalışmıyor” ise kuralı silip desteklenen bir desenle yeniden oluşturun. Kural aktifse logların seçtiğiniz seviye ve kaynaklara uyduğunu, hata grubunun yok sayılmadığını kontrol edin. Yeni hata kuralı daha önce görülmüş hatalar için alarm vermez; eşik kuralı sayı dolmadan, eşik ve desen kuralları da bekleme süresi bitmeden alarm vermez."
           }
         }
+      },
+      "source-choose": {
+        "title": "Kaynak türü seçme",
+        "summary": "Loglarınızın nerede üretildiğine göre doğru kaynak türünü seçin.",
+        "steps": {
+          "what": {
+            "title": "Kaynağın ne olduğunu tanıyın",
+            "body": "Kaynak, FaultLens’in log kayıtlarını aldığı uygulama, sunucu veya dosyadır. “Kaynaklar” sayfasında “Yeni kaynak” düğmesine tıkladığınızda açılan “Kaynak türü” ekranından bir kart seçtiğinizde doğrudan ayar adımına geçersiniz."
+          },
+          "push": {
+            "title": "Uygulama kendi logunu gönderiyorsa",
+            "body": "Uygulamanız veya log yönlendiriciniz kayıtları ağ üzerinden kendisi gönderebiliyorsa “HTTP / OTLP” kartını seçin. Sunucunuza uzaktan erişim açmanız gerekmez; en kolay kurulum budur."
+          },
+          "pull": {
+            "title": "Loglar uzak bir sunucuda duruyorsa",
+            "body": "Loglar başka bir sunucudaki bir dosyada ya da container içinde (uygulamanın yalıtılmış çalışma paketinde) yazılıyor ve FaultLens’in bunları çekmesi gerekiyorsa “SSH” kartını seçin. SSH, uzak sunucuya şifreli olarak bağlanma yöntemidir."
+          }
+        },
+        "problems": {
+          "type-missing": {
+            "question": "Docker, Kubernetes veya yerel dosya seçenekleri görünmüyor",
+            "answer": "“Docker”, “Kubernetes” ve “Yerel dosya” türleri doğrudan FaultLens’in çalıştığı makineden log okur; bu yüzden yalnızca bu izne sahip çalışma alanlarında görünür. Çalışma alanınızda kapalıysa “SSH” veya “HTTP / OTLP” kullanabilirsiniz. Bu iznin açılması gerekiyorsa platform yöneticinizle iletişime geçin."
+          }
+        }
+      },
+      "source-http": {
+        "title": "HTTP / OTLP kaynağı ekleme",
+        "summary": "Uygulamanızın loglarını doğrudan FaultLens’e göndermesi için bir HTTP / OTLP kaynağı ve erişim anahtarı oluşturun.",
+        "steps": {
+          "type": {
+            "title": "Kaynak türünü seçin",
+            "body": "“Kaynaklar” sayfasında “Yeni kaynak” düğmesine tıklayın ve “HTTP / OTLP” kartını seçin. Kartı seçtiğinizde ayar adımına otomatik geçilir."
+          },
+          "name": {
+            "title": "Kaynağa ad verin",
+            "body": "“Kaynak Adı” alanına logları gönderecek uygulamayı tanıtan kısa bir ad yazın. Ardından test adımını açmak için “Test ve kaydet” düğmesine tıklayın; bu düğme henüz kayıt oluşturmaz."
+          },
+          "test": {
+            "title": "Bağlantıyı deneyip kaydedin",
+            "body": "“Bağlantıyı test et” düğmesine tıklayın. Test başarılı olana kadar “Kaydet” düğmesi kapalı kalır; onay mesajını gördüğünüzde “Kaydet” ile kaynağı oluşturup bağlantı ekranına geçin."
+          },
+          "key": {
+            "title": "Ingest anahtarı oluşturun",
+            "body": "Uygulamanızın bu kaynağa log gönderebilmesi için bir API anahtarı (ingest anahtarı) gerekir. “Ingest anahtarı oluştur” düğmesine tıklayın. Oluşan anahtar 365 gün geçerlidir ve yalnızca bir kez gösterilir; şimdi kopyalayıp güvenli bir yerde saklayın."
+          },
+          "send": {
+            "title": "Örnek bir log gönderin",
+            "body": "Ekrandaki “JSON (curl)” örneğini kopyalayıp uygulamanızın çalıştığı makinede çalıştırın; az önce oluşturduğunuz anahtar komutun içine otomatik yerleştirilmiştir. Uygulamanız OpenTelemetry kullanıyorsa alttaki “OpenTelemetry Collector” yapılandırmasını da tercih edebilirsiniz."
+          },
+          "verify": {
+            "title": "Logun geldiğini doğrulayın",
+            "body": "“Bitti” düğmesine tıklayıp pencereyi kapatın. Ardından sol menüden “Loglar” sayfasını açın; gönderdiğiniz kayıt birkaç saniye içinde listede görünür."
+          }
+        },
+        "problems": {
+          "key-lost": {
+            "question": "Anahtarı kopyalamadan kapattım veya kaybettim",
+            "answer": "Güvenlik gereği aynı anahtar yeniden görüntülenemez. Sol menüden “API anahtarları” sayfasını açıp eski anahtarı “İptal et” ile kapatın. Ardından “Yeni anahtar” ile logs:ingest kapsamına sahip ve bu kaynağa bağlı yeni bir anahtar oluşturup uygulamanızda güncelleyin."
+          },
+          "no-key-button": {
+            "question": "Anahtar oluşturma düğmesi görünmüyor",
+            "answer": "Ingest anahtarını yalnızca proje yöneticisi oluşturabilir. Yetkiniz yoksa bir yöneticinizden “API anahtarları” sayfasında logs:ingest kapsamıyla bu kaynağa bağlı bir anahtar oluşturmasını isteyin."
+          }
+        }
+      },
+      "source-ssh": {
+        "title": "SSH kaynağı ekleme",
+        "summary": "Uzak bir sunucudaki log dosyasını veya Docker container’ını SSH üzerinden güvenle izlemek için kaynak ekleyin.",
+        "steps": {
+          "type": {
+            "title": "SSH türünü seçin",
+            "body": "SSH, uzak bir sunucuya şifreli olarak bağlanmayı sağlayan standart yöntemdir. “Kaynaklar” sayfasında “Yeni kaynak” düğmesine tıklayın ve “SSH” kartını seçin; form hemen açılır."
+          },
+          "host": {
+            "title": "Sunucu bilgilerini girin",
+            "body": "“Kaynak Adı” alanına kaynağı tanıtan bir ad yazın. “Host (IP veya alan adı)” alanına sunucunun adresini, “Port” alanına bağlantı kapı numarasını (genellikle 22’dir), “Kullanıcı adı” alanına da sunucuda oturum açılacak kullanıcıyı girin."
+          },
+          "auth": {
+            "title": "Giriş yöntemini belirleyin",
+            "body": "“Özel anahtar” ya da “Parola” seçeneğini işaretleyin. Özel anahtar kullanıyorsanız “Özel anahtar (PEM / OpenSSH)” kutusuna anahtarın dosya yolunu değil, dosyanın metin içeriğini yapıştırın. “Anahtar parolası (isteğe bağlı)” alanını yalnızca anahtarınız şifreliyse doldurun."
+          },
+          "read": {
+            "title": "Hangi logun okunacağını seçin",
+            "body": "Bir dosya izleyecekseniz “Log dosyası” seçeneğiyle “Log dosyası yolu” alanına sunucudaki tam dosya yolunu (örneğin /var/log/app.log) yazın. Bir container (Docker içinde yalıtılmış çalışan uygulama paketi) izleyecekseniz “Docker container” seçeneğine geçip “Container ID veya adı” alanını doldurun. Ardından test adımına geçmek için “Test ve kaydet” düğmesine tıklayın."
+          },
+          "fingerprint": {
+            "title": "Sunucunun parmak izini doğrulayın",
+            "body": "“Bağlantıyı test et” düğmesine tıkladığınızda sunucunun parmak izi (o sunucuya özgü dijital kimlik özeti) görünür. Ekranda verilen komutu sunucuda çalıştırıp çıkan değeri buradakiyle karşılaştırın. İki değer birebir aynıysa “Bu parmak izini doğruladım” kutusunu işaretleyin."
+          },
+          "save": {
+            "title": "Girişi test edip kaydedin",
+            "body": "“Doğrula ve girişi test et” düğmesine tıklayarak sunucuya kullanıcı bilgilerinizle bağlanmayı deneyin. Test başarılı olduğunda açılan “Kaydet” düğmesine basarak kaynağı ekleyin."
+          }
+        },
+        "problems": {
+          "address-refused": {
+            "question": "SSH adresi reddediliyor",
+            "answer": "Güvenlik gerekçesiyle özel ağ adresleri (örneğin 10.x.x.x, 192.168.x.x veya localhost) varsayılan olarak kabul edilmez. Sunucunun dışarıdan erişilebilen bir adresini kullanın; yalnızca iç ağda çalışan bir sunucunuz varsa logları “HTTP / OTLP” ile gönderebilirsiniz."
+          },
+          "fingerprint-mismatch": {
+            "question": "Parmak izi eşleşmiyor veya uyuşmuyor uyarısı çıkıyor",
+            "answer": "Onay kutusunu işaretlemeyin ve devam etmeyin. Sunucu yeniden kurulmuş olabilir ya da bağlantının arasına başka bir makine girmiş olabilir. Devam etmeden önce sunucunun yöneticisinden güncel parmak izini doğrulamasını isteyin."
+          }
+        }
+      },
+      "source-host": {
+        "title": "Docker, Kubernetes veya yerel dosya ekleme",
+        "summary": "FaultLens’in çalıştığı makinedeki bir Docker container’ından, Kubernetes kümesinden veya yerel dosyadan log toplayın.",
+        "steps": {
+          "type": {
+            "title": "Kaynak türünü seçin",
+            "body": "“Kaynaklar” sayfasında “Yeni kaynak” düğmesine tıklayın. FaultLens’in çalıştığı makineden okumak istediğiniz kaynağa göre “Docker”, “Kubernetes” veya “Yerel dosya” kartını seçin; ayar formu hemen açılır."
+          },
+          "fill": {
+            "title": "Kaynak ayarlarını doldurun",
+            "body": "Önce “Kaynak Adı” alanına kısa bir ad yazın. “Docker” için “Container ID veya adı” alanına izlenecek container’ın (uygulamanın yalıtılmış paketinin) adını ya da kimliğini girin; “Docker host (isteğe bağlı)” bu makinedeki Docker için boş kalabilir. “Kubernetes” için “Namespace” alanına uygulamaların gruplandığı bölümün adını, “Yerel dosya” için “Log dosyası yolu (mutlak yol)” alanına dosyanın tam yolunu yazın. Bitince test adımına geçmek için “Test ve kaydet” düğmesine tıklayın."
+          },
+          "test": {
+            "title": "Bağlantıyı test edin",
+            "body": "“Bağlantıyı test et” düğmesine tıklayarak FaultLens’in seçtiğiniz container, küme veya dosyaya erişebildiğini doğrulayın. Test başarılı olana kadar “Kaydet” düğmesi kapalı kalır."
+          },
+          "save": {
+            "title": "Kaynağı kaydedin",
+            "body": "Test onayını gördüğünüzde “Kaydet” düğmesine tıklayın. Kaynak listeye eklenir ve log akışı hemen başlar."
+          }
+        },
+        "problems": {
+          "type-missing": {
+            "question": "Docker, Kubernetes veya yerel dosya seçenekleri görünmüyor",
+            "answer": "Bu üç tür FaultLens’in çalıştığı makineden doğrudan log okuduğu için yalnızca buna izinli çalışma alanlarında gösterilir. İzniniz yoksa uzak sunucular için “SSH”, uygulamanın kendi gönderdiği loglar için “HTTP / OTLP” kullanabilirsiniz. Bu iznin açılması gerekiyorsa platform yöneticinizden talep edin."
+          }
+        }
       }
     }
   }

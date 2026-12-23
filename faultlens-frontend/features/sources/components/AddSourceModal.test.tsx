@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import toast from "react-hot-toast";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { API, server } from "@/test/msw/server";
+import { API, ok, server } from "@/test/msw/server";
+import { MESSAGES } from "@/messages";
 import { renderWithQuery, signInAs } from "@/test/utils";
 import { LogSourceType } from "@/shared/types/common.types";
 import type { LogSourceDto } from "../types/source.types";
@@ -419,5 +420,50 @@ describe("AddSourceModal SSH wizard", () => {
       );
       expect(serialized).not.toContain("never-keep-in-cache");
     });
+  });
+
+  it("updates the help topic for each wizard step, source type, and edit mode", async () => {
+    const user = userEvent.setup();
+    server.use(http.get(`${API}/workspaces`, () => HttpResponse.json(ok([]))));
+
+    const { unmount } = renderWithQuery(<AddSourceModal isOpen onClose={vi.fn()} />);
+
+    const chooseLabel = `Yardım: ${MESSAGES.tr.help.topics["source-choose"].title}`;
+    const httpLabel = `Yardım: ${MESSAGES.tr.help.topics["source-http"].title}`;
+    const sshLabel = `Yardım: ${MESSAGES.tr.help.topics["source-ssh"].title}`;
+    const hostLabel = `Yardım: ${MESSAGES.tr.help.topics["source-host"].title}`;
+
+    // Step 1 shows the type-selection guide.
+    expect(screen.getByRole("button", { name: chooseLabel })).toBeInTheDocument();
+
+    // Selecting HTTP switches to the HTTP guide; going back returns to source-choose.
+    await user.click(screen.getByText("HTTP / OTLP"));
+    expect(screen.getByRole("button", { name: httpLabel })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Geri" }));
+    expect(screen.getByRole("button", { name: chooseLabel })).toBeInTheDocument();
+
+    // Selecting SSH switches to the SSH guide and opens its panel on click.
+    await user.click(screen.getByText("SSH"));
+    const sshHelp = screen.getByRole("button", { name: sshLabel });
+    await user.click(sshHelp);
+    expect(
+      screen.getByRole("dialog", { name: MESSAGES.tr.help.topics["source-ssh"].title }),
+    ).toBeInTheDocument();
+
+    unmount();
+
+    // Editing a host source opens directly on step 2 with the host-source guide.
+    const existingDocker: LogSourceDto = {
+      id: 14,
+      name: "local-docker",
+      type: LogSourceType.DOCKER,
+      config: JSON.stringify({ containerId: "web-1" }),
+      enabled: true,
+      createdAt: "2026-01-01T00:00:00Z",
+      lastSeenAt: "2026-01-01T00:00:00Z",
+    };
+    renderWithQuery(<AddSourceModal isOpen onClose={vi.fn()} editingSource={existingDocker} />);
+    expect(screen.getByRole("button", { name: hostLabel })).toBeInTheDocument();
   });
 });
