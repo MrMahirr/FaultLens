@@ -10,3 +10,7 @@ faultlens-frontend/.husky/* text eol=lf
 # never trips over line endings.
 contracts/*.json text eol=lf
 faultlens-frontend/shared/api/schema.d.ts text eol=lf
+
+# Help videos and posters (P12 / 6).
+*.mp4 binary
+*.webp binary

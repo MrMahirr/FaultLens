@@ -8,6 +8,7 @@ import { AlarmStats } from "@/features/alarms/components/AlarmStats";
 import { AlarmsList } from "@/features/alarms/components/AlarmsList";
 import { AlarmRulesList } from "@/features/alarms/components/AlarmRulesList";
 import { CreateRuleModal } from "@/features/alarms/components/CreateRuleModal";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { Button } from "@/shared/components/ui/Button";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Tabs } from "@/shared/components/ui/Tabs";
@@ -25,6 +26,7 @@ export default function AlarmsPage() {
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
+        help={<HelpButton topic="alarm-rule" />}
         action={
           canEdit && (
             <Button

@@ -196,6 +196,14 @@ export class FaultLensApi {
     return expectOkJson<{ id: number; email: string }>(res, "POST /workspaces/{id}/invitations");
   }
 
+  async renameProject(token: string, projectId: number, name: string): Promise<ApiProject> {
+    const res = await this.request.patch(`${this.apiUrl}/projects/${projectId}`, {
+      headers: authHeaders(token),
+      data: { name },
+    });
+    return expectOkJson<ApiProject>(res, "PATCH /projects/{id}");
+  }
+
   async createHttpSource(
     token: string,
     projectId: number,
