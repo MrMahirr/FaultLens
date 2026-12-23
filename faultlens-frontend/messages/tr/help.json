@@ -1,0 +1,60 @@
+{
+  "help": {
+    "ui": {
+      "buttonLabel": "Yardım: {topic}",
+      "clickForSteps": "Adımlar için tıklayın",
+      "close": "Yardımı kapat",
+      "stepsHeading": "Adımlar",
+      "problemsHeading": "Sık karşılaşılanlar",
+      "relatedHeading": "İlgili konular",
+      "videoFailed": "Video yüklenemedi, adımları aşağıdan izleyebilirsiniz",
+      "playVideo": "Videoyu oynat",
+      "playFromStep": "Bu adımdan oynat: {step}",
+      "roleNotice": {
+        "edit": "Bu işlem için düzenleyici yetkisi gerekir",
+        "delete": "Bu işlem için yönetici yetkisi gerekir",
+        "manageUsers": "Kullanıcıları yönetmek için yönetici yetkisi gerekir",
+        "manageSystem": "Sistem ayarları için yönetici yetkisi gerekir",
+        "manageApiKeys": "API anahtarları için yönetici yetkisi gerekir"
+      }
+    },
+    "topics": {
+      "alarm-rule": {
+        "title": "Alarm kuralı oluşturma",
+        "summary": "Belirli bir hata koşulu oluştuğunda size otomatik haber veren bir alarm kuralı oluşturun.",
+        "steps": {
+          "open": {
+            "title": "Kural formunu açın ve ad verin",
+            "body": "“Alarmlar ve kurallar” sayfasındaki “Yeni kural” düğmesine tıklayın. Açılan formda “Kural Adı” alanına kuralı tanıtan kısa bir ad yazın."
+          },
+          "type": {
+            "title": "Kural tipini seçin",
+            "body": "“Kural Tipi” listesinden alarmın ne zaman tetikleneceğini seçin. Emin değilseniz, daha önce görülmemiş bir hata oluştuğunda haber veren “Yeni hata — daha önce görülmemiş hata grubu” seçeneğiyle başlayabilirsiniz."
+          },
+          "condition": {
+            "title": "Koşulu belirleyin",
+            "body": "“En Düşük Seviye” alanıyla hangi önem düzeyinden itibaren logların dikkate alınacağını belirleyin. Eşik kuralında belirli sürede kaç log gelince alarm üretileceğini “Pencere (dakika)” ve “Eşik (adet)” ile, desen kuralında log metninde aranacak metin kalıbını “Desen (düzenli ifade)” ile girin. İsterseniz “Kaynaklar (seçilmezse tümü)” bölümünden kuralı belirli sunucu veya uygulamalarla sınırlayabilirsiniz. Örneğin desene Connection refused yazarsanız bu ifadeyi içeren loglar eşleşir. Yeni hata ve regresyon kurallarında ek koşul girmeniz gerekmez."
+          },
+          "channels": {
+            "title": "Bildirim kanallarını seçin",
+            "body": "“Bildirim kanalları” bölümünden alarmın hangi kanallara iletileceğini işaretleyin; en az biri seçili olmalıdır. “Uygulama içi” bildirimi yalnızca uygulaması açık olanlar görür. “Slack”, “E-posta” ve “Webhook” için bildirimi alacak her kişi kanalı kendi hesabında açmalıdır: kullanıcı menüsünden “Hesabım”, ardından “Bildirimler”."
+          },
+          "cooldown": {
+            "title": "Bekleme süresini ayarlayın",
+            "body": "“Bekleme süresi (dakika)” tekrarları sınırlar. Eşik kuralı bu süre boyunca yeniden alarm üretmez; desen kuralı aynı hata grubu için üretmez, farklı bir hata grubu yine alarm verir. Yeni hata ve regresyon kuralları her olayda bir kez alarm verdiği için bu ayarı değiştirmeniz gerekmez."
+          },
+          "save": {
+            "title": "Koşulu kontrol edip kaydedin",
+            "body": "Formun altındaki “Koşul:” özet cümlesini okuyun. İstediğiniz davranışla eşleşiyorsa “Kuralı ekle” düğmesine tıklayın."
+          }
+        },
+        "problems": {
+          "no-alarm": {
+            "question": "Kural var ama alarm gelmiyor",
+            "answer": "Önce “Alarmlar” sekmesine bakın. Alarm oradaysa yalnızca bildirim ulaşmamıştır: “Hesabım” içindeki “Bildirimler” bölümünde kanalın açık ve ayarlı olduğunu kontrol edin. Alarm orada yoksa “Kurallar” sekmesine bakın: “Pasif” ise “Aktifleştir” düğmesine basın; “Çalışmıyor” ise kuralı silip desteklenen bir desenle yeniden oluşturun. Kural aktifse logların seçtiğiniz seviye ve kaynaklara uyduğunu, hata grubunun yok sayılmadığını kontrol edin. Yeni hata kuralı daha önce görülmüş hatalar için alarm vermez; eşik kuralı sayı dolmadan, eşik ve desen kuralları da bekleme süresi bitmeden alarm vermez."
+          }
+        }
+      }
+    }
+  }
+}

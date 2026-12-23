@@ -1,0 +1,60 @@
+{
+  "help": {
+    "ui": {
+      "buttonLabel": "Help: {topic}",
+      "clickForSteps": "Click for steps",
+      "close": "Close help",
+      "stepsHeading": "Steps",
+      "problemsHeading": "Common issues",
+      "relatedHeading": "Related topics",
+      "videoFailed": "The video couldn't load; you can follow the steps below",
+      "playVideo": "Play video",
+      "playFromStep": "Play from this step: {step}",
+      "roleNotice": {
+        "edit": "Editor permission is required for this action",
+        "delete": "Admin permission is required for this action",
+        "manageUsers": "Admin permission is required to manage users",
+        "manageSystem": "Admin permission is required for system settings",
+        "manageApiKeys": "Admin permission is required for API keys"
+      }
+    },
+    "topics": {
+      "alarm-rule": {
+        "title": "Create an alarm rule",
+        "summary": "Set up an alarm rule that alerts you automatically when a specific error condition occurs.",
+        "steps": {
+          "open": {
+            "title": "Open the rule form and name it",
+            "body": "On the “Alarms and rules” page, click “New rule”. In the form, enter a short descriptive name in “Rule name”."
+          },
+          "type": {
+            "title": "Choose the rule type",
+            "body": "Pick when the alarm should fire from “Rule type”. If you are unsure, start with “New error — an error group not seen before”, which alerts you whenever an unseen error appears."
+          },
+          "condition": {
+            "title": "Set the condition",
+            "body": "Use “Minimum severity” to choose the lowest log importance level that counts. For a threshold rule, set how many logs within a time range trigger an alarm in “Window (minutes)” and “Threshold (count)”; for a pattern rule, enter the text pattern to match in “Pattern (regular expression)”. You can also limit the rule to specific servers or apps under “Sources (all if none selected)”. For example, the pattern Connection refused matches logs containing that phrase. New error and regression rules need no further condition."
+          },
+          "channels": {
+            "title": "Select notification channels",
+            "body": "Check where you want alerts delivered under “Notification channels”; at least one must stay selected. “In-app” only reaches people who have the app open. For “Slack”, “Email” and “Webhook”, each person who should be notified must turn the channel on in their own account: open the user menu, “My account”, then “Notifications”."
+          },
+          "cooldown": {
+            "title": "Set the cooldown",
+            "body": "“Cooldown (minutes)” limits repeats. A threshold rule raises no further alarm during this time; a pattern rule stays quiet for the same error group, but a different error group still raises one. New error and regression rules alarm once per event, so you can leave this setting as it is."
+          },
+          "save": {
+            "title": "Review and add the rule",
+            "body": "Read the “Condition:” summary at the bottom of the form. If it matches what you want, click “Add rule”."
+          }
+        },
+        "problems": {
+          "no-alarm": {
+            "question": "The rule exists, but no alarms arrive",
+            "answer": "First look at the “Alarms” tab. If the alarm is there, only the notification is missing: check that the channel is on and set up under “Notifications” in “My account”. If it is not there, open the “Rules” tab: if the rule is “Inactive”, press “Activate”; if it shows “Not running”, delete it and create it again with a supported pattern. If it is active, check that the logs match your severity and sources and that the error group is not ignored. A new error rule stays silent for errors seen before; a threshold rule waits until the count is reached, and threshold and pattern rules stay silent during their cooldown."
+          }
+        }
+      }
+    }
+  }
+}
