@@ -1,7 +1,7 @@
 {
   "landing": {
     "meta": {
-      "title": "FaultLens — Hata nedenini dakikalar içinde bul"
+      "title": "FaultLens: Logların içindeki asıl hatayı gör"
     },
     "notices": {
       "accountDeleted": "Hesabınız silindi. FaultLens'i kullandığınız için teşekkürler.",
@@ -9,101 +9,142 @@
     },
     "nav": {
       "label": "Sayfa bölümleri",
-      "features": "Özellikler",
-      "how": "Nasıl çalışır",
+      "story": "Örnek olay",
+      "sources": "Kaynaklar",
       "security": "Güvenlik",
+      "faq": "Sorular",
       "login": "Giriş yap",
       "register": "Kayıt ol",
       "skip": "İçeriğe geç"
     },
     "hero": {
-      "eyebrow": "Gerçek zamanlı log analizi",
-      "titleA": "Hata nedenini",
-      "titleB": "dakikalar içinde",
-      "titleC": "bul.",
-      "lead": "FaultLens Kubernetes, Docker, SSH ve CI/CD loglarını tek akışta toplar, aynı hataları gruplar, deploylarla ilişkilendirir ve kök nedeni önerir.",
+      "title": "Binlerce log satırının içindeki asıl hatayı gör.",
+      "lead": "FaultLens sunucularındaki kayıtları tek yerde toplar, aynı hataları birleştirir ve sorunun neden çıkmış olabileceğini düz cümlelerle söyler.",
       "cta": "Başla",
-      "cta2": "Nasıl çalışır?",
-      "metaLive": "Canlı akış",
-      "metaSetup": "Kurulum ~5 dk",
-      "metaHost": "Kendi sunucunda",
-      "mockAi": "AI kök neden",
-      "mockCause": "v2.14.0 bağlantı havuzunu 50 → 10 düşürdü. HIKARI_MAX_POOL=50 ile geri al.",
-      "pause": "Canlı önizlemeyi duraklat",
-      "play": "Canlı önizlemeyi oynat"
+      "cta2": "Örnek olayı izle",
+      "hint": "Merceği satırların üzerinde gezdir.",
+      "found": "Asıl hata",
+      "pause": "Merceği durdur",
+      "play": "Merceği hareket ettir"
     },
-    "sources": {
-      "label": "Desteklenen kaynaklar",
-      "title": "KAYNAKLAR"
-    },
-    "features": {
-      "eyebrow": "Özellikler",
-      "title": "Gürültüyü değil, sinyali gör.",
-      "grouping": {
-        "title": "Akıllı gruplama",
-        "body": "Aynı stack trace’e sahip binlerce satır tek gruba iner; çok satırlı olaylar birleştirilir."
+    "story": {
+      "title": "Bir hatanın izini birlikte sürelim",
+      "lead": "Örnek bir gece: ödeme servisi saat 02.14’te hata vermeye başlıyor. FaultLens’te sırayla bunlar olur.",
+      "lines": {
+        "title": "Satırlar akmaya başlar",
+        "body": "Ödeme servisi bir dakikada 1.284 satır yazar. Hepsini tek tek okumak sabahı bulur.",
+        "counter": "satır, son 1 dakika"
+      },
+      "group": {
+        "title": "Aynı hatalar birleşir",
+        "body": "Birbirinin tekrarı olan satırlar tek başlıkta toplanır. Artık bakman gereken 1.284 satır değil, 3 hata.",
+        "times": "{count} kez",
+        "new": "Yeni"
       },
       "deploy": {
-        "title": "Deploy korelasyonu",
-        "body": "Her hata grubunun hangi sürümle başladığını görürsün; geri alma kararı netleşir."
+        "title": "Ne zaman başladığı belli olur",
+        "body": "Hata, 2.14.0 sürümü yayına alındıktan iki dakika sonra başlamış. Önceki sürümde hiç yok.",
+        "chart": "Dakikadaki hata sayısı",
+        "release": "v2.14.0 yayında"
       },
-      "rca": {
-        "title": "Kök neden analizi",
-        "body": "Kural tabanlı motor veya AI; güven puanı ve somut öneriyle."
-      },
-      "alerts": {
-        "title": "Esnek alarmlar",
-        "body": "Eşik, regex deseni ya da yeni grup; bekleme süresiyle gürültüsüz."
+      "cause": {
+        "title": "Olası neden ve çözüm yazılır",
+        "body": "Neyin değiştiğini ve ne yapabileceğini okursun. Yanındaki güven puanı, tahminin ne kadar sağlam olduğunu gösterir.",
+        "causeLabel": "Olası neden",
+        "causeText": "Yeni sürüm veritabanı bağlantı sayısını 50’den 10’a düşürmüş. Ödemeler boş bağlantı beklerken zaman aşımına uğruyor.",
+        "fixLabel": "Öneri",
+        "fixText": "Bağlantı sayısını yeniden 50 yap ya da önceki sürüme dön.",
+        "confidence": "Güven"
       },
       "notify": {
-        "title": "Her kanala bildirim",
-        "body": "Uygulama içi, Slack, e-posta, imzalı webhook, tarayıcı ve mobil."
-      },
-      "rbac": {
-        "title": "Rol tabanlı erişim",
-        "body": "ADMIN, EDITOR, VIEWER; kimin neyi değiştirebileceği net."
+        "title": "Ekibin haberi olur",
+        "body": "Uyarı uygulamada, Slack’te, e-postada ya da kendi webhook adresinde görünür. Biri üstlenir, çözer ve kapatır.",
+        "alert": "Ödeme servisinde yeni hata",
+        "inApp": "Uygulama içi",
+        "email": "E-posta",
+        "sent": "Gönderildi",
+        "taken": "Deniz üstlendi"
       }
     },
-    "how": {
-      "eyebrow": "Nasıl çalışır",
-      "title": "Üç adımda kurulum.",
-      "connect": {
-        "title": "Kaynağı bağla",
-        "body": "Kubernetes namespace’i, Docker container’ı ya da SSH dosya yolu."
+    "sources": {
+      "title": "Logların nerede duruyorsa oradan okur",
+      "lead": "Birini seç, bağlamak için ne gerektiğini gör. Çoğunda uygulamanın koduna dokunman gerekmez.",
+      "label": "Log kaynakları",
+      "needs": "Gerekenler",
+      "docker": {
+        "name": "Docker",
+        "body": "Çalışan container’ın yazdığı her satırı canlı okur.",
+        "needs": "Container’ın adı",
+        "example": "orders-api"
       },
-      "watch": {
-        "title": "Grupla ve izle",
-        "body": "Loglar canlı akar, hatalar gruplanır, panoda saatlik ısı haritası oluşur."
+      "kubernetes": {
+        "name": "Kubernetes",
+        "body": "Seçtiğin alandaki pod’ların loglarını izler.",
+        "needs": "Namespace adı",
+        "example": "prod"
       },
-      "analyze": {
-        "title": "Analiz et, bildir",
-        "body": "Kural tetiklenince alarm açılır; kök neden ve öneri ekibine gider."
-      }
+      "ssh": {
+        "name": "SSH",
+        "body": "Uzaktaki sunucuya güvenli bağlanır, oradaki dosyayı ya da container’ı okur.",
+        "needs": "Sunucu adresi, kullanıcı ve özel anahtar",
+        "example": "deploy@10.0.4.12:/var/log/orders.log"
+      },
+      "file": {
+        "name": "Dosya",
+        "body": "FaultLens’in kurulu olduğu makinedeki bir log dosyasını takip eder.",
+        "needs": "Dosyanın yolu",
+        "example": "/var/log/orders/app.log"
+      },
+      "http": {
+        "name": "HTTP ve OpenTelemetry",
+        "body": "Dışarıdan ulaşılamayan uygulamalar loglarını kendileri gönderir.",
+        "needs": "Bir API anahtarı ve tek bir istek",
+        "example": "POST /api/v1/ingest/logs"
+      },
+      "note": "Docker, Kubernetes ve dosya kaynakları için yöneticinin çalışma alanına izin vermesi gerekir."
     },
     "security": {
-      "eyebrow": "Güvenlik",
-      "title": "Logların, senin verin.",
-      "body": "FaultLens kendi altyapında çalışır. AI analizi isteğe bağlıdır ve yalnızca açık onayınla veri gönderir.",
-      "sessions": {
-        "title": "Kısa ömürlü oturumlar",
-        "body": "Erişim belirteci 15 dk geçerlidir ve yalnızca bellekte tutulur; yenileme belirteci HttpOnly çerezde döner."
-      },
+      "title": "Logların sende kalır",
+      "lead": "FaultLens kendi sunucunda çalışır. Yapay zekâ analizi isteğe bağlıdır; açmazsan OpenAI’ye hiçbir log gönderilmez.",
       "secrets": {
-        "title": "Şifreli sırlar",
-        "body": "SSH anahtarları, Slack ve webhook adresleri şifreli saklanır, arayüzde tekrar gösterilmez."
+        "title": "Anahtarların şifreli durur",
+        "body": "SSH anahtarları, Slack ve webhook adresleri şifreli saklanır, ekranda bir daha gösterilmez."
       },
-      "rbac": {
-        "title": "Rol tabanlı erişim",
-        "body": "Silme ve sistem ayarları yalnızca ADMIN; her yıkıcı işlem onay ister."
+      "roles": {
+        "title": "Herkes yalnızca kendi işini görür",
+        "body": "Ekipler ve projeler birbirinden ayrıdır. Kim bakabilir, kim değiştirebilir, sen belirlersin."
       },
       "retention": {
-        "title": "Saklama kontrolü",
-        "body": "7 günden 120 güne ya da süresiz; eski loglar her gece silinir."
+        "title": "Ne kadar saklanacağına sen karar verirsin",
+        "body": "7 günden 120 güne kadar bir süre seç ya da süresiz bırak. Süresi dolan loglar her gece silinir."
+      }
+    },
+    "faq": {
+      "title": "Merak edilenler",
+      "log": {
+        "q": "Log nedir?",
+        "a": "Programların çalışırken tuttuğu günlüktür. “Ödeme alındı” ya da “veritabanına ulaşılamadı” gibi her olay bir satır olarak yazılır. Bir şey bozulduğunda cevap çoğunlukla bu satırların içindedir."
+      },
+      "code": {
+        "q": "Uygulamamın kodunu değiştirmem gerekir mi?",
+        "a": "Docker, Kubernetes, SSH ve dosya kaynaklarında gerekmez, FaultLens logları kendisi okur. Yalnızca HTTP ile göndermek istersen uygulamana küçük bir istek eklersin."
+      },
+      "ai": {
+        "q": "Yapay zekâ kullanmak zorunda mıyım?",
+        "a": "Hayır. Hazır kurallarla çalışan analiz her zaman açıktır ve loglarını dışarı göndermez. OpenAI desteğini istersen sonradan açarsın."
+      },
+      "back": {
+        "q": "Çözdüğüm hata geri gelirse ne olur?",
+        "a": "FaultLens aynı hatayı tanır, yeniden açar ve kural tanımladıysan sana haber verir."
+      },
+      "team": {
+        "q": "Ekibimle birlikte kullanabilir miyim?",
+        "a": "Evet. Ekip arkadaşlarını davet eder, hangi projeyi görebileceklerini seçersin. Hataları birbirinize atayabilir ve altına yorum yazabilirsiniz."
       }
     },
     "cta": {
-      "title": "Bir sonraki incident’ta hazır ol.",
-      "body": "İlk kaynağını bağla, ilk hata grubunu dakikalar içinde gör.",
+      "title": "İlk hatanı bulmaya hazır mısın?",
+      "body": "Bir kaynak bağla, gerisini FaultLens toplasın.",
       "button": "Başla"
     },
     "footer": {

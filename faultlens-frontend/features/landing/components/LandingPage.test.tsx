@@ -36,6 +36,7 @@ describe("LandingPage registration CTAs", () => {
     );
     const disabled = renderWithQuery(<LandingPage />);
     await waitForQuerySettled(disabled.client, AUTH_CONFIG_QUERY_KEY, "success");
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Kayıt ol" })).not.toBeInTheDocument();
     const loginDisabled = screen.getByRole("link", { name: "Giriş yap" });
     expect(loginDisabled).toHaveAttribute("href", "/login");
@@ -59,6 +60,8 @@ describe("LandingPage registration CTAs", () => {
       ),
     );
     renderWithQuery(<LandingPage />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
 
     const registerLinks = await screen.findAllByRole("link", { name: "Kayıt ol" });
     expect(registerLinks.length).toBeGreaterThanOrEqual(3);

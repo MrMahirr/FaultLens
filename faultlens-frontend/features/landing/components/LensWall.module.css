@@ -1,0 +1,277 @@
+/* LensWall: two stacked identical log layers, the upper clipped to a moving circle. */
+
+.wall {
+  --lens-r: 120px;
+  --col-time: 0px;
+  --col-sev: 44px;
+  --col-service: 0px;
+  --col-gap: 12px;
+  --wall-pad-top: 12px;
+  --wall-shift: -104px;
+  --wall-pad-left: 16px;
+  /* Text column start derived from the same padding, column widths and gaps as .row. */
+  --text-x: calc(var(--wall-pad-left) + var(--col-sev) + var(--col-gap));
+  /* Resting lens centred on "Connection is not available" (~208px wide -> +104px). */
+  --lens-x: calc(var(--text-x) + 104px);
+  --lens-y: 194px;
+  position: relative;
+  width: 100%;
+  height: 340px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+@media (min-width: 1024px) {
+  .wall {
+    --lens-r: 180px;
+    --col-service: 104px;
+    --wall-shift: 0px;
+    /* Start right of the copy column (container left + min(44vw, 560px)) with 44px clear space. */
+    --wall-pad-left: calc(max(32px, 50% - 568px) + min(44vw, 560px) + 44px);
+    --text-x: calc(var(--wall-pad-left) + var(--col-sev) + var(--col-service) + var(--col-gap) * 2);
+    --lens-y: 298px;
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    border-top: 0;
+    border-bottom: 0;
+    background: transparent;
+  }
+}
+
+@media (min-width: 1280px) {
+  .wall {
+    --col-time: 96px;
+    --text-x: calc(
+      var(--wall-pad-left) + var(--col-time) + var(--col-sev) + var(--col-service) +
+        var(--col-gap) * 3
+    );
+  }
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Soften only the first ~60px of the log lines; nothing sits behind the copy column. */
+@media (min-width: 1024px) {
+  .stage {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      transparent var(--wall-pad-left),
+      var(--fg) calc(var(--wall-pad-left) + 60px),
+      var(--fg) 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      transparent var(--wall-pad-left),
+      var(--fg) calc(var(--wall-pad-left) + 60px),
+      var(--fg) 100%
+    );
+  }
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.rows {
+  padding-top: var(--wall-pad-top);
+  transform: translateY(var(--wall-shift));
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--col-gap);
+  height: 26px;
+  padding-left: var(--wall-pad-left);
+  padding-right: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.time {
+  display: none;
+  flex: 0 0 auto;
+  width: var(--col-time);
+}
+
+.sev {
+  flex: 0 0 auto;
+  width: var(--col-sev);
+  font-weight: 600;
+}
+
+.service {
+  display: none;
+  flex: 0 0 auto;
+  width: var(--col-service);
+}
+
+@media (min-width: 1024px) {
+  .service {
+    display: inline-block;
+  }
+}
+
+@media (min-width: 1280px) {
+  .time {
+    display: inline-block;
+  }
+}
+
+.text {
+  flex: 0 0 auto;
+}
+
+/* Base layer: quiet raw log noise. */
+.base {
+  color: var(--fg-4);
+  opacity: 0.6;
+}
+
+/* Focus layer: identical coordinates, full contrast, clipped to the circular lens. */
+.focus {
+  background: var(--surface);
+  color: var(--fg);
+  clip-path: circle(var(--lens-r) at var(--lens-x) var(--lens-y));
+  will-change: clip-path;
+}
+
+.focus .time {
+  color: var(--fg-3);
+}
+
+.focus .service {
+  color: var(--fg-2);
+}
+
+.focus .errorRow {
+  background: var(--mark);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.focus .errorRow .time,
+.focus .errorRow .service {
+  color: var(--fg);
+}
+
+.sevDebug {
+  color: var(--sev-debug);
+}
+
+.sevInfo {
+  color: var(--sev-info);
+}
+
+.sevWarn {
+  color: var(--sev-warn);
+}
+
+.sevError {
+  color: var(--sev-error);
+}
+
+/* Magnifier ring positioned against .stage so CSS calc() percentages match clip-path. */
+.ring {
+  position: absolute;
+  top: var(--lens-y);
+  left: var(--lens-x);
+  width: calc(var(--lens-r) * 2);
+  height: calc(var(--lens-r) * 2);
+  border-radius: 50%;
+  border: 2px solid var(--signal-ink);
+  transform: translate(-50%, -50%);
+  will-change: left, top;
+  pointer-events: none;
+}
+
+/* Magnifier handle at the lower-right perimeter (45deg). */
+.handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--signal-ink);
+  transform-origin: left center;
+  transform: translateY(-50%) rotate(45deg) translateX(calc(var(--lens-r) + 2px));
+}
+
+/* Tag attached to the top of the ring when resting over the error rows. */
+.tag {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--signal);
+  color: var(--on-signal);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    opacity var(--t-2) var(--ease),
+    transform var(--t-2) var(--ease);
+}
+
+.wall[data-found="true"] .tag {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.controls {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .controls {
+    right: max(32px, calc(50% - 568px));
+    bottom: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .controls {
+    bottom: 28px;
+  }
+}
+
+.hint {
+  display: none;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+
+@media (pointer: fine) {
+  .hint {
+    display: inline-block;
+  }
+}

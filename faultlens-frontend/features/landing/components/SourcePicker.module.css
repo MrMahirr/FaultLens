@@ -1,0 +1,170 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--fg-2);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--fg);
+  border-color: var(--line-3);
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--signal-ink);
+  background: var(--signal-soft);
+  color: var(--fg);
+}
+
+.panelFrame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  padding: 24px;
+  min-width: 0;
+}
+
+/* Stack every panel in the same grid cell so the frame keeps a steady height. */
+.panel {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.panel[data-active="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.body {
+  margin: 0;
+  font-size: clamp(19px, 2.2vw, 22px);
+  line-height: 1.45;
+  color: var(--fg);
+  max-width: 46ch;
+}
+
+.needsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.needsLabel {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fg-3);
+}
+
+.needsText {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--fg-2);
+  max-width: 54ch;
+}
+
+.exampleBox {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--sunken);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+@media (min-width: 820px) {
+  .layout {
+    grid-template-columns: minmax(260px, 5fr) minmax(0, 7fr);
+    gap: 48px;
+    align-items: stretch;
+  }
+
+  .tablist {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .tab {
+    width: 100%;
+    min-height: 0;
+    padding: 18px 0 18px 20px;
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    color: var(--fg-3);
+    font-family: var(--font-gabarito), var(--font);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .tab:first-child {
+    border-top: 1px solid var(--line);
+  }
+
+  .tab:hover {
+    color: var(--fg);
+    border-color: var(--line);
+  }
+
+  .tab[aria-selected="true"] {
+    background: transparent;
+    border-color: var(--line);
+    color: var(--fg);
+  }
+
+  .tab[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--signal-ink);
+  }
+
+  .panelFrame {
+    padding: 40px;
+  }
+}
