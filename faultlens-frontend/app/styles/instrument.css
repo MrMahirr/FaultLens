@@ -155,6 +155,16 @@
   align-items: flex-end;
   justify-content: space-between;
 }
+/* The non-modal help panel sits beside the shell's content instead of over it, where there is
+   room for both. Padding, not margin: the shell transitions its margin, and layout must not. */
+:root {
+  --help-panel-w: 480px;
+}
+@media (min-width: 1280px) {
+  :root[data-help-docked] .shell-content {
+    padding-right: var(--help-panel-w);
+  }
+}
 @media (max-width: 760px) {
   .hide-sm {
     display: none !important;

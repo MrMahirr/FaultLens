@@ -1049,3 +1049,70 @@ describe("HelpPanel media and step sync", () => {
     expect(screen.queryByText(MESSAGES.tr.help.ui.videoFailed)).not.toBeInTheDocument();
   });
 });
+
+describe("HelpPanel page docking", () => {
+  const docked = () => document.documentElement.hasAttribute("data-help-docked");
+  const panel = (modal: boolean) => (
+    <HelpPanel topic="alarm-rule" onClose={() => {}} modal={modal} />
+  );
+
+  beforeEach(() => {
+    signInAs("EDITOR");
+  });
+
+  afterEach(() => {
+    useAuthStore.setState({ token: null, user: null });
+  });
+
+  it("marks the document while a non-modal panel is open and clears it on unmount", () => {
+    const { unmount } = render(panel(false));
+    expect(docked()).toBe(true);
+
+    unmount();
+    expect(docked()).toBe(false);
+  });
+
+  it("never marks the document for a modal panel", () => {
+    render(panel(true));
+
+    expect(docked()).toBe(false);
+  });
+
+  it("follows the panel as it turns modal and back", () => {
+    const { rerender } = render(panel(false));
+
+    rerender(panel(true));
+    expect(docked()).toBe(false);
+
+    rerender(panel(false));
+    expect(docked()).toBe(true);
+  });
+
+  it.each([
+    ["the first", false, true],
+    ["the second", true, false],
+  ])("stays marked while %s of two panels is still open", (_label, keepFirst, keepSecond) => {
+    function TwoPanels({ first, second }: { first: boolean; second: boolean }) {
+      return (
+        <>
+          {first && panel(false)}
+          {second && panel(false)}
+        </>
+      );
+    }
+
+    const { rerender } = render(<TwoPanels first second />);
+    rerender(<TwoPanels first={keepFirst} second={keepSecond} />);
+    expect(docked()).toBe(true);
+
+    rerender(<TwoPanels first={false} second={false} />);
+    expect(docked()).toBe(false);
+  });
+
+  it("takes its width from the property that the docked page rule uses", () => {
+    render(panel(false));
+
+    const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(dialog).toHaveClass("sm:w-[var(--help-panel-w)]");
+  });
+});

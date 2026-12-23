@@ -75,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Below lg the sidebar is a drawer over the content, so no margin is reserved. */}
       <div
         className={
-          "min-h-screen flex flex-col transition-[margin] duration-200 " +
+          "shell-content min-h-screen flex flex-col transition-[margin] duration-200 " +
           (sidebarOpen ? "lg:ml-60" : "lg:ml-16")
         }
       >

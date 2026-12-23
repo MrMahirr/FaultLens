@@ -17,6 +17,7 @@ import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
 import { lockScroll } from "@/shared/lib/scrollLock";
+import { sharedEffect } from "@/shared/lib/sharedEffect";
 import { useUIStore } from "@/shared/store/ui.store";
 import { useHelpModality } from "../hooks/useHelpModality";
 import { useHelpPlayback } from "../hooks/useHelpPlayback";
@@ -46,6 +47,12 @@ function RoleNotice({ requires }: { requires: Permission }) {
     </div>
   );
 }
+
+/** Marks the document while a non-modal panel is open; app/styles then moves the page aside. */
+const dockPage = sharedEffect(() => {
+  document.documentElement.setAttribute("data-help-docked", "");
+  return () => document.documentElement.removeAttribute("data-help-docked");
+});
 
 function stopPortalEvent(event: SyntheticEvent) {
   event.stopPropagation();
@@ -103,6 +110,9 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
   }, []);
 
   const isTop = useFocusTrap(panelRef, modal);
+
+  // Before paint, so the panel never shows on top of the page it is about to move aside.
+  useLayoutEffect(() => (modal ? undefined : dockPage()), [modal]);
 
   // Declared after `useFocusTrap` so it runs last on unmount, keeping focus on the help trigger
   // even when `modal` switched while the panel was open.
@@ -202,7 +212,7 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
         aria-labelledby={titleId}
         tabIndex={-1}
         style={{ animation: panelAnimation, boxShadow: "var(--pop)" }}
-        className="pointer-events-auto relative flex h-full w-full flex-col overflow-y-auto bg-bg-raised text-text-primary outline-none sm:w-[480px] sm:border-l sm:border-border-strong"
+        className="pointer-events-auto relative flex h-full w-full flex-col overflow-y-auto bg-bg-raised text-text-primary outline-none sm:w-[var(--help-panel-w)] sm:border-l sm:border-border-strong"
       >
         <div className="panel-h sticky top-0 z-10 flex-nowrap bg-bg-raised">
           <h2 ref={titleRef} id={titleId} tabIndex={-1} data-focus-target="" className="h2 min-w-0">
