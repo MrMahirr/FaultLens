@@ -79,8 +79,12 @@ public class LogProcessorService {
         for (LogEventDto event : events) {
             try {
                 pendingEntries.add(toPendingEntry(event));
-            } catch (Exception ex) {
-                log.error("Failed to parse event; marking it for post-commit DLQ delivery: {}", event, ex);
+            } catch (Exception | StackOverflowError ex) {
+                log.error("Failed to parse event id={} source={} project={} ({}); marking it for post-commit DLQ delivery",
+                        event == null ? null : event.getId(),
+                        event == null ? null : event.getSource(),
+                        event == null ? null : event.getProjectId(),
+                        describeFailure(ex));
                 invalidEvents.add(event);
             }
         }
@@ -151,9 +155,9 @@ public class LogProcessorService {
         Severity severity = severityClassifier.classify(event, parsed);
         Instant timestamp = event.getTimestamp() == null ? Instant.now() : event.getTimestamp();
         Long sourceId = extractSourceId(event);
-        LogGroupingService.GroupCandidate candidate = new LogGroupingService.GroupCandidate(
-                parsed.parsedMessage(), parsed.stackTrace(), severity, sourceId, timestamp);
         String fingerprint = groupingService.fingerprint(parsed.parsedMessage(), parsed.stackTrace(), severity);
+        LogGroupingService.GroupCandidate candidate = new LogGroupingService.GroupCandidate(
+                parsed.parsedMessage(), parsed.stackTrace(), severity, sourceId, timestamp, fingerprint);
         LogEntry entry = LogEntry.builder()
                 .workspaceId(TenantContext.current().workspaceId())
                 .projectId(TenantContext.requireProjectId())
@@ -192,6 +196,37 @@ public class LogProcessorService {
                 .stackTrace(entry.getStackTrace())
                 .parsedMessage(parsed.parsedMessage())
                 .build();
+    }
+
+    private static final int MAX_FAILURE_MESSAGE_CHARS = 200;
+    private static final int MAX_FAILURE_FRAMES = 4;
+
+    static String describeFailure(Throwable ex) {
+        StringBuilder out = new StringBuilder(ex.getClass().getSimpleName());
+        String message = ex.getMessage();
+        if (message != null && !message.isBlank()) {
+            out.append(": ");
+            if (message.length() <= MAX_FAILURE_MESSAGE_CHARS) {
+                out.append(message);
+            } else {
+                out.append(message, 0, MAX_FAILURE_MESSAGE_CHARS).append("...");
+            }
+        }
+        StackTraceElement[] frames = ex.getStackTrace();
+        if (frames != null && frames.length > 0) {
+            int count = Math.min(frames.length, MAX_FAILURE_FRAMES);
+            out.append(" [");
+            for (int i = 0; i < count; i++) {
+                if (i > 0) {
+                    out.append(", ");
+                }
+                StackTraceElement frame = frames[i];
+                out.append(frame.getClassName()).append('.').append(frame.getMethodName())
+                        .append(':').append(frame.getLineNumber());
+            }
+            out.append(']');
+        }
+        return out.toString();
     }
 
     private Long extractSourceId(LogEventDto event) {

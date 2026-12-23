@@ -1,6 +1,7 @@
 package com.faultlens.processor.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -153,6 +154,73 @@ class LogProcessorServiceTest {
                 () -> service.processBatchAttempt(List.of(event)));
 
         assertThat(result.invalidEvents()).containsExactly(event);
+    }
+
+    @Test
+    void stackOverflowFromParserMarksOnlyThatEventInvalidAndStoresOthers() {
+        LogEventDto bad = LogEventDto.builder().id("bad-1").source("ssh").message("x".repeat(20_000)).build();
+        LogEventDto good = LogEventDto.builder().id("good-1").source("ssh").message("healthy line").build();
+
+        LogParser throwingParser = mock(LogParser.class);
+        LogParser workingParser = mock(LogParser.class);
+        ParsedLog parsedGood = new ParsedLog("healthy line", null, Severity.INFO, Map.of());
+        when(patternRegistry.selectParser(bad)).thenReturn(throwingParser);
+        when(throwingParser.parse(bad)).thenThrow(new StackOverflowError("deep regex"));
+        when(patternRegistry.selectParser(good)).thenReturn(workingParser);
+        when(workingParser.parse(good)).thenReturn(parsedGood);
+        when(severityClassifier.classify(good, parsedGood)).thenReturn(Severity.INFO);
+        when(groupingService.fingerprint("healthy line", null, Severity.INFO)).thenReturn("fp-good");
+        when(groupingService.groupAll(anyCollection()))
+                .thenReturn(new LogGroupingService.GroupingResult(Map.of("fp-good", 77L), java.util.Set.of()));
+        when(entryRepository.saveAll(anyList())).thenReturn(List.of(LogEntry.builder()
+                .id(500L).severity(Severity.INFO).message("healthy line").groupId(77L).build()));
+
+        LogProcessorService.BatchResult result = TenantContext.runAs(1L, 1L,
+                () -> service.processBatchAttempt(List.of(bad, good)));
+
+        assertThat(result.invalidEvents()).containsExactly(bad);
+        assertThat(result.entries()).extracting(LogEntryDto::getMessage).containsExactly("healthy line");
+        verify(groupingService, times(1)).fingerprint("healthy line", null, Severity.INFO);
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<java.util.Collection<LogGroupingService.GroupCandidate>> candidates =
+                org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(groupingService).groupAll(candidates.capture());
+        assertThat(candidates.getValue()).extracting(LogGroupingService.GroupCandidate::fingerprint)
+                .containsExactly("fp-good");
+    }
+
+    @Test
+    void otherErrorsAreNotSwallowed() {
+        LogEventDto event = LogEventDto.builder().id("oom-1").message("boom").build();
+        when(patternRegistry.selectParser(event)).thenThrow(new OutOfMemoryError("heap"));
+
+        assertThatThrownBy(() -> TenantContext.runAs(1L, 1L, () -> service.processBatchAttempt(List.of(event))))
+                .isInstanceOf(OutOfMemoryError.class);
+    }
+
+    @Test
+    void describeFailureIncludesFirstFourStackFramesAndBoundsMessage() {
+        IllegalStateException ex = new IllegalStateException("x".repeat(250));
+        ex.setStackTrace(new StackTraceElement[] {
+                new StackTraceElement("com.faultlens.processor.parser.AlphaParser", "parse", "AlphaParser.java", 11),
+                new StackTraceElement("com.faultlens.processor.parser.BetaParser", "match", "BetaParser.java", 22),
+                new StackTraceElement("com.faultlens.processor.service.LogProcessorService", "toPendingEntry",
+                        "LogProcessorService.java", 33),
+                new StackTraceElement("com.faultlens.processor.service.LogProcessorService", "processBatchAttempt",
+                        "LogProcessorService.java", 44),
+                new StackTraceElement("com.faultlens.processor.service.ShouldBeOmitted", "hidden",
+                        "ShouldBeOmitted.java", 55)
+        });
+
+        String summary = LogProcessorService.describeFailure(ex);
+
+        assertThat(summary)
+                .startsWith("IllegalStateException: " + "x".repeat(200) + "...")
+                .contains("com.faultlens.processor.parser.AlphaParser.parse:11")
+                .contains("com.faultlens.processor.parser.BetaParser.match:22")
+                .contains("com.faultlens.processor.service.LogProcessorService.toPendingEntry:33")
+                .contains("com.faultlens.processor.service.LogProcessorService.processBatchAttempt:44")
+                .doesNotContain("ShouldBeOmitted");
     }
 
     private static LogEntryDto single(LogProcessorService.BatchResult result) {

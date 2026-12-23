@@ -84,6 +84,18 @@ class LocalFileAdapterTest {
     }
 
     @Test
+    void truncatesOverlongLineAndContinuesReadingFollowingLines() throws Exception {
+        Path file = Files.writeString(allowedDir.resolve("overlong.log"), "");
+        start(source(file));
+
+        append(file, "x".repeat(BoundedLineReader.MAX_LINE_LENGTH + 20_000) + "\nafter overlong\n");
+
+        await().atMost(WAIT).until(() -> events.size() >= 2);
+        assertThat(events.get(0).getMessage()).hasSize(BoundedLineReader.MAX_LINE_LENGTH);
+        assertThat(events.get(1).getMessage()).isEqualTo("after overlong");
+    }
+
+    @Test
     void restartsFromTheTopAfterTruncation() throws Exception {
         Path file = Files.writeString(allowedDir.resolve("app.log"), "a fairly long history line\n");
         start(source(file));

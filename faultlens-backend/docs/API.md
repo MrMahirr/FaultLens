@@ -701,6 +701,16 @@ All endpoints require a bearer token and use the standard `ApiResponse` wrapper;
 
 Alarm object: `id, rule_id, rule_name, source_id, severity, status, message, triggered_at, resolved_at`.
 
+### Alarm Rules (`/api/v1/alarms/rules`)
+
+`GET/POST /api/v1/alarms/rules`, `GET/PUT/DELETE /api/v1/alarms/rules/{id}`, and `POST /api/v1/alarms/rules/{id}/enable|disable` manage project alarm rules (`THRESHOLD`, `PATTERN`, `NEW_GROUP`, `REGRESSION`).
+
+- **`PATTERN` rules use RE2 syntax (P11 / 23):** patterns are compiled and evaluated with RE2/J for linear-time matching against the first 65,536 characters of each entry's message and stack trace (with a 2-second per-batch evaluation time budget across `PATTERN` rules).
+  - **Unsupported Java/PCRE constructs:** lookaround (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`), backreferences (`\1`), possessive quantifiers (`++`, `*+`, `?+`), and character-class intersection (`&&` inside `[...]`) are rejected on create/update with `400 INVALID_ALARM_RULE`.
+  - **RE2 anchor difference:** without `(?m)`, `$` matches only at the very end of the text (not before a trailing `\n`, unlike `java.util.regex`).
+  - **Size and complexity limits:** patterns that would be too large with their counted repeats (`{n}`, `{n,}`, `{n,m}`) written out, or whose compiled RE2 program has more than 1,000 instructions, are refused (`.{0,200}` fits, `.{0,500}` does not) as too complex (`400 INVALID_ALARM_RULE`).
+- **`pattern_unsupported`:** every `AlarmRuleResponse` includes `pattern_unsupported` (`boolean`). It is `true` only for previously stored `PATTERN` rules that RE2 cannot compile or that exceed these limits; such rules are skipped during evaluation (logging a server `WARN` once per rule/pattern until changed) until updated to a valid RE2 pattern.
+
 ## 5. Real-time Log Stream WebSocket (`/ws/logs`)
 
 A stateless, full-duplex WebSocket stream intended for front-end dashboards to receive parsed, structured logs instantly. A connection shows one project: its log entries, its alarms and the user's assignments in it.

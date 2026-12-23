@@ -13,6 +13,9 @@ import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.ConfigBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -71,16 +74,26 @@ public class KubernetesAdapter implements LogSourceAdapter {
                     Instant since = lastEmittedByPod.getOrDefault(podName, source.getLastSeenAt());
                     var podLog = client.pods().inNamespace(namespace).withName(podName).usingTimestamps();
                     // Always send sinceTime (epoch = whole log) so every poll is the same plain request.
-                    String logs = podLog.sinceTime((since == null ? Instant.EPOCH : since).toString()).getLog();
-                    for (TimedLine line : newLines(logs, since)) {
-                        if (!run.isActive()) {
-                            return; // stopped during the request; the next run reads these lines
+                    try (Reader logReader = podLog.sinceTime((since == null ? Instant.EPOCH : since).toString())
+                            .getLogReader()) {
+                        if (logReader != null) {
+                            BoundedLineReader lineReader = BoundedLineReader.forReader(logReader, run::isActive);
+                            String rawLine;
+                            while (run.isActive() && (rawLine = lineReader.readLine()) != null) {
+                                TimedLine line = parseLine(rawLine, since);
+                                if (line == null) {
+                                    continue;
+                                }
+                                onEvent.accept(toEvent(source, config, pod, line));
+                                if (line.timestamp() != null) {
+                                    lastEmittedByPod.merge(podName, line.timestamp(),
+                                            (a, b) -> a.isAfter(b) ? a : b);
+                                }
+                            }
                         }
-                        onEvent.accept(toEvent(source, config, pod, line));
-                        if (line.timestamp() != null) {
-                            lastEmittedByPod.merge(podName, line.timestamp(),
-                                    (a, b) -> a.isAfter(b) ? a : b);
-                        }
+                    }
+                    if (!run.isActive()) {
+                        return; // stopped during the request; the next run reads these lines
                     }
                 }
                 lastEmittedByPod.keySet().retainAll(seenPods);
@@ -147,27 +160,39 @@ public class KubernetesAdapter implements LogSourceAdapter {
             return List.of();
         }
         List<TimedLine> result = new ArrayList<>();
-        for (String raw : logs.split("\\R")) {
-            if (raw.isBlank()) {
-                continue;
-            }
-            int space = raw.indexOf(' ');
-            Instant timestamp = null;
-            String text = raw;
-            if (space > 0) {
-                try {
-                    timestamp = Instant.parse(raw.substring(0, space));
-                    text = raw.substring(space + 1);
-                } catch (DateTimeParseException ignored) {
-                    // not a timestamp prefix: keep the whole line
+        try (BoundedLineReader reader = BoundedLineReader.forReader(new StringReader(logs))) {
+            String raw;
+            while ((raw = reader.readLine()) != null) {
+                TimedLine parsed = parseLine(raw, since);
+                if (parsed != null) {
+                    result.add(parsed);
                 }
             }
-            if (text.isBlank() || (timestamp != null && since != null && !timestamp.isAfter(since))) {
-                continue;
-            }
-            result.add(new TimedLine(timestamp, text));
+        } catch (IOException ex) {
+            throw new IllegalStateException("Reading in-memory log text failed", ex);
         }
         return result;
+    }
+
+    private static TimedLine parseLine(String raw, Instant since) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        int space = raw.indexOf(' ');
+        Instant timestamp = null;
+        String text = raw;
+        if (space > 0) {
+            try {
+                timestamp = Instant.parse(raw.substring(0, space));
+                text = raw.substring(space + 1);
+            } catch (DateTimeParseException ignored) {
+                // not a timestamp prefix: keep the whole line
+            }
+        }
+        if (text.isBlank() || (timestamp != null && since != null && !timestamp.isAfter(since))) {
+            return null;
+        }
+        return new TimedLine(timestamp, text);
     }
 
     private LogEventDto toEvent(LogSource source, Map<String, String> config, Pod pod, TimedLine timedLine) {

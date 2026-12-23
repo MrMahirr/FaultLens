@@ -7,6 +7,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.faultlens.api.model.AlarmRule;
 import com.faultlens.api.model.AlarmRuleType;
 import java.util.List;
@@ -15,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 class AlarmRuleCacheTest {
     private AlarmRuleLoader loader;
@@ -125,6 +130,60 @@ class AlarmRuleCacheTest {
         }
 
         assertThat(cache.cachedProjects()).isEqualTo(AlarmRuleCache.MAX_PROJECTS);
+    }
+
+    @Test
+    void storedUnsupportedPatternRuleDoesNotBreakOtherRulesWhenLoaded() {
+        AlarmRule unsupported = AlarmRule.builder().id(10L).name("legacy").type(AlarmRuleType.PATTERN)
+                .pattern("(?=boom)boom").build();
+        AlarmRule valid = AlarmRule.builder().id(11L).name("valid").type(AlarmRuleType.PATTERN)
+                .pattern("Connection refused").build();
+        when(loader.loadForProject(5L)).thenReturn(List.of(unsupported, valid));
+
+        List<AlarmRuleCache.CompiledRule> loaded = cache.rulesFor(5L);
+
+        assertThat(loaded).hasSize(2);
+        assertThat(loaded.get(0).rule().getId()).isEqualTo(10L);
+        assertThat(loaded.get(0).pattern()).isNull();
+        assertThat(loaded.get(1).rule().getId()).isEqualTo(11L);
+        assertThat(loaded.get(1).pattern()).isNotNull();
+    }
+
+    @Test
+    void unsupportedPatternWarnsOnceAcrossReloadsUntilPatternChanges() {
+        AlarmRule unsupported = AlarmRule.builder().id(10L).name("legacy").type(AlarmRuleType.PATTERN)
+                .pattern("(?=boom)boom").build();
+        when(loader.loadForProject(5L)).thenReturn(List.of(unsupported));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(AlarmRuleCache.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            cache.rulesFor(5L);
+            nanoTime.addAndGet(AlarmRuleCache.TTL_NANOS);
+            cache.rulesFor(5L);
+
+            verify(loader, times(2)).loadForProject(5L);
+            List<String> warnsAfterTwoReloads = appender.list.stream()
+                    .filter(e -> e.getLevel() == Level.WARN)
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .toList();
+            assertThat(warnsAfterTwoReloads).hasSize(1);
+            assertThat(warnsAfterTwoReloads.getFirst()).contains("10").contains("5");
+
+            AlarmRule changed = AlarmRule.builder().id(10L).name("legacy").type(AlarmRuleType.PATTERN)
+                    .pattern("(?!other)other").build();
+            when(loader.loadForProject(5L)).thenReturn(List.of(changed));
+            nanoTime.addAndGet(AlarmRuleCache.TTL_NANOS);
+            cache.rulesFor(5L);
+
+            long totalWarns = appender.list.stream().filter(e -> e.getLevel() == Level.WARN).count();
+            assertThat(totalWarns).isEqualTo(2);
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
     }
 
     private static AlarmRule rule(Long id) {

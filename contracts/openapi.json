@@ -4692,6 +4692,9 @@
           "pattern" : {
             "type" : "string"
           },
+          "pattern_unsupported" : {
+            "type" : "boolean"
+          },
           "severity" : {
             "type" : "string",
             "enum" : [ "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL" ]

@@ -69,6 +69,8 @@
       },
       "active": "Active",
       "inactive": "Inactive",
+      "notEvaluated": "Not running",
+      "patternUnsupported": "This pattern is not supported. Delete the rule and create it again with a supported pattern.",
       "deactivate": "Deactivate",
       "activate": "Activate",
       "delete": "Delete",

@@ -62,7 +62,7 @@ public class AlarmRule {
     /** THRESHOLD only. */
     private Integer threshold;
 
-    /** PATTERN only: Java regular expression matched against the message. */
+    /** PATTERN only: RE2 regular expression matched against the message and stack trace. */
     private String pattern;
 
     /** Empty = all sources. */

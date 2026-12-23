@@ -1,6 +1,7 @@
 package com.faultlens.api.alarm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -14,6 +15,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.faultlens.api.model.AlarmChannel;
 import com.faultlens.api.model.AlarmRule;
 import com.faultlens.api.model.AlarmRuleType;
@@ -34,6 +39,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 
 class AlarmRuleEvaluatorTest {
     private AlarmRuleLoader loader;
@@ -124,6 +130,95 @@ class AlarmRuleEvaluatorTest {
         process(batch(List.of(e)));
 
         verify(dispatcher).raiseForRule(any(AlarmRule.class), eq(Severity.ERROR), eq(1L), anyString());
+    }
+
+    @Test
+    void redosPatternFinishesQuicklyWithoutBlocking() {
+        rules(pattern(2L, Severity.ERROR, ".*.*.*.*.*.*.*.*.*.*!"));
+        LogEntryDto hostile = entry(Severity.ERROR, 1L, 5L, "a".repeat(200));
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> process(batch(List.of(hostile))));
+
+        verify(dispatcher, never()).raiseForRule(any(), any(), any(), anyString());
+    }
+
+    @Test
+    void storedUnsupportedPatternRuleIsSkippedWhileOtherRulesStillFire() {
+        AlarmRule unsupported = pattern(1L, Severity.ERROR, "(?=boom)boom");
+        AlarmRule valid = pattern(2L, Severity.ERROR, "boom");
+        rules(unsupported, valid);
+
+        process(batch(List.of(entry(Severity.ERROR, 1L, 9L, "boom"))));
+
+        verify(dispatcher).raiseForRule(eq(valid), eq(Severity.ERROR), eq(1L), contains("boom"));
+        verify(dispatcher, never()).raiseForRule(eq(unsupported), any(), any(), anyString());
+    }
+
+    @Test
+    void patternEvaluationIsBoundedToFirst65536Characters() {
+        rules(pattern(2L, Severity.ERROR, "NEEDLE"));
+        LogEntryDto beyondLimit = entry(Severity.ERROR, 1L, 10L,
+                "a".repeat(AlarmPatterns.MAX_EVALUATED_CHARS) + "NEEDLE");
+        LogEntryDto withinLimit = entry(Severity.ERROR, 1L, 11L,
+                "a".repeat(AlarmPatterns.MAX_EVALUATED_CHARS - 6) + "NEEDLE");
+
+        process(batch(List.of(beyondLimit, withinLimit)));
+
+        verify(dispatcher, times(1)).raiseForRule(any(AlarmRule.class), eq(Severity.ERROR), eq(1L),
+                contains("Grup ID: 11"));
+    }
+
+    @Test
+    void patternTimeBudgetSkipsRemainingPatternChecksWithOneWarnWhileThresholdStillFires() {
+        AtomicLong nanoClock = new AtomicLong(0L);
+        AlarmRuleEvaluator timedEvaluator = new AlarmRuleEvaluator(cache, counter, dedup, dispatcher, nanoClock::get);
+
+        AlarmRule firstPattern = pattern(1L, Severity.ERROR, "boom");
+        AlarmRule secondPattern = pattern(2L, Severity.ERROR, "boom");
+        AlarmRule thresholdRule = threshold(3L, Severity.ERROR, 60, 2);
+        rules(firstPattern, secondPattern, thresholdRule);
+
+        when(dispatcher.raiseForRule(eq(firstPattern), any(), any(), anyString())).thenAnswer(inv -> {
+            nanoClock.addAndGet(AlarmRuleEvaluator.PATTERN_BUDGET_NANOS);
+            return null;
+        });
+
+        Logger logger = (Logger) LoggerFactory.getLogger(AlarmRuleEvaluator.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            TenantContext.runAs(1L, 1L, () -> timedEvaluator.onLogsProcessed(batch(List.of(
+                    entry(Severity.ERROR, 1L, 10L, "SECRET_TOKEN boom one"),
+                    entry(Severity.ERROR, 1L, 11L, "SECRET_TOKEN boom two")))));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+
+        verify(dispatcher, times(1)).raiseForRule(eq(firstPattern), eq(Severity.ERROR), eq(1L), contains("Grup ID: 10"));
+        verify(dispatcher, never()).raiseForRule(eq(secondPattern), any(), any(), anyString());
+        verify(dispatcher, times(1)).raiseForRule(eq(thresholdRule), eq(Severity.ERROR), eq(1L), contains("2 kayıt"));
+
+        List<String> warns = appender.list.stream()
+                .filter(e -> e.getLevel() == Level.WARN)
+                .map(ILoggingEvent::getFormattedMessage)
+                .toList();
+        assertThat(warns).hasSize(1);
+        assertThat(warns.getFirst()).contains("1").doesNotContain("SECRET_TOKEN");
+    }
+
+    @Test
+    void stackOverflowErrorInOneRuleDoesNotStopTheNextRule() {
+        AlarmRule overflowing = pattern(1L, Severity.ERROR, "boom");
+        AlarmRule healthy = pattern(2L, Severity.ERROR, "boom");
+        rules(overflowing, healthy);
+        when(dispatcher.raiseForRule(eq(overflowing), any(), any(), anyString()))
+                .thenThrow(new StackOverflowError("regex stack overflow"));
+
+        process(batch(List.of(entry(Severity.ERROR, 1L, 9L, "boom"))));
+
+        verify(dispatcher).raiseForRule(eq(healthy), eq(Severity.ERROR), eq(1L), contains("boom"));
     }
 
     @Test

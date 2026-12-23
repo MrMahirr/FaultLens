@@ -74,11 +74,24 @@ export function AlarmRulesList() {
       {
         accessorKey: "enabled",
         header: t("rules.columns.status"),
-        cell: ({ row }) => (
-          <Badge variant={row.original.enabled ? "success" : "default"} dot>
-            {row.original.enabled ? t("rules.active") : t("rules.inactive")}
-          </Badge>
-        ),
+        cell: ({ row }) => {
+          const { enabled, patternUnsupported } = row.original;
+          if (enabled && patternUnsupported) {
+            return (
+              <div className="min-w-[10rem]">
+                <Badge variant="warning" dot>
+                  {t("rules.notEvaluated")}
+                </Badge>
+                <div className="xs t3 mt-1">{t("rules.patternUnsupported")}</div>
+              </div>
+            );
+          }
+          return (
+            <Badge variant={enabled ? "success" : "default"} dot>
+              {enabled ? t("rules.active") : t("rules.inactive")}
+            </Badge>
+          );
+        },
       },
       {
         id: "actions",

@@ -115,6 +115,71 @@ class AlarmRuleServiceTest {
     }
 
     @Test
+    void patternRulesRefuseSyntaxNotSupportedByRe2() {
+        for (String unsupported : List.of("(?=foo)bar", "(?!foo)bar", "(?<=foo)bar", "(a)\\1", "a++", "[a-z&&[^c]]")) {
+            assertThatThrownBy(() -> service.create(new AlarmRuleRequest("x", AlarmRuleType.PATTERN, Severity.ERROR,
+                    null, null, unsupported, null, null, null, null), ADMIN))
+                    .as("pattern %s", unsupported)
+                    .isInstanceOf(FaultLensException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", "INVALID_ALARM_RULE")
+                    .hasMessageContaining("uses syntax that is not supported");
+        }
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void patternRulesRefuseOverlyComplexPatternsAndAcceptValidCountedOrEscapedBraces() {
+        for (String complex : List.of("((a{1000}){1000}){1000}", "(?:a?){1000}!")) {
+            assertThatThrownBy(() -> service.create(new AlarmRuleRequest("x", AlarmRuleType.PATTERN, Severity.ERROR,
+                    null, null, complex, null, null, null, null), ADMIN))
+                    .as("complex pattern %s", complex)
+                    .isInstanceOf(FaultLensException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", "INVALID_ALARM_RULE")
+                    .hasMessageContaining("too complex");
+        }
+        verify(repository, never()).save(any());
+
+        for (String valid : List.of("a{3}-[0-9]{4}", "\\{1000\\}\\{1000\\}")) {
+            var created = TenantContext.runAs(1L, 1L, () -> service.create(new AlarmRuleRequest("ok",
+                    AlarmRuleType.PATTERN, Severity.ERROR, null, null, valid, null, null, null, null), ADMIN));
+            assertThat(created.pattern()).isEqualTo(valid);
+            assertThat(created.patternUnsupported()).isFalse();
+        }
+    }
+
+    @Test
+    void storedUnsupportedPatternRuleIsFlaggedInApiResponseOnlyForUnsupportedPatternRules() {
+        AlarmRule unsupported = AlarmRule.builder().id(1L).workspaceId(1L).projectId(3L).name("legacy-lookahead")
+                .type(AlarmRuleType.PATTERN).severity(Severity.ERROR).pattern("(?=foo)bar").build();
+        AlarmRule supported = AlarmRule.builder().id(2L).workspaceId(1L).projectId(3L).name("valid-pattern")
+                .type(AlarmRuleType.PATTERN).severity(Severity.ERROR).pattern("Connection (refused|reset)").build();
+        AlarmRule threshold = AlarmRule.builder().id(3L).workspaceId(1L).projectId(3L).name("threshold")
+                .type(AlarmRuleType.THRESHOLD).severity(Severity.ERROR).windowSec(60).threshold(5).build();
+        AlarmRule repeatExplosion = AlarmRule.builder().id(4L).workspaceId(1L).projectId(3L).name("repeat-explosion")
+                .type(AlarmRuleType.PATTERN).severity(Severity.ERROR).pattern("((a{1000}){1000}){1000}").build();
+        AlarmRule oversizedProgram = AlarmRule.builder().id(5L).workspaceId(1L).projectId(3L).name("oversized-program")
+                .type(AlarmRuleType.PATTERN).severity(Severity.ERROR).pattern("(?:a?){1000}!").build();
+        AlarmRule classIntersection = AlarmRule.builder().id(6L).workspaceId(1L).projectId(3L).name("class-intersection")
+                .type(AlarmRuleType.PATTERN).severity(Severity.ERROR).pattern("[a-z&&[^c]]").build();
+        when(repository.findByProjectIdOrderByCreatedAtDesc(3L)).thenReturn(
+                List.of(unsupported, supported, threshold, repeatExplosion, oversizedProgram, classIntersection));
+        when(repository.findByIdAndProjectId(1L, 3L)).thenReturn(Optional.of(unsupported));
+        when(repository.findByIdAndProjectId(4L, 3L)).thenReturn(Optional.of(repeatExplosion));
+        when(repository.findByIdAndProjectId(5L, 3L)).thenReturn(Optional.of(oversizedProgram));
+
+        var listed = TenantContext.runAs(1L, 3L, () -> service.list());
+        var fetched = TenantContext.runAs(1L, 3L, () -> service.get(1L));
+        var fetchedExplosion = TenantContext.runAs(1L, 3L, () -> service.get(4L));
+        var fetchedOversized = TenantContext.runAs(1L, 3L, () -> service.get(5L));
+
+        assertThat(listed).extracting(r -> r.id() + ":" + r.patternUnsupported())
+                .containsExactly("1:true", "2:false", "3:false", "4:true", "5:true", "6:true");
+        assertThat(fetched.patternUnsupported()).isTrue();
+        assertThat(fetchedExplosion.patternUnsupported()).isTrue();
+        assertThat(fetchedOversized.patternUnsupported()).isTrue();
+    }
+
+    @Test
     void togglingAndDeletingAnnounceTheChange() {
         AlarmRule rule = AlarmRule.builder().id(5L).workspaceId(1L).projectId(3L).name("r")
                 .type(AlarmRuleType.NEW_GROUP).severity(Severity.ERROR).build();

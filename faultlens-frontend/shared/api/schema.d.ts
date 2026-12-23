@@ -1516,6 +1516,7 @@ export interface components {
       id?: number;
       name?: string;
       pattern?: string;
+      pattern_unsupported?: boolean;
       /** @enum {string} */
       severity?: "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR" | "CRITICAL";
       source_ids?: number[];

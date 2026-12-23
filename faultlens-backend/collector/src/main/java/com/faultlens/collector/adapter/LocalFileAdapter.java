@@ -9,7 +9,6 @@ import com.faultlens.common.enums.Severity;
 import com.faultlens.common.exception.CollectorException;
 import java.io.File;
 import java.io.RandomAccessFile;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -93,12 +92,12 @@ public class LocalFileAdapter implements ResumableLogSourceAdapter {
                     if (len > filePointer) {
                         try (RandomAccessFile raf = new RandomAccessFile(file, "r")) {
                             raf.seek(filePointer);
+                            BoundedLineReader.FileLineReader reader =
+                                    BoundedLineReader.forFile(raf, filePointer, run::isActive);
                             String line;
-                            while (run.isActive() && (line = raf.readLine()) != null) {
-                                // RandomAccessFile readLine returns ISO-8859-1, convert to UTF-8
-                                String utf8Line = new String(line.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
-                                onEvent.accept(toEvent(source, utf8Line));
-                                filePointer = raf.getFilePointer();
+                            while (run.isActive() && (line = reader.readLine()) != null) {
+                                onEvent.accept(toEvent(source, line));
+                                filePointer = reader.position();
                                 position.reached(filePointer);
                             }
                         }

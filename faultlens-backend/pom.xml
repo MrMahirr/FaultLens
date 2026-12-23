@@ -38,6 +38,8 @@
         <opentelemetry-proto.version>1.10.0-alpha</opentelemetry-proto.version>
         <!-- -DskipUTs runs only the *IT suite (failsafe); -DskipITs runs only unit tests (surefire). -->
         <skipUTs>false</skipUTs>
+        <!-- Linear-time regex engine for user-supplied PATTERN alarm rules (P11 / 23). -->
+        <re2j.version>1.9</re2j.version>
         <archunit.version>1.5.1</archunit.version>
         <jacoco.version>0.8.16</jacoco.version>
         <maven.compiler.release>${java.version}</maven.compiler.release>
@@ -92,6 +94,11 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
                 <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.re2j</groupId>
+                <artifactId>re2j</artifactId>
+                <version>${re2j.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>

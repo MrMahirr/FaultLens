@@ -15,7 +15,6 @@ import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.LogSourceType;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.exception.CollectorException;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -49,7 +48,7 @@ public class DockerAdapter implements LogSourceAdapter {
                 @Override
                 public void onNext(Frame frame) {
                     if (run.isActive()) {
-                        String line = new String(frame.getPayload(), StandardCharsets.UTF_8).strip();
+                        String line = BoundedLineReader.decodeBounded(frame.getPayload()).strip();
                         if (!line.isBlank()) {
                             onEvent.accept(toEvent(source, config, line));
                         }

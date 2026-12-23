@@ -86,9 +86,13 @@ public class LogGroupingService {
         this.events = events;
     }
 
-    /** One log entry to be grouped. */
+    /** One log entry to be grouped; carries its precomputed fingerprint when available. */
     public record GroupCandidate(String message, String stackTrace, Severity severity, Long sourceId,
-                                 Instant timestamp) {
+                                 Instant timestamp, String fingerprint) {
+        public GroupCandidate(String message, String stackTrace, Severity severity, Long sourceId,
+                              Instant timestamp) {
+            this(message, stackTrace, severity, sourceId, timestamp, null);
+        }
     }
 
     private static final class Aggregate {
@@ -132,7 +136,10 @@ public class LogGroupingService {
         long workspaceId = TenantContext.current().workspaceId();
         Map<GroupCandidate, String> fingerprints = new java.util.IdentityHashMap<>(candidates.size() * 2);
         for (GroupCandidate candidate : candidates) {
-            fingerprints.put(candidate, fingerprint(candidate.message(), candidate.stackTrace(), candidate.severity()));
+            String fp = candidate.fingerprint() != null
+                    ? candidate.fingerprint()
+                    : fingerprint(candidate.message(), candidate.stackTrace(), candidate.severity());
+            fingerprints.put(candidate, fp);
         }
         // Merged groups (2.2): their entries go to the target group. Resolved before locking, so
         // rows are locked in target-fingerprint order like any other batch.

@@ -40,6 +40,8 @@ export interface AlarmRule {
   createdByDeleted?: boolean;
   createdAt: string;
   updatedAt: string;
+  /** The stored pattern cannot be evaluated: the rule raises no alarms until it is replaced. */
+  patternUnsupported?: boolean;
 }
 
 /** Backend AlarmRuleRequest. */

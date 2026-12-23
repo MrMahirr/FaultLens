@@ -11,7 +11,6 @@ import com.jcraft.jsch.ChannelExec;
 import com.jcraft.jsch.JSch;
 import com.jcraft.jsch.JSchException;
 import com.jcraft.jsch.Session;
-import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -338,8 +337,8 @@ public class SshAdapter implements LogSourceAdapter {
         channel.setInputStream(null);
         InputStream errStream = channel.getErrStream();
 
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(channel.getInputStream(), StandardCharsets.UTF_8))) {
+        try (BoundedLineReader reader = BoundedLineReader.forReader(
+                new InputStreamReader(channel.getInputStream(), StandardCharsets.UTF_8), run::isActive)) {
             channel.connect(properties.getSsh().getConnectTimeoutMs());
             onConnected.run();
             String line;

@@ -3,11 +3,15 @@ package com.faultlens.api.alarm;
 import com.faultlens.api.model.AlarmRule;
 import com.faultlens.api.model.AlarmRuleType;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
-import java.util.regex.Pattern;
+import com.google.re2j.Pattern;
+import com.google.re2j.PatternSyntaxException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -52,10 +56,13 @@ public class AlarmRuleCache {
                 return entry.rules;
             }
             try {
+                Map<Long, String> previousWarned = entry.warnedUnsupportedPatterns;
+                Map<Long, String> currentWarned = new HashMap<>();
                 List<CompiledRule> loaded = loader.loadForProject(projectId).stream()
-                        .map(AlarmRuleCache::compile)
+                        .map(rule -> compile(projectId, rule, previousWarned, currentWarned))
                         .toList();
                 entry.rules = loaded;
+                entry.warnedUnsupportedPatterns = currentWarned.isEmpty() ? Map.of() : currentWarned;
                 entry.loaded = true;
                 entry.loadedGeneration = generation;
                 entry.loadedAtNanos = nanoClock.getAsLong();
@@ -108,10 +115,40 @@ public class AlarmRuleCache {
         }
     }
 
-    private static CompiledRule compile(AlarmRule rule) {
-        Pattern pattern = rule.getType() == AlarmRuleType.PATTERN && rule.getPattern() != null
-                ? Pattern.compile(rule.getPattern()) : null;
-        return new CompiledRule(rule, pattern);
+    private static CompiledRule compile(long projectId, AlarmRule rule,
+                                        Map<Long, String> previousWarned,
+                                        Map<Long, String> currentWarned) {
+        if (rule.getType() != AlarmRuleType.PATTERN) {
+            return new CompiledRule(rule, null);
+        }
+        String pattern = rule.getPattern();
+        Long ruleId = rule.getId();
+        if (pattern == null || pattern.isBlank()) {
+            String key = pattern == null ? "" : pattern;
+            if (shouldWarn(ruleId, key, previousWarned, currentWarned)) {
+                log.warn("Skipping alarm rule {} in project {}: empty pattern", ruleId, projectId);
+            }
+            return new CompiledRule(rule, null);
+        }
+        try {
+            return new CompiledRule(rule, AlarmPatterns.compile(pattern));
+        } catch (PatternSyntaxException ex) {
+            if (shouldWarn(ruleId, pattern, previousWarned, currentWarned)) {
+                log.warn("Skipping alarm rule {} in project {}: unsupported or invalid pattern ({})",
+                        ruleId, projectId, ex.getDescription());
+            }
+            return new CompiledRule(rule, null);
+        }
+    }
+
+    private static boolean shouldWarn(Long ruleId, String patternKey,
+                                      Map<Long, String> previousWarned,
+                                      Map<Long, String> currentWarned) {
+        if (ruleId == null) {
+            return true;
+        }
+        currentWarned.put(ruleId, patternKey);
+        return !previousWarned.containsKey(ruleId) || !Objects.equals(previousWarned.get(ruleId), patternKey);
     }
 
     record CompiledRule(AlarmRule rule, Pattern pattern) {
@@ -121,6 +158,7 @@ public class AlarmRuleCache {
         private final Object lock = new Object();
         private final AtomicLong generation = new AtomicLong();
         private volatile List<CompiledRule> rules = List.of();
+        private Map<Long, String> warnedUnsupportedPatterns = Map.of();
         private volatile boolean loaded;
         private volatile long loadedGeneration;
         private volatile long loadedAtNanos;

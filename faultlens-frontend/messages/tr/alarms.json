@@ -69,6 +69,8 @@
       },
       "active": "Aktif",
       "inactive": "Pasif",
+      "notEvaluated": "Çalışmıyor",
+      "patternUnsupported": "Bu desen desteklenmiyor. Kuralı silip desteklenen bir desenle yeniden oluşturun.",
       "deactivate": "Pasife Al",
       "activate": "Aktifleştir",
       "delete": "Sil",

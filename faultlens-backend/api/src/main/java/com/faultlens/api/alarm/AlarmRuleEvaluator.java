@@ -14,8 +14,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
-import java.util.regex.Pattern;
+import java.util.function.LongSupplier;
+import com.google.re2j.Pattern;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -24,17 +26,28 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Slf4j
 @Component
 public class AlarmRuleEvaluator {
+    static final long PATTERN_BUDGET_NANOS = Duration.ofSeconds(2).toNanos();
+
     private final AlarmRuleCache ruleCache;
     private final RuleWindowCounter windowCounter;
     private final AlarmDeduplicator deduplicator;
     private final AlarmDispatcherService dispatcher;
+    private final LongSupplier nanoClock;
 
+    @Autowired
     public AlarmRuleEvaluator(AlarmRuleCache ruleCache, RuleWindowCounter windowCounter,
                               AlarmDeduplicator deduplicator, AlarmDispatcherService dispatcher) {
+        this(ruleCache, windowCounter, deduplicator, dispatcher, System::nanoTime);
+    }
+
+    AlarmRuleEvaluator(AlarmRuleCache ruleCache, RuleWindowCounter windowCounter,
+                       AlarmDeduplicator deduplicator, AlarmDispatcherService dispatcher,
+                       LongSupplier nanoClock) {
         this.ruleCache = ruleCache;
         this.windowCounter = windowCounter;
         this.deduplicator = deduplicator;
         this.dispatcher = dispatcher;
+        this.nanoClock = nanoClock;
     }
 
     /** Invalidates only the changed project after its write has committed. */
@@ -56,16 +69,34 @@ public class AlarmRuleEvaluator {
         if (entries.isEmpty()) {
             return;
         }
+        boolean patternTimerStarted = false;
+        long patternStartNanos = 0L;
+        boolean patternBudgetExhausted = false;
         for (CompiledRule compiled : current) {
             try {
                 switch (compiled.rule().getType()) {
                     case THRESHOLD -> evaluateThreshold(projectId, compiled.rule(), entries);
-                    case PATTERN -> evaluatePattern(projectId, compiled, entries);
+                    case PATTERN -> {
+                        if (compiled.pattern() != null && !patternBudgetExhausted) {
+                            if (!patternTimerStarted) {
+                                patternStartNanos = nanoClock.getAsLong();
+                                patternTimerStarted = true;
+                            } else if (isPatternBudgetExhausted(patternStartNanos)) {
+                                patternBudgetExhausted = true;
+                                warnPatternBudgetExhausted(projectId);
+                            }
+                            if (!patternBudgetExhausted
+                                    && !evaluatePattern(projectId, compiled, entries, patternStartNanos)) {
+                                patternBudgetExhausted = true;
+                                warnPatternBudgetExhausted(projectId);
+                            }
+                        }
+                    }
                     case NEW_GROUP, REGRESSION -> {
                         // Those rule types are evaluated by their group lifecycle callbacks.
                     }
                 }
-            } catch (RuntimeException ex) {
+            } catch (RuntimeException | StackOverflowError ex) {
                 log.error("Alarm rule {} failed", compiled.rule().getId(), ex);
             }
         }
@@ -86,7 +117,7 @@ public class AlarmRuleEvaluator {
                     dispatcher.raiseForRule(rule, event.severity(), event.sourceId(),
                             "Yeni hata grubu (Grup ID: %d)\n%s".formatted(event.groupId(), abbreviate(event.firstMessage())));
                 }
-            } catch (RuntimeException ex) {
+            } catch (RuntimeException | StackOverflowError ex) {
                 log.error("Alarm rule {} failed", compiled.rule().getId(), ex);
             }
         }
@@ -110,7 +141,7 @@ public class AlarmRuleEvaluator {
                             "Çözülmüş hata grubu tekrar görüldü (Grup ID: %d, %d. regresyon)\n%s".formatted(
                                     event.groupId(), event.regressionCount(), abbreviate(event.firstMessage())));
                 }
-            } catch (RuntimeException ex) {
+            } catch (RuntimeException | StackOverflowError ex) {
                 log.error("Alarm rule {} failed", compiled.rule().getId(), ex);
             }
         }
@@ -140,20 +171,23 @@ public class AlarmRuleEvaluator {
         }
     }
 
-    private void evaluatePattern(long projectId, CompiledRule compiled, List<LogEntryDto> entries) {
+    /** Returns {@code false} when the batch pattern time budget is exhausted before finishing. */
+    private boolean evaluatePattern(long projectId, CompiledRule compiled, List<LogEntryDto> entries,
+                                    long patternStartNanos) {
         AlarmRule rule = compiled.rule();
         Pattern pattern = compiled.pattern();
         if (pattern == null) {
-            return;
+            return true;
         }
-        for (LogEntryDto entry : entries) {
+        for (int i = 0; i < entries.size(); i++) {
+            if (i > 0 && isPatternBudgetExhausted(patternStartNanos)) {
+                return false;
+            }
+            LogEntryDto entry = entries.get(i);
             if (!rule.appliesTo(entry.getSourceId()) || !rule.accepts(entry.getSeverity())) {
                 continue;
             }
-            String text = entry.getMessage() == null ? "" : entry.getMessage();
-            if (entry.getStackTrace() != null) {
-                text = text + "\n" + entry.getStackTrace();
-            }
+            String text = boundedText(entry);
             if (!pattern.matcher(text).find()) {
                 continue;
             }
@@ -164,6 +198,32 @@ public class AlarmRuleEvaluator {
                                 abbreviate(entry.getMessage())));
             }
         }
+        return true;
+    }
+
+    private boolean isPatternBudgetExhausted(long startNanos) {
+        return nanoClock.getAsLong() - startNanos >= PATTERN_BUDGET_NANOS;
+    }
+
+    private static void warnPatternBudgetExhausted(long projectId) {
+        log.warn("Pattern alarm evaluation exceeded {}s time budget for project {}; skipping remaining pattern checks for this batch",
+                Duration.ofNanos(PATTERN_BUDGET_NANOS).toSeconds(), projectId);
+    }
+
+    private static String boundedText(LogEntryDto entry) {
+        String message = entry.getMessage() == null ? "" : entry.getMessage();
+        if (message.length() >= AlarmPatterns.MAX_EVALUATED_CHARS) {
+            return message.substring(0, AlarmPatterns.MAX_EVALUATED_CHARS);
+        }
+        String trace = entry.getStackTrace();
+        if (trace == null) {
+            return message;
+        }
+        int remaining = AlarmPatterns.MAX_EVALUATED_CHARS - message.length() - 1;
+        if (remaining <= 0) {
+            return message + "\n";
+        }
+        return message + "\n" + (trace.length() <= remaining ? trace : trace.substring(0, remaining));
     }
 
     private static Duration cooldown(AlarmRule rule) {

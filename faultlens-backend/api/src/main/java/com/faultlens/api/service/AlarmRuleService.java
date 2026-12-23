@@ -1,5 +1,6 @@
 package com.faultlens.api.service;
 
+import com.faultlens.api.alarm.AlarmPatterns;
 import com.faultlens.api.alarm.AlarmRulesChangedEvent;
 import com.faultlens.api.dto.AlarmRuleDtos.AlarmRuleRequest;
 import com.faultlens.api.dto.AlarmRuleDtos.AlarmRuleResponse;
@@ -22,8 +23,6 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -153,14 +152,7 @@ public class AlarmRuleService {
                 rule.setThreshold(request.threshold());
             }
             case PATTERN -> {
-                if (request.pattern() == null || request.pattern().isBlank()) {
-                    throw new FaultLensException("PATTERN rules need a pattern", "INVALID_ALARM_RULE");
-                }
-                try {
-                    Pattern.compile(request.pattern());
-                } catch (PatternSyntaxException ex) {
-                    throw new FaultLensException("Invalid pattern: " + ex.getDescription(), "INVALID_ALARM_RULE");
-                }
+                AlarmPatterns.compileForSave(request.pattern());
                 rule.setPattern(request.pattern());
             }
             case NEW_GROUP, REGRESSION -> {
@@ -181,8 +173,11 @@ public class AlarmRuleService {
     }
 
     private static AlarmRuleResponse toResponse(AlarmRule rule, AccountNames.Names names) {
+        boolean patternUnsupported = rule.getType() == AlarmRuleType.PATTERN
+                && AlarmPatterns.tryCompile(rule.getPattern()).isEmpty();
         return new AlarmRuleResponse(rule.getId(), rule.getName(), rule.getType(), rule.getSeverity(),
-                rule.getWindowSec(), rule.getThreshold(), rule.getPattern(), List.copyOf(rule.getSourceIds()),
+                rule.getWindowSec(), rule.getThreshold(), rule.getPattern(), patternUnsupported,
+                List.copyOf(rule.getSourceIds()),
                 List.copyOf(rule.getChannels()), rule.getCooldownSec(), rule.isEnabled(),
                 names.show(rule.getCreatedByUserId(), rule.getCreatedBy()),
                 names.isDeleted(rule.getCreatedByUserId(), rule.getCreatedBy()),
