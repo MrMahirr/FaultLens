@@ -51,6 +51,26 @@ describe("IngestSetup", () => {
     expect(screen.getByLabelText("JSON (curl)")).toHaveTextContent(TOKEN);
   });
 
+  it("omits a fixed timestamp from the curl example and renders valid JSON", () => {
+    signInAs("ADMIN");
+    renderWithQuery(<IngestSetup sourceId={7} sourceName="orders-http" />);
+
+    const curl = screen.getByLabelText("JSON (curl)").textContent ?? "";
+    expect(curl).not.toContain("timestamp");
+
+    // Extract the single-quoted -d payload and confirm it parses as a log array.
+    const payload = curl.match(/-d '([^']+)'/)?.[1];
+    expect(payload).toBeDefined();
+    const records = JSON.parse(payload ?? "") as Array<Record<string, unknown>>;
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      severity: "ERROR",
+      message: "Payment failed",
+      service_name: "orders",
+    });
+    expect(records[0]).not.toHaveProperty("timestamp");
+  });
+
   it("tells editors that an admin has to create the key", () => {
     signInAs("EDITOR");
     renderWithQuery(<IngestSetup sourceId={7} sourceName="orders-http" />);

@@ -55,7 +55,7 @@ export function IngestSetup({ sourceId, sourceName }: IngestSetupProps) {
   const curl = `curl -fsS -X POST ${Endpoints.INGEST.JSON} \\
   -H "Authorization: Bearer ${keyValue}" \\
   -H "Content-Type: application/json" \\
-  -d '[{"severity":"ERROR","message":"Payment failed","service_name":"orders","timestamp":"2026-11-07T10:00:00Z"}]'`;
+  -d '[{"severity":"ERROR","message":"Payment failed","service_name":"orders"}]'`;
   const otel = `processors:
   batch:
     send_batch_size: 5000
