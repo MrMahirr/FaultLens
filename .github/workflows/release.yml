@@ -2,7 +2,8 @@ name: Release
 
 # P08 CD: after CI passed on master, semantic-release derives the next version from the
 # conventional commits (feat -> minor, fix/perf -> patch, BREAKING CHANGE -> major), tags it and
-# writes the GitHub release; then both images are pushed to GHCR with that version and "latest".
+# writes the GitHub release; then both images are pushed to GHCR with that version and "latest",
+# and deploy.yml puts that version on the server (deploy/server/README.md).
 on:
   workflow_run:
     workflows: ["FaultLens CI"]
@@ -85,3 +86,14 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
             NEXT_PUBLIC_WS_URL=${{ vars.NEXT_PUBLIC_WS_URL }}
+
+  # Puts the new images on the server; if it fails, run "Deploy" by hand with the same version.
+  # "inherit": secrets of the "production" environment reach a called workflow only this way.
+  deploy:
+    needs: [release, images]
+    if: needs.release.outputs.published == 'true'
+    uses: ./.github/workflows/deploy.yml
+    permissions: {}
+    with:
+      version: ${{ needs.release.outputs.version }}
+    secrets: inherit

@@ -1,0 +1,253 @@
+# FaultLens on a shared server (deploy/server/README.md). Images come from GHCR, nothing is built and
+# no port is published: the nginx of the host reaches backend and frontend on hashmark-network.
+# Run by faultlens-deploy.sh, which sets FAULTLENS_VERSION and passes /opt/faultlens/.env.
+#
+# Every service name carries the prefix "faultlens-": compose adds it as a DNS alias on every
+# network, and other projects on hashmark-network are resolved there as "backend" and "frontend".
+#
+# The memory limits cap each container (no swap), but their sum (3968 MiB) is about what the host has
+# free, so they do not protect the other projects by themselves: under host memory pressure
+# oom_score_adj makes the kernel kill FaultLens processes before theirs.
+name: faultlens
+
+x-defaults: &defaults
+  restart: unless-stopped
+  oom_score_adj: 500
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "3"
+
+services:
+  faultlens-postgres:
+    <<: *defaults
+    image: postgres:18-alpine
+    mem_limit: 512m
+    memswap_limit: 512m
+    environment:
+      POSTGRES_DB: faultlens
+      POSTGRES_USER: faultlens
+      POSTGRES_PASSWORD: ${DB_OWNER_PASS:?set DB_OWNER_PASS}
+      # Password of faultlens_app, the restricted role of the backend (deploy/APP_ROLE.md).
+      FAULTLENS_APP_PASSWORD: ${DB_PASS:?set DB_PASS}
+    volumes:
+      # Postgres 18 keeps data under /var/lib/postgresql/<major>/docker; mount the parent.
+      - postgres18_data:/var/lib/postgresql
+      # Creates faultlens_app in a new volume.
+      - ../postgres/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro,z
+    healthcheck:
+      # Over TCP: the temporary server of the first initialisation listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "faultlens", "-d", "faultlens"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+    networks: [faultlens-net]
+
+  faultlens-redis:
+    <<: *defaults
+    image: redis:8.10-alpine
+    mem_limit: 128m
+    memswap_limit: 128m
+    # Persisted because it is not only a cache: refresh tokens (sessions) and their revocation
+    # epochs, the daily line quota counters and rate limits live here; without a volume every deploy
+    # would sign everybody out and reset the quotas.
+    # noeviction: an evicted revocation epoch or quota counter would be worse than a refused write.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "80mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 2s
+    networks: [faultlens-net]
+
+  # Single-node Kafka in KRaft mode.
+  faultlens-kafka:
+    <<: *defaults
+    image: apache/kafka:4.4.0
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 2
+    stop_grace_period: 30s
+    environment:
+      # The image default is a 1 GB heap, more than the limit.
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@faultlens-kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://faultlens-kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # Fixed so the storage formatted on first start matches on restarts.
+      CLUSTER_ID: cR1Ca4T5QnSL915zEnOhQA
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 24
+      # Persisted: the ingest API answers once a line is in Kafka, so lines that are not processed
+      # yet (and the consumer offsets) must survive a recreated container.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      # The tool is a JVM in the same cgroup: without its own small heap it takes the broker's settings.
+      test: ["CMD-SHELL", "KAFKA_HEAP_OPTS=-Xmx64m /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 90s
+      start_interval: 5s
+    networks: [faultlens-net]
+
+  faultlens-backend:
+    <<: *defaults
+    image: ghcr.io/mrmahirr/faultlens-backend:${FAULTLENS_VERSION:?set FAULTLENS_VERSION}
+    # The JVM heap is 75% of this limit (faultlens-backend/Dockerfile); do not go below 2g.
+    mem_limit: 2g
+    memswap_limit: 2g
+    # Of the 12 cores of the host.
+    cpus: 4
+    stop_grace_period: 45s
+    # Same variables as docker-compose.prod.yml. No DOCKER_HOST and no socket proxy: it would show
+    # the containers and logs of the other projects on this host. Docker log sources do not work here.
+    environment:
+      - DB_HOST=faultlens-postgres
+      - DB_PORT=5432
+      - DB_NAME=faultlens
+      # The restricted role; the owner runs migrations, partitions and retention (deploy/APP_ROLE.md).
+      - DB_USER=faultlens_app
+      - DB_PASS=${DB_PASS:?set DB_PASS}
+      - DB_OWNER_USER=faultlens
+      - DB_OWNER_PASS=${DB_OWNER_PASS:?set DB_OWNER_PASS}
+      - DB_ALLOW_LOCK_BYPASS=${DB_ALLOW_LOCK_BYPASS:-false}
+      - REDIS_HOST=faultlens-redis
+      - REDIS_PORT=6379
+      - KAFKA_SERVERS=faultlens-kafka:29092
+      - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET}
+      - SECRETS_ENCRYPTION_KEY=${SECRETS_ENCRYPTION_KEY:?set SECRETS_ENCRYPTION_KEY}
+      - SECRETS_ENCRYPTION_KEY_ID=${SECRETS_ENCRYPTION_KEY_ID:-k1}
+      - SECRETS_ENCRYPTION_OLD_KEYS=${SECRETS_ENCRYPTION_OLD_KEYS:-}
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://faultlens.yunusemremahir.com.tr}
+      - REFRESH_COOKIE_SECURE=${REFRESH_COOKIE_SECURE:-true}
+      - REGISTRATION_ENABLED=${REGISTRATION_ENABLED:-false}
+      - PASSWORD_RESET_ENABLED=${PASSWORD_RESET_ENABLED:-false}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - API_PUBLIC_URL=${API_PUBLIC_URL:-https://faultlens.yunusemremahir.com.tr}
+      # The nginx container has no fixed address on hashmark-network, so its whole subnet is trusted.
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-172.18.0.0/16}
+      - FAULTLENS_IDENTITY_PEPPER=${FAULTLENS_IDENTITY_PEPPER:-}
+      # SMTP_HOST empty disables e-mail alarms, public self-registration and password reset.
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USERNAME=${SMTP_USERNAME:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_AUTH=${SMTP_AUTH:-true}
+      - SMTP_STARTTLS=${SMTP_STARTTLS:-true}
+      - SMTP_FROM=${SMTP_FROM:-FaultLens <faultlens@localhost>}
+      - APP_URL=${APP_URL:-https://faultlens.yunusemremahir.com.tr}
+      - WEBHOOK_ALLOW_PRIVATE_HOSTS=${WEBHOOK_ALLOW_PRIVATE_HOSTS:-false}
+      - ADMIN_INITIAL_PASSWORD=${ADMIN_INITIAL_PASSWORD:-}
+      - COLLECTOR_FILE_ALLOWED_DIRS=${COLLECTOR_FILE_ALLOWED_DIRS:-/var/log}
+      - SSH_ALLOW_PRIVATE_TARGETS=${SSH_ALLOW_PRIVATE_TARGETS:-false}
+      - AI_ENABLED=${AI_ENABLED:-false}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    depends_on:
+      faultlens-postgres:
+        condition: service_healthy
+      faultlens-redis:
+        condition: service_healthy
+      faultlens-kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3500/readyz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # Long enough for the migrations of an upgrade.
+      start_period: 180s
+      start_interval: 5s
+    networks: [faultlens-net, hashmark-network]
+
+  faultlens-frontend:
+    <<: *defaults
+    image: ghcr.io/mrmahirr/faultlens-frontend:${FAULTLENS_VERSION:?set FAULTLENS_VERSION}
+    mem_limit: 384m
+    memswap_limit: 384m
+    environment:
+      - PORT=3000
+      - NODE_OPTIONS=--max-old-space-size=256
+    depends_on:
+      faultlens-backend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    networks: [faultlens-net, hashmark-network]
+
+  # Daily pg_dump (deploy/backup/pg-backup.sh); 14 days kept in the "backups" volume.
+  faultlens-db-backup:
+    <<: *defaults
+    image: postgres:18-alpine
+    mem_limit: 128m
+    memswap_limit: 128m
+    # The shell must not be PID 1, and the image's stop signal (SIGINT) does not end a waiting shell.
+    init: true
+    stop_signal: SIGTERM
+    entrypoint: ["/bin/sh", "/pg-backup.sh"]
+    environment:
+      - PGHOST=faultlens-postgres
+      - PGPORT=5432
+      - PGDATABASE=faultlens
+      # The schema owner: faultlens_app may not read everything.
+      - PGUSER=faultlens
+      - PGPASSWORD=${DB_OWNER_PASS:?set DB_OWNER_PASS}
+      - BACKUP_HOUR=${BACKUP_HOUR:-02}
+      - BACKUP_KEEP_DAYS=${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ../backup/pg-backup.sh:/pg-backup.sh:ro,z
+      - backups:/backups
+    depends_on:
+      faultlens-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 5s
+    networks: [faultlens-net]
+
+networks:
+  # No route out: the database, Redis and Kafka need none. Backend and frontend use hashmark-network.
+  faultlens-net:
+    name: faultlens-net
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  # Created by the Hashmark project; its nginx owns ports 80 and 443.
+  hashmark-network:
+    name: hashmark-network
+    external: true
+
+volumes:
+  postgres18_data:
+  redis_data:
+  kafka_data:
+  backups:

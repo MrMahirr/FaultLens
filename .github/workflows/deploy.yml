@@ -1,0 +1,82 @@
+name: Deploy
+
+# Puts release X.Y.Z on the server: called by release.yml, or run by hand to repeat a failed
+# deployment or to go back to an earlier release (deploy/server/README.md).
+#
+# Secrets of the "production" environment:
+#   PROD_SSH_KEY      private key that can only run /opt/faultlens/bin/faultlens-deploy
+#   PROD_KNOWN_HOSTS  the server's SSH host key line
+#   PROD_HOST         deploy@<server>
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release to deploy, X.Y.Z
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to deploy, X.Y.Z
+        type: string
+        required: true
+
+# Nothing of GITHUB_TOKEN is needed: no checkout, the server fetches the repository itself.
+permissions: {}
+
+jobs:
+  deploy:
+    name: Deploy to production
+    # A manual run from another branch must not reach the server.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    # One deployment at a time, never cancelled half way.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the version
+        run: |
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$ ]]; then
+            echo "::error::version must look like 1.2.3"
+            exit 1
+          fi
+
+      - name: SSH key
+        env:
+          SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PROD_KNOWN_HOSTS }}
+        # A secret pasted on Windows may carry CR characters, which OpenSSH rejects.
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key)
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1 || {
+            echo "::error::PROD_SSH_KEY is not a readable private key"
+            exit 1
+          }
+
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.PROD_HOST }}
+        # Only the whole secret is masked by itself; ssh errors print the bare address.
+        run: |
+          echo "::add-mask::${HOST##*@}"
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o BatchMode=yes -o ServerAliveInterval=30 -- "$HOST" "deploy $VERSION"
+
+      - name: Smoke test
+        run: |
+          for path in /api/health /api/v1/auth/config; do
+            curl -fsS --retry 6 --retry-delay 10 --retry-all-errors --max-time 20 -o /dev/null \
+              "https://faultlens.yunusemremahir.com.tr$path"
+            echo "$path answers"
+          done
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
