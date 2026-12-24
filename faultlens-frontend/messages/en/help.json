@@ -8,6 +8,7 @@
       "problemsHeading": "Common issues",
       "relatedHeading": "Related topics",
       "videoFailed": "The video couldn't load; you can follow the steps below",
+      "openImage": "Open the image full size",
       "playVideo": "Play video",
       "playFromStep": "Play from this step: {step}",
       "roleNotice": {

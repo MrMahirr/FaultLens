@@ -11,7 +11,7 @@ export interface HelpMediaProps {
   entry: HelpMediaEntry | null;
   title: string;
   summary: string;
-  /** The video could not be loaded; owned by the caller, which hears of it through `onError`. */
+  /** The media could not be loaded; owned by the caller, which hears of it through `onError`. */
   failed?: boolean;
   videoRef?: RefObject<HTMLVideoElement | null>;
   onPlay?: () => void;
@@ -25,7 +25,7 @@ export interface HelpMediaProps {
 
 /**
  * Renders the video walkthrough or annotated image for a help topic. Reserves the frame aspect
- * ratio up front to avoid layout shift, never autoplays, and replaces a broken video with a notice.
+ * ratio up front to avoid layout shift, never autoplays, and replaces broken media with a notice.
  */
 export function HelpMedia({
   entry,
@@ -46,7 +46,7 @@ export function HelpMedia({
   const noticeRef = useRef<HTMLDivElement>(null);
   const refocusRef = useRef(false);
 
-  // The removed video had focus: hand it to the notice that took its place.
+  // The removed media had focus: hand it to the notice that took its place.
   useLayoutEffect(() => {
     if (!failed || !refocusRef.current) return;
     refocusRef.current = false;
@@ -57,36 +57,25 @@ export function HelpMedia({
 
   const aspectRatio = `${entry.width} / ${entry.height}`;
 
-  if (entry.kind === "image") {
-    const alt = summary ? `${title} — ${summary}` : title;
-    return (
-      <div
-        className="overflow-hidden rounded-[var(--r-md)] border border-border-strong bg-bg-secondary"
-        style={{ aspectRatio }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element -- sized local webp */}
-        <img
-          src={entry.src}
-          width={entry.width}
-          height={entry.height}
-          alt={alt}
-          style={{ aspectRatio }}
-          className="block h-full w-full object-contain"
-        />
-      </div>
-    );
-  }
-
   const handlePlay = () => {
     setHasPlayed(true);
     onPlay?.();
   };
 
-  const handleError = (event: SyntheticEvent<HTMLVideoElement>) => {
+  const handleVideoError = (event: SyntheticEvent<HTMLVideoElement>) => {
     refocusRef.current = document.activeElement === event.currentTarget;
     setHasPlayed(false);
     onError?.();
   };
+
+  const handleImageError = (event: SyntheticEvent<HTMLImageElement>) => {
+    const link = event.currentTarget.parentElement;
+    refocusRef.current =
+      document.activeElement === event.currentTarget || document.activeElement === link;
+    onError?.();
+  };
+
+  const alt = summary ? `${title} — ${summary}` : title;
 
   return (
     <>
@@ -99,7 +88,28 @@ export function HelpMedia({
           </div>
         )}
       </div>
-      {!failed && (
+      {!failed && entry.kind === "image" && (
+        <a
+          href={entry.src}
+          target="_blank"
+          rel="noopener"
+          aria-label={t("openImage")}
+          className="block overflow-hidden rounded-[var(--r-md)] border border-border-strong bg-bg-secondary"
+          style={{ aspectRatio }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- sized local webp */}
+          <img
+            src={entry.src}
+            width={entry.width}
+            height={entry.height}
+            alt={alt}
+            style={{ aspectRatio }}
+            className="block h-full w-full object-contain"
+            onError={handleImageError}
+          />
+        </a>
+      )}
+      {!failed && entry.kind === "video" && (
         <div
           className="relative overflow-hidden rounded-[var(--r-md)] border border-border-strong bg-bg-secondary"
           style={{ aspectRatio }}
@@ -123,7 +133,7 @@ export function HelpMedia({
             onSeeked={onSeeked}
             onEnded={onEnded}
             onLoadedMetadata={onLoadedMetadata}
-            onError={handleError}
+            onError={handleVideoError}
           />
           {!hasPlayed && entry.durationMs !== undefined && (
             <span

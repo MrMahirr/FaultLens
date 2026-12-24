@@ -7,6 +7,7 @@ import { HelpMedia, type HelpMediaProps } from "./HelpMedia";
 
 const ALARM_RULE_TEXT = MESSAGES.tr.help.topics["alarm-rule"];
 const VIDEO_FAILED = MESSAGES.tr.help.ui.videoFailed;
+const OPEN_IMAGE = MESSAGES.tr.help.ui.openImage;
 
 const VIDEO_ENTRY: HelpMediaEntry = {
   kind: "video",
@@ -56,10 +57,11 @@ describe("HelpMedia", () => {
     expect(video?.muted).toBe(true);
     expect(video?.style.aspectRatio).toBe("960 / 600");
     expect(video?.parentElement?.className).toContain("border-border-strong");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("0:38")).toBeInTheDocument();
   });
 
-  it("renders an image with alt from title and summary", () => {
+  it("wraps an image in a full-size link with alt from title and summary", () => {
     render(
       <HelpMedia
         entry={IMAGE_ENTRY}
@@ -68,9 +70,16 @@ describe("HelpMedia", () => {
       />,
     );
 
+    const link = screen.getByRole("link", { name: OPEN_IMAGE });
+    expect(link).toHaveAttribute("href", IMAGE_ENTRY.src);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener");
+    expect(link.className).not.toContain("outline-none");
+
     const img = screen.getByRole("img", {
       name: `${ALARM_RULE_TEXT.title} — ${ALARM_RULE_TEXT.summary}`,
     });
+    expect(link).toContainElement(img);
     expect(img).toHaveAttribute("src", IMAGE_ENTRY.src);
     expect(img).toHaveAttribute("width", "960");
     expect(img).toHaveAttribute("height", "600");
@@ -88,10 +97,39 @@ describe("HelpMedia", () => {
   );
 
   /** Holds the failure state the way the playback hook does. */
-  function FailingMedia() {
+  function FailingMedia(props: Partial<HelpMediaProps>) {
     const [failed, setFailed] = useState(false);
-    return media({ failed, onError: () => setFailed(true) });
+    return media({ ...props, failed, onError: () => setFailed(true) });
   }
+
+  it("replaces a failed image with the notice and omits the link", () => {
+    const onError = vi.fn();
+    const { container, rerender } = render(media({ entry: IMAGE_ENTRY, onError }));
+
+    fireEvent.error(screen.getByRole("img"));
+    expect(onError).toHaveBeenCalledOnce();
+
+    rerender(media({ entry: IMAGE_ENTRY, onError, failed: true }));
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent(VIDEO_FAILED);
+
+    rerender(media({ entry: IMAGE_ENTRY, onError, failed: false }));
+    expect(screen.getByRole("link", { name: OPEN_IMAGE })).toBeInTheDocument();
+    expect(screen.queryByText(VIDEO_FAILED)).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the notice when the focused image link fails", () => {
+    render(<FailingMedia entry={IMAGE_ENTRY} />);
+    const link = screen.getByRole("link", { name: OPEN_IMAGE });
+    link.focus();
+    expect(link).toHaveFocus();
+
+    fireEvent.error(screen.getByRole("img"));
+
+    const notice = screen.getByText(VIDEO_FAILED).closest("[tabindex='-1']");
+    expect(notice).toHaveFocus();
+  });
 
   it("replaces the video with the notice while failed", () => {
     const onError = vi.fn();
