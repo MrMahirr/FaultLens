@@ -637,7 +637,7 @@ FaultLens/
 | [INTEGRATION_GUIDE.md](./INTEGRATION_GUIDE.md) | Uygulamaları Local File, Docker, SSH, Kubernetes, CI/CD deployment ve HTTP/OTLP üzerinden bağlama rehberi. |
 | [faultlens-backend/README.md](./faultlens-backend/README.md) | Backend modülleri, veritabanı kimlik bilgileri, üretim anahtarları ve yerel backend geliştirme rehberi. |
 | [faultlens-backend/docs/API.md](./faultlens-backend/docs/API.md) | REST uçları, WebSocket kanalları ve hata kodları referansı. |
-| [faultlens-frontend/README.md](./faultlens-frontend/README.md) | Frontend yapısı, komutlar, OpenAPI tip eşitleme ve Playwright E2E çalıştırma rehberi. |
+| [faultlens-frontend/README.md](./faultlens-frontend/README.md) | Frontend yapısı, komutlar, OpenAPI tip eşitleme, Playwright E2E ve [bağlamsal yardım videoları/konuları](./faultlens-frontend/README.md#bağlamsal-yardım) rehberi. |
 | [faultlens-frontend/design-system/](./faultlens-frontend/design-system/) | Arayüz tasarım sistemi notları. |
 | [deploy/APP_ROLE.md](./deploy/APP_ROLE.md) | Kısıtlı `faultlens_app` veritabanı rolü, RLS doğrulaması, şema hazırlığı, V28–V32 yükseltmesi ve super owner kullanımı. |
 | [deploy/POSTGRES_UPGRADE.md](./deploy/POSTGRES_UPGRADE.md) | Yerel geliştirme ve üretim ortamları için PostgreSQL 16 → 18 yükseltme ve veri taşıma adımları. |

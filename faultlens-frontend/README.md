@@ -17,6 +17,7 @@ FaultLens platformunun Next.js (App Router) ve React tabanlı web arayüzüdür;
 - [Tasarım Sistemi](#tasarım-sistemi)
 - [API Sözleşmesi (OpenAPI ve TypeScript)](#api-sözleşmesi-openapi-ve-typescript)
 - [Testler](#testler)
+- [Bağlamsal Yardım](#bağlamsal-yardım)
 - [Yeni Özellik Ekleme Rehberi](#yeni-özellik-ekleme-rehberi)
 - [Docker Yapılandırması](#docker-yapılandırması)
 - [Kod Kalitesi ve CI](#kod-kalitesi-ve-ci)
@@ -101,6 +102,9 @@ pnpm dev
 | `pnpm test:coverage` | V8 kapsam raporunu üretir → `coverage/index.html` ve `lcov`                                         |
 | `pnpm e2e:install`   | Playwright Chromium tarayıcısı ve sistem bağımlılıklarını kurar                                     |
 | `pnpm e2e`           | `e2e/**/*.spec.ts` Playwright uçtan uca testlerini çalıştırır                                       |
+| `pnpm help:record`   | İzole E2E yığınına karşı yardım videolarını ve ekran görüntülerini `e2e/help/.out/` altına kaydeder |
+| `pnpm help:check`    | Yardım kayıt senaryolarını kuru çalıştırır (`--dry`); seçici ve adım uyumunu yazmadan doğrular      |
+| `pnpm help:build`    | Ham kayıtları `ffmpeg` ile `public/help/` altına işler ve `media.manifest.json` dosyasını günceller |
 | `pnpm format`        | Tüm projeyi Prettier ile biçimlendirir (`prettier --write .`)                                       |
 | `pnpm format:check`  | Prettier biçim kontrolü yapar (CI tarafından zorunlu tutulur)                                       |
 | `pnpm gen:api`       | `../contracts/openapi.json` → `shared/api/schema.d.ts` üretir ve Prettier ile biçimlendirir         |
@@ -541,6 +545,7 @@ Playwright testleri (`e2e/**/*.spec.ts`) canlı backend, frontend, PostgreSQL, R
 | `staff.spec.ts`     | Şirket personel hesabı: açma, giriş, şifre sıfırlama, kaldırma                       |
 | `isolation.spec.ts` | Çapraz çalışma alanı 404 izolasyonu, silme/geri yükleme ve silme sonrası yönlendirme |
 | `google.spec.ts`    | Google butonu/yetkilendirme yönlendirmesi ve callback hata ekranları                 |
+| `help.spec.ts`      | Bağlamsal yardım paneli, adım oynatma, klavye akışı, tek panel ve Range/önbellek     |
 
 1. Repo kökünden izole `faultlens-e2e` Compose projesiyle tam yığını başlatın ([`../docker-compose.e2e.yml`](../docker-compose.e2e.yml) üst düzeyde `name: faultlens-e2e` tanımlar, böylece geliştirme veritabanı ve birimleriyle asla çakışmaz; PostgreSQL/Redis/Kafka/SMTP host portlarını açmadan yalnızca `:3000`, `:3500` ve `127.0.0.1:8025` portlarını yayınlar; `SPRING_PROFILES_ACTIVE=dev`, `REGISTRATION_ENABLED=true`, `PASSWORD_RESET_ENABLED=true`, Mailpit SMTP yakalayıcısı, yükseltilmiş localhost hız limitleri ve sahte Google OAuth2 test ayarları dahildir):
 
@@ -574,6 +579,53 @@ Playwright testleri (`e2e/**/*.spec.ts`) canlı backend, frontend, PostgreSQL, R
 
 > [!CAUTION]
 > Geliştirme Compose projesine karşı (`-p faultlens-e2e -f docker-compose.e2e.yml` olmadan) asla `docker compose down -v` çalıştırmayın — yerel PostgreSQL veri birimini kalıcı olarak siler.
+
+## Bağlamsal Yardım
+
+Uygulamadaki bağlamsal yardım konuları [`features/help/lib/topics.ts`](./features/help/lib/topics.ts) içinde tanımlıdır; metinler `messages/<dil>/help.json` dosyalarında, video ve işaretli ekran görüntüleri ise `public/help/` ve [`features/help/lib/media.manifest.json`](./features/help/lib/media.manifest.json) altında tutulur. Sürümlü medya adresleri (`?v=<sha256[:10]>`) [`next.config.ts`](./next.config.ts) üzerinden `Cache-Control: public, max-age=31536000, immutable` ile önbelleklenir.
+
+> [!CAUTION]
+> Yardım kayıtlarını **asla** geliştirme veya canlı (üretim) verisine karşı almayın. Senaryolar her zaman izole `faultlens-e2e` yığınına (`docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build`) karşı çalıştırılmalıdır. Tüm konuların baştan kaydedilmesi (tüm temalar ve iki dil) Git geçmişine yaklaşık **110 MB** ekler; bu nedenle yalnızca değişen konuyu kaydedin.
+
+### Bir ekran değişti: yardım videosu nasıl yenilenir?
+
+Gereksinimler: ayakta duran izole `faultlens-e2e` yığını, Playwright Chromium (`pnpm e2e:install`) ve kodlama için `PATH` üzerinde kurulu `ffmpeg` (beraberindeki `ffprobe` ile).
+
+1. Önce senaryonun yeni ekranla uyumlu olduğunu hızlıca doğrulayın (`--dry` medya yazmaz, varsayılan temada iki dili yürür):
+
+   ```bash
+   pnpm help:check <konu>
+   ```
+
+2. Gerekirse `e2e/help/scenarios/` altındaki senaryoyu güncelleyin, ardından **yalnızca değişen konuyu** kaydedin (tek tema veya tek dil denemesi için `--theme` ve `--locale` verilebilir):
+
+   ```bash
+   pnpm help:record <konu>
+   # İsteğe bağlı daraltma:
+   pnpm help:record <konu> --theme sahil --locale tr
+   ```
+
+3. Ham kayıtları (`e2e/help/.out/`, Git'e girmez) `public/help/` altına kodlayıp manifesti güncelleyin (tek tema yenilemesinde eksik temalara izin vermek için `--partial` ekleyin):
+
+   ```bash
+   pnpm help:build
+   # Tek tema denemesinde:
+   pnpm help:build --partial
+   ```
+
+4. Ortam değişkenleri ve sınırlar:
+   - `E2E_BASE_URL` (varsayılan `http://localhost:3000`), `E2E_API_URL` (varsayılan `http://localhost:3500/api/v1`), `E2E_MAILPIT_URL` (varsayılan `http://127.0.0.1:8025`) — kayıtların bağlandığı yığın adresleri.
+   - `HELP_WORKERS` (varsayılan `4`) — tek Playwright koşumunda paralel kaydedilecek varyant sayısı.
+   - `--theme <tema>` ve `--locale tr|en` — yalnızca seçilen tema/dil varyantlarını kaydeder (`scripts/help/record.ts`).
+   - Boyut ve süre sınırları (`scripts/help/manifest.ts` ve `features/help/lib/topics.test.ts`): video en fazla **900 KB** ve **60 sn**, işaretli ekran görüntüsü en fazla **100 KB**, dil başına `messages/<dil>/help.json` en fazla **64 KB**.
+
+### Yeni bir yardım konusu nasıl eklenir?
+
+1. **Konu kimliğini ve yapısını tanımlayın:** [`features/help/types/help.types.ts`](./features/help/types/help.types.ts) içindeki `HelpTopicId` birleşimine yeni kimliği, [`features/help/lib/topics.ts`](./features/help/lib/topics.ts) içindeki `HELP_TOPICS` kaydına `media` (`"video"` veya `"image"`), `steps`, `problems`, `related` ve gerekiyorsa `requires` alanlarını ekleyin (proje dışı sayfalarda `requires` vermeyin).
+2. **İki dilde metinleri yazın:** `messages/tr/help.json` ve `messages/en/help.json` dosyalarına aynı konu/adım/sorun anahtarlarını ekleyin (özet en fazla 140 karakter, ICU `{}` yer tutucusu olmadan, dosya başına en fazla **64 KB**).
+3. **Tetikleyiciyi bağlayın:** İlgili sayfa başlığına (`PageHeader`), pencereye (`Modal`) veya karta `<HelpButton topic="<konu>" />` ekleyin.
+4. **Kayıt senaryosunu yazın:** `e2e/help/scenarios/` altında [`e2e/help/recorder.ts`](./e2e/help/recorder.ts) içindeki `recordHelp` (video) veya `captureHelp` (işaretli görsel) ile `<konu>.record.ts` dosyasını oluşturun.
+5. **Doğrulayın ve yalnızca yeni konuyu kaydedin:** İzole `faultlens-e2e` yığınına karşı `pnpm help:check <konu>`, ardından `pnpm help:record <konu>` ve `pnpm help:build` çalıştırın; son olarak `pnpm test && pnpm typecheck && pnpm lint && pnpm format:check` ile tüm kontrolleri geçin.
 
 ## Yeni Özellik Ekleme Rehberi
 
@@ -645,7 +697,7 @@ docker build \
 2. **`e2e` işi** (`backend` ve `frontend` işlerinden sonra):
    - `pnpm e2e:install` ile Chromium'u kurar,
    - `faultlens-e2e` izole Compose yığınını ayağa kaldırır, Mailpit/Backend/Frontend hazırlığını bekler,
-   - `CI=true` ile `pnpm e2e` çalıştırır, hata durumunda Playwright raporunu/izlerini ve Compose loglarını yükler,
+   - `CI=true` ile `pnpm e2e` ve ardından `pnpm help:check` çalıştırır, hata durumunda Playwright raporunu/izlerini ve Compose loglarını yükler,
    - `if: always()` adımında `faultlens-e2e` yığınını `-v --remove-orphans` ile temizler.
 3. **`dependency-review` işi** (yalnızca PR'larda): `high` ve üzeri güvenlik açıkları için manifest denetimi yapar.
 
