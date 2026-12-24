@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import com.faultlens.analyzer.model.Deployment;
 import com.faultlens.analyzer.repository.DeploymentRepository;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.tenant.TenantContext;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -18,12 +19,11 @@ class DeploymentCorrelatorTest {
     @Test
     void correlatesDeploymentWithinThirtyMinutesWithoutPenalty() {
         Instant logTime = Instant.parse("2024-01-15T14:30:00Z");
-        when(repository.findFirstByDeployedAtBeforeOrderByDeployedAtDesc(logTime))
+        when(repository.findFirstByProjectIdAndDeployedAtBeforeOrderByDeployedAtDesc(1L, logTime))
                 .thenReturn(Optional.of(deployment(logTime.minusSeconds(20 * 60))));
 
-        Optional<DeploymentCorrelator.DeploymentCorrelation> result = correlator.correlate(LogEntryDto.builder()
-                .timestamp(logTime)
-                .build());
+        Optional<DeploymentCorrelator.DeploymentCorrelation> result = TenantContext.runAs(1L, 1L, () ->
+                correlator.correlate(LogEntryDto.builder().timestamp(logTime).build()));
 
         assertThat(result).isPresent();
         assertThat(result.orElseThrow().affectedDeployment()).isEqualTo("payment v1.2.3");
@@ -33,12 +33,11 @@ class DeploymentCorrelatorTest {
     @Test
     void correlatesDeploymentWithinTwoHoursWithPenalty() {
         Instant logTime = Instant.parse("2024-01-15T14:30:00Z");
-        when(repository.findFirstByDeployedAtBeforeOrderByDeployedAtDesc(logTime))
+        when(repository.findFirstByProjectIdAndDeployedAtBeforeOrderByDeployedAtDesc(1L, logTime))
                 .thenReturn(Optional.of(deployment(logTime.minusSeconds(90 * 60))));
 
-        Optional<DeploymentCorrelator.DeploymentCorrelation> result = correlator.correlate(LogEntryDto.builder()
-                .timestamp(logTime)
-                .build());
+        Optional<DeploymentCorrelator.DeploymentCorrelation> result = TenantContext.runAs(1L, 1L, () ->
+                correlator.correlate(LogEntryDto.builder().timestamp(logTime).build()));
 
         assertThat(result).isPresent();
         assertThat(result.orElseThrow().confidencePenalty()).isEqualTo(0.3);
@@ -47,10 +46,11 @@ class DeploymentCorrelatorTest {
     @Test
     void ignoresDeploymentsOlderThanTwoHours() {
         Instant logTime = Instant.parse("2024-01-15T14:30:00Z");
-        when(repository.findFirstByDeployedAtBeforeOrderByDeployedAtDesc(logTime))
+        when(repository.findFirstByProjectIdAndDeployedAtBeforeOrderByDeployedAtDesc(1L, logTime))
                 .thenReturn(Optional.of(deployment(logTime.minusSeconds(121 * 60))));
 
-        assertThat(correlator.correlate(LogEntryDto.builder().timestamp(logTime).build())).isEmpty();
+        assertThat(TenantContext.runAs(1L, 1L,
+                () -> correlator.correlate(LogEntryDto.builder().timestamp(logTime).build()))).isEmpty();
     }
 
     private Deployment deployment(Instant deployedAt) {

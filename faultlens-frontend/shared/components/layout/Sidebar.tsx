@@ -10,15 +10,28 @@ import {
   Server,
   Brain,
   Rocket,
+  KeyRound,
   ChevronsLeft,
   ChevronsRight,
   Bell,
-  Settings,
+  Building2,
+  UserCog,
+  ServerCog,
   X,
 } from "lucide-react";
+import { lockScroll } from "@/shared/lib/scrollLock";
 import { cn } from "@/shared/lib/utils";
+import { SidebarRoleBadge } from "./SidebarRoleBadge";
 import { useUIStore } from "@/shared/store/ui.store";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { can, useRole, type Permission } from "@/features/auth/hooks/useCan";
+import { usePlatformAdmin } from "@/features/auth/hooks/usePlatformAdmin";
+import { useActiveWorkspaceSlug } from "@/features/workspaces/hooks/useActiveWorkspaceSlug";
+import {
+  stripProjectPrefix,
+  useOptionalProject,
+  useProjectPath,
+} from "@/features/workspaces/hooks/useProject";
 import { Tooltip } from "@/shared/components/ui/Tooltip";
 import { BrandMark } from "@/shared/components/layout/BrandMark";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
@@ -26,41 +39,69 @@ import { DESKTOP_QUERY, useMediaQuery } from "@/shared/hooks/useMediaQuery";
 
 /* ── Nav model (Instrument: Gözlem · Altyapı · Yanıt) ──────── */
 
-type NavKey = "dashboard" | "logs" | "analyses" | "sources" | "deployments" | "alarms" | "settings";
+type NavKey =
+  | "dashboard"
+  | "logs"
+  | "analyses"
+  | "sources"
+  | "deployments"
+  | "apiKeys"
+  | "alarms"
+  | "workspaceSettings"
+  | "account"
+  | "platform";
 
 interface NavItem {
   key: NavKey;
   href: string;
   icon: React.ReactNode;
+  projectScoped?: boolean;
+  /** Shown only inside a project, to roles that hold this permission there. */
+  requires?: Permission;
 }
 
 const GROUPS: { key: "observe" | "infra" | "respond"; items: NavItem[] }[] = [
   {
     key: "observe",
     items: [
-      { key: "dashboard", href: "/dashboard", icon: <LayoutDashboard size={16} /> },
-      { key: "logs", href: "/logs", icon: <ScrollText size={16} /> },
-      { key: "analyses", href: "/analyses", icon: <Brain size={16} /> },
+      {
+        key: "dashboard",
+        href: "/dashboard",
+        icon: <LayoutDashboard size={16} />,
+        projectScoped: true,
+      },
+      { key: "logs", href: "/logs", icon: <ScrollText size={16} />, projectScoped: true },
+      { key: "analyses", href: "/analyses", icon: <Brain size={16} />, projectScoped: true },
     ],
   },
   {
     key: "infra",
     items: [
-      { key: "sources", href: "/sources", icon: <Server size={16} /> },
-      { key: "deployments", href: "/deployments", icon: <Rocket size={16} /> },
+      { key: "sources", href: "/sources", icon: <Server size={16} />, projectScoped: true },
+      { key: "deployments", href: "/deployments", icon: <Rocket size={16} />, projectScoped: true },
+      {
+        key: "apiKeys",
+        href: "/api-keys",
+        icon: <KeyRound size={16} />,
+        projectScoped: true,
+        requires: "manageApiKeys",
+      },
     ],
   },
   {
     key: "respond",
-    items: [{ key: "alarms", href: "/alarms", icon: <Bell size={16} /> }],
+    items: [{ key: "alarms", href: "/alarms", icon: <Bell size={16} />, projectScoped: true }],
   },
 ];
 
-const SETTINGS_ITEM: NavItem = {
-  key: "settings",
-  href: "/settings",
-  icon: <Settings size={16} />,
+/** Not inside a project: workspace settings, personal settings, and (admins) the platform. */
+const ACCOUNT_ITEM: NavItem = { key: "account", href: "/account", icon: <UserCog size={16} /> };
+const PLATFORM_ITEM: NavItem = {
+  key: "platform",
+  href: "/platform",
+  icon: <ServerCog size={16} />,
 };
+const WORKSPACE_SETTINGS_ICON = <Building2 size={16} />;
 
 /* ── Component ─────────────────────────────────────────────── */
 
@@ -71,19 +112,25 @@ const SETTINGS_ITEM: NavItem = {
  */
 function Sidebar() {
   const t = useTranslations("nav");
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
+  const sectionPath = stripProjectPrefix(pathname).sectionPath;
+  const projectPath = useProjectPath();
   const sidebarOpen = useUIStore((state) => state.sidebarOpen);
   const toggleSidebar = useUIStore((state) => state.toggleSidebar);
   const mobileNavOpen = useUIStore((state) => state.mobileNavOpen);
   const setMobileNavOpen = useUIStore((state) => state.setMobileNavOpen);
   const user = useAuthStore((state) => state.user);
+  const role = useRole();
+  const inProject = useOptionalProject() !== null;
+  const workspaceSlug = useActiveWorkspaceSlug();
+  const isPlatformAdmin = usePlatformAdmin();
   // Server render assumes desktop: the drawer is closed there anyway, so nothing flashes.
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
   const drawerOpen = !isDesktop && mobileNavOpen;
   const expanded = isDesktop ? sidebarOpen : true;
   const asideRef = useRef<HTMLElement>(null);
 
-  useFocusTrap(asideRef, drawerOpen);
+  const isTop = useFocusTrap(asideRef, drawerOpen);
 
   // A link was followed, or the window grew past lg: the drawer has done its job.
   useEffect(() => {
@@ -92,24 +139,35 @@ function Sidebar() {
 
   useEffect(() => {
     if (!drawerOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && setMobileNavOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !isTop()) return;
+      e.preventDefault();
+      setMobileNavOpen(false);
+    };
     document.addEventListener("keydown", onKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockScroll();
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
     };
-  }, [drawerOpen, setMobileNavOpen]);
+  }, [drawerOpen, setMobileNavOpen, isTop]);
 
-  const isActive = (href: string) =>
-    href === "/dashboard" ? pathname === href : (pathname?.startsWith(href) ?? false);
+  const isActive = (item: NavItem) => {
+    // Items outside a project are matched against the whole address.
+    if (!item.projectScoped) return pathname === item.href || pathname.startsWith(`${item.href}/`);
+    return item.href === "/dashboard"
+      ? sectionPath === "/dashboard"
+      : sectionPath === item.href || sectionPath.startsWith(`${item.href}/`);
+  };
+
+  const isVisible = (item: NavItem) => !item.requires || (inProject && can(role, item.requires));
 
   const renderItem = (item: NavItem) => {
-    const active = isActive(item.href);
+    const active = isActive(item);
+    const resolvedHref = item.projectScoped ? projectPath(item.href) : item.href;
     const link = (
       <Link
-        href={item.href}
+        href={resolvedHref}
         className={cn("nav", !expanded && "justify-center px-0 w-10")}
         aria-current={active ? "page" : undefined}
         aria-label={expanded ? undefined : t(item.key)}
@@ -164,7 +222,7 @@ function Sidebar() {
       >
         {/* Brand (+ close on phones) */}
         <div className={cn("flex items-center mb-1", expanded && "justify-between")}>
-          <Link href="/dashboard" className="brand" aria-label="FaultLens">
+          <Link href={projectPath("/dashboard")} className="brand" aria-label="FaultLens">
             <BrandMark />
             {expanded && <span>FaultLens</span>}
           </Link>
@@ -189,13 +247,24 @@ function Sidebar() {
               ) : (
                 <div className="hr my-2" aria-hidden="true" />
               )}
-              <ul className="flex flex-col gap-0.5">{group.items.map(renderItem)}</ul>
+              <ul className="flex flex-col gap-0.5">
+                {group.items.filter(isVisible).map(renderItem)}
+              </ul>
             </div>
           ))}
         </nav>
 
-        {/* Settings + user */}
-        <ul className="flex flex-col gap-0.5 w-full">{renderItem(SETTINGS_ITEM)}</ul>
+        {/* Settings (workspace, personal, platform) + user */}
+        <ul className="flex flex-col gap-0.5 w-full">
+          {workspaceSlug &&
+            renderItem({
+              key: "workspaceSettings",
+              href: `/w/${encodeURIComponent(workspaceSlug)}/settings`,
+              icon: WORKSPACE_SETTINGS_ICON,
+            })}
+          {renderItem(ACCOUNT_ITEM)}
+          {isPlatformAdmin && renderItem(PLATFORM_ITEM)}
+        </ul>
 
         {user && expanded && (
           <div className="mt-2 flex items-center gap-2.5 px-2 py-2 rounded-md border border-border-default bg-bg-secondary">
@@ -205,7 +274,7 @@ function Sidebar() {
             <div className="min-w-0 flex-1">
               <p className="small font-medium truncate">{user.username}</p>
             </div>
-            <span className="badge mono ol">{user.role}</span>
+            <SidebarRoleBadge />
           </div>
         )}
 

@@ -4,6 +4,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Modal } from "@/shared/components/ui/Modal";
 import { Badge } from "@/shared/components/ui/Badge";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
+import { useLocalizedText } from "@/shared/hooks/useLocalizedText";
+import { useAlarmName } from "../hooks/useAlarmName";
 import { Alarm, AlarmStatus } from "../types/alarm.types";
 
 interface AlarmDetailModalProps {
@@ -21,13 +23,20 @@ const STATUS_BADGE: Record<AlarmStatus, "error" | "warning" | "success"> = {
 export function AlarmDetailModal({ isOpen, onClose, alarm }: AlarmDetailModalProps) {
   const t = useTranslations("alarms");
   const format = useFormatter();
+  const localize = useLocalizedText();
+  const alarmName = useAlarmName();
   if (!alarm) return null;
 
   const when = (iso: string) =>
     format.dateTime(new Date(iso), { dateStyle: "medium", timeStyle: "medium" });
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={alarm.ruleName} description={t("detail.title")}>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={alarmName(alarm)}
+      description={t("detail.title")}
+    >
       <dl className="kv">
         <dt>{t("detail.status")}</dt>
         <dd>
@@ -57,7 +66,9 @@ export function AlarmDetailModal({ isOpen, onClose, alarm }: AlarmDetailModalPro
 
       <div className="field">
         <span className="label">{t("detail.message")}</span>
-        <pre className="code whitespace-pre-wrap break-words">{alarm.message}</pre>
+        <pre className="code whitespace-pre-wrap break-words">
+          {localize(alarm.message, alarm.messageEn)}
+        </pre>
       </div>
     </Modal>
   );

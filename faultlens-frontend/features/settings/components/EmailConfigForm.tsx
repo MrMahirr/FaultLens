@@ -1,27 +1,29 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { Button } from "@/shared/components/ui/Button";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
-import { getApiErrorMessage } from "@/shared/api/errors";
+import { useTestNotificationError } from "../hooks/useTestNotificationError";
 import type { EmailStatus } from "../hooks/useNotificationSettings";
 
 /**
  * Alarm e-mails are sent by the server over SMTP to the profile address (P07). Nothing to
  * configure per user except that address; the test goes to it as well.
  */
-export function EmailConfigForm({ email, emailAvailable }: EmailStatus) {
+export function EmailConfigForm({ email, emailAvailable, emailVerified }: EmailStatus) {
   const t = useTranslations("settings.notifications.email");
+  const testError = useTestNotificationError();
 
   const handleTest = async () => {
     try {
       await apiClient.post(Endpoints.SETTINGS.TEST.EMAIL);
       toast.success(t("testSent"));
     } catch (err) {
-      toast.error(getApiErrorMessage(err, t("testFailed")));
+      toast.error(testError(err, t("testFailed")));
     }
   };
 
@@ -35,23 +37,32 @@ export function EmailConfigForm({ email, emailAvailable }: EmailStatus) {
     );
   }
 
+  const bold = (chunks: ReactNode) => <b className="text-text-primary">{chunks}</b>;
+  const accountLink = (chunks: ReactNode) => (
+    <Link href="/account?tab=account" className="link">
+      {chunks}
+    </Link>
+  );
+
   return (
     <div className="between">
-      <p className="small t2">
-        {email
-          ? t.rich("target", {
-              email,
-              b: (chunks) => <b className="text-text-primary">{chunks}</b>,
-            })
-          : t.rich("noAddress", {
-              link: (chunks) => (
-                <Link href="/settings?tab=account" className="link">
-                  {chunks}
-                </Link>
-              ),
-            })}
-      </p>
-      <Button variant="secondary" size="sm" onClick={handleTest} disabled={!email}>
+      {email && !emailVerified ? (
+        <p className="banner c-warn small">
+          <span>{t.rich("unverified", { email, b: bold, link: accountLink })}</span>
+        </p>
+      ) : (
+        <p className="small t2">
+          {email
+            ? t.rich("target", { email, b: bold })
+            : t.rich("noAddress", { link: accountLink })}
+        </p>
+      )}
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={handleTest}
+        disabled={!email || !emailVerified}
+      >
         {t("test")}
       </Button>
     </div>

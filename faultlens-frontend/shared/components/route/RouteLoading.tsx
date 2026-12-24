@@ -8,7 +8,7 @@ import { SkeletonCard, SkeletonTable } from "@/shared/components/ui/Skeleton";
 export function RouteLoading({ variant = "cards" }: { variant?: "cards" | "table" | "detail" }) {
   const t = useTranslations("common");
   return (
-    <div className="stack gap-5" role="status" aria-busy="true">
+    <div className="@container stack gap-5" role="status" aria-busy="true">
       {/* The skeletons are aria-hidden; this is what a screen reader announces. */}
       <span className="sr">{t("loading")}</span>
       <div className="stack gap-2" aria-hidden="true">
@@ -25,7 +25,7 @@ export function RouteLoading({ variant = "cards" }: { variant?: "cards" | "table
           <div className="skel h-48" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 @xl:grid-cols-2 @min-[976px]:grid-cols-3 gap-4">
           {Array.from({ length: 6 }, (_, i) => (
             <SkeletonCard key={i} />
           ))}

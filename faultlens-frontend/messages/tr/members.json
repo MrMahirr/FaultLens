@@ -1,0 +1,351 @@
+{
+  "members": {
+    "errors": {
+      "generic": "İşlem tamamlanamadı. Biraz sonra tekrar deneyin.",
+      "network": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+      "retry": "Tekrar deneyin",
+      "verifyEmailLink": "E-postamı doğrula",
+      "rateLimitedWait": "Çok fazla deneme yapıldı. {seconds, plural, other {# saniye}} sonra tekrar deneyin.",
+      "RATE_LIMITED": "Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.",
+      "INVITATION_EXISTS": "Bu adrese zaten bekleyen bir davet var. Yeniden göndermek için “Bekleyen davetler” sekmesini kullanın.",
+      "ALREADY_MEMBER": "Bu kişi zaten çalışma alanının üyesi.",
+      "INVITATION_NOT_FOUND": "Davet bulunamadı; iptal edilmiş ya da kabul edilmiş olabilir. Liste güncellendi.",
+      "INVITATION_EMAIL_MISMATCH": "Bu davet {email} adresine gönderildi. O adrese ait hesapla giriş yapmalısınız.",
+      "invitationEmailMismatchUnknown": "Bu davet başka bir e-posta adresine gönderildi. O adrese ait hesapla giriş yapmalısınız.",
+      "EMAIL_NOT_VERIFIED": "Daveti kabul etmeden önce hesabınızdaki e-posta adresini doğrulamalısınız.",
+      "ACCOUNT_MANAGED": "Bu hesabı bir firma yönetiyor; başka bir çalışma alanına katılamaz, sahibi olamaz ve kendi başına ayrılamaz. Firma yöneticisiyle görüşün.",
+      "EMAIL_TAKEN": "Bu e-posta adresi başka bir hesapta kullanılıyor.",
+      "USERNAME_TAKEN": "Bu kullanıcı adı alınmış. Başka bir tane deneyin.",
+      "INVALID_TOKEN": "Bu davet bağlantısı geçersiz ya da daha önce kullanılmış.",
+      "TOKEN_EXPIRED": "Bu davetin süresi dolmuş. Sizi davet eden kişiden yeniden göndermesini isteyin.",
+      "MAIL_NOT_CONFIGURED": "Bu kurulumda e-posta sunucusu ayarlı değil, bu yüzden davet gönderilemiyor. Yöneticinize haber verin.",
+      "CONCURRENT_CHANGE": "Aynı anda başka bir değişiklik yapıldı. Tekrar deneyin.",
+      "COMPANY_WORKSPACE_REQUIRED": "Personel hesabı yalnızca firma alanlarında açılır. Önce çalışma alanını firma alanına çevirin ya da kişiyi e-postayla davet edin.",
+      "ALREADY_COMPANY": "Bu çalışma alanı zaten bir firma alanı.",
+      "PASSWORD_TOO_SHORT": "Şifre en az 8 karakter olmalı.",
+      "PASSWORD_TOO_LONG": "Şifre en fazla 72 bayt olabilir.",
+      "INVALID_USERNAME": "Kullanıcı adı 3–50 karakter olmalı; küçük harf ya da rakamla başlamalı (a-z, 0-9, ., _, -).",
+      "RESERVED_USERNAME": "Bu kullanıcı adı sistem için ayrılmış.",
+      "INVALID_EMAIL": "Geçerli bir e-posta adresi girin.",
+      "OWNER_PROTECTED": "Bir sahibe yalnızca başka bir sahip işlem yapabilir.",
+      "ADMIN_PROTECTED": "Bir yöneticiye yalnızca sahip işlem yapabilir.",
+      "LAST_OWNER": "Son sahip ayrılamaz, çıkarılamaz ya da rolü düşürülemez. Önce sahipliği başka bir üyeye devredin.",
+      "NOT_MANAGED": "Şifreyi yalnızca çalışma alanının açtığı personel hesapları için sıfırlayabilirsiniz. Davetle katılan kişiler şifresini kendisi yönetir.",
+      "MEMBER_NOT_FOUND": "Üye bulunamadı; çalışma alanından çıkmış olabilir. Liste güncellendi.",
+      "DUPLICATE_PROJECT": "Bir proje yalnızca bir kez seçilebilir.",
+      "CANNOT_TRANSFER_TO_SELF": "Sahipliği kendinize devredemezsiniz.",
+      "EMPTY_UPDATE": "Değiştirilecek bir şey seçilmedi.",
+      "ACCESS_DENIED": "Bu işlem için yetkiniz yok.",
+      "WORKSPACE_NOT_FOUND": "Çalışma alanı bulunamadı ya da erişiminiz kalmadı.",
+      "PROJECT_NOT_FOUND": "Seçilen projelerden biri artık yok. Proje listesi yenilendi; seçimi kontrol edip yeniden deneyin.",
+      "VALIDATION_FAILED": "Girdiğiniz bilgilerden biri geçerli değil. Alanları kontrol edin.",
+      "PASSWORD_CHANGE_REQUIRED": "Önce geçici şifrenizi değiştirmelisiniz.",
+      "rateLimitedWaitMinutes": "Çok fazla deneme yapıldı. Yaklaşık {minutes, plural, other {# dakika}} sonra tekrar deneyin.",
+      "rateLimitedWaitHours": "Çok fazla deneme yapıldı. Yaklaşık {hours, plural, other {# saat}} sonra tekrar deneyin.",
+      "QUOTA_EXCEEDED": "Bu çalışma alanı üye limitine ulaştı; bekleyen davetler de sayılır. Bir üyeyi çıkarın ya da bir daveti iptal edin, veya platform yöneticisinden limiti artırmasını isteyin.",
+      "QUOTA_EXCEEDED_INVITEE": "Bu çalışma alanı dolu, şu an katılamazsınız. Sizi davet eden kişiden yer açmasını isteyin.",
+      "SUPER_OWNER_PROTECTED": "Bir süper sahibin hesabını başkası değiştiremez, sıfırlayamaz ya da çıkaramaz; çalışma alanı da bir süper sahibe devredilemez."
+    },
+    "access": {
+      "legend": "Proje erişimi",
+      "hint": "Kişi yalnızca burada seçtiğiniz projelere erişir.",
+      "none": "Erişim yok",
+      "full": "Tam erişim",
+      "rowLabel": "{project} için erişim",
+      "adminNote": "Yöneticiler ve sahipler her projeye erişir; bu yüzden proje seçimi kapalı.",
+      "noProjects": "Bu çalışma alanında henüz proje yok. Proje oluşturulunca erişim verebilirsiniz.",
+      "roleHelp": "Görüntüleyici logları okur; düzenleyici kaynak, kural ve alarmları da değiştirir."
+    },
+    "roleHints": {
+      "ADMIN": "Çalışma alanını, üyeleri ve her projeyi yönetir.",
+      "MEMBER": "Yalnızca kendisine verilen projeleri kullanır."
+    },
+    "roleField": "Çalışma alanı rolü",
+    "page": {
+      "title": "Üyeler",
+      "subtitle": "{workspace} çalışma alanındaki kişiler ve proje erişimleri.",
+      "invitationsTitle": "Bekleyen davetler",
+      "redirecting": "Ayarlara yönlendiriliyor…"
+    },
+    "actions": {
+      "addStaff": "Personel ekle",
+      "invite": "Davet et",
+      "invitePersonal": "Ortak davet et"
+    },
+    "personalNote": "Bu kişisel bir çalışma alanı: kişileri e-postayla davet edebilirsiniz. Personel hesabı açmak için çalışma alanının firma alanına çevrilmesi gerekir; bunu yalnızca sahip yapabilir.",
+    "personalNoteOwner": "Bu kişisel bir çalışma alanı: kişileri e-postayla davet edebilirsiniz. Personel hesabı açmak için çalışma alanını firma alanına çevirin.",
+    "list": {
+      "label": "Çalışma alanı üyeleri",
+      "loading": "Üyeler yükleniyor…",
+      "loadError": "Üyeler yüklenemedi",
+      "loadErrorDescription": "Üye listesini getiremedik. Tekrar deneyin.",
+      "emptyTitle": "Henüz başka üye yok",
+      "emptyDescription": "Birini davet edin ya da personel hesabı açın; proje erişimini siz belirlersiniz.",
+      "count": "{count, plural, one {# üye} other {# üye}}",
+      "columns": {
+        "member": "Üye",
+        "role": "Rol",
+        "access": "Proje erişimi",
+        "status": "Durum",
+        "actions": "İşlemler"
+      },
+      "you": "Sen",
+      "managed": "Firma hesabı",
+      "mustChange": "İlk girişte şifre değiştirecek",
+      "active": "Aktif",
+      "noEmail": "E-posta yok",
+      "pendingEmail": "Onay bekliyor: {email}",
+      "accessAll": "Tüm projeler",
+      "accessNone": "Proje yok",
+      "joined": "Katılım: {date}",
+      "menu": "{name} için işlemler",
+      "menuLabel": "Üye işlemleri",
+      "accessItem": "{project} ({role})"
+    },
+    "menu": {
+      "edit": "Rol ve erişimi düzenle",
+      "resetPassword": "Şifreyi sıfırla",
+      "transfer": "Sahipliği devret",
+      "remove": "Üyeyi çıkar",
+      "removeManaged": "Hesabı kapat ve çıkar",
+      "leave": "Çalışma alanından ayrıl",
+      "leaveLastOwner": "Önce sahipliği devret",
+      "leaveManaged": "Hesabını firma yönetiyor"
+    },
+    "edit": {
+      "title": "{name} için rol ve erişim",
+      "description": "Değişiklik kişinin bir sonraki isteğinden itibaren geçerli olur.",
+      "save": "Kaydet",
+      "saved": "Üye güncellendi.",
+      "noChange": "Değişiklik yok",
+      "hiddenAccess": "Bu üyenin burada gösterilmeyen projelere de erişimi var (proje listesi daha eski olabilir). Bu erişim korunur."
+    },
+    "createStaff": {
+      "title": "Personel hesabı ekle",
+      "description": "Firmanın yönettiği bir hesap açılır. Geçici şifreyi hesap açılınca bir kez göstereceğiz; kişi ilk girişte yenisini belirler.",
+      "username": "Kullanıcı adı",
+      "usernameHint": "3–50 karakter; küçük harf ya da rakamla başla (a-z, 0-9, ., _, -).",
+      "email": "E-posta (isteğe bağlı)",
+      "emailHint": "Boş bırakabilirsiniz. Girerseniz bu adrese bir onay bağlantısı gider; onaylanana kadar kullanıcı adıyla giriş yapılır.",
+      "passwordTitle": "Geçici şifre",
+      "passwordNote": "Tarayıcınızda rastgele üretilir ve hesap açılınca bir kez gösterilir; hiçbir yerde saklanmaz.",
+      "submit": "Hesabı aç",
+      "usernameRequired": "Kullanıcı adı gerekli.",
+      "usernameInvalid": "Kullanıcı adı 3–50 karakter olmalı; küçük harf ya da rakamla başlamalı (a-z, 0-9, ., _, -).",
+      "emailInvalid": "Geçerli bir e-posta adresi girin."
+    },
+    "password": {
+      "readyTitle": "{name} için hesap hazır",
+      "resetReadyTitle": "{name} için yeni şifre hazır",
+      "label": "Geçici şifre",
+      "warning": "Bu şifre bir daha gösterilmeyecek. Kopyalayıp kişiye güvenli bir yoldan iletin; ilk girişte yenisini belirlemesi istenecek.",
+      "copy": "Şifreyi kopyala",
+      "copied": "Şifre kopyalandı.",
+      "copyFailed": "Kopyalanamadı. Şifreyi elle seçip kopyalayın.",
+      "done": "Şifreyi aldım, kapat",
+      "username": "Kullanıcı adı: {username}"
+    },
+    "resetPassword": {
+      "title": "{name} için şifreyi sıfırla",
+      "description": "Yeni bir geçici şifre üretilir ve kişi ilk girişte yenisini belirler. Açık oturumlar kısa süre içinde (en geç 15 dakikada) sona erer.",
+      "submit": "Şifreyi sıfırla"
+    },
+    "invite": {
+      "title": "E-postayla davet et",
+      "titlePersonal": "Ortak davet et",
+      "description": "Kişiye bir bağlantı gönderilir; bağlantı 7 gün geçerlidir. Hesabı varsa giriş yapıp kabul eder, yoksa bağlantıdan hesap açar.",
+      "email": "E-posta adresi",
+      "emailHint": "Davet bu adrese gidecek; yalnızca bu adresin hesabı kabul edebilir.",
+      "locale": "E-posta dili",
+      "localeTr": "Türkçe",
+      "localeEn": "English",
+      "submit": "Daveti gönder",
+      "sent": "Davet {email} adresine gönderildi.",
+      "emailRequired": "E-posta adresi gerekli.",
+      "emailInvalid": "Geçerli bir e-posta adresi girin."
+    },
+    "invitations": {
+      "label": "Bekleyen davetler",
+      "loadError": "Davetler yüklenemedi",
+      "loadErrorDescription": "Davet listesini getiremedik. Tekrar deneyin.",
+      "emptyTitle": "Bekleyen davet yok",
+      "emptyDescription": "Gönderdiğiniz davetler kabul edilene ya da iptal edilene kadar burada görünür.",
+      "columns": {
+        "invitation": "Davet",
+        "role": "Rol",
+        "status": "Durum",
+        "actions": "İşlemler"
+      },
+      "invitedBy": "Davet eden: {name}",
+      "invitedByGone": "Davet eden hesap kapalı",
+      "expires": "Son geçerlilik: {date}",
+      "sent": "Gönderim: {date}",
+      "status": {
+        "PENDING": "Bekliyor",
+        "EXPIRED": "Süresi doldu",
+        "INVITER_REMOVED": "Davet eden ayrıldı"
+      },
+      "hint": {
+        "EXPIRED": "Süresi doldu. Yeniden göndererek yeni bir bağlantı iletebilirsiniz.",
+        "INVITER_REMOVED": "Daveti gönderen artık çalışma alanını yönetmiyor, bu yüzden bağlantı çalışmıyor. Yeniden göndererek kendi adınıza yenileyin."
+      },
+      "resend": "Yeniden gönder",
+      "resendLabel": "{email} davetini yeniden gönder",
+      "resent": "Davet {email} adresine yeniden gönderildi. Önceki bağlantı artık çalışmaz.",
+      "revoke": "İptal et",
+      "revokeLabel": "{email} davetini iptal et",
+      "revokeTitle": "{email} davetini iptal et?",
+      "revokeDescription": "Gönderilen bağlantı çalışmaz hale gelir. Kişiyi isterseniz sonra yeniden davet edebilirsiniz.",
+      "revokeConfirm": "Daveti iptal et",
+      "revoked": "Davet iptal edildi.",
+      "access": "Proje erişimi"
+    },
+    "remove": {
+      "title": "{name} çalışma alanından çıkarılsın mı?",
+      "description": "Kişi bu çalışma alanındaki erişimini hemen kaybeder. Kendi hesabı ve diğer çalışma alanları etkilenmez; isterseniz yeniden davet edebilirsiniz.",
+      "confirm": "Üyeyi çıkar",
+      "done": "{name} çalışma alanından çıkarıldı.",
+      "managedTitle": "{name} hesabı kapatılsın mı?",
+      "managedDescription": "Bu hesabı çalışma alanı açtı. Çıkarmak yalnızca üyeliği bitirmez, hesabı kalıcı olarak kapatır.",
+      "managedEffectSignIn": "Hesap bir daha giriş yapamaz; açık oturumları kısa süre içinde sona erer.",
+      "managedEffectData": "Kullanıcı adı ve kişisel bilgileri silinir; geçmişteki işlemleri adsız kalır.",
+      "managedEffectUndo": "Bu işlem geri alınamaz.",
+      "managedType": "Onaylamak için kullanıcı adını yazın: {username}",
+      "managedConfirm": "Hesabı kapat ve çıkar",
+      "managedDone": "{name} hesabı kapatıldı."
+    },
+    "transfer": {
+      "title": "Sahipliği {name} kişisine devret?",
+      "description": "{name} çalışma alanının sahibi olur; siz yönetici olarak kalırsınız. Sahipliği geri almak için yeni sahibin onu size devretmesi gerekir.",
+      "effectManaged": "{name} hesabını şu an firma yönetiyor. Sahip olunca hesap firmadan bağımsız olur: firma şifresini sıfırlayamaz, hesabı kapatamaz.",
+      "confirm": "Sahipliği devret",
+      "done": "Sahiplik {name} kişisine devredildi. Artık yöneticisiniz."
+    },
+    "leave": {
+      "title": "{workspace} çalışma alanından ayrıl?",
+      "description": "Bu çalışma alanındaki projelere ve loglara erişiminizi hemen kaybedersiniz. Tekrar katılmak için yeniden davet edilmeniz gerekir.",
+      "confirm": "Ayrıl",
+      "done": "{workspace} çalışma alanından ayrıldınız.",
+      "cardTitle": "Çalışma alanından ayrıl",
+      "cardDescription": "Bu çalışma alanında artık çalışmayacaksanız kendi isteğinizle ayrılabilirsiniz.",
+      "button": "Çalışma alanından ayrıl",
+      "managedTitle": "Hesabınızı firma yönetiyor",
+      "managedDescription": "Bu hesabı {workspace} firması açtı; çalışma alanından kendiniz ayrılamazsınız. Hesabınızı kapatmayı ya da çıkarmayı çalışma alanının yöneticisinden isteyin."
+    },
+    "convert": {
+      "cardTitle": "Firma alanına çevir",
+      "cardDescription": "Firma alanında personel hesapları açabilirsiniz: hesabı firma yönetir, şifresini siz sıfırlarsınız.",
+      "button": "Firma alanına çevir",
+      "title": "{workspace} firma alanına çevrilsin mi?",
+      "description": "Çalışma alanı kişisel olmaktan çıkıp bir firma alanı olur.",
+      "effectStaff": "Personel hesapları açabilir ve yönetebilirsiniz.",
+      "effectKept": "Üyeler, projeler ve loglar olduğu gibi kalır.",
+      "effectUndo": "Bu işlem geri alınamaz: firma alanı bir daha kişisel alana çevrilemez.",
+      "confirm": "Firma alanına çevir",
+      "done": "Çalışma alanı artık bir firma alanı."
+    },
+    "home": {
+      "title": "{workspace} çalışma alanı",
+      "noProjectsTitle": "Henüz bir projeye erişiminiz yok",
+      "noProjectsDescription": "{workspace} çalışma alanının üyesisiniz ama size henüz proje verilmemiş. Bir yöneticiden proje erişimi isteyin; erişim verildiğinde projeler burada ve üstteki proje menüsünde görünür.",
+      "noProjectsManager": "Bu çalışma alanında henüz proje yok. Log kaynaklarını eklemek için ilk projeyi oluşturun.",
+      "openSettings": "Çalışma alanı ayarları",
+      "redirecting": "Projeye yönlendiriliyor…"
+    },
+    "toast": {
+      "staffCreated": "Personel hesabı açıldı.",
+      "passwordReset": "Şifre sıfırlandı."
+    },
+    "invitePage": {
+      "loading": "Davet kontrol ediliyor…",
+      "eyebrow": "Çalışma alanı daveti",
+      "title": "{workspace} çalışma alanına davet edildiniz",
+      "subtitle": "{inviter} sizi {role} olarak davet etti.",
+      "summary": {
+        "workspace": "Çalışma alanı",
+        "type": "Tür",
+        "inviter": "Davet eden",
+        "role": "Rolünüz",
+        "email": "Davet edilen adres",
+        "expires": "Son geçerlilik"
+      },
+      "type": {
+        "COMPANY": "Firma alanı",
+        "PERSONAL": "Kişisel alan"
+      },
+      "signIn": {
+        "title": "Kabul etmek için giriş yapın",
+        "description": "{email} adresine ait bir hesap zaten var. Giriş yaptıktan sonra bu sayfaya döneceksiniz ve daveti kendiniz onaylayacaksınız.",
+        "button": "Giriş yap"
+      },
+      "register": {
+        "title": "Hesabınızı oluşturun",
+        "description": "{email} adresiyle yeni bir hesap açılır. Adres bu bağlantıyla doğrulanmış sayılır; kullanıcı adı ve şifre seçmeniz yeterli.",
+        "username": "Kullanıcı adı",
+        "usernameHint": "3–50 karakter; küçük harf ya da rakamla başlayın (a-z, 0-9, ., _, -).",
+        "password": "Şifre",
+        "confirmPassword": "Şifre (tekrar)",
+        "submit": "Hesap oluştur ve katıl",
+        "registering": "Hesap oluşturuluyor…",
+        "alreadyHave": "Zaten hesabınız var mı?",
+        "signInInstead": "Giriş yap"
+      },
+      "accept": {
+        "title": "Daveti kabul et",
+        "description": "Hesabınızla bu çalışma alanına katılırsınız. Kabul etmeden hiçbir şey değişmez.",
+        "button": "Daveti kabul et",
+        "signedInAs": "Giriş yapan hesap: {username}",
+        "accepting": "Katılınıyor…",
+        "switchAccount": "Başka bir hesapla devam edin",
+        "mustChangePassword": "Önce geçici şifrenizi değiştirmelisiniz. Sonra bu davete döneceksiniz.",
+        "changePassword": "Şifrenizi değiştirin",
+        "dismiss": "Şimdi değil"
+      },
+      "done": {
+        "title": "{workspace} çalışma alanına katıldınız",
+        "description": "Sizi çalışma alanına götürüyoruz.",
+        "descriptionManual": "Hazırsınız. Devam etmek için aşağıdaki düğmeyi kullanın.",
+        "continue": "Çalışma alanını aç"
+      },
+      "mismatch": {
+        "title": "Bu davet başka bir hesap için",
+        "description": "Davet {email} adresine gönderildi, ama {username} hesabıyla giriş yaptınız. O adrese ait hesapla giriş yapmalısınız.",
+        "descriptionUnknown": "Davet başka bir adrese gönderildi, ama {username} hesabıyla giriş yaptınız. O adrese ait hesapla giriş yapmalısınız.",
+        "switch": "Hesap değiştir"
+      },
+      "unverified": {
+        "title": "Önce e-postanızı doğrulayın",
+        "description": "Daveti kabul edebilmeniz için hesabınızdaki e-posta adresi doğrulanmış olmalı. Doğruladıktan sonra davet e-postasındaki bağlantıyı yeniden açın.",
+        "action": "Hesap ayarlarına git"
+      },
+      "managed": {
+        "title": "Bu hesap katılamaz",
+        "description": "Bu hesabı bir firma yönetiyor; başka bir çalışma alanına katılamaz. Daveti kabul etmek için davet edilen adresle giriş yapın, ya da davet eden kişiden kişisel bir adrese yeni davet göndermesini isteyin."
+      },
+      "alreadyMember": {
+        "title": "Zaten üyesiniz",
+        "description": "Bu çalışma alanının üyesisiniz; davete gerek yok.",
+        "open": "Panele git"
+      },
+      "expired": {
+        "title": "Davetin süresi dolmuş",
+        "description": "Bu bağlantı artık çalışmıyor. Sizi davet eden kişiden daveti yeniden göndermesini isteyin; yeni bir bağlantı gelecek."
+      },
+      "invalid": {
+        "title": "Davet bağlantısı geçersiz",
+        "description": "Bağlantı geçersiz, daha önce kullanılmış ya da iptal edilmiş olabilir. Sizi davet eden kişiden yeni bir davet isteyin."
+      },
+      "missing": {
+        "title": "Davet bağlantısı bulunamadı",
+        "description": "Bu sayfaya davet e-postasındaki bağlantıyla gelmelisiniz. Bağlantıyı eksiksiz açtığınızdan emin olun."
+      },
+      "retry": {
+        "title": "Davet şimdi kontrol edilemedi",
+        "description": "Bağlantınız geçerli olabilir; yalnızca sunucuya ulaşamadık. Tekrar deneyin.",
+        "button": "Tekrar deneyin"
+      },
+      "backToLogin": "Giriş sayfasına dön",
+      "backToAccount": "Hesap ayarlarına dön"
+    }
+  }
+}

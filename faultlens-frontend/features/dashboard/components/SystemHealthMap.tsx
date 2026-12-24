@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useSourcesQuery } from "@/features/sources/api/useSourceQuery";
 import { ConnectionStatus } from "@/shared/types/common.types";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { cn } from "@/shared/lib/utils";
 
 const STATUS_TONE: Record<ConnectionStatus, string> = {
@@ -17,6 +18,7 @@ function SystemHealthMap() {
   const t = useTranslations("dashboard.health");
   const tSources = useTranslations("sources");
   const dates = useDateFormat();
+  const projectPath = useProjectPath();
   const { data: sources, isLoading } = useSourcesQuery();
 
   return (
@@ -28,7 +30,7 @@ function SystemHealthMap() {
           </h2>
           <p className="xs t3">{t("subtitle")}</p>
         </div>
-        <Link href="/sources" className="link xs">
+        <Link href={projectPath("/sources")} className="link xs">
           {t("viewAll")}
         </Link>
       </div>
@@ -42,7 +44,7 @@ function SystemHealthMap() {
       ) : !sources || sources.length === 0 ? (
         <div className="empty">
           <p>{t("empty")}</p>
-          <Link href="/sources" className="btn btn-sm">
+          <Link href={projectPath("/sources")} className="btn btn-sm">
             {t("addSource")}
           </Link>
         </div>

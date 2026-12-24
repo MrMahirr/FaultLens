@@ -20,9 +20,10 @@ export const useAlarmsQuery = (filters: AlarmFilters) =>
     refetchInterval: REFETCH_INTERVAL_MS,
   });
 
-export const useAlarmStatsQuery = () =>
+export const useAlarmStatsQuery = (options?: { enabled?: boolean }) =>
   useQuery({
     queryKey: alarmKeys.stats(),
     queryFn: AlarmApi.stats,
     refetchInterval: REFETCH_INTERVAL_MS,
+    enabled: options?.enabled ?? true,
   });

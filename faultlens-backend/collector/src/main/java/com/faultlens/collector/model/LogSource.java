@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,6 +18,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.PartitionKey;
 import org.hibernate.type.SqlTypes;
 
 @Data
@@ -26,6 +28,15 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "log_sources")
 public class LogSource {
+    /** Set from the request's project when the source is created; it never moves to another one. */
+    @Column(name = "workspace_id", nullable = false, updatable = false)
+    private Long workspaceId;
+
+    /** Part of the WHERE clause of every UPDATE and DELETE of the entity, next to the id (P11 / 7). */
+    @PartitionKey
+    @Column(name = "project_id", nullable = false, updatable = false)
+    private Long projectId;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -64,6 +75,14 @@ public class LogSource {
 
     @Column(insertable = false, updatable = false)
     private String collectorInstance;
+
+    /**
+     * Set in memory when the persistence layer could not decrypt a secret field of {@link #config}
+     * (wrong/missing key, tampered data, or a value copied from another project). Never persisted.
+     */
+    @Transient
+    @Builder.Default
+    private boolean secretUnreadable = false;
 
     /**
      * Initializes UTC timestamps before insert.

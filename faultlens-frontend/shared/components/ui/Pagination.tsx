@@ -7,13 +7,28 @@ import { cn } from "@/shared/lib/utils";
 
 /* ── Types ─────────────────────────────────────────────────── */
 
-interface PaginationProps {
+interface BasePaginationProps {
   currentPage: number;
-  totalPages: number;
   onPageChange: (page: number) => void;
   siblingCount?: number;
   className?: string;
 }
+
+/**
+ * Supports two modes:
+ * - exact totals (`totalPages` is a number): numbered page buttons with ellipsis and last-page jump.
+ * - cursorless slice (`totalPages` omitted/null, `hasNext` provided): previous / current page / next
+ *   only, for endpoints that skip COUNT(*) (e.g. log text search).
+ */
+type PaginationProps =
+  | (BasePaginationProps & {
+      totalPages: number;
+      hasNext?: boolean;
+    })
+  | (BasePaginationProps & {
+      totalPages?: null;
+      hasNext: boolean;
+    });
 
 /* ── Helpers ───────────────────────────────────────────────── */
 
@@ -62,69 +77,80 @@ function generatePageNumbers(
 function Pagination({
   currentPage,
   totalPages,
+  hasNext,
   onPageChange,
   siblingCount = 1,
   className,
 }: PaginationProps) {
   const t = useTranslations("common");
+  const hasTotal = typeof totalPages === "number";
+  const canGoPrev = currentPage > 1;
+  const canGoNext = hasTotal ? currentPage < totalPages : Boolean(hasNext);
+
   const pages = useMemo(
-    () => generatePageNumbers(currentPage, totalPages, siblingCount),
-    [currentPage, totalPages, siblingCount],
+    () => (hasTotal ? generatePageNumbers(currentPage, totalPages, siblingCount) : []),
+    [hasTotal, currentPage, totalPages, siblingCount],
   );
 
   const handlePrev = useCallback(() => {
-    if (currentPage > 1) onPageChange(currentPage - 1);
-  }, [currentPage, onPageChange]);
+    if (canGoPrev) onPageChange(currentPage - 1);
+  }, [canGoPrev, currentPage, onPageChange]);
 
   const handleNext = useCallback(() => {
-    if (currentPage < totalPages) onPageChange(currentPage + 1);
-  }, [currentPage, totalPages, onPageChange]);
+    if (canGoNext) onPageChange(currentPage + 1);
+  }, [canGoNext, currentPage, onPageChange]);
 
-  if (totalPages <= 1) return null;
+  if (hasTotal ? totalPages <= 1 : !canGoPrev && !canGoNext) return null;
 
   return (
     <nav aria-label={t("pagination")} className={cn("flex items-center gap-1", className)}>
       <button
         type="button"
         onClick={handlePrev}
-        disabled={currentPage === 1}
+        disabled={!canGoPrev}
         className="btn btn-ghost btn-sm btn-icon"
         aria-label={t("previousPage")}
       >
         <ChevronLeft size={16} aria-hidden="true" />
       </button>
 
-      {pages.map((page, idx) => {
-        if (page === "dots") {
-          return (
-            <span
-              key={`dots-${idx}`}
-              className="px-2 py-1 text-text-muted text-sm"
-              aria-hidden="true"
-            >
-              …
-            </span>
-          );
-        }
+      {hasTotal ? (
+        pages.map((page, idx) => {
+          if (page === "dots") {
+            return (
+              <span
+                key={`dots-${idx}`}
+                className="px-2 py-1 text-text-muted text-sm"
+                aria-hidden="true"
+              >
+                …
+              </span>
+            );
+          }
 
-        return (
-          <button
-            key={page}
-            type="button"
-            onClick={() => onPageChange(page)}
-            aria-label={t("page", { page })}
-            className={cn("btn btn-sm num", page === currentPage ? "btn-primary" : "btn-ghost")}
-            aria-current={page === currentPage ? "page" : undefined}
-          >
-            {page}
-          </button>
-        );
-      })}
+          return (
+            <button
+              key={page}
+              type="button"
+              onClick={() => onPageChange(page)}
+              aria-label={t("page", { page })}
+              className={cn("btn btn-sm num", page === currentPage ? "btn-primary" : "btn-ghost")}
+              aria-current={page === currentPage ? "page" : undefined}
+            >
+              {page}
+            </button>
+          );
+        })
+      ) : (
+        <span className="px-2.5 small mono t2 num" aria-current="page">
+          {t("page", { page: currentPage })}
+        </span>
+      )}
 
       <button
         type="button"
         onClick={handleNext}
-        disabled={currentPage === totalPages}
+        disabled={!canGoNext}
         className="btn btn-ghost btn-sm btn-icon"
         aria-label={t("nextPage")}
       >

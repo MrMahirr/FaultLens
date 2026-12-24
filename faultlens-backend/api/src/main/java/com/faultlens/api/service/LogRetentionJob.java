@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,9 @@ import org.springframework.stereotype.Service;
  * </ul>
  * Every delete runs in batches of {@value #BATCH_SIZE} rows, each its own short statement, so a
  * large backlog does not become one huge transaction holding locks on the hot tables.
+ *
+ * <p>Deliberately without a project (P11 / 7): the retention is one setting of the installation and
+ * applies to the data of all projects. It runs on the maintenance connection, never for a request.
  */
 @Slf4j
 @Service
@@ -46,7 +50,7 @@ public class LogRetentionJob {
     private final Clock clock;
 
     @Autowired
-    public LogRetentionJob(SystemSettingsService systemSettingsService, JdbcTemplate jdbcTemplate,
+    public LogRetentionJob(SystemSettingsService systemSettingsService, @Qualifier("maintenance") JdbcTemplate jdbcTemplate,
                            LogPartitionMaintenance partitions) {
         this(systemSettingsService, jdbcTemplate, partitions, Clock.systemUTC());
     }

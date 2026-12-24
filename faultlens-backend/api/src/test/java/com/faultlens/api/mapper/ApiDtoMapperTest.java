@@ -67,6 +67,8 @@ class ApiDtoMapperTest {
                 .logEntryId(3L)
                 .rootCause("cause")
                 .suggestion("suggest")
+                .rootCauseEn("cause in English")
+                .suggestionEn("suggest in English")
                 .engineType("RULE_BASED")
                 .confidenceScore(0.9)
                 .build();
@@ -75,6 +77,8 @@ class ApiDtoMapperTest {
 
         assertThat(dto.getLogEntryId()).isEqualTo(3L);
         assertThat(dto.getEngineType()).isEqualTo("RULE_BASED");
+        assertThat(dto.getRootCauseEn()).isEqualTo("cause in English");
+        assertThat(dto.getSuggestionEn()).isEqualTo("suggest in English");
     }
 
     @Test

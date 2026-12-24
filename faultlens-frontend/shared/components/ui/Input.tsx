@@ -14,6 +14,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   fullWidth?: boolean;
   /** Interactive control inside the field's right edge (e.g. show password), centred on it. */
   trailing?: ReactNode;
+  /**
+   * Text announced politely by a persistent, visually hidden live node (e.g. the Caps Lock
+   * warning). Empty string keeps the node mounted but silent.
+   */
+  liveStatus?: string;
 }
 
 /* ── Component (Instrument .field / .input) ────────────────── */
@@ -28,6 +33,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       iconPosition = "left",
       fullWidth = true,
       trailing,
+      liveStatus,
       className,
       id,
       ...props
@@ -61,7 +67,6 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             id={inputId}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : hint ? hintId : undefined}
             className={cn(
               "input",
               icon && iconPosition === "left" && "pl-9",
@@ -72,6 +77,11 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
               className,
             )}
             {...props}
+            aria-describedby={
+              [error && errorId, hint && hintId, props["aria-describedby"]]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
           />
 
           {trailing && (
@@ -91,10 +101,16 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           </p>
         )}
 
-        {hint && !error && (
+        {hint && (
           <p id={hintId} className="help">
             {hint}
           </p>
+        )}
+
+        {liveStatus !== undefined && (
+          <span className="sr" role="status" aria-live="polite" aria-atomic="true">
+            {liveStatus}
+          </span>
         )}
       </div>
     );

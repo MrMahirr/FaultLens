@@ -1,11 +1,11 @@
 package com.faultlens.api.security;
 
 import tools.jackson.databind.ObjectMapper;
-import com.faultlens.api.dto.ErrorEnvelope;
+import com.faultlens.api.workspace.MembershipService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.MediaType;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -38,22 +38,27 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(HttpSecurity http, ApiKeyAuthFilter apiKeyAuthFilter,
-                                                   JwtAuthFilter jwtAuthFilter, ObjectMapper objectMapper) throws Exception {
+                                                   JwtAuthFilter jwtAuthFilter, MembershipService memberships,
+                                                   ObjectMapper objectMapper) throws Exception {
         return http
                 .cors(org.springframework.security.config.Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, authException) ->
-                                writeError(response, objectMapper, HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHORIZED", "Authentication is required"))
+                                SecurityErrors.write(response, objectMapper, HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHORIZED", "Authentication is required"))
                         .accessDeniedHandler((request, response, accessDeniedException) ->
-                                writeError(response, objectMapper, HttpServletResponse.SC_FORBIDDEN, "ACCESS_DENIED", "Access denied")))
+                                SecurityErrors.write(response, objectMapper, HttpServletResponse.SC_FORBIDDEN, "ACCESS_DENIED", "Access denied")))
                 .authorizeHttpRequests(auth -> auth
                         // WebSocket handshakes carry the JWT as a sub-protocol, not an Authorization header;
                         // they are authenticated by JwtHandshakeInterceptor (see WebSocketConfig).
                         .requestMatchers(PathPatternRequestMatcher.withDefaults().matcher("/ws/**")).permitAll()
                         .requestMatchers("/api/v1/auth/**", "/actuator/health", "/livez", "/readyz", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/account/delete/confirm").permitAll()
+                        // The token of the link is the credential; accepting needs a signed-in account.
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/invitations/preview", "/api/v1/invitations/register").permitAll()
                         .requestMatchers(request -> onManagementPort(request)
                                 && "/actuator/prometheus".equals(request.getRequestURI())).permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
@@ -61,6 +66,8 @@ public class SecurityConfig {
                 // API keys first: a key-shaped bearer token is never treated as a JWT.
                 .addFilterBefore(apiKeyAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(jwtAuthFilter, ApiKeyAuthFilter.class)
+                // Before the URL rules, so they already see the role of the project membership.
+                .addFilterAfter(new TenantFilter(memberships, objectMapper), JwtAuthFilter.class)
                 .build();
     }
 
@@ -70,11 +77,5 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-    }
-
-    private void writeError(HttpServletResponse response, ObjectMapper objectMapper, int status, String code, String message) throws java.io.IOException {
-        response.setStatus(status);
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        objectMapper.writeValue(response.getWriter(), ErrorEnvelope.of(code, message));
     }
 }

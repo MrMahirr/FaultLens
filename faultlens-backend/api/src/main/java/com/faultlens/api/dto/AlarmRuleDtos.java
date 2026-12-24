@@ -44,11 +44,13 @@ public final class AlarmRuleDtos {
             Integer windowSec,
             Integer threshold,
             String pattern,
+            boolean patternUnsupported,
             List<Long> sourceIds,
             List<AlarmChannel> channels,
             Integer cooldownSec,
             boolean enabled,
             String createdBy,
+            boolean createdByDeleted,
             Instant createdAt,
             Instant updatedAt) {
     }

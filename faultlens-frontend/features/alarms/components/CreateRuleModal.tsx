@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { BellPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { useSourcesQuery } from "@/features/sources/api/useSourceQuery";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
@@ -59,6 +60,7 @@ export function CreateRuleModal({ isOpen, onClose }: CreateRuleModalProps) {
       isOpen={isOpen}
       onClose={close}
       title={t("form.title")}
+      help={<HelpButton topic="alarm-rule" />}
       footer={
         <>
           <Button variant="ghost" onClick={close}>

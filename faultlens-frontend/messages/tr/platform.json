@@ -1,0 +1,16 @@
+{
+  "platform": {
+    "title": "Platform",
+    "subtitle": "Kurulumun kendisi: sistem ayarları ve bütün kullanıcı hesapları.",
+    "sections": "Platform bölümleri",
+    "tabs": {
+      "system": "Sistem",
+      "users": "Kullanıcılar"
+    },
+    "forbidden": {
+      "title": "Yalnızca platform yöneticileri",
+      "description": "Bu sayfa kurulumun tamamını etkileyen ayarları içerir; platform yöneticisi olmayan hesaplar göremez.",
+      "action": "Hesabıma dön"
+    }
+  }
+}

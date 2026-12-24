@@ -1,5 +1,6 @@
 package com.faultlens.api.dto;
 
+import com.faultlens.api.account.UsernamePolicy;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -26,7 +27,11 @@ public final class UserDtos {
     /** New accounts must change the initial password at first login. */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record CreateUserRequest(
-            @NotBlank @Size(max = 100) String username,
+            @NotBlank
+            @Size(min = 3, max = 50)
+            @Pattern(regexp = UsernamePolicy.PATTERN, flags = Pattern.Flag.CASE_INSENSITIVE,
+                    message = UsernamePolicy.MESSAGE)
+            String username,
             @Email @Size(max = 255) String email,
             @NotBlank @Pattern(regexp = ROLE_PATTERN, message = ROLE_MESSAGE) String role,
             @NotBlank @Size(min = 8, max = 128, message = "Password must be 8-128 characters") String password) {

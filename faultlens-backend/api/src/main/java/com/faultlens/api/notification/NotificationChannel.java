@@ -7,13 +7,10 @@ import com.faultlens.api.model.AlarmChannel;
  * channels an alarm rule asked for and fans out:
  *
  * <ul>
- *   <li>broadcast channels (in-app) are sent once, with {@code recipient == null};</li>
- *   <li>personal channels (Slack, e-mail, webhook) are sent to every recipient they
- *       {@link #accepts accept}, i.e. users who opted in and configured an address.</li>
+ *   <li>a {@link ProjectChannel} (in-app) is sent once, to the alarm's project;</li>
+ *   <li>a {@link PersonalChannel} (Slack, e-mail, webhook) is sent to every recipient it accepts,
+ *       i.e. users with access to the project who opted in and configured an address.</li>
  * </ul>
- *
- * <p>{@link #send} returns {@code false} (or throws) on failure; the notifier retries a few times.
- * A channel must not let one recipient's failure affect the others.
  */
 public interface NotificationChannel {
     AlarmChannel type();
@@ -22,14 +19,4 @@ public interface NotificationChannel {
     default boolean isAvailable() {
         return true;
     }
-
-    /** Sent once per alarm rather than per recipient. */
-    default boolean isBroadcast() {
-        return false;
-    }
-
-    /** Whether this recipient opted in and has an address for this channel. */
-    boolean accepts(Recipient recipient);
-
-    boolean send(Notification notification, Recipient recipient);
 }

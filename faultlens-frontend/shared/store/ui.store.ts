@@ -1,6 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { UI_STORE_KEY, type MotionPreference, type ThemePreference } from "@/shared/lib/theme";
+import {
+  DEFAULT_THEME,
+  UI_STORE_KEY,
+  normalizeTheme,
+  type MotionPreference,
+  type ThemeId,
+} from "@/shared/lib/theme";
 
 /* ── Types ─────────────────────────────────────────────────── */
 
@@ -9,13 +15,13 @@ interface UIStore {
   sidebarOpen: boolean;
   /** Phones/tablets (< lg): the navigation drawer is open. Never persisted. */
   mobileNavOpen: boolean;
-  theme: ThemePreference;
+  theme: ThemeId;
   motion: MotionPreference;
   compactMode: boolean;
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
   setMobileNavOpen: (open: boolean) => void;
-  setTheme: (theme: ThemePreference) => void;
+  setTheme: (theme: ThemeId) => void;
   setMotion: (motion: MotionPreference) => void;
   toggleCompactMode: () => void;
   setCompactMode: (compact: boolean) => void;
@@ -28,7 +34,7 @@ export const useUIStore = create<UIStore>()(
     (set) => ({
       sidebarOpen: true,
       mobileNavOpen: false,
-      theme: "dark",
+      theme: DEFAULT_THEME,
       motion: "on",
       compactMode: false,
 
@@ -48,6 +54,17 @@ export const useUIStore = create<UIStore>()(
         motion: state.motion,
         compactMode: state.compactMode,
       }),
+      merge: (persistedState, currentState) => {
+        const persisted =
+          persistedState && typeof persistedState === "object"
+            ? (persistedState as Partial<UIStore>)
+            : {};
+        return {
+          ...currentState,
+          ...persisted,
+          theme: normalizeTheme(persisted.theme),
+        };
+      },
     },
   ),
 );

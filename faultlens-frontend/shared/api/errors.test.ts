@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getApiErrorCode, getApiErrorMessage } from "./errors";
+import {
+  getApiErrorCode,
+  getApiErrorDetailEntries,
+  getApiErrorMessage,
+  getApiErrorStatus,
+  getApiRetryAfterSeconds,
+} from "./errors";
 
 const axiosError = (data: unknown) => ({ response: { status: 400, data } });
 
@@ -32,5 +38,36 @@ describe("getApiErrorCode", () => {
     );
     expect(getApiErrorCode(axiosError({ message: "x" }))).toBeUndefined();
     expect(getApiErrorCode(null)).toBeUndefined();
+  });
+});
+
+describe("getApiErrorDetailEntries / getApiErrorStatus", () => {
+  it("returns strings and objects alike, and [] when absent", () => {
+    const details = ["Acme (acme)", { slug: "beta", name: "Beta" }];
+    expect(getApiErrorDetailEntries(axiosError({ error: { details } }))).toEqual(details);
+    expect(getApiErrorDetailEntries(axiosError({ error: {} }))).toEqual([]);
+    expect(getApiErrorDetailEntries(new Error("x"))).toEqual([]);
+  });
+
+  it("reads the HTTP status", () => {
+    expect(getApiErrorStatus(axiosError({}))).toBe(400);
+    expect(getApiErrorStatus(new Error("x"))).toBeUndefined();
+  });
+});
+
+describe("getApiRetryAfterSeconds", () => {
+  const withHeaders = (headers: unknown) => ({ response: { status: 429, headers } });
+
+  it("reads plain header objects and AxiosHeaders-like getters", () => {
+    expect(getApiRetryAfterSeconds(withHeaders({ "retry-after": "90" }))).toBe(90);
+    expect(getApiRetryAfterSeconds(withHeaders({ "Retry-After": 30 }))).toBe(30);
+    expect(getApiRetryAfterSeconds(withHeaders({ get: () => "45" }))).toBe(45);
+  });
+
+  it("ignores missing, zero and malformed values", () => {
+    expect(getApiRetryAfterSeconds(withHeaders({}))).toBeUndefined();
+    expect(getApiRetryAfterSeconds(withHeaders({ "retry-after": "0" }))).toBeUndefined();
+    expect(getApiRetryAfterSeconds(withHeaders({ "retry-after": "soon" }))).toBeUndefined();
+    expect(getApiRetryAfterSeconds(new Error("x"))).toBeUndefined();
   });
 });

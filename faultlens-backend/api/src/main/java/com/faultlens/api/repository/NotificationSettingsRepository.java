@@ -1,12 +1,13 @@
 package com.faultlens.api.repository;
 
 import com.faultlens.api.model.NotificationSettings;
-import java.util.Optional;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.Repository;
 
-public interface NotificationSettingsRepository extends JpaRepository<NotificationSettings, Long> {
-    /**
-     * Finds notification settings by user ID.
-     */
-    Optional<NotificationSettings> findByUserId(Long userId);
+/**
+ * Only the encrypting methods are exposed: a plain JpaRepository would offer saveAll, findById and
+ * friends that bypass {@link NotificationSettingsEncryptedRepository} and read or write ciphertext
+ * as if it were plain text (P11 / 22A).
+ */
+public interface NotificationSettingsRepository
+        extends Repository<NotificationSettings, Long>, NotificationSettingsEncryptedRepository {
 }

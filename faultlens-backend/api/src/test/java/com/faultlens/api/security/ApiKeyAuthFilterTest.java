@@ -10,8 +10,11 @@ import static org.mockito.Mockito.when;
 
 import com.faultlens.api.service.ApiKeyService;
 import com.faultlens.api.service.ApiKeyService.VerifiedKey;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.tenant.TenantScope;
 import java.util.EnumSet;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,9 @@ import tools.jackson.databind.ObjectMapper;
 class ApiKeyAuthFilterTest {
     private static final String TOKEN = ApiKeyTokens.generate().token();
 
+    private static final VerifiedKey KEY = new VerifiedKey(7L, "ci", EnumSet.of(ApiKeyScope.DEPLOYMENTS_WRITE), null,
+            new TenantScope(3L, 8L, false));
+
     private final ApiKeyService service = mock(ApiKeyService.class);
     private final ApiKeyRateLimiter rateLimiter = mock(ApiKeyRateLimiter.class);
     private final ApiKeyAuthFilter filter = new ApiKeyAuthFilter(service, rateLimiter, new ObjectMapper());
@@ -32,8 +38,7 @@ class ApiKeyAuthFilterTest {
     @BeforeEach
     void allowByDefault() {
         when(rateLimiter.tryAcquire(any())).thenReturn(true);
-        when(service.verify(TOKEN)).thenReturn(Optional.of(
-                new VerifiedKey(7L, "ci", EnumSet.of(ApiKeyScope.DEPLOYMENTS_WRITE), null)));
+        when(service.verify(TOKEN)).thenReturn(Optional.of(KEY));
     }
 
     @AfterEach
@@ -65,7 +70,19 @@ class ApiKeyAuthFilterTest {
         assertThat(auth.getName()).isEqualTo("api-key:ci");
         assertThat(auth.getAuthorities()).extracting(GrantedAuthority::getAuthority)
                 .containsExactly("SCOPE_deployments:write");
-        verify(service).recordUse(7L, "127.0.0.1");
+        verify(service).recordUse(KEY, "127.0.0.1");
+    }
+
+    @Test
+    void runsTheRequestInTheKeysProjectWhateverTheProjectHeaderSays() throws Exception {
+        AtomicReference<TenantScope> seen = new AtomicReference<>();
+        MockHttpServletRequest request = bearer("POST", "/api/v1/deployments");
+        request.addHeader(TenantFilter.HEADER, "99");
+
+        filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> seen.set(TenantContext.current()));
+
+        assertThat(seen.get()).isEqualTo(new TenantScope(3L, 8L, false));
+        assertThat(TenantContext.current()).as("after the request").isNull();
     }
 
     @Test

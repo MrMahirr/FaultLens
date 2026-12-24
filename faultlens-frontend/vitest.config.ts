@@ -14,7 +14,7 @@ export default defineConfig({
     environmentOptions: { jsdom: { url: "http://localhost:3500/" } },
     setupFiles: ["./vitest.setup.ts"],
     include: ["**/*.test.{ts,tsx}"],
-    exclude: ["node_modules", ".next"],
+    exclude: ["node_modules", ".next", "e2e"],
     // Keep fixed so Endpoints.* (inlined from env at import time) match the MSW handlers.
     env: {
       NEXT_PUBLIC_API_URL: "http://localhost:3500/api/v1",

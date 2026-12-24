@@ -2,6 +2,7 @@ package com.faultlens.api.config;
 
 import com.faultlens.api.model.UserAccount;
 import com.faultlens.api.repository.UserAccountRepository;
+import com.faultlens.api.workspace.DefaultWorkspaceMembership;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Set;
@@ -39,15 +40,18 @@ public class DatabaseInitializer implements CommandLineRunner {
 
     private final UserAccountRepository userAccountRepository;
     private final PasswordEncoder passwordEncoder;
+    private final DefaultWorkspaceMembership workspaceMembership;
     private final String initialPassword;
     private final SecureRandom random = new SecureRandom();
 
     public DatabaseInitializer(
             UserAccountRepository userAccountRepository,
             PasswordEncoder passwordEncoder,
+            DefaultWorkspaceMembership workspaceMembership,
             @Value("${faultlens.security.admin-initial-password:}") String initialPassword) {
         this.userAccountRepository = userAccountRepository;
         this.passwordEncoder = passwordEncoder;
+        this.workspaceMembership = workspaceMembership;
         this.initialPassword = initialPassword;
     }
 
@@ -56,7 +60,7 @@ public class DatabaseInitializer implements CommandLineRunner {
     public void run(String... args) {
         userAccountRepository.findByUsername(ADMIN_USERNAME).ifPresentOrElse(
                 admin -> {
-                    if (usesKnownDefaultPassword(admin)) {
+                    if (!admin.isDeleted() && usesKnownDefaultPassword(admin)) {
                         log.warn("Admin account uses a well-known default password; resetting it.");
                         admin.setPassword(passwordEncoder.encode(resolveInitialPassword()));
                         admin.setMustChangePassword(true);
@@ -64,20 +68,30 @@ public class DatabaseInitializer implements CommandLineRunner {
                     }
                 },
                 () -> {
-                    log.info("No '{}' account found; creating it.", ADMIN_USERNAME);
-                    userAccountRepository.save(UserAccount.builder()
+                    if (userAccountRepository.existsByPlatformAdminTrueAndDeletedAtIsNull()) {
+                        return;
+                    }
+                    log.info("No live platform administrator found; creating '{}' account.", ADMIN_USERNAME);
+                    Instant now = Instant.now();
+                    UserAccount created = userAccountRepository.save(UserAccount.builder()
                             .username(ADMIN_USERNAME)
                             .password(passwordEncoder.encode(resolveInitialPassword()))
                             .role("ADMIN")
+                            .platformAdmin(true)
                             .mustChangePassword(true)
-                            .createdAt(Instant.now())
+                            .createdAt(now)
+                            .activatedAt(now)
                             .build());
+                    workspaceMembership.addNewUser(created.getId(), created.getRole());
                 });
     }
 
     boolean usesKnownDefaultPassword(UserAccount admin) {
         String hash = admin.getPassword();
-        if (hash == null || V6_SEED_HASH.equals(hash)) {
+        if (hash == null || hash.isBlank()) {
+            return false;
+        }
+        if (V6_SEED_HASH.equals(hash)) {
             return true;
         }
         return KNOWN_DEFAULT_PASSWORDS.stream().anyMatch(candidate -> passwordEncoder.matches(candidate, hash));

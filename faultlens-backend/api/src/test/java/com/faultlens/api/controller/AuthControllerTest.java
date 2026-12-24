@@ -2,27 +2,39 @@ package com.faultlens.api.controller;
 
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.faultlens.api.account.AuthProperties;
+import com.faultlens.api.account.ClientIpResolver;
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
+import com.faultlens.api.dto.AuthDtos.ProfileUpdateResponse;
 import com.faultlens.api.dto.AuthDtos.TokenResponse;
+import com.faultlens.api.dto.AuthDtos.UpdateProfileRequest;
 import com.faultlens.api.exception.GlobalExceptionHandler;
+import com.faultlens.api.exception.ServiceUnavailableException;
+import com.faultlens.api.oauth.OAuthCookieFactory;
+import com.faultlens.api.security.CurrentUser;
 import com.faultlens.api.security.LoginLockedException;
+import com.faultlens.api.security.RefreshCookieFactory;
 import com.faultlens.api.service.AuthService;
 import com.faultlens.api.service.AuthService.AuthSession;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
@@ -35,7 +47,10 @@ class AuthControllerTest {
     @BeforeEach
     void setUp() {
         authService = mock(AuthService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, true, Duration.ofDays(7)))
+        RefreshCookieFactory refreshCookies = new RefreshCookieFactory(true, Duration.ofDays(7));
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new AuthController(authService, refreshCookies, new OAuthCookieFactory(refreshCookies),
+                                new ClientIpResolver(new AuthProperties())))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -85,9 +100,36 @@ class AuthControllerTest {
     void logoutRevokesAndClearsTheCookie() throws Exception {
         mockMvc.perform(post("/api/v1/auth/logout").cookie(new Cookie("faultlens_refresh", "refresh-1")))
                 .andExpect(status().isNoContent())
-                .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE, allOf(
+                        hasItem(allOf(containsString("faultlens_refresh="), containsString("Max-Age=0"))),
+                        hasItem(allOf(
+                                containsString("fl_oauth_link="),
+                                containsString("Path=/api/v1/auth/oauth2"),
+                                containsString("Max-Age=0"))),
+                        hasItem(allOf(
+                                containsString("fl_oauth_state="),
+                                containsString("Path=/api/v1/auth/oauth2"),
+                                containsString("Max-Age=0"))))));
 
         verify(authService).logout("refresh-1");
+    }
+
+    @Test
+    void revokeAllSessionsClearsCookiesAndPropagates503WhenRedisIsDown() throws Exception {
+        var principal = new UsernamePasswordAuthenticationToken(new CurrentUser(42L, "alice"), null, List.of());
+        mockMvc.perform(post("/api/v1/auth/sessions/revoke-all").principal(principal))
+                .andExpect(status().isNoContent())
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE, allOf(
+                        hasItem(allOf(containsString("faultlens_refresh="), containsString("Max-Age=0"))),
+                        hasItem(allOf(containsString("fl_oauth_link="), containsString("Max-Age=0"))),
+                        hasItem(allOf(containsString("fl_oauth_state="), containsString("Max-Age=0"))))));
+        verify(authService).revokeAllSessions(42L);
+
+        doThrow(new ServiceUnavailableException("Redis down", "SERVICE_UNAVAILABLE"))
+                .when(authService).revokeAllSessions(42L);
+        mockMvc.perform(post("/api/v1/auth/sessions/revoke-all").principal(principal))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error.code").value("SERVICE_UNAVAILABLE"));
     }
 
     @Test
@@ -100,5 +142,24 @@ class AuthControllerTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string(HttpHeaders.RETRY_AFTER, "900"))
                 .andExpect(jsonPath("$.error.code").value("LOGIN_LOCKED"));
+    }
+
+    @Test
+    void updateProfileAcceptsLocaleOnlyBodyWithoutUsername() throws Exception {
+        var principal = new UsernamePasswordAuthenticationToken(new CurrentUser(42L, "alice"), null, List.of());
+        when(authService.updateProfile(eq(42L), any(UpdateProfileRequest.class), anyString()))
+                .thenReturn(new ProfileUpdateResponse(
+                        "alice", "alice@example.test", "VIEWER", true, "en", true, null,
+                        "fresh-jwt", Instant.now().plusSeconds(900)));
+
+        mockMvc.perform(put("/api/v1/auth/profile")
+                        .principal(principal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"locale\":\"en\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("alice"))
+                .andExpect(jsonPath("$.data.locale").value("en"));
+
+        verify(authService).updateProfile(eq(42L), eq(new UpdateProfileRequest(null, null, null, "en")), anyString());
     }
 }

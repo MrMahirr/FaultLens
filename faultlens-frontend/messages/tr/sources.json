@@ -17,7 +17,7 @@
     },
     "typeDescriptions": {
       "KUBERNETES": "Cluster içindeki pod loglarını izleyin",
-      "SSH": "Uzak sunucudaki bir log dosyasını izleyin",
+      "SSH": "Uzak sunucudaki bir log dosyasını veya Docker container'ını izleyin",
       "DOCKER": "Container loglarını izleyin",
       "LOCAL_FILE": "Bu makinedeki bir log dosyasını izleyin",
       "HTTP": "Uygulamanız logları kendisi gönderir (JSON veya OpenTelemetry)"
@@ -28,6 +28,7 @@
       "DISCONNECTED": "Bağlı değil"
     },
     "actions": "Kaynak işlemleri",
+    "edit": "Düzenle",
     "enable": "Etkinleştir",
     "disable": "Devre Dışı Bırak",
     "delete": "Sil",
@@ -48,12 +49,15 @@
       "enabled": "Kaynak etkinleştirildi.",
       "disabled": "Kaynak devre dışı bırakıldı.",
       "updateFailed": "Kaynak güncellenemedi.",
+      "updated": "Kaynak güncellendi.",
       "deleted": "Kaynak silindi.",
       "deleteFailed": "Kaynak silinemedi.",
       "connectFailed": "Bağlantı kurulamadı",
       "testOk": "Bağlantı başarılı.",
       "saveFailed": "Kaynak kaydedilemedi.",
-      "saved": "Kaynak eklendi."
+      "saved": "Kaynak eklendi.",
+      "hostKeyUnverified": "Sunucu anahtarı henüz onaylanmadı. Parmak izini test edip onaylamak için kaynağı düzenleyin.",
+      "hostKeyMismatch": "Sunucu anahtarı uyuşmuyor! Parmak izini doğrulamak için kaynağı düzenleyin."
     },
     "detail": {
       "title": "Kaynak ayrıntıları",
@@ -67,6 +71,7 @@
     },
     "wizard": {
       "title": "Yeni kaynak",
+      "editTitle": "Kaynağı düzenle",
       "step": "Adım {step}",
       "steps": {
         "1": "Tür",
@@ -81,7 +86,7 @@
       "host": "Host (IP:Port)",
       "username": "Kullanıcı adı",
       "password": "Parola",
-      "passwordHint": "Şifreli saklanır ve bir daha gösterilmez.",
+      "passwordHint": "Yanıtlarda maskelenir ve bir daha gösterilmez.",
       "logFilePath": "Log dosyası yolu",
       "container": "Container ID veya adı",
       "dockerHost": "Docker host (isteğe bağlı)",
@@ -97,14 +102,66 @@
       "testOk": "Bağlantı başarılı",
       "testFailed": "Bağlantı başarısız",
       "save": "Kaydet",
-      "saveHint": "Kaydetmeden önce bağlantıyı test edin."
+      "saveHint": "Kaydetmeden önce bağlantıyı test edin.",
+      "ssh": {
+        "host": "Host (IP veya alan adı)",
+        "port": "Port",
+        "authMethod": "Kimlik doğrulama yöntemi",
+        "authPassword": "Parola",
+        "authPrivateKey": "Özel anahtar",
+        "privateKey": "Özel anahtar (PEM / OpenSSH)",
+        "privateKeyPlaceholder": "-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----",
+        "privateKeyHint": "ed25519, RSA veya ECDSA özel anahtar içeriğini yapıştırın. Dosya yolu kabul edilmez.",
+        "passphrase": "Anahtar parolası (isteğe bağlı)",
+        "passphrasePlaceholder": "Anahtar şifreli değilse boş bırakın",
+        "passphraseHint": "Yalnızca özel anahtar parola ile korunuyorsa gerekir.",
+        "keepStoredPlaceholder": "korumak için boş bırakın",
+        "keepStoredPasswordHint": "Yeni bir parola girmezseniz kayıtlı parola korunur.",
+        "keepStoredKeyPlaceholder": "kayıtlı özel anahtarı korumak için boş bırakın",
+        "keepStoredKeyHint": "Kayıtlı özel anahtar maskelenmiştir; yeni anahtar yapıştırmazsanız korunur.",
+        "keepStoredPassphraseHint": "Yeni bir anahtar parolası girmezseniz kayıtlı değer korunur.",
+        "storedKeyKept": "Kayıtlı anahtar korunuyor",
+        "replacingStoredKey": "Anahtar değiştiriliyor",
+        "keepStoredKeyAction": "Kayıtlı anahtarı koru",
+        "readMode": "Log okuma modu",
+        "modeFile": "Log dosyası",
+        "modeDocker": "Docker container",
+        "filePathHint": "Mutlak yol, yalnızca [A-Za-z0-9._/*-], '..' içeremez. '*' joker karakterine izin verilir.",
+        "containerId": "Container ID veya adı",
+        "containerIdHint": "SSH kullanıcısının docker logs çalıştırma yetkisi olmalıdır (ör. docker grubu üyesi).",
+        "hostKeyTitle": "Sunucu anahtarını doğrulayın",
+        "hostKeyMismatchTitle": "Sunucu anahtarı uyuşmuyor",
+        "hostKeyMismatchWarning": "Sunucu beklenenden farklı bir anahtar sundu. Bu bir ortadaki adam (MITM) saldırısı veya yeniden kurulmuş bir sunucu olabilir.",
+        "expectedFingerprint": "Beklenen",
+        "serverFingerprint": "Sunucu SHA-256 parmak izi",
+        "verifyCommandHint": "Sunucuda doğrulamak için:",
+        "confirmFingerprint": "Bu parmak izini doğruladım",
+        "confirmNewFingerprint": "Bu yeni parmak izini doğruladım",
+        "confirmBeforeAuthHint": "Kimlik doğrulamadan önce yukarıdaki sunucu parmak izini onaylayın.",
+        "testAuthAfterConfirmHint": "Parmak izi onaylandı. Doğrulanan sunucuyla giriş testini çalıştırın.",
+        "confirmBeforeSaveHint": "Kaydetmeden önce sunucu parmak izini onaylayın.",
+        "verifyAndTestAuth": "Doğrula ve girişi test et",
+        "errors": {
+          "required": "Bu alan zorunludur.",
+          "invalidHost": "Geçerli bir alan adı veya IP adresi girin.",
+          "invalidPort": "Port 1 ile 65535 arasında olmalıdır.",
+          "invalidUsername": "Kullanıcı adı geçersiz karakter içeriyor.",
+          "invalidPrivateKey": "Dosya yolu değil, PEM veya OpenSSH özel anahtar içeriği (-----BEGIN ... -----END ...) yapıştırın.",
+          "invalidFilePath": "Mutlak yol olmalı; yalnızca A-Z, a-z, 0-9, ., _, /, *, - içerebilir ve '..' bulunamaz.",
+          "invalidContainerId": "Harf veya rakamla başlamalı; yalnızca harf, rakam, '_', '.', '-' içerebilir.",
+          "authFailed": "SSH kimlik doğrulaması başarısız. Kullanıcı adı, anahtar/parola bilgilerini kontrol edin.",
+          "invalidKey": "Özel anahtar yüklenemedi. Anahtar biçimini ve parolasını kontrol edin.",
+          "connectionFailed": "SSH sunucusuna bağlanılamadı. Host, port ve güvenlik duvarını kontrol edin."
+        }
+      },
+      "limitedTypes": "Diğer kaynak türleri bu çalışma alanında kullanılamıyor."
     },
     "ingest": {
       "title": "Logları gönderin",
       "intro": "Bu kaynak toplanmaz; uygulamanız logları FaultLens’e gönderir. Bunun için bu kaynağa bağlı, logs:ingest kapsamlı bir API anahtarı gerekir.",
       "createKey": "Ingest anahtarı oluştur",
       "creating": "Anahtar oluşturuluyor…",
-      "adminRequired": "Anahtarı bir yönetici oluşturmalı: Ayarlar → API anahtarları → logs:ingest kapsamı ve bu kaynak.",
+      "adminRequired": "Anahtarı bir yönetici oluşturmalı: Kenar çubuğu → API anahtarları → logs:ingest kapsamı ve bu kaynak.",
       "keyCreated": "Anahtar bu kaynağa bağlandı. Şimdi kopyalayın; bir daha gösterilmez.",
       "jsonTitle": "JSON (curl)",
       "otelTitle": "OpenTelemetry Collector",
@@ -113,6 +170,21 @@
       "done": "Bitti",
       "endpoint": "Uç nokta"
     },
-    "ingestUrl": "Ingest uç noktası"
+    "ingestUrl": "Ingest uç noktası",
+    "subtitleLimited": "Logların toplandığı SSH ve HTTP kaynakları.",
+    "errors": {
+      "SOURCE_TYPE_NOT_ALLOWED": "Bu kaynak türü bu çalışma alanında kullanılamıyor.",
+      "SSH_TARGET_NOT_ALLOWED": "Bu SSH adresi bulunamadı veya kullanılmasına izin verilmiyor. Adresi kontrol edin; özel ağ adresleri burada kullanılamaz.",
+      "SOURCE_CHANGED": "Kaynak bu sırada başka biri tarafından değiştirildi; kaydedilmedi. Sayfayı yenileyip tekrar deneyin.",
+      "QUOTA_EXCEEDED": "Bu çalışma alanı kaynak limitine ulaştı. İhtiyacınız olmayan bir kaynağı silin ya da platform yöneticisinden limiti artırmasını isteyin."
+    },
+    "blocked": {
+      "title": "Bu çalışma alanında kullanılamıyor.",
+      "body": "Bu kaynak türü burada çalışamaz, bu yüzden log toplanmıyor. Devre dışı bırakabilir veya silebilirsiniz."
+    },
+    "quotaPaused": {
+      "title": "Günlük log satırı hakkı doldu.",
+      "body": "Kota 00:00 UTC sonrasında sıfırlanana kadar hiçbir şey toplanmaz; sonra kendiliğinden devam eder."
+    }
   }
 }

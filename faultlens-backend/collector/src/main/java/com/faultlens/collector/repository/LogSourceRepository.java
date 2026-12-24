@@ -1,29 +1,42 @@
 package com.faultlens.collector.repository;
 
 import com.faultlens.collector.model.LogSource;
-import com.faultlens.common.enums.LogSourceType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface LogSourceRepository extends JpaRepository<LogSource, Long> {
-    /**
-     * Finds enabled log sources.
-     */
-    List<LogSource> findByEnabledTrue();
+/**
+ * Every access of a request names its project (P11 / 7). Extends {@link Repository} and not
+ * JpaRepository, so there is no findAll(), findById() or deleteAll() over the sources of all
+ * projects. The collector itself runs the sources of every project; its methods are at the end.
+ *
+ * <p>Reads and writes of {@link LogSource} entities go through {@link LogSourceEncryptedRepository}
+ * so secret config keys are encrypted at rest and decrypted on load (P11 / 22A).
+ */
+public interface LogSourceRepository extends Repository<LogSource, Long>, LogSourceEncryptedRepository {
+    /** Which of these sources exist in the project. */
+    @Query("select s.id from LogSource s where s.projectId = :projectId and s.id in :ids")
+    List<Long> findIdsInProject(@Param("projectId") Long projectId, @Param("ids") Collection<Long> ids);
 
-    /**
-     * Finds log sources by source type.
-     */
-    List<LogSource> findByType(LogSourceType type);
+    @Modifying
+    @Query("delete from LogSource s where s.id = :id and s.projectId = :projectId")
+    int deleteByIdAndProjectId(@Param("id") Long id, @Param("projectId") Long projectId);
+
+    /* ── Collector: deliberately without a project ──────────── */
 
     /**
      * Writes only last_seen_at, and never moves it backwards. Unlike save(entity) this cannot
      * overwrite a concurrent edit of the source's name, config or enabled flag.
+     *
+     * <p>No project in the statement, like in the two health updates below: the collector writes the
+     * state of sources it runs itself, by the id it read from the source list. No id of a request gets
+     * here unchecked. The caller sets the scope of the source's project; in any other one the database
+     * finds no row.
      */
     @Modifying
     @Transactional

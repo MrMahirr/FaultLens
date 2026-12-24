@@ -5,8 +5,8 @@ import { useSyncExternalStore } from "react";
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 function subscribe(onChange: () => void) {
-  const mq = window.matchMedia(REDUCED);
-  mq.addEventListener("change", onChange);
+  const mq = typeof window.matchMedia === "function" ? window.matchMedia(REDUCED) : null;
+  mq?.addEventListener("change", onChange);
   // The motion setting lives on <html data-motion> (THEME_BOOTSTRAP_SCRIPT, ThemeProvider).
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, {
@@ -14,13 +14,14 @@ function subscribe(onChange: () => void) {
     attributeFilter: ["data-motion"],
   });
   return () => {
-    mq.removeEventListener("change", onChange);
+    mq?.removeEventListener("change", onChange);
     observer.disconnect();
   };
 }
 
 function getSnapshot() {
-  return document.documentElement.dataset.motion !== "off" && !window.matchMedia(REDUCED).matches;
+  const reduced = typeof window.matchMedia === "function" && window.matchMedia(REDUCED).matches;
+  return document.documentElement.dataset.motion !== "off" && !reduced;
 }
 
 /**

@@ -42,4 +42,18 @@ class LogEventProducerTest {
         assertThat(producer.send(event)).isSameAs(future);
         verify(kafkaTemplate).send(eq("log-raw"), eq("42"), eq(event));
     }
+
+    @Test
+    void keepsTenantIdentityInTheRawEventBody() {
+        KafkaTemplate<String, LogEventDto> kafkaTemplate = mock(KafkaTemplate.class);
+        LogEventDto event = LogEventDto.builder().id("event-tenant").workspaceId(3L).projectId(8L).build();
+        CompletableFuture<SendResult<String, LogEventDto>> future = CompletableFuture.completedFuture(null);
+        when(kafkaTemplate.send("log-raw", "event-tenant", event)).thenReturn(future);
+        LogEventProducer producer = new LogEventProducer(kafkaTemplate);
+
+        assertThat(producer.send(event)).isSameAs(future);
+        assertThat(event.getWorkspaceId()).isEqualTo(3L);
+        assertThat(event.getProjectId()).isEqualTo(8L);
+        verify(kafkaTemplate).send(eq("log-raw"), eq("event-tenant"), eq(event));
+    }
 }

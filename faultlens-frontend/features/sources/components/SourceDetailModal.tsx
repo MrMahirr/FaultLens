@@ -6,6 +6,9 @@ import { Badge } from "@/shared/components/ui/Badge";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import type { LogSourceDto } from "@/features/sources/types/source.types";
 import { SourceStatus } from "./SourceStatus";
+import { SourceBlockedNotice } from "./SourceBlockedNotice";
+import { useHostSourcePolicy } from "../hooks/useHostSourcePolicy";
+import { isHostSourceBlocked } from "../lib/hostSources";
 
 interface SourceDetailModalProps {
   isOpen: boolean;
@@ -14,11 +17,12 @@ interface SourceDetailModalProps {
 }
 
 /** Secrets are never shown again once saved (Instrument security patterns). */
-const SECRET_KEYS = /pass|secret|token|key/i;
+const SECRET_KEYS = /pass|secret|token|privatekey|apikey|credential/i;
 
 export function SourceDetailModal({ isOpen, onClose, source }: SourceDetailModalProps) {
   const t = useTranslations("sources");
   const dates = useDateFormat();
+  const policy = useHostSourcePolicy();
   if (!source) return null;
 
   let config: Record<string, unknown> = {};
@@ -37,6 +41,8 @@ export function SourceDetailModal({ isOpen, onClose, source }: SourceDetailModal
         </Badge>
         <SourceStatus status={source.status} />
       </div>
+
+      {isHostSourceBlocked(source, policy) && <SourceBlockedNotice />}
 
       <dl className="kv">
         <dt>{t("detail.createdAt")}</dt>

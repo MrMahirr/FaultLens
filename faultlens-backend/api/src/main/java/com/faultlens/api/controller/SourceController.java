@@ -12,7 +12,9 @@ import com.faultlens.common.dto.ApiResponse;
 import java.util.List;
 import jakarta.validation.Valid;
 import com.faultlens.api.security.Roles;
+import com.faultlens.api.security.SourceTestRateLimiter;
 import com.faultlens.api.dto.ConnectionTestResponse;
+import java.security.Principal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -33,6 +36,7 @@ public class SourceController {
     private final LogSourceService service;
     private final ApiDtoMapper mapper;
     private final CollectorOrchestrator orchestrator;
+    private final SourceTestRateLimiter testRateLimiter;
 
     /**
      * Lists sources.
@@ -49,6 +53,7 @@ public class SourceController {
      */
     @PreAuthorize(Roles.CAN_EDIT)
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public ResponseEntity<ApiResponse<LogSourceDto>> create(@Valid @RequestBody LogSourceCreateRequest source) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(toDto(service.create(source))));
     }
@@ -67,18 +72,27 @@ public class SourceController {
      */
     @PreAuthorize(Roles.ADMIN_ONLY)
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
     }
 
     /**
-     * Tests source connectivity for an existing source.
+     * Tests source connectivity for an existing source. Optionally accepts an edited config body
+     * to test changes (preserving stored masked secrets) before saving.
      */
     @PreAuthorize(Roles.CAN_EDIT)
     @PostMapping("/{id}/test")
-    public ResponseEntity<ApiResponse<ConnectionTestResponse>> test(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(new ConnectionTestResponse(service.testConnection(id))));
+    public ResponseEntity<ApiResponse<ConnectionTestResponse>> test(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) LogSourceUpdateRequest override,
+            Principal principal) {
+        testRateLimiter.checkLimit(principal);
+        var result = override == null
+                ? service.testConnectionDetailed(id)
+                : service.testConnectionDetailed(id, override);
+        return ResponseEntity.ok(ApiResponse.ok(ConnectionTestResponse.from(result)));
     }
 
     /**
@@ -86,8 +100,11 @@ public class SourceController {
      */
     @PreAuthorize(Roles.CAN_EDIT)
     @PostMapping("/test-config")
-    public ResponseEntity<ApiResponse<ConnectionTestResponse>> testConfig(@Valid @RequestBody LogSourceCreateRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(new ConnectionTestResponse(service.testConnection(request))));
+    public ResponseEntity<ApiResponse<ConnectionTestResponse>> testConfig(
+            @Valid @RequestBody LogSourceCreateRequest request,
+            Principal principal) {
+        testRateLimiter.checkLimit(principal);
+        return ResponseEntity.ok(ApiResponse.ok(ConnectionTestResponse.from(service.testConnectionDetailed(request))));
     }
 
     /**
@@ -110,9 +127,12 @@ public class SourceController {
 
     private LogSourceDto toDto(LogSource source) {
         LogSourceDto dto = mapper.toLogSourceDto(source);
-        // Any instance may be collecting it (P08 leases); a failing adapter is not "connected".
-        boolean collecting = orchestrator.isCollectedAnywhere(source.getId()) && !"ERROR".equals(source.getStatus());
-        dto.setStatus(SourceStatus.of(source.isEnabled(), collecting));
+        // Pushed sources (HTTP) have no collector lease; pulled sources must be collected by some
+        // instance (P08 leases). Either way, a stored ERROR status is not "connected".
+        boolean pushed = source.getType() != null && source.getType().isPushed();
+        boolean active = (pushed || orchestrator.isCollectedAnywhere(source.getId()))
+                && !"ERROR".equals(source.getStatus());
+        dto.setStatus(SourceStatus.of(source.isEnabled(), active));
         return dto;
     }
 }

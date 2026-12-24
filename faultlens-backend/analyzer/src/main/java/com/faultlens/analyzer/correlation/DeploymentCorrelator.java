@@ -3,6 +3,7 @@ package com.faultlens.analyzer.correlation;
 import com.faultlens.analyzer.model.Deployment;
 import com.faultlens.analyzer.repository.DeploymentRepository;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.tenant.TenantContext;
 import java.time.Duration;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +21,8 @@ public class DeploymentCorrelator {
         if (entry.getTimestamp() == null) {
             return Optional.empty();
         }
-        return repository.findFirstByDeployedAtBeforeOrderByDeployedAtDesc(entry.getTimestamp())
+        return repository.findFirstByProjectIdAndDeployedAtBeforeOrderByDeployedAtDesc(
+                        TenantContext.requireProjectId(), entry.getTimestamp())
                 .flatMap(deployment -> toCorrelation(deployment, entry));
     }
 

@@ -25,6 +25,9 @@ public class AnalysisResultDto {
     @JsonAlias("rootCause")
     private String rootCause;
     private String suggestion;
+    /** English texts; null for AI answers, old rows and messages of earlier versions. */
+    private String rootCauseEn;
+    private String suggestionEn;
     @JsonAlias("affectedDeployment")
     private String affectedDeployment;
     @JsonAlias("confidenceScore")

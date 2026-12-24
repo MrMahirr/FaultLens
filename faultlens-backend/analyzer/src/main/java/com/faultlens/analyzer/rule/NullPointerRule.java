@@ -2,6 +2,8 @@ package com.faultlens.analyzer.rule;
 
 import com.faultlens.analyzer.engine.AnalysisResult;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.text.LocalizedText;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -20,8 +22,10 @@ public class NullPointerRule implements AnalysisRule {
     @Override
     public AnalysisResult analyze(LogEntryDto entry) {
         return new AnalysisResult(
-                "Null referans erisimi. Nesne initialize edilmemis veya beklenmedik null deger dondurulmus.",
-                "Stack trace'deki ilk uygulama satirini kontrol et: " + firstApplicationLine(entry),
+                new LocalizedText(
+                        "Null referans erişimi. Nesne initialize edilmemiş veya beklenmedik null değer döndürülmüş.",
+                        "Null reference access. The object was not initialized, or an unexpected null value was returned."),
+                checkFirstLine(entry),
                 null,
                 0.9,
                 "RULE_BASED",
@@ -45,9 +49,16 @@ public class NullPointerRule implements AnalysisRule {
         return "NullPointerRule";
     }
 
-    private String firstApplicationLine(LogEntryDto entry) {
+    private LocalizedText checkFirstLine(LogEntryDto entry) {
+        Optional<String> line = firstApplicationLine(entry);
+        return new LocalizedText(
+                "Stack trace'deki ilk uygulama satırını kontrol et: " + line.orElse("uygulama satırı bulunamadı"),
+                "Check the first application line in the stack trace: " + line.orElse("no application line found"));
+    }
+
+    private Optional<String> firstApplicationLine(LogEntryDto entry) {
         String stackTrace = entry.getStackTrace() == null ? entry.getMessage() : entry.getStackTrace();
-        return stackTrace == null ? "uygulama satiri bulunamadi" : stackTrace.lines()
+        return stackTrace == null ? Optional.empty() : stackTrace.lines()
                 .map(String::trim)
                 .filter(line -> line.startsWith("at ") && 
                                 !line.startsWith("at java.") && 
@@ -55,8 +66,7 @@ public class NullPointerRule implements AnalysisRule {
                                 !line.startsWith("at sun.") && 
                                 !line.startsWith("at org.springframework.") && 
                                 !line.startsWith("at org.apache."))
-                .findFirst()
-                .orElse("uygulama satiri bulunamadi");
+                .findFirst();
     }
 
     private String text(LogEntryDto entry) {

@@ -22,16 +22,24 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+// The view of the current project: the application has no rights on log_entries itself (V32). The
+// indexes are those of the table.
 @Table(
-        name = "log_entries",
+        name = "log_entries_scoped",
         indexes = {
                 @Index(name = "idx_log_entries_timestamp", columnList = "timestamp DESC"),
                 @Index(name = "idx_log_entries_severity", columnList = "severity"),
                 @Index(name = "idx_log_entries_group", columnList = "group_id"),
-                @Index(name = "idx_log_entries_source_ts", columnList = "source_id,timestamp DESC")
+                @Index(name = "idx_log_entries_source_ts", columnList = "source_id,timestamp DESC"),
+                // P10 / 2.3, created by the V26 Java migration (partition by partition, concurrently)
+                @Index(name = "idx_log_entries_context", columnList = "source_id,pod_name,timestamp,id")
         }
 )
 public class LogEntry {
+    @Column(name = "workspace_id", nullable = false)
+    private Long workspaceId;
+    @Column(name = "project_id", nullable = false)
+    private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

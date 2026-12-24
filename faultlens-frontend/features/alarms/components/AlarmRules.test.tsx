@@ -113,6 +113,22 @@ describe("AlarmRulesList", () => {
     await waitFor(() => expect(disabled).toBe(1));
   });
 
+  it("shows an enabled rule with an unsupported pattern as not running", async () => {
+    const rule = {
+      ...storedRule,
+      type: "PATTERN",
+      pattern: "(?=a)b",
+      pattern_unsupported: true,
+    };
+    server.use(http.get(`${API}/alarms/rules`, () => HttpResponse.json(ok([rule]))));
+    renderWithQuery(<AlarmRulesList />);
+
+    const row = (await screen.findByText("Hata patlaması")).closest("tr")!;
+    expect(within(row).getByText("Çalışmıyor")).toBeInTheDocument();
+    expect(within(row).getByText(/Bu desen desteklenmiyor/)).toBeInTheDocument();
+    expect(within(row).queryByText("Aktif")).not.toBeInTheDocument();
+  });
+
   it("deletes only after confirmation", async () => {
     server.use(http.get(`${API}/alarms/rules`, () => HttpResponse.json(ok([storedRule]))));
     let deleted = 0;

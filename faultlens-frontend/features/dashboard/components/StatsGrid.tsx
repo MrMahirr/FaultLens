@@ -12,7 +12,7 @@ function StatsGrid() {
   const { data: stats, isLoading } = useDashboardStatsQuery();
 
   return (
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 @min-[976px]:grid-cols-4 gap-4">
       <StatCard
         label={t("errors")}
         value={stats ? number(stats.totalErrors) : undefined}

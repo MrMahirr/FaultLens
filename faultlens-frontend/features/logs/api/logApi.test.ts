@@ -4,7 +4,7 @@ import { API, ok, server } from "@/test/msw/server";
 import { rangeStart } from "../types/log.types";
 import { LogApi } from "./logApi";
 
-const page = { content: [], page: 0, size: 20, total_elements: 0, total_pages: 0 };
+const page = { content: [], page: 0, size: 20, total_elements: 0, total_pages: 0, has_next: false };
 
 function captureFrom() {
   const seen: URLSearchParams[] = [];

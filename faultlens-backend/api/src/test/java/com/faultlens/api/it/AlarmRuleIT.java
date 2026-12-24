@@ -28,10 +28,12 @@ import tools.jackson.databind.JsonNode;
  */
 class AlarmRuleIT extends AbstractIntegrationTest {
     private static final Set<String> RULE = Set.of("id", "name", "type", "severity", "window_sec", "threshold",
-            "pattern", "source_ids", "channels", "cooldown_sec", "enabled", "created_by", "created_at", "updated_at");
+            "pattern", "pattern_unsupported", "source_ids", "channels", "cooldown_sec", "enabled", "created_by",
+            "created_by_deleted", "created_at", "updated_at");
 
     @Autowired
     private LogEventProducer producer;
+    private ProjectSource source;
 
     @Test
     void ruleIsStoredAndListed() {
@@ -43,6 +45,7 @@ class AlarmRuleIT extends AbstractIntegrationTest {
             JsonNode stored = find(list.getBody().at("/data"), id);
             assertThat(stored).isNotNull();
             assertThat(stored.propertyNames()).containsExactlyInAnyOrderElementsOf(RULE);
+            assertThat(stored.at("/pattern_unsupported").asBoolean()).isFalse();
             assertThat(stored.at("/created_by").asText()).isEqualTo("admin");
             assertThat(stored.at("/channels").get(0).asText()).isEqualTo("IN_APP");
         } finally {
@@ -106,7 +109,10 @@ class AlarmRuleIT extends AbstractIntegrationTest {
     }
 
     private void send(String trace) throws Exception {
-        producer.send(LogEventDto.builder()
+        if (source == null) {
+            source = createProjectSource();
+        }
+        producer.send(fromSource(source, LogEventDto.builder()
                         .id(UUID.randomUUID().toString())
                         .source("it")
                         .serviceName("rules")
@@ -114,7 +120,7 @@ class AlarmRuleIT extends AbstractIntegrationTest {
                         .message(trace)
                         .rawLine(trace)
                         .timestamp(Instant.now())
-                        .build())
+                        .build()))
                 .get(10, TimeUnit.SECONDS);
     }
 

@@ -4,7 +4,7 @@ import { API, fail, ok, server } from "@/test/msw/server";
 import { fakeToken } from "@/test/utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/features/auth/store/auth.store";
-import DashboardLayout from "./layout";
+import { DashboardShell } from "@/shared/components/layout/DashboardShell";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -20,9 +20,9 @@ vi.mock("@/shared/components/layout/GlobalNotificationListener", () => ({
 
 function renderLayout() {
   return render(
-    <DashboardLayout>
+    <DashboardShell>
       <p>page content</p>
-    </DashboardLayout>,
+    </DashboardShell>,
   );
 }
 

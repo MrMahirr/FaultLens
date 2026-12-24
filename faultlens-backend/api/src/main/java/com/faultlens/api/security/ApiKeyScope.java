@@ -36,6 +36,11 @@ public enum ApiKeyScope {
         return value;
     }
 
+    /** The path patterns the scope covers. */
+    List<String> pathPatterns() {
+        return paths.stream().map(PathPattern::getPatternString).toList();
+    }
+
     /** Spring authority granted to a key with this scope. */
     public String authority() {
         return "SCOPE_" + value;

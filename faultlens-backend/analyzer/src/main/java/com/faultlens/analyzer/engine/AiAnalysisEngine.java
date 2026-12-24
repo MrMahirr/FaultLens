@@ -3,6 +3,7 @@ package com.faultlens.analyzer.engine;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.text.LocalizedText;
 import com.faultlens.processor.model.LogGroup;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -18,6 +19,9 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 public class AiAnalysisEngine implements AnalysisEngine {
+    private static final LocalizedText READ_THE_LOG =
+            new LocalizedText("Log detaylarını incele.", "Look at the log details.");
+
     /** Deployment-level switch (AI_ENABLED); the per-system choice is EnginePreference. */
     private final boolean enabled;
     private final String apiKey;
@@ -86,13 +90,18 @@ public class AiAnalysisEngine implements AnalysisEngine {
         String content = root.path("choices").path(0).path("message").path("content").asText("{}");
         JsonNode result = objectMapper.readTree(stripJsonFence(content));
         return new AnalysisResult(
-                result.path("rootCause").asText("Bilinmeyen hata"),
-                result.path("suggestion").asText("Log detaylarini incele."),
+                answerOr(result, "rootCause", AnalysisResult.UNKNOWN_ROOT_CAUSE),
+                answerOr(result, "suggestion", READ_THE_LOG),
                 null,
                 result.path("confidenceScore").asDouble(0.1),
                 "AI",
                 "AiAnalysisEngine"
         );
+    }
+
+    /** The model's own words exist only in the language it answered in; a missing field gets our text. */
+    private static LocalizedText answerOr(JsonNode result, String field, LocalizedText fallback) {
+        return result.path(field).asStringOpt().map(text -> new LocalizedText(text, null)).orElse(fallback);
     }
 
     /** {@code faultlens_ai_tokens_total{type,model}} (P08) from the OpenAI usage block. */
@@ -115,7 +124,7 @@ public class AiAnalysisEngine implements AnalysisEngine {
     }
 
     private String systemPrompt() {
-        return "Sen bir backend sistem uzmanisin. Verilen Java/sistem log hatasinin kok nedenini ve cozum onerisini JSON formatinda dondur: {rootCause, suggestion, confidenceScore}";
+        return "Sen bir backend sistem uzmanısın. Verilen Java/sistem log hatasının kök nedenini ve çözüm önerisini JSON formatında döndür: {rootCause, suggestion, confidenceScore}";
     }
 
     private String userPrompt(LogEntryDto entry, LogGroup group) {

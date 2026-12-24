@@ -22,6 +22,9 @@ const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, "type">>(
         ref={ref}
         type={visible ? "text" : "password"}
         hint={capsLock ? t("capsLock") : hint}
+        // Caps Lock changes are announced politely through a persistent live node (the hint text
+        // itself is not a live region, so it never announces twice).
+        liveStatus={capsLock ? t("capsLock") : ""}
         onKeyUp={(e) => {
           trackCaps(e);
           onKeyUp?.(e);
@@ -34,8 +37,8 @@ const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, "type">>(
           <button
             type="button"
             onClick={() => setVisible((v) => !v)}
-            className="btn btn-ghost btn-sm btn-icon"
-            aria-label={visible ? t("hidePassword") : t("showPassword")}
+            className="btn btn-ghost btn-sm btn-icon pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            aria-label={t("showPassword")}
             aria-pressed={visible}
           >
             {visible ? (

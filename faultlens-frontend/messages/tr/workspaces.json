@@ -1,0 +1,239 @@
+{
+  "workspaces": {
+    "loading": "Proje yükleniyor…",
+    "redirecting": "Projeye yönlendiriliyor…",
+    "loadErrorTitle": "Çalışma alanları yüklenemedi",
+    "loadErrorDescription": "Çalışma alanı listeniz alınamadı. Tekrar deneyin.",
+    "notFoundTitle": "Bulunamadı veya erişiminiz yok",
+    "notFoundDescription": "İstediğiniz çalışma alanı veya proje mevcut değil ya da bu projeye erişim yetkiniz yok.",
+    "goToDefaultProject": "Erişilebilir projeye git",
+    "noProjectsTitle": "Erişilebilir proje yok",
+    "noProjectsDescription": "Henüz atanmış bir projeniz yok. Çalışma alanı yöneticinizden bir projeye erişim isteyin.",
+    "switcherLabel": "Proje değiştir",
+    "switcherEmpty": "Proje yok",
+    "switcherSelect": "Proje seçin",
+    "switcherError": "Projeler yüklenemedi",
+    "switcherRetry": "Yeniden dene",
+    "switcherSearch": "Proje ara…",
+    "switcherNoMatch": "Eşleşen sonuç yok",
+    "switcherResults": "{count, plural, =0 {Sonuç yok} other {# sonuç}}",
+    "switcherRecent": "Son kullanılanlar",
+    "newProject": "Yeni proje",
+    "manageProjects": "Projeleri yönet",
+    "workspaceSwitcherLabel": "Çalışma alanı değiştir",
+    "workspaceSearch": "Çalışma alanı ara…",
+    "workspaceResults": "{count, plural, =0 {Sonuç yok} other {# çalışma alanı}}",
+    "workspaceSelect": "Çalışma alanı seçin",
+    "newWorkspace": "Çalışma alanı oluştur",
+    "goToAccount": "Hesap ayarlarına git",
+    "openWorkspace": "Çalışma alanını aç",
+    "roles": {
+      "OWNER": "Sahip",
+      "ADMIN": "Yönetici",
+      "MEMBER": "Üye"
+    },
+    "toast": {
+      "workspaceCreated": "Çalışma alanı oluşturuldu.",
+      "workspaceSaved": "Çalışma alanı kaydedildi.",
+      "workspaceDeleted": "“{name}” çalışma alanı silindi. {days} gün içinde Silinen çalışma alanları bölümünden geri yükleyebilirsiniz.",
+      "workspaceDeletedUntil": "“{name}” çalışma alanı silindi. {date} tarihine kadar Silinen çalışma alanları bölümünden geri yükleyebilirsiniz.",
+      "projectCreated": "Proje oluşturuldu.",
+      "projectSaved": "Proje kaydedildi.",
+      "projectDeleted": "Proje silindi."
+    },
+    "form": {
+      "useSuggestion": "{slug} kısa adını kullan",
+      "errors": {
+        "slugTaken": "“{slug}” kısa adı kullanımda. Başka bir tane deneyin.",
+        "generic": "Kaydedilemedi. Tekrar deneyin."
+      },
+      "suggestionAvailable": "Önerilen kısa ad: {slug}"
+    },
+    "createProject": {
+      "title": "Yeni proje",
+      "description": "“{workspace}” çalışma alanında; kaynakları, anahtarları ve logları kendine ait olur.",
+      "name": "Proje adı",
+      "namePlaceholder": "Ödeme servisi",
+      "slug": "Kısa ad (slug)",
+      "slugHint": "Adres: {path}",
+      "submit": "Projeyi oluştur",
+      "errors": {
+        "QUOTA_EXCEEDED": "Bu çalışma alanı proje limitine ulaştı. İhtiyacınız olmayan bir projeyi silin ya da platform yöneticisinden limiti artırmasını isteyin."
+      }
+    },
+    "createWorkspace": {
+      "title": "Çalışma alanı oluştur",
+      "description": "Ekibiniz için yeni bir çalışma alanı. Sahibi siz olursunuz ve bir varsayılan proje ile başlar.",
+      "name": "Çalışma alanı adı",
+      "namePlaceholder": "Acme Labs",
+      "slug": "Kısa ad (slug)",
+      "slugHint": "Adres: {path}",
+      "submit": "Çalışma alanını oluştur"
+    },
+    "editProject": {
+      "title": "Projeyi düzenle",
+      "name": "Proje adı",
+      "slug": "Kısa ad (slug)",
+      "slugHint": "Adres: {path}",
+      "save": "Kaydet",
+      "slugChangeWarning": "Kısa ad değişirse bu projenin bütün adresleri değişir; eski bağlantılar açılmaz."
+    },
+    "deleteProject": {
+      "title": "“{name}” projesi silinsin mi?",
+      "consequence": "Proje herkes için erişilemez olur ve listelerden kaldırılır.",
+      "effectGone": "Logları, alarmları ve analizleri artık görünmez.",
+      "effectSources": "Kaynakları devre dışı bırakılır, log toplamayı durdurur.",
+      "effectKeys": "API anahtarları iptal edilir; onlarla gelen istekler reddedilir.",
+      "typeName": "Onaylamak için proje adını yazın: {name}",
+      "confirm": "Projeyi sil",
+      "lastProject": "Bir çalışma alanının son projesi silinemez. Önce başka bir proje oluşturun.",
+      "defaultProject": "Kurulumun varsayılan projesi silinemez.",
+      "mismatch": "Yazdığınız ad projenin adıyla aynı değil.",
+      "failed": "Proje silinemedi.",
+      "lastProjectHint": "Silme kapalı: bir çalışma alanının son projesi silinemez.",
+      "typeNameHint": "Silmeyi açmak için projenin adını yazın."
+    },
+    "dangerZone": {
+      "title": "Tehlikeli bölge",
+      "subtitle": "Yüksek etkili çalışma alanı işlemleri.",
+      "deleteTitle": "Bu çalışma alanını sil",
+      "deleteDescription": "Tüm üyeler ve API anahtarları için erişim anında durur. Tüm veriler kalıcı olarak silinmeden önce {days} gün boyunca geri yükleyebilirsiniz.",
+      "deleteButton": "Çalışma alanını sil"
+    },
+    "deleteWorkspace": {
+      "title": "“{name}” çalışma alanı silinsin mi?",
+      "consequence": "Bu işlem tüm üyelerin, API anahtarlarının ve canlı akışların erişimini anında keser.",
+      "effectAccess": "Tüm üyeler, API anahtarları ve bekleyen davetler için erişim anında durur.",
+      "effectRestoreWindow": "Bu çalışma alanını {days} gün boyunca ({date} tarihine kadar) geri yükleyebilirsiniz. Ardından tüm projeler, loglar, alarmlar ve yalnızca bu alana ait personel hesapları kalıcı olarak silinir.",
+      "effectSourcesDisabled": "Tüm log kaynakları anında devre dışı bırakılır ve geri yükleme sonrasında siz yeniden etkinleştirene kadar devre dışı kalır.",
+      "typeName": "Onaylamak için çalışma alanı adını yazın: {name}",
+      "typeNameHint": "Silmeyi açmak için çalışma alanının adını yazın.",
+      "confirm": "Çalışma alanını sil",
+      "mismatch": "Yazdığınız ad çalışma alanının adıyla aynı değil.",
+      "defaultProtected": "Kurulumun varsayılan çalışma alanı silinemez.",
+      "personalProtected": "Kişisel çalışma alanları yalnızca hesabınızı sildiğinizde kaldırılır.",
+      "notFound": "Bu çalışma alanı bulunamadı veya zaten silinmiş.",
+      "failed": "Çalışma alanı silinemedi. Tekrar deneyin."
+    },
+    "deleted": {
+      "title": "Silinen çalışma alanları",
+      "subtitle": "Sahibi olduğunuz ve kalıcı silme öncesinde hâlâ geri yüklenebilen çalışma alanları.",
+      "listTitle": "Geri yüklenebilir çalışma alanları",
+      "count": "{count, plural, =0 {Silinen çalışma alanı yok} other {# silinen çalışma alanı}}",
+      "emptyTitle": "Silinen çalışma alanı yok",
+      "emptyDescription": "Sildiğiniz çalışma alanları {days} günlük bekleme süresi boyunca burada görünür.",
+      "loadErrorTitle": "Silinen çalışma alanları yüklenemedi",
+      "loadErrorDescription": "Silinen çalışma alanı listeniz alınamadı. Tekrar deneyin.",
+      "deletedOn": "Silinme: {date}",
+      "purgeAfter": "{date} sonrasında kalıcı olarak silinir",
+      "restore": "Geri yükle",
+      "restoreAria": "{name} çalışma alanını geri yükle",
+      "sourcesNote": "Bir çalışma alanı geri yüklendikten sonra log kaynakları siz yeniden etkinleştirene kadar devre dışı kalır.",
+      "restoredToast": "“{name}” çalışma alanı geri yüklendi. Kaynakları yeniden etkinleştirene kadar devre dışı kalır.",
+      "restoredBanner": "“{name}” çalışma alanı geri yüklendi. Log kaynakları siz yeniden etkinleştirene kadar devre dışı kalır.",
+      "openRestored": "Çalışma alanını aç",
+      "errors": {
+        "windowPassed": "“{name}” geri yükleme süresi dolduğu veya kalıcı olarak temizlendiği için artık geri yüklenemiyor.",
+        "concurrentChange": "“{name}” şu anda başka bir işlem tarafından güncelleniyor. Birazdan tekrar deneyin.",
+        "failed": "Çalışma alanı geri yüklenemedi. Tekrar deneyin."
+      }
+    },
+    "settings": {
+      "title": "Çalışma alanı ayarları",
+      "subtitle": "{workspace} çalışma alanı ve projeleri.",
+      "sections": "Çalışma alanı bölümleri",
+      "tabs": {
+        "general": "Genel",
+        "projects": "Projeler",
+        "members": "Üyeler",
+        "invitations": "Bekleyen davetler"
+      },
+      "projectCount": "{count, plural, other {# proje}}",
+      "general": {
+        "title": "Genel",
+        "description": "Çalışma alanının adı ve adresi.",
+        "name": "Çalışma alanı adı",
+        "slug": "Kısa ad (slug)",
+        "slugHint": "Adres: {path}",
+        "save": "Değişiklikleri kaydet",
+        "slugChangeWarning": "Kısa ad değişirse çalışma alanının bütün adresleri değişir; eski bağlantılar açılmaz.",
+        "readOnly": "Çalışma alanı ayarlarını yalnızca sahipler ve yöneticiler değiştirebilir."
+      },
+      "projects": {
+        "title": "Projeler",
+        "create": "Yeni proje",
+        "readOnly": "Projeleri yalnızca çalışma alanı sahipleri ve yöneticileri yönetebilir.",
+        "emptyTitle": "Bu çalışma alanında proje yok",
+        "emptyDescription": "Log kaynaklarınız ve API anahtarlarınız bir projede yaşar. İlk projeyi oluşturun.",
+        "open": "{name} projesini aç",
+        "edit": "{name} projesini düzenle",
+        "delete": "{name} projesini sil",
+        "lastProject": "Çalışma alanının son projesi silinemez.",
+        "lastProjectNote": "Çalışma alanının son projesi silinemez.",
+        "defaultProjectNote": "Kurulumun varsayılan projesi silinemez."
+      },
+      "memberCount": "{count, plural, other {# üye}}",
+      "invitationCount": "{count, plural, other {# bekleyen davet}}"
+    },
+    "switcherPrefix": "Proje:",
+    "workspacePrefix": "Çalışma alanı:",
+    "projectRoles": {
+      "ADMIN": "Yönetici",
+      "EDITOR": "Editör",
+      "VIEWER": "İzleyici"
+    },
+    "onboarding": {
+      "eyebrow": "Hoş geldiniz",
+      "title": "Çalışma alanınızı hazırlayın",
+      "subtitle": "Hesabınız ve ilk projeniz oluşturuldu. İsterseniz adlarını şimdi özelleştirebilir veya doğrudan panoya geçebilirsiniz.",
+      "loading": "Çalışma alanınız yükleniyor…",
+      "username": "Kullanıcı adı",
+      "usernameHint": "3–50 karakter; küçük harf veya rakamla başlamalı (a-z, 0-9, ., _, -).",
+      "workspaceSection": "Çalışma alanı",
+      "workspaceName": "Çalışma alanı adı",
+      "workspaceSlug": "Çalışma alanı kısa adı",
+      "workspaceSlugHint": "Adres: {path}",
+      "projectSection": "İlk proje",
+      "projectName": "Proje adı",
+      "projectSlug": "Proje kısa adı",
+      "projectSlugHint": "Adres: {path}",
+      "save": "Kaydet ve devam et",
+      "saving": "Kaydediliyor…",
+      "skip": "Atla",
+      "savedToast": "Çalışma alanınız hazır.",
+      "errors": {
+        "usernameTaken": "Bu kullanıcı adı zaten kullanılıyor.",
+        "reservedUsername": "Bu kullanıcı adı sistem için ayrılmış.",
+        "generic": "Değişiklikler kaydedilemedi. Tekrar deneyin."
+      }
+    },
+    "usage": {
+      "title": "Kullanım",
+      "subtitle": "Bu çalışma alanının limitlerinin ne kadarının kullanıldığı. Yaklaşık dakikada bir yenilenir.",
+      "meters": {
+        "dailyLines": "Bugünkü log satırı",
+        "projects": "Projeler",
+        "members": "Üyeler",
+        "sources": "Kaynaklar"
+      },
+      "numbers": "{used} / {limit}",
+      "numbersUnlimited": "{used}",
+      "numbersUnknown": "— / {limit}",
+      "valueText": "{limit} içinde {used}, {status}",
+      "status": {
+        "calm": "%{percent} kullanıldı",
+        "warning": "%{percent} kullanıldı, dolmak üzere",
+        "full": "Limit doldu",
+        "over": "Limitin üzerinde",
+        "unlimited": "Sınırsız",
+        "unknown": "Sayaç şu an okunamıyor"
+      },
+      "resetsAt": "Sıfırlanma: {time} (00:00 UTC)",
+      "dailyLinesHint": "Bir log kaydının başlayan her 4 KB'ı bir satır sayılır.",
+      "membersHint": "Bekleyen davetler de sayılır.",
+      "linesFull": "Bugünkü log satırı hakkı doldu: log istekleri reddediliyor ve kaynaklar sıfırlanmaya kadar duraklıyor. Toplanan SSH ve dosya kaynakları bu arada yazılanları atlar.",
+      "error": "Kullanım yüklenemedi.",
+      "retry": "Tekrar dene"
+    }
+  }
+}

@@ -4,12 +4,12 @@ import com.faultlens.common.exception.FaultLensException;
 import org.springframework.http.HttpStatus;
 
 /**
- * A push that is refused as a whole, with its HTTP status (400 / 403 / 409 / 413 / 503). Nothing of
- * the request was written.
+ * A push that is refused as a whole, with its HTTP status (400 / 403 / 409 / 413 / 415 / 429 / 503). Except
+ * after a 503, nothing of the request was written.
  */
 public class IngestRejectedException extends FaultLensException {
     private final HttpStatus status;
-    /** Seconds for Retry-After (503 only), or null. */
+    /** Seconds for Retry-After (429 and 503), or null. */
     private final Long retryAfterSeconds;
 
     public IngestRejectedException(HttpStatus status, String code, String message) {
@@ -20,6 +20,11 @@ public class IngestRejectedException extends FaultLensException {
         super(message, code, cause);
         this.status = status;
         this.retryAfterSeconds = retryAfterSeconds;
+    }
+
+    static IngestRejectedException tooManyRecords(int maxRecords) {
+        return new IngestRejectedException(HttpStatus.CONTENT_TOO_LARGE, "TOO_MANY_RECORDS",
+                "At most " + maxRecords + " records per request");
     }
 
     public HttpStatus getStatus() {

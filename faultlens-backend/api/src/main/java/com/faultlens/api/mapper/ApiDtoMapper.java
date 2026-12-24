@@ -48,6 +48,17 @@ public class ApiDtoMapper {
                 .count(group.getCount())
                 .firstSeenAt(group.getFirstSeenAt())
                 .lastSeenAt(group.getLastSeenAt())
+                .sourceId(group.getSourceId())
+                .status(group.getStatus())
+                .resolvedAt(group.getResolvedAt())
+                .resolvedBy(group.getResolvedBy())
+                .ignoreUntil(group.getIgnoreUntil())
+                .regressedAt(group.getRegressedAt())
+                .regressionCount(group.getRegressionCount())
+                .assignee(group.getAssignee())
+                .assignedAt(group.getAssignedAt())
+                .mergedIntoId(group.getMergedIntoId())
+                .mergedAt(group.getMergedAt())
                 .build();
     }
 
@@ -61,6 +72,8 @@ public class ApiDtoMapper {
                 .logEntryId(analysis.getLogEntryId())
                 .rootCause(analysis.getRootCause())
                 .suggestion(analysis.getSuggestion())
+                .rootCauseEn(analysis.getRootCauseEn())
+                .suggestionEn(analysis.getSuggestionEn())
                 .affectedDeployment(analysis.getAffectedDeployment())
                 .confidenceScore(analysis.getConfidenceScore())
                 .engineType(analysis.getEngineType())

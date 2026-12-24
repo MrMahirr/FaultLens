@@ -1,0 +1,351 @@
+{
+  "members": {
+    "errors": {
+      "generic": "That didn't work. Try again in a moment.",
+      "network": "Couldn't reach the server. Check your connection and try again.",
+      "retry": "Try again",
+      "verifyEmailLink": "Verify my e-mail",
+      "rateLimitedWait": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
+      "RATE_LIMITED": "Too many attempts. Wait a little and try again.",
+      "INVITATION_EXISTS": "There is already a pending invitation for this address. Use the “Pending invitations” tab to send it again.",
+      "ALREADY_MEMBER": "This person is already a member of the workspace.",
+      "INVITATION_NOT_FOUND": "The invitation wasn't found; it may have been revoked or accepted. The list has been updated.",
+      "INVITATION_EMAIL_MISMATCH": "This invitation was sent to {email}. Sign in with the account of that address.",
+      "invitationEmailMismatchUnknown": "This invitation was sent to a different e-mail address. Sign in with the account of that address.",
+      "EMAIL_NOT_VERIFIED": "Verify the e-mail address of your account before you accept the invitation.",
+      "ACCOUNT_MANAGED": "A company manages this account; it can't join another workspace, own one, or leave on its own. Talk to your company administrator.",
+      "EMAIL_TAKEN": "This e-mail address is used by another account.",
+      "USERNAME_TAKEN": "That username is taken. Try another one.",
+      "INVALID_TOKEN": "This invitation link is invalid or has already been used.",
+      "TOKEN_EXPIRED": "This invitation has expired. Ask the person who invited you to send it again.",
+      "MAIL_NOT_CONFIGURED": "No mail server is set up on this installation, so invitations can't be sent. Tell your administrator.",
+      "CONCURRENT_CHANGE": "Someone made another change at the same time. Try again.",
+      "COMPANY_WORKSPACE_REQUIRED": "Staff accounts exist only in company workspaces. Convert the workspace to a company workspace first, or invite the person by e-mail.",
+      "ALREADY_COMPANY": "This workspace is already a company workspace.",
+      "PASSWORD_TOO_SHORT": "The password must be at least 8 characters.",
+      "PASSWORD_TOO_LONG": "The password can be at most 72 bytes.",
+      "INVALID_USERNAME": "The username must be 3–50 characters and start with a lowercase letter or digit (a-z, 0-9, ., _, -).",
+      "RESERVED_USERNAME": "This username is reserved for the system.",
+      "INVALID_EMAIL": "Enter a valid e-mail address.",
+      "OWNER_PROTECTED": "Only another owner can act on an owner.",
+      "ADMIN_PROTECTED": "Only an owner can act on an admin.",
+      "LAST_OWNER": "The last owner can't leave, be removed or be demoted. Transfer ownership to another member first.",
+      "NOT_MANAGED": "You can reset a password only for staff accounts the workspace created. People who joined by invitation manage their own password.",
+      "MEMBER_NOT_FOUND": "The member wasn't found; they may have left the workspace. The list has been updated.",
+      "DUPLICATE_PROJECT": "A project can be chosen only once.",
+      "CANNOT_TRANSFER_TO_SELF": "You can't hand ownership to yourself.",
+      "EMPTY_UPDATE": "There is nothing to change.",
+      "ACCESS_DENIED": "You don't have permission to do this.",
+      "WORKSPACE_NOT_FOUND": "The workspace wasn't found, or you no longer have access to it.",
+      "PROJECT_NOT_FOUND": "One of the chosen projects no longer exists. The project list was refreshed; check the selection and try again.",
+      "VALIDATION_FAILED": "Some of what you entered isn't valid. Check the fields.",
+      "PASSWORD_CHANGE_REQUIRED": "Change your temporary password first.",
+      "rateLimitedWaitMinutes": "Too many attempts. Try again in about {minutes, plural, one {# minute} other {# minutes}}.",
+      "rateLimitedWaitHours": "Too many attempts. Try again in about {hours, plural, one {# hour} other {# hours}}.",
+      "QUOTA_EXCEEDED": "This workspace has reached its member limit; open invitations count too. Remove a member or cancel an invitation, or ask the platform administrator to raise the limit.",
+      "QUOTA_EXCEEDED_INVITEE": "This workspace is full, so you cannot join it right now. Ask the person who invited you to make room.",
+      "SUPER_OWNER_PROTECTED": "The account of a super owner cannot be changed, reset or removed by anyone else, and a workspace cannot be handed to one."
+    },
+    "access": {
+      "legend": "Project access",
+      "hint": "The person reaches only the projects you choose here.",
+      "none": "No access",
+      "full": "Full access",
+      "rowLabel": "Access to {project}",
+      "adminNote": "Admins and owners reach every project, so project access is switched off.",
+      "noProjects": "This workspace has no projects yet. You can grant access once a project exists.",
+      "roleHelp": "A viewer reads logs; an editor also changes sources, rules and alarms."
+    },
+    "roleHints": {
+      "ADMIN": "Manages the workspace, its members and every project.",
+      "MEMBER": "Uses only the projects they are given."
+    },
+    "roleField": "Workspace role",
+    "page": {
+      "title": "Members",
+      "subtitle": "The people in the {workspace} workspace and their project access.",
+      "invitationsTitle": "Pending invitations",
+      "redirecting": "Taking you to settings…"
+    },
+    "actions": {
+      "addStaff": "Add staff",
+      "invite": "Invite",
+      "invitePersonal": "Invite a collaborator"
+    },
+    "personalNote": "This is a personal workspace: you can invite people by e-mail. To open staff accounts, the workspace first has to be converted to a company workspace.",
+    "personalNoteOwner": "This is a personal workspace: you can invite people by e-mail. To open staff accounts, convert it to a company workspace in the general settings.",
+    "list": {
+      "label": "Workspace members",
+      "loading": "Loading members…",
+      "loadError": "Couldn't load members",
+      "loadErrorDescription": "We couldn't fetch the member list. Try again.",
+      "emptyTitle": "No other members yet",
+      "emptyDescription": "Invite someone or open a staff account; you decide their project access.",
+      "count": "{count, plural, one {# member} other {# members}}",
+      "columns": {
+        "member": "Member",
+        "role": "Role",
+        "access": "Project access",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "you": "You",
+      "managed": "Company account",
+      "mustChange": "Will change password at first sign-in",
+      "active": "Active",
+      "noEmail": "No e-mail",
+      "pendingEmail": "Not confirmed yet: {email}",
+      "accessAll": "All projects",
+      "accessNone": "No projects",
+      "joined": "Joined {date}",
+      "menu": "Actions for {name}",
+      "menuLabel": "Member actions",
+      "accessItem": "{project} ({role})"
+    },
+    "menu": {
+      "edit": "Edit role and access",
+      "resetPassword": "Reset password",
+      "transfer": "Transfer ownership",
+      "remove": "Remove member",
+      "removeManaged": "Close account and remove",
+      "leave": "Leave workspace",
+      "leaveLastOwner": "Transfer ownership first",
+      "leaveManaged": "Your company manages your account"
+    },
+    "edit": {
+      "title": "Role and access for {name}",
+      "description": "The change applies from the person's next request.",
+      "save": "Save",
+      "saved": "Member updated.",
+      "noChange": "Nothing changed",
+      "hiddenAccess": "This member also has access to projects that are not shown here (the project list may be out of date). That access is kept."
+    },
+    "createStaff": {
+      "title": "Add a staff account",
+      "description": "This opens an account the company manages. We show the temporary password once, when the account is ready; the person chooses a new one at first sign-in.",
+      "username": "Username",
+      "usernameHint": "3–50 characters; start with a lowercase letter or digit (a-z, 0-9, ., _, -).",
+      "email": "E-mail (optional)",
+      "emailHint": "You can leave it empty. If you enter one, it gets a confirmation link; until it is confirmed, they sign in with their username.",
+      "passwordTitle": "Temporary password",
+      "passwordNote": "Generated at random in your browser and shown once when the account is ready; it is never stored.",
+      "submit": "Open the account",
+      "usernameRequired": "Username is required.",
+      "usernameInvalid": "The username must be 3–50 characters and start with a lowercase letter or digit (a-z, 0-9, ., _, -).",
+      "emailInvalid": "Enter a valid e-mail address."
+    },
+    "password": {
+      "readyTitle": "The account for {name} is ready",
+      "resetReadyTitle": "The new password for {name} is ready",
+      "label": "Temporary password",
+      "warning": "This password will not be shown again. Copy it and hand it to the person in a safe way; they will be asked to choose a new one at first sign-in.",
+      "copy": "Copy password",
+      "copied": "Password copied.",
+      "copyFailed": "Couldn't copy. Select the password and copy it by hand.",
+      "done": "I have the password, close",
+      "username": "Username: {username}"
+    },
+    "resetPassword": {
+      "title": "Reset the password of {name}",
+      "description": "A new temporary password is made and the person chooses their own at the first sign-in. Open sessions end shortly (within 15 minutes at most).",
+      "submit": "Reset password"
+    },
+    "invite": {
+      "title": "Invite by e-mail",
+      "titlePersonal": "Invite a collaborator",
+      "description": "The person gets a link that is valid for 7 days. With an account they sign in and accept; without one they create it from the link.",
+      "email": "E-mail address",
+      "emailHint": "The invitation goes to this address; only the account of this address can accept it.",
+      "locale": "Language of the e-mail",
+      "localeTr": "Türkçe",
+      "localeEn": "English",
+      "submit": "Send invitation",
+      "sent": "Invitation sent to {email}.",
+      "emailRequired": "E-mail address is required.",
+      "emailInvalid": "Enter a valid e-mail address."
+    },
+    "invitations": {
+      "label": "Pending invitations",
+      "loadError": "Couldn't load invitations",
+      "loadErrorDescription": "We couldn't fetch the invitation list. Try again.",
+      "emptyTitle": "No pending invitations",
+      "emptyDescription": "Invitations you send show up here until they are accepted or revoked.",
+      "columns": {
+        "invitation": "Invitation",
+        "role": "Role",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "invitedBy": "Invited by {name}",
+      "invitedByGone": "The inviting account is closed",
+      "expires": "Valid until {date}",
+      "sent": "Sent {date}",
+      "status": {
+        "PENDING": "Pending",
+        "EXPIRED": "Expired",
+        "INVITER_REMOVED": "Inviter left"
+      },
+      "hint": {
+        "EXPIRED": "It expired. Send it again to give the person a new link.",
+        "INVITER_REMOVED": "Whoever sent it no longer manages the workspace, so the link doesn't work. Send it again to renew it in your name."
+      },
+      "resend": "Resend",
+      "resendLabel": "Resend the invitation to {email}",
+      "resent": "Invitation sent again to {email}. The earlier link no longer works.",
+      "revoke": "Revoke",
+      "revokeLabel": "Revoke the invitation to {email}",
+      "revokeTitle": "Revoke the invitation to {email}?",
+      "revokeDescription": "The link that was sent stops working. You can invite the person again later.",
+      "revokeConfirm": "Revoke invitation",
+      "revoked": "Invitation revoked.",
+      "access": "Project access"
+    },
+    "remove": {
+      "title": "Remove {name} from the workspace?",
+      "description": "They lose their access to this workspace at once. Their own account and other workspaces are not affected; you can invite them again.",
+      "confirm": "Remove member",
+      "done": "{name} was removed from the workspace.",
+      "managedTitle": "Close the account of {name}?",
+      "managedDescription": "The workspace created this account. Removing it doesn't only end the membership, it closes the account for good.",
+      "managedEffectSignIn": "The account can't sign in again; its open sessions end shortly.",
+      "managedEffectData": "The username and personal details are erased; past actions stay anonymous.",
+      "managedEffectUndo": "This can't be undone.",
+      "managedType": "Type the username to confirm: {username}",
+      "managedConfirm": "Close account and remove",
+      "managedDone": "The account of {name} was closed."
+    },
+    "transfer": {
+      "title": "Transfer ownership to {name}?",
+      "description": "{name} becomes the owner of the workspace and you stay as an admin. To get ownership back, the new owner has to hand it to you.",
+      "effectManaged": "The company manages the account of {name} now. As an owner the account becomes independent of the company: it can't reset the password or close the account any more.",
+      "confirm": "Transfer ownership",
+      "done": "Ownership was transferred to {name}. You are an admin now."
+    },
+    "leave": {
+      "title": "Leave the {workspace} workspace?",
+      "description": "You lose your access to the projects and logs of this workspace at once. To join again you have to be invited again.",
+      "confirm": "Leave",
+      "done": "You left the {workspace} workspace.",
+      "cardTitle": "Leave the workspace",
+      "cardDescription": "If you won't work in this workspace any more, you can leave it yourself.",
+      "button": "Leave workspace",
+      "managedTitle": "Your account is managed by the company",
+      "managedDescription": "{workspace} created this account, so you can't leave the workspace yourself. Ask a workspace administrator to close or remove it."
+    },
+    "convert": {
+      "cardTitle": "Convert to a company workspace",
+      "cardDescription": "In a company workspace you can open staff accounts: the company manages the account and you reset its password.",
+      "button": "Convert to company workspace",
+      "title": "Convert {workspace} to a company workspace?",
+      "description": "The workspace stops being personal and becomes a company workspace.",
+      "effectStaff": "You can open and manage staff accounts.",
+      "effectKept": "Members, projects and logs stay as they are.",
+      "effectUndo": "This can't be undone: a company workspace can never be turned back into a personal one.",
+      "confirm": "Convert to company workspace",
+      "done": "The workspace is a company workspace now."
+    },
+    "home": {
+      "title": "The {workspace} workspace",
+      "noProjectsTitle": "You don't have access to a project yet",
+      "noProjectsDescription": "You are a member of {workspace} but haven't been given a project yet. Ask an administrator for project access; once granted, the projects show up here and in the project menu above.",
+      "noProjectsManager": "This workspace has no projects yet. Create the first one to add log sources.",
+      "openSettings": "Workspace settings",
+      "redirecting": "Taking you to the project…"
+    },
+    "toast": {
+      "staffCreated": "Staff account opened.",
+      "passwordReset": "Password reset."
+    },
+    "invitePage": {
+      "loading": "Checking the invitation…",
+      "eyebrow": "Workspace invitation",
+      "title": "You are invited to {workspace}",
+      "subtitle": "{inviter} invited you as {role}.",
+      "summary": {
+        "workspace": "Workspace",
+        "type": "Type",
+        "inviter": "Invited by",
+        "role": "Your role",
+        "email": "Invited address",
+        "expires": "Valid until"
+      },
+      "type": {
+        "COMPANY": "Company workspace",
+        "PERSONAL": "Personal workspace"
+      },
+      "signIn": {
+        "title": "Sign in to accept",
+        "description": "An account for {email} already exists. After you sign in you come back to this page and accept the invitation yourself.",
+        "button": "Sign in"
+      },
+      "register": {
+        "title": "Create your account",
+        "description": "A new account is opened for {email}. The link counts as proof of the address; you only choose a username and a password.",
+        "username": "Username",
+        "usernameHint": "3–50 characters; start with a lowercase letter or digit (a-z, 0-9, ., _, -).",
+        "password": "Password",
+        "confirmPassword": "Password (again)",
+        "submit": "Create account and join",
+        "registering": "Creating the account…",
+        "alreadyHave": "Already have an account?",
+        "signInInstead": "Sign in"
+      },
+      "accept": {
+        "title": "Accept the invitation",
+        "description": "You join this workspace with your account. Nothing changes until you accept.",
+        "button": "Accept invitation",
+        "signedInAs": "Signed in as {username}",
+        "accepting": "Joining…",
+        "switchAccount": "Continue with another account",
+        "mustChangePassword": "Change your temporary password first. You will come back to this invitation afterwards.",
+        "changePassword": "Change your password",
+        "dismiss": "Not now"
+      },
+      "done": {
+        "title": "You joined {workspace}",
+        "description": "Taking you to the workspace.",
+        "descriptionManual": "You're all set. Use the button below to continue.",
+        "continue": "Open the workspace"
+      },
+      "mismatch": {
+        "title": "This invitation is for another account",
+        "description": "The invitation was sent to {email}, but you are signed in as {username}. Sign in with the account of that address.",
+        "descriptionUnknown": "The invitation was sent to another address, but you are signed in as {username}. Sign in with the account of that address.",
+        "switch": "Switch account"
+      },
+      "unverified": {
+        "title": "Verify your e-mail first",
+        "description": "Your account's e-mail address has to be verified before you can accept the invitation. Once it is, open the link in the invitation e-mail again.",
+        "action": "Go to account settings"
+      },
+      "managed": {
+        "title": "This account can't join",
+        "description": "A company manages this account, so it can't join another workspace. Sign in with the invited address to accept, or ask the person who invited you for a new invitation to a personal address."
+      },
+      "alreadyMember": {
+        "title": "You are a member already",
+        "description": "You already belong to this workspace; you don't need the invitation.",
+        "open": "Go to the dashboard"
+      },
+      "expired": {
+        "title": "The invitation has expired",
+        "description": "This link doesn't work any more. Ask the person who invited you to send the invitation again; you will get a new link."
+      },
+      "invalid": {
+        "title": "The invitation link is invalid",
+        "description": "The link may be wrong, already used or revoked. Ask the person who invited you for a new invitation."
+      },
+      "missing": {
+        "title": "No invitation link found",
+        "description": "You have to arrive here through the link in the invitation e-mail. Make sure you opened the whole link."
+      },
+      "retry": {
+        "title": "Couldn't check the invitation now",
+        "description": "Your link may be fine; we just couldn't reach the server. Try again.",
+        "button": "Try again"
+      },
+      "backToLogin": "Back to sign in",
+      "backToAccount": "Back to account settings"
+    }
+  }
+}

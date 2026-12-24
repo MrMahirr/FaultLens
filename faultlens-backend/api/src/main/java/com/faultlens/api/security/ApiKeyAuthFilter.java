@@ -1,6 +1,5 @@
 package com.faultlens.api.security;
 
-import com.faultlens.api.dto.ErrorEnvelope;
 import com.faultlens.api.service.ApiKeyService;
 import com.faultlens.api.service.ApiKeyService.VerifiedKey;
 import jakarta.servlet.FilterChain;
@@ -10,7 +9,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,7 +23,8 @@ import tools.jackson.databind.ObjectMapper;
  * <p>Unlike a user token a key is confined to its scopes: a request outside them is refused here
  * (403), before Spring Security looks at the URL rules. An invalid, revoked or expired key is a
  * hard 401 rather than "anonymous", so a CI job notices at once. The principal name is
- * {@code api-key:<name>}; authorities are {@code SCOPE_<scope>} only (no role).
+ * {@code api-key:<name>}; authorities are {@code SCOPE_<scope>} only (no role). The request runs in
+ * the project of the key.
  */
 @Component
 public class ApiKeyAuthFilter extends OncePerRequestFilter {
@@ -76,13 +75,14 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
         List<SimpleGrantedAuthority> authorities = key.scopes().stream()
                 .map(ApiKeyScope::authority).map(SimpleGrantedAuthority::new).toList();
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(PRINCIPAL_PREFIX + key.name(), null, authorities));
         if (key.sourceId() != null) {
             request.setAttribute(SOURCE_ATTRIBUTE, key.sourceId());
         }
-        apiKeys.recordUse(key.id(), request.getRemoteAddr());
-        filterChain.doFilter(request, response);
+        apiKeys.recordUse(key, request.getRemoteAddr());
+        // A key belongs to one project; the project header is for users and is not read here.
+        ProjectScopedChain.proceed(
+                new UsernamePasswordAuthenticationToken(PRINCIPAL_PREFIX + key.name(), null, authorities),
+                key.tenant(), request, response, filterChain);
     }
 
     /** The key from the dedicated header, or from a bearer token that has the key format. */
@@ -103,8 +103,6 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
     private void reject(HttpServletResponse response, int status, String code, String message) throws IOException {
         SecurityContextHolder.clearContext();
-        response.setStatus(status);
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        objectMapper.writeValue(response.getWriter(), ErrorEnvelope.of(code, message));
+        SecurityErrors.write(response, objectMapper, status, code, message);
     }
 }

@@ -1,0 +1,625 @@
+{
+  "help": {
+    "ui": {
+      "buttonLabel": "Help: {topic}",
+      "clickForSteps": "Click for steps",
+      "close": "Close help",
+      "stepsHeading": "Steps",
+      "problemsHeading": "Common issues",
+      "relatedHeading": "Related topics",
+      "videoFailed": "The video couldn't load; you can follow the steps below",
+      "openImage": "Open the image full size",
+      "playVideo": "Play video",
+      "playFromStep": "Play from this step: {step}",
+      "roleNotice": {
+        "edit": "Editor permission is required for this action",
+        "delete": "Admin permission is required for this action",
+        "manageUsers": "Admin permission is required to manage users",
+        "manageSystem": "Admin permission is required for system settings",
+        "manageApiKeys": "Admin permission is required for API keys"
+      }
+    },
+    "topics": {
+      "alarm-rule": {
+        "title": "Create an alarm rule",
+        "summary": "Set up an alarm rule that alerts you automatically when a specific error condition occurs.",
+        "steps": {
+          "open": {
+            "title": "Open the rule form and name it",
+            "body": "On the “Alarms and rules” page, click “New rule”. In the form, enter a short descriptive name in “Rule name”."
+          },
+          "type": {
+            "title": "Choose the rule type",
+            "body": "Pick when the alarm should fire from “Rule type”. If you are unsure, start with “New error — an error group not seen before”, which alerts you whenever an unseen error appears."
+          },
+          "condition": {
+            "title": "Set the condition",
+            "body": "Use “Minimum severity” to choose the lowest log importance level that counts. For a threshold rule, set how many logs within a time range trigger an alarm in “Window (minutes)” and “Threshold (count)”; for a pattern rule, enter the text pattern to match in “Pattern (regular expression)”. You can also limit the rule to specific servers or apps under “Sources (all if none selected)”. For example, the pattern Connection refused matches logs containing that phrase. New error and regression rules need no further condition."
+          },
+          "channels": {
+            "title": "Select notification channels",
+            "body": "Check where you want alerts delivered under “Notification channels”; at least one must stay selected. “In-app” only reaches people who have the app open. For “Slack”, “Email” and “Webhook”, each person who should be notified must turn the channel on in their own account: open the user menu, “My account”, then “Notifications”."
+          },
+          "cooldown": {
+            "title": "Set the cooldown",
+            "body": "“Cooldown (minutes)” limits repeats. A threshold rule raises no further alarm during this time; a pattern rule stays quiet for the same error group, but a different error group still raises one. New error and regression rules alarm once per event, so you can leave this setting as it is."
+          },
+          "save": {
+            "title": "Review and add the rule",
+            "body": "Read the “Condition:” summary at the bottom of the form. If it matches what you want, click “Add rule”."
+          }
+        },
+        "problems": {
+          "no-alarm": {
+            "question": "The rule exists, but no alarms arrive",
+            "answer": "First look at the “Alarms” tab. If the alarm is there, only the notification is missing: check that the channel is on and set up under “Notifications” in “My account”. If it is not there, open the “Rules” tab: if the rule is “Inactive”, press “Activate”; if it shows “Not running”, delete it and create it again with a supported pattern. If it is active, check that the logs match your severity and sources and that the error group is not ignored. A new error rule stays silent for errors seen before; a threshold rule waits until the count is reached, and threshold and pattern rules stay silent during their cooldown."
+          }
+        }
+      },
+      "source-choose": {
+        "title": "Choose a source type",
+        "summary": "Pick the right source type based on where your logs live and how they reach FaultLens.",
+        "steps": {
+          "what": {
+            "title": "Understand what a source is",
+            "body": "A source is the application, server or file that feeds logs into FaultLens. Click “New source” on the “Sources” page; selecting any card under “Source type” takes you straight to the settings step."
+          },
+          "push": {
+            "title": "Your app sends its own logs",
+            "body": "Choose “HTTP / OTLP” when your application can send its own logs over standard web requests (HTTP) or using OpenTelemetry (OTLP). You do not need to open remote access to your server, making this the simplest option."
+          },
+          "pull": {
+            "title": "Logs sit on a remote server",
+            "body": "Choose “SSH” when logs are written to a file or container (an isolated package running your app) on another server and FaultLens should read them from there. SSH is a standard encrypted way to connect to a remote server."
+          }
+        },
+        "problems": {
+          "type-missing": {
+            "question": "Docker, Kubernetes or local file is not listed",
+            "answer": "“Docker”, “Kubernetes” and “Local file” collect logs that FaultLens’s own machine can read, so for safety only permitted workspaces see them. Otherwise use “SSH” or “HTTP / OTLP”. Ask your platform administrator (the person who installed FaultLens) if your workspace needs this access."
+          }
+        }
+      },
+      "source-http": {
+        "title": "Add an HTTP / OTLP source",
+        "summary": "Create an HTTP / OTLP source and an ingest key so your application can send logs straight to FaultLens.",
+        "steps": {
+          "type": {
+            "title": "Pick the source type",
+            "body": "Click “New source” on the “Sources” page and select the “HTTP / OTLP” card. Selecting a card moves straight to the settings step."
+          },
+          "name": {
+            "title": "Name the source",
+            "body": "Enter a short, recognizable name for your application in “Source name”. Click “Test and save” to move to the test step; nothing is saved yet."
+          },
+          "test": {
+            "title": "Test and save the source",
+            "body": "Click “Test connection”. Because your application pushes logs itself, there is nothing to connect to—the test succeeds right away and enables “Save”. Click “Save” to create the source and open the connection screen."
+          },
+          "key": {
+            "title": "Create an ingest key",
+            "body": "Your application needs an API key (an ingest key) to authenticate when pushing logs to this source. Click “Create ingest key”. The key stays valid for 365 days and is shown only once, so copy and store it right away."
+          },
+          "send": {
+            "title": "Send a test log",
+            "body": "Open a terminal (the window where you type commands; on Windows use Git Bash) on the machine running your app. Copy the “JSON (curl)” box, paste it, and press Enter; \"accepted\":1 in the reply means it arrived. The “OpenTelemetry Collector” snippet does not fill the key in—set it in the FAULTLENS_API_KEY environment variable (a setting passed to a program from outside)."
+          },
+          "verify": {
+            "title": "Confirm the log arrived",
+            "body": "Click “Done” to close the dialog, then open the “Logs” page from the sidebar. The record you sent appears in the list within a few seconds."
+          }
+        },
+        "problems": {
+          "key-lost": {
+            "question": "I closed the dialog before copying the key, or lost it",
+            "answer": "A key cannot be viewed again. Open “API keys” in the sidebar and click “Revoke” on the old key. Click “New key”, enter a “Name”, and under “Scopes” (what the key may do) untick deployments:write and tick logs:ingest. Pick this source under “Source”, and click “Create key”. Copy the key right away and put it where your app used the old one."
+          },
+          "no-key-button": {
+            "question": "I don’t see the button to create a key",
+            "answer": "Only a project administrator can create an ingest key. Ask an administrator to open “API keys” and create a key with the logs:ingest scope bound to this source, then put the key they give you in place of $FAULTLENS_API_KEY in the command."
+          }
+        }
+      },
+      "source-ssh": {
+        "title": "Add an SSH source",
+        "summary": "Connect securely over SSH to follow a log file or Docker container on a remote server.",
+        "steps": {
+          "type": {
+            "title": "Choose the SSH type",
+            "body": "SSH is a standard encrypted way to connect to a remote server. Click “New source” on the “Sources” page and select the “SSH” card to open the settings form immediately."
+          },
+          "host": {
+            "title": "Enter server details",
+            "body": "Give the source a clear label in “Source name”. In “Host (IP or domain)”, enter the server’s IP (its numeric address) or domain name; fill in its port number in “Port” (usually 22) and the account to sign in with in “Username”."
+          },
+          "auth": {
+            "title": "Set up authentication",
+            "body": "Pick “Private key” or “Password”. A private key is a secret text file used instead of a password: paste its text content into “Private key (PEM / OpenSSH)” rather than a file path. Fill in “Key passphrase (optional)” only if the key is encrypted."
+          },
+          "read": {
+            "title": "Choose what to read",
+            "body": "To follow a file, keep “Log file” selected and enter its full absolute path in “Log file path” (such as /var/log/app.log). To follow a container (an isolated package running an app in Docker), switch to “Docker container” and fill in “Container ID or name”. Then click “Test and save” to open the test step."
+          },
+          "fingerprint": {
+            "title": "Verify the server fingerprint",
+            "body": "Click “Test connection” to view the server’s fingerprint (its unique digital signature). Run the shown command in the server’s own terminal (the window where commands are typed) and compare only the part starting with SHA256: (ignore the rest). Tick “I verified this fingerprint” only if that part matches; without terminal access, ask the server administrator for the value."
+          },
+          "save": {
+            "title": "Test login and save",
+            "body": "Click “Verify & test login”. This test only checks sign-in—it does not check the file path or container name. Once it passes, click “Save”. New lines appear on “Logs” as the app writes them (old lines are not collected). If nothing shows up, check the path or name and the user’s read permission (for a container, membership in the docker group)."
+          }
+        },
+        "problems": {
+          "address-refused": {
+            "question": "The SSH address is refused",
+            "answer": "First check the spelling of the address—an unknown hostname returns the same error. If the address is right, it may be blocked as private: addresses such as 10.x.x.x, 192.168.x.x or localhost are refused by default. Use a public address instead, or push logs from an internal server with “HTTP / OTLP”."
+          },
+          "fingerprint-mismatch": {
+            "question": "I see “Server host key mismatch”",
+            "answer": "Do not tick the confirmation box. A changed fingerprint can mean the server was reinstalled, or that someone is intercepting the connection. Ask the server’s administrator to confirm the real fingerprint before you proceed."
+          }
+        }
+      },
+      "source-host": {
+        "title": "Add a Docker, Kubernetes or local file source",
+        "summary": "Collect logs from Docker or local files on FaultLens’s machine, or from a Kubernetes cluster it can reach.",
+        "steps": {
+          "type": {
+            "title": "Pick the host source type",
+            "body": "Click “New source” on the “Sources” page, then select “Docker”, “Kubernetes” (a system that manages containers across servers) or “Local file”. Clicking a card opens the settings step at once."
+          },
+          "fill": {
+            "title": "Fill in the source settings",
+            "body": "Enter a “Source name”. For “Docker”, fill in “Container ID or name” (the isolated package running your app); “Docker host (optional)” can stay empty. For “Kubernetes”, enter the “Namespace” (a section grouping apps in a cluster). For “Local file”, “Log file path (absolute)” is read only from folders the installation allows (default /var/log). Click “Test and save”."
+          },
+          "test": {
+            "title": "Test the connection",
+            "body": "Click “Test connection”; “Save” stays disabled until the test passes. A passing test does not guarantee that the file name or namespace is spelled right—check the spelling yourself."
+          },
+          "save": {
+            "title": "Save the source",
+            "body": "Once the test passes, click “Save”. The source is added to the list and new lines appear on “Logs”. For older records, set “Time range” to “All time” (old lines of a local file are not collected)."
+          }
+        },
+        "problems": {
+          "type-missing": {
+            "question": "Docker, Kubernetes or local file is not listed",
+            "answer": "These three types collect logs that FaultLens’s own machine can read, so for safety only permitted workspaces see them. Otherwise use “SSH” for remote servers or “HTTP / OTLP” for applications that push their own logs. Ask your platform administrator (the person who installed FaultLens) if your workspace needs this access."
+          }
+        }
+      },
+      "alarm-triage": {
+        "title": "Review and resolve an alarm",
+        "summary": "Read an incoming alarm’s message, acknowledge it, fix the underlying issue and close the record.",
+        "steps": {
+          "read": {
+            "title": "Open the alarm and read its message",
+            "body": "Open “Alarms” from the sidebar; the “Alarms” tab opens by default. Long messages are cut short in the table, so click the row you want to inspect. The dialog shows the full “Message”, its severity, its current status and when it triggered."
+          },
+          "ack": {
+            "title": "Acknowledge the alarm",
+            "body": "To show your team you are on it, click the hand icon (“Acknowledge”) in the “Actions” column. The status becomes “Acknowledged”. The button appears only on “Active” alarms, and only for people who are “Editor” or “Admin” in the project."
+          },
+          "fix": {
+            "title": "Find and fix the cause",
+            "body": "Note a few distinctive words from the “Message” in the alarm window. Open “Logs” in the sidebar, type those words into “Search messages…” and click a matching entry to read its details. If nothing appears, change the time range to “Last 7 days”. Then fix the problem in your app or server."
+          },
+          "resolve": {
+            "title": "Mark the alarm as resolved",
+            "body": "Once the issue is fixed, return to the “Alarms” tab and click the check-icon “Resolve” button in the “Actions” column. It works on both “Active” and “Acknowledged” alarms, sets the status to “Resolved”, records the resolution time and keeps the alarm in history."
+          }
+        },
+        "problems": {
+          "delete-or-resolve": {
+            "question": "Should I use “Delete” instead of “Resolve”?",
+            "answer": "Use “Resolve” for normal work. It closes the alarm while keeping the record in “Alarm history” so you can review past incidents later. The trash-icon “Delete” button is only available to project administrators and removes the record permanently; a deleted alarm cannot be brought back."
+          }
+        }
+      },
+      "logs-search": {
+        "title": "Search and follow logs live",
+        "summary": "Search log messages, narrow results with filters, inspect full details and follow new entries live.",
+        "steps": {
+          "text": {
+            "title": "Type text in the search box",
+            "body": "Open “Logs” from the sidebar. Type part of the error message into “Search messages…”. The list updates by itself when you stop typing, and capital or small letters make no difference."
+          },
+          "narrow": {
+            "title": "Narrow by time range, source and severity",
+            "body": "If there are too many results, pick a time range in the list next to the search box (it starts at “Last 24 hours”) and a source in the list beside it. To see a single level, click one of the “Severity” buttons below; ERROR means an error and CRITICAL a serious one."
+          },
+          "detail": {
+            "title": "Click a row to inspect its details",
+            "body": "Click any row to open the side panel. Under “Details” you see the time, source, full “Message”, “Stack trace” (error call trace, if present) and “Root cause and analysis”. Switch to “Context” to read lines from the same source and pod (running app unit) logged just before and after it."
+          },
+          "live": {
+            "title": "Follow new logs live",
+            "body": "To see new entries without reloading, click “Go live”. Entries that match your filters are added at the top of the first page. Click “Pause” to stop."
+          }
+        },
+        "problems": {
+          "no-results": {
+            "question": "No logs show up",
+            "answer": "First check the time range: the page shows “Last 24 hours” by default, so switch to “Last 7 days” or “All time” to find older entries. If a severity, source or search filter is active, click “Clear” on the filter bar to reset everything. If the list is still empty, check “Sources” to make sure a source is connected."
+          }
+        }
+      },
+      "group-triage": {
+        "title": "Triage error groups",
+        "summary": "Assign repeating errors to a teammate, resolve them once fixed or mute them for a chosen period.",
+        "steps": {
+          "what": {
+            "title": "Open an error group",
+            "body": "Open “Logs” from the sidebar and switch to the “Error groups” tab at the top. Repeats of the same error are collected into a single row here. The list shows “Unresolved” groups by default; click any row to open its recent entries, notes and timeline."
+          },
+          "assign": {
+            "title": "Assign the group to someone",
+            "body": "On the group’s page, pick the person who will handle this error from “Assignee”. Choose “Unassigned” to remove them. If that person has this project open in FaultLens at that moment, they see a notification on screen."
+          },
+          "resolve": {
+            "title": "Resolve the group once fixed",
+            "body": "When the error is fixed, click “Resolve” on the row or at the top of the group’s page to move it to the “Resolved” tab. If a newer log for the same error arrives after it was resolved, the group reopens as “Unresolved” on its own and is marked as a regression (an error that came back)."
+          },
+          "ignore": {
+            "title": "Ignore noisy errors for a period",
+            "body": "For a known error you do not want alerts for right now, click “Ignore” and pick “Ignore for 1 hour”, “Ignore for 24 hours”, “Ignore for 7 days” or “Ignore until I reopen it”. Logs are still stored, but the group raises no alarms or automatic analyses; timed ignores reopen once a new log arrives after expiry."
+          }
+        },
+        "problems": {
+          "wrong-click": {
+            "question": "I clicked “Resolve” or “Ignore” by mistake",
+            "answer": "Click “Undo” in the notification at the bottom right within 6 seconds to put the group back. If it has gone, open the “Resolved” or “Ignored” tab, find the group and click “Reopen”."
+          }
+        }
+      },
+      "group-merge": {
+        "title": "Merge two error groups",
+        "summary": "Combine two groups of the same error so all new occurrences are collected in one place.",
+        "steps": {
+          "when": {
+            "title": "Make sure both groups are the same error",
+            "body": "Open “Logs” and switch to “Error groups”. Compare the two groups’ messages to make sure they are the same error, because only a project administrator can undo a merge. Then open the group you no longer want to use and click “Merge” near the top."
+          },
+          "pick": {
+            "title": "Choose the target group",
+            "body": "In “Merge into another group”, pick the group that should receive new entries from “Target group”; the list holds the 100 most recently seen unmerged groups. If the target is older and not listed, enter its number in “…or the group number”."
+          },
+          "confirm": {
+            "title": "Confirm the merge",
+            "body": "Click “Merge” at the bottom of the dialog. From now on, new entries for this group go to the target group and this group disappears from the “Error groups” list. Past entries stay where they are, and any groups already merged into this one are automatically re-pointed to the new target."
+          },
+          "undo": {
+            "title": "Undo a merge if needed",
+            "body": "Only a project administrator can undo a merge. Within 6 seconds of merging, click “Undo” in the notification. After that, if you are still on the merged group’s page, click “Unmerge” near the top, then “Unmerge” again to confirm. If you have left the page, see the question below."
+          }
+        },
+        "problems": {
+          "no-undo": {
+            "question": "I don’t see “Undo” or “Unmerge”",
+            "answer": "Only a project administrator can undo a merge. The administrator opens the target group and finds the merged group’s number under “Timeline”. In the browser’s address bar, they replace the number at the end of the address with that one and press Enter. On the page that opens, they click “Unmerge”, then “Unmerge” again to confirm."
+          }
+        }
+      },
+      "dashboard": {
+        "title": "Read the Overview page",
+        "summary": "Check last-hour error volume, severity counts, the live error stream and source health on one screen.",
+        "steps": {
+          "stats": {
+            "title": "Read the top summary cards",
+            "body": "Open “Overview” from the sidebar. The top cards show “Errors · last hour” (warning, error and critical entries: WARN, ERROR, CRITICAL), “Connected sources” (connected / total), “Error groups” (distinct errors, repeats counted once) and “Analyses” (total number of analyses)."
+          },
+          "severity": {
+            "title": "Check the severity breakdown",
+            "body": "“Severity breakdown” shows log counts from the last hour by level (from CRITICAL down to TRACE) along with the total at the top right. It refreshes automatically every 30 seconds and stays empty if no logs arrived in the last hour."
+          },
+          "feed": {
+            "title": "Watch the live error stream",
+            "body": "When opened, “Live stream” shows ERROR entries from the last 24 hours. While the badge reads “Live”, new ERROR and CRITICAL entries are added at the top; to find older CRITICAL entries, use “Logs”. Click a row to open that entry’s details."
+          },
+          "health": {
+            "title": "Check source health",
+            "body": "“Source health” displays up to 6 sources with their type, last log time and status (“Connected”, “Warning” or “Disconnected”). Click “All sources” at the top right to view every source or troubleshoot a disconnected one."
+          }
+        },
+        "problems": {
+          "all-empty": {
+            "question": "Everything is empty or shows zero",
+            "answer": "With no source yet, use “Add source” in “Source health” (“Editor” or “Admin”). If you have one, check on “Sources” that it shows “Connected”; an “HTTP / OTLP” source shows “Connected” even before logs arrive, so check its last log time (— means your app is not sending logs). The error count and “Severity breakdown” cover only the last hour; for older entries, pick a longer period than “Last 24 hours” on “Logs”."
+          }
+        }
+      },
+      "analyses": {
+        "title": "Review error analyses",
+        "summary": "Check the probable root cause, confidence score and fix suggestion for serious errors, or analyse again.",
+        "steps": {
+          "what": {
+            "title": "Understand analysis cards",
+            "body": "Open “Analyses” from the sidebar. When an ERROR or CRITICAL log arrives, FaultLens automatically checks its probable root cause (the underlying reason) at most once an hour per error group. Each card shows whether the “Rule-based” or “AI” (artificial intelligence) engine produced it and a short “Root cause summary”."
+          },
+          "confidence": {
+            "title": "Check the confidence score",
+            "body": "The “Confidence” bar and percentage at the top right of each card show how sure FaultLens is about the cause it found. Below 70%, a “Review” label appears beside it; in that case check the logs yourself as well."
+          },
+          "suggestion": {
+            "title": "Open details for the suggestion and fix",
+            "body": "Cards show only a short summary; click “Details” at the bottom of a card to read the full “Root cause” and, when available, “Suggestion and fix”. If the error looks tied to a recent release, the dialog also shows an “Affected deployment” notice."
+          },
+          "again": {
+            "title": "Run the analysis again if needed",
+            "body": "To re-evaluate an error group, click the circular-arrow “Analyse again” button next to “Details”. It is shown only to people who are “Editor” or “Admin” in the project, for analyses linked to an error group, is limited to 30 manual runs per hour per project and adds a new analysis entry to the list."
+          }
+        },
+        "problems": {
+          "list-empty": {
+            "question": "The analyses list is empty",
+            "answer": "Only ERROR and CRITICAL entries are analysed. If a single source is selected at the top right, switch to “All sources”. Error groups marked “Ignored” are not analysed either. If none of these is the reason, check on “Sources” that your source is connected."
+          }
+        }
+      },
+      "api-key": {
+        "title": "Create an API key",
+        "summary": "Create a scoped API key so applications and automation tools can connect to FaultLens safely.",
+        "steps": {
+          "open": {
+            "title": "Open the new key form",
+            "body": "An API key is a secret access token that lets external apps and automation tools talk to FaultLens without a personal sign-in. Open “API keys” in the sidebar (only project admins see it) and click “New key”."
+          },
+          "name": {
+            "title": "Name the key",
+            "body": "In “Name”, enter a short label showing which app or tool uses this key. That makes it easy to recognize later when reviewing or revoking keys in the list."
+          },
+          "scope": {
+            "title": "Pick only the scopes needed",
+            "body": "“Scopes” set what the key may do. deployments:write (recording releases) comes ticked; untick it if you do not need it. To send logs from your app, tick logs:ingest and choose the source in the “Source” list that appears."
+          },
+          "expiry": {
+            "title": "Choose how long it stays valid",
+            "body": "Pick an expiration period under “Validity” (the default is “1 year”). Expired keys stop working automatically. For safety, prefer a limited period over “No expiry” unless a non-expiring key is strictly required."
+          },
+          "copy": {
+            "title": "Create and copy the key right away",
+            "body": "Click “Create key”. For security, the full key is shown only once in this dialog; click “Copy” and store it somewhere safe. Once you have saved it, click “I copied it, close”."
+          }
+        },
+        "problems": {
+          "no-source": {
+            "question": "No source appears when I tick logs:ingest",
+            "answer": "The logs:ingest scope only works with “HTTP / OTLP” sources; SSH or Docker sources are not listed here. Open “Sources” in the sidebar, click “New source” to add an “HTTP / OTLP” source in this project, then return and create the key."
+          },
+          "leaked": {
+            "question": "A key was leaked or lost",
+            "answer": "On “API keys”, click the bin icon (“Revoke”) on the key’s row, then press “Revoke key” in the confirmation. This cannot be undone, and requests using the old key are rejected right away. Then create a new key and put it in place of the old one in your app or tool."
+          }
+        }
+      },
+      "deployment-add": {
+        "title": "Record a deployment",
+        "summary": "Log new releases so you can see from the timeline which version errors started after.",
+        "steps": {
+          "why": {
+            "title": "Open the Deployments page",
+            "body": "A deployment is a release of a new version of your application. Recording each release helps you spot which update introduced new errors. Open “Deployments” in the sidebar and click “New deployment” at the top right (when the list is empty, “Add a deployment” opens the same form)."
+          },
+          "form": {
+            "title": "Fill in the release details",
+            "body": "Enter the application name in “Service name” and the release tag in “Version” (for example v2.3.1). Under “Environment”, choose where it went live: “Production” (live), “Staging” (pre-release) or “Development”. “Save” stays disabled until all three fields are filled."
+          },
+          "save": {
+            "title": "Save and inspect logs after it",
+            "body": "Click “Save”. The record is added to the top of the timeline with the current time and your username. On any entry, “Logs since this deploy” opens “Logs” filtered from the moment that version went live."
+          },
+          "ci": {
+            "title": "Connect your release pipeline (optional)",
+            "body": "This step is for whoever maintains your release pipeline (the system that releases your app automatically, such as GitHub Actions). They click “Copy command”, add it to the pipeline and replace the samples my-service, v1.0.0 and PRODUCTION with the real service, version and environment. They also save an API key with the deployments:write scope as the pipeline secret FAULTLENS_API_KEY."
+          }
+        },
+        "problems": {
+          "ci-401": {
+            "question": "The CI request fails with 401 or 403",
+            "answer": "A 401 error means FAULTLENS_API_KEY is missing, mistyped, revoked or expired—check the secret in your CI tool and the key’s status on “API keys”. A 403 error means the key is valid but lacks the deployments:write scope; ask a project admin to create a key with that scope and update the secret."
+          }
+        }
+      },
+      "notify-slack": {
+        "title": "Set up Slack notifications",
+        "summary": "Connect a Slack channel so FaultLens posts alarm messages there automatically.",
+        "steps": {
+          "slack": {
+            "title": "Create an Incoming Webhook in Slack",
+            "body": "Open api.slack.com/apps in your browser. Create an app with Create New App, open Incoming Webhooks and switch it on, then use Add New Webhook to Workspace to pick the channel that should receive messages. Copy the address that starts with https://hooks.slack.com/services/. If you are not allowed to, ask your Slack administrator."
+          },
+          "toggle": {
+            "title": "Turn Slack notifications on",
+            "body": "In FaultLens, click “My account” in the sidebar and open the “Notifications” tab. Turn on the switch at the right of the “Slack” row. The choice is saved at once and the address box appears below it."
+          },
+          "url": {
+            "title": "Paste the webhook address",
+            "body": "Paste the address you copied from Slack into “Slack webhook URL”. It is stored encrypted on the server, and for security only Slack addresses starting with https://hooks.slack.com/ are accepted."
+          },
+          "save": {
+            "title": "Save the address",
+            "body": "Click “Save changes” at the top right. Turning the switch on does not save the address by itself—your Slack URL is stored only when you click this button."
+          },
+          "test": {
+            "title": "Send a test message",
+            "body": "Click “Send test message” and check your Slack channel to confirm the test message arrived."
+          }
+        },
+        "problems": {
+          "no-message": {
+            "question": "Test messages arrive, but real alarms do not",
+            "answer": "Check the “Rules” tab on “Alarms”: confirm the rule is “Active” and lists “Slack” in the “Channels” column. If “Slack” is not listed, create a rule with “New rule” and select “Slack”. Also make sure your own “Slack” switch under “My account” → “Notifications” is on, the address was saved with “Save changes”, and you have access to that project."
+          }
+        }
+      },
+      "notify-webhook": {
+        "title": "Set up webhook notifications",
+        "summary": "Connect a webhook so FaultLens sends alarms automatically to your own app or automation tool.",
+        "steps": {
+          "endpoint": {
+            "title": "Prepare an endpoint and open Notifications",
+            "body": "A webhook is a web address that FaultLens sends information to when an alarm fires. Get this address from your developer or your automation tool. It must start with https://, be reachable from the internet, accept a JSON POST request (data sent to it) and answer with a 2xx success code."
+          },
+          "toggle": {
+            "title": "Turn Webhook notifications on",
+            "body": "On the “Notifications” tab, switch on the toggle next to “Webhook”. The switch saves right away and reveals the address field below it."
+          },
+          "url": {
+            "title": "Enter the webhook address",
+            "body": "Paste your https:// address into “Webhook URL”. The fields included in the request body are shown in the note under the input; your address is stored encrypted on the server."
+          },
+          "save": {
+            "title": "Save your changes",
+            "body": "Click “Save changes” at the top right. Flipping the switch alone does not store the URL; when you save, FaultLens checks that the address is a public https:// URL."
+          },
+          "test": {
+            "title": "Send a test request",
+            "body": "Click “Send test request”. FaultLens sends a sample alarm request and confirms success if your endpoint answers with a 2xx status within 10 seconds. For real alarms, the alarm rule must also have “Webhook” selected."
+          }
+        },
+        "problems": {
+          "address-refused": {
+            "question": "The webhook address is refused",
+            "answer": "For security, plain http:// addresses, URLs containing credentials, and local or private network addresses (such as localhost, .internal, 10.x.x.x or 192.168.x.x) are refused by default. Use a valid public https:// address that does not rely on redirects. If you need to reach an internal address, contact your platform administrator."
+          }
+        }
+      },
+      "notify-email": {
+        "title": "Set up email notifications",
+        "summary": "Prepare your verified account email address so FaultLens can send alarm emails to your inbox.",
+        "steps": {
+          "address": {
+            "title": "Make sure your account has an email address",
+            "body": "Click “My account” in the sidebar and open the “Account” tab. If “Email address” is empty, enter your address and your “Current password”, then click “Save details”. If the field is greyed out, create a password first using the “Set a password” link. A new address is not used until you confirm it in the next step."
+          },
+          "verify": {
+            "title": "Verify your email address",
+            "body": "Alarm emails go only to a “Verified” address. If yours shows “Unverified”, click “Send verification e-mail”, open the link in the email and press “Confirm my e-mail” on the page that opens. If you have just added the address, the button on that page is called “Confirm e-mail change”; pressing it is enough."
+          },
+          "toggle": {
+            "title": "Keep email notifications switched on",
+            "body": "Switch to the “Notifications” tab and make sure the “Email” toggle is on. It is enabled by default for new accounts, and flipping it saves immediately without clicking “Save changes”. For real alarms, the alarm rule must also have “Email” selected."
+          },
+          "test": {
+            "title": "Send a test email",
+            "body": "Click “Send test email” inside the “Email” card (the button stays disabled until your address is verified). Check your inbox—and spam folder if needed—to confirm it arrived."
+          }
+        },
+        "problems": {
+          "no-smtp": {
+            "question": "I see a warning that SMTP is not configured",
+            "answer": "SMTP is the mail server FaultLens uses to send emails, and it can only be set up on the server. Ask your platform administrator (the person who runs FaultLens) to configure SMTP_HOST and the mail settings. Meanwhile, you can use “Slack”, “Webhook” or “Browser notifications” on the “Notifications” tab."
+          }
+        }
+      },
+      "member-invite": {
+        "title": "Invite a member",
+        "summary": "Invite someone to your workspace by e-mail and choose which projects they can access.",
+        "steps": {
+          "open": {
+            "title": "Open the invite dialog",
+            "body": "Open “Workspace settings” from the sidebar and go to the “Members” tab (only owners and admins see this tab). Click “Invite” in a company workspace, or “Invite a collaborator” in a personal one."
+          },
+          "email": {
+            "title": "Enter the e-mail address",
+            "body": "Type the person’s address in “E-mail address”. The invitation link goes only to that address and can only be accepted by the account that owns it."
+          },
+          "role": {
+            "title": "Choose role and project access",
+            "body": "Pick “Member” or “Admin” under “Workspace role”. An “Admin” gets full access to every project. For a “Member”, set each project under “Project access” to “No access”, “Viewer” (read-only) or “Editor” (can make changes)."
+          },
+          "send": {
+            "title": "Send the invitation",
+            "body": "Adjust “Language of the e-mail” if needed and click “Send invitation”. The link stays valid for 7 days; existing accounts sign in to accept, and new users create an account from the link. Manage open invites under “Pending invitations” with “Resend” or “Revoke”."
+          }
+        },
+        "problems": {
+          "other-address": {
+            "question": "The invitation cannot be accepted with another e-mail address",
+            "answer": "Only the account with the invited address can accept. If they are signed in to another account, they should click “Switch account” on the invite page. If their address is unverified, they verify it under “My account”, “Account” tab. Company-managed accounts cannot join. If you typed the wrong address, click “Revoke” and send a new invitation."
+          }
+        }
+      },
+      "staff-create": {
+        "title": "Add a staff account",
+        "summary": "Create a company-managed staff account with a one-time temporary password in your company workspace.",
+        "steps": {
+          "open": {
+            "title": "Open the staff account form",
+            "body": "Staff accounts are available only in company workspaces. Open “Workspace settings” in the sidebar, go to “Members”, and click “Add staff”. In a personal workspace, the owner can switch via “Convert to company workspace” under “General” (this cannot be undone)."
+          },
+          "username": {
+            "title": "Enter username and optional e-mail",
+            "body": "Enter a name of 3–50 characters in “Username”. Use English letters, digits, dots, underscores and hyphens; spaces and accented letters are rejected. “E-mail (optional)” may stay empty. If you add an address, a confirmation link is sent; until it is confirmed, the person signs in with the username."
+          },
+          "access": {
+            "title": "Set role and project access",
+            "body": "Choose “Member” or “Admin” under “Workspace role”. An “Admin” reaches every project automatically. For a “Member”, set each project under “Project access” to “No access”, “Viewer” (read-only) or “Editor” (can make changes)."
+          },
+          "password": {
+            "title": "Create the account and share the password",
+            "body": "Click “Open the account”. Your browser generates a temporary password and shows it only once. Click “Copy password”, send it along with the username through a secure channel, then click “I have the password, close”. The person must pick a new password at first sign-in."
+          }
+        },
+        "problems": {
+          "password-lost": {
+            "question": "I closed the dialog before copying the password, or the person forgot it",
+            "answer": "The old password cannot be shown again. On the “Members” tab, click the three dots (⋯) on the person’s row, choose “Reset password” and confirm. A new temporary password is shown once; open sessions end within 15 minutes. This is available only for company-created accounts, and only an “Owner” can reset an “Admin”."
+          }
+        }
+      },
+      "member-roles": {
+        "title": "Member roles and project access",
+        "summary": "Choose a member’s workspace role and what they are allowed to do in each project.",
+        "steps": {
+          "workspace": {
+            "title": "Choose the workspace role",
+            "body": "Open “Workspace settings” and the “Members” tab. On the member’s row, click the three dots (⋯) and choose “Edit role and access”. Under “Workspace role”, pick “Admin” (manages everything) or “Member” (sees only assigned projects). The owner role cannot be changed here."
+          },
+          "project": {
+            "title": "Set per-project access",
+            "body": "When “Workspace role” is “Member”, choose a level for each project under “Project access”. “No access” hides the project; “Viewer” reads logs and analyses only; “Editor” also manages sources, alarm rules, deployments and error groups. An “Admin” automatically gets “Full access” to every project."
+          },
+          "least": {
+            "title": "Keep access minimal and save",
+            "body": "Grant only the permissions each person needs: give people who only monitor logs the “Member” workspace role and “Viewer” on their projects. Save “Editor” and “Admin” for people who need to make changes. Click “Save” when done; the update applies from the member’s next request."
+          }
+        },
+        "problems": {
+          "project-hidden": {
+            "question": "A member cannot see a project or sees no projects at all",
+            "answer": "Anyone with the “Member” role only sees projects explicitly granted to them, and new projects are not added to existing members automatically. Under “Workspace settings” and “Members”, click the three dots (⋯) on that person’s row, choose “Edit role and access”, set the project to “Viewer” or “Editor”, and click “Save”. Note that only an “Owner” can edit another “Admin”."
+          }
+        }
+      },
+      "project-create": {
+        "title": "Create a project",
+        "summary": "Create a new project to keep logs, sources and API keys separate for each application or environment.",
+        "steps": {
+          "why": {
+            "title": "Know what a project separates",
+            "body": "Each project has its own sources, API keys, logs, alarms and analyses, and you can grant member access project by project. Manage projects from the “Projects” tab inside “Workspace settings” in the sidebar."
+          },
+          "open": {
+            "title": "Open the new project form",
+            "body": "Click “New project” on the “Projects” tab. You can also reach “New project” at the bottom of the project menu in the top bar; only workspace “Owner” and “Admin” roles see it."
+          },
+          "name": {
+            "title": "Name the project",
+            "body": "Enter a clear name in “Project name”. “Short name (slug)” is the name shown in the project’s web address and fills in as you type. You may change it using lowercase letters, digits and hyphens (3–40 characters). If that short name is taken, click the suggestion button that appears under the field."
+          },
+          "save": {
+            "title": "Create the project",
+            "body": "Click “Create project”. FaultLens creates the project and opens it right away. Workspace owners and admins have immediate access; for other members, grant access to the new project under the “Members” tab."
+          }
+        },
+        "problems": {
+          "last-project": {
+            "question": "The delete button for a project is disabled or refuses deletion",
+            "answer": "A workspace must always have at least one project, so its last remaining project cannot be deleted—create another project first if you want to remove it. In addition, the installation’s default project can never be deleted. Only workspace “Owner” and “Admin” roles can delete a project, and they must type its name to confirm."
+          }
+        }
+      }
+    }
+  }
+}

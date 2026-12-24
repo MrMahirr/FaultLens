@@ -17,6 +17,7 @@ export interface ApiKey {
   /** HTTP source of a logs:ingest key. */
   sourceId: number | null;
   createdBy: string | null;
+  createdByDeleted?: boolean;
   createdAt: string;
   expiresAt: string | null;
   lastUsedAt: string | null;

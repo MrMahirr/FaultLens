@@ -1,0 +1,16 @@
+{
+  "platform": {
+    "title": "Platform",
+    "subtitle": "The installation itself: system settings and every user account.",
+    "sections": "Platform sections",
+    "tabs": {
+      "system": "System",
+      "users": "Users"
+    },
+    "forbidden": {
+      "title": "Platform administrators only",
+      "description": "This page holds settings that affect the whole installation; accounts that are not platform administrators cannot see it.",
+      "action": "Back to my account"
+    }
+  }
+}

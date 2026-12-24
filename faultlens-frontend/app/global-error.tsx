@@ -1,15 +1,16 @@
 "use client";
 
+import { DEFAULT_THEME } from "@/shared/lib/theme";
 import "./globals.css";
 
 /**
  * Replaces the root layout when it fails, so there is no i18n provider or theme script here:
- * the text is short and bilingual, shown in the default (dark) theme.
+ * the text is short and bilingual, shown in the default theme.
  */
 export default function GlobalError({ error, retry }: { error: unknown; retry?: () => void }) {
   const digest = error instanceof Error ? (error as Error & { digest?: string }).digest : undefined;
   return (
-    <html lang="tr" data-theme="dark">
+    <html lang="tr" data-theme={DEFAULT_THEME}>
       <body className="min-h-screen grid place-items-center p-6">
         <title>FaultLens</title>
         <main className="empty max-w-md" role="alert">

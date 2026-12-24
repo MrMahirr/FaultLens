@@ -22,11 +22,11 @@ import org.springframework.stereotype.Component;
 public class SpringBootLogParser implements LogParser {
     private static final Pattern SPRING_BOOT = Pattern.compile(
             "^(\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}[.,]\\d{3,9}(?:Z|[+-]\\d{2}:?\\d{2})?)"
-                    + "\\s+(ERROR|WARN|INFO|DEBUG|TRACE)"
-                    + "\\s+(?:\\d+\\s+---\\s+)?"
-                    + "(?:\\[([^\\]]*)]\\s*)?"
-                    + "(?:\\[([^\\]]*)]\\s*)?"
-                    + "([^\\s:][^:]*?)?\\s*:\\s(.*)$");
+                    + "\\s++(ERROR|WARN|INFO|DEBUG|TRACE)"
+                    + "\\s++(?:\\d++\\s++---\\s++)?"
+                    + "(?:\\[([^\\]]*+)]\\s*+)?"
+                    + "(?:\\[([^\\]]*+)]\\s*+)?"
+                    + "([^\\s:][^:]*+)?:\\s(.*+)$");
 
     /**
      * Detects Spring Boot log lines (first line of the event).
@@ -34,7 +34,7 @@ public class SpringBootLogParser implements LogParser {
     @Override
     public boolean supports(LogEventDto event) {
         String firstLine = firstLine(text(event));
-        return firstLine != null && SPRING_BOOT.matcher(firstLine).matches();
+        return firstLine != null && SPRING_BOOT.matcher(LogTextLimit.prefixForParse(firstLine)).matches();
     }
 
     /**
@@ -44,7 +44,8 @@ public class SpringBootLogParser implements LogParser {
     public ParsedLog parse(LogEventDto event) {
         String text = text(event);
         String firstLine = firstLine(text);
-        Matcher matcher = firstLine == null ? null : SPRING_BOOT.matcher(firstLine);
+        String sample = LogTextLimit.prefixForParse(firstLine);
+        Matcher matcher = sample == null ? null : SPRING_BOOT.matcher(sample);
         if (matcher == null || !matcher.matches()) {
             return new ParsedLog(text, null, Severity.INFO, Map.of("format", "spring-boot"));
         }
@@ -54,7 +55,8 @@ public class SpringBootLogParser implements LogParser {
         String application = second == null ? "" : first;
         String thread = second == null ? first : trim(second);
         String logger = trim(matcher.group(5));
-        String message = trim(matcher.group(6));
+        // Slice from the full firstLine and full text so long messages and stack traces are never shortened.
+        String message = trim(firstLine.substring(matcher.start(6)));
         String rest = text.length() > firstLine.length() ? text.substring(firstLine.length()).strip() : "";
         return new ParsedLog(message, rest.isEmpty() ? null : rest, Severity.fromString(matcher.group(2)), Map.of(
                 "format", "spring-boot",

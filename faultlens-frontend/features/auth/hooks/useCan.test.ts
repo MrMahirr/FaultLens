@@ -18,9 +18,12 @@ describe("can", () => {
   it("mirrors the backend role matrix", () => {
     expect(can("ADMIN", "delete")).toBe(true);
     expect(can("ADMIN", "manageUsers")).toBe(true);
+    expect(can("ADMIN", "manageApiKeys")).toBe(true);
     expect(can("EDITOR", "edit")).toBe(true);
     expect(can("EDITOR", "delete")).toBe(false);
     expect(can("EDITOR", "manageUsers")).toBe(false);
+    expect(can("EDITOR", "manageApiKeys")).toBe(false);
+    expect(can("VIEWER", "manageApiKeys")).toBe(false);
     expect(can("VIEWER", "edit")).toBe(false);
   });
 });

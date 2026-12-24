@@ -5,12 +5,17 @@ services:
       POSTGRES_DB: faultlens
       POSTGRES_USER: faultlens
       POSTGRES_PASSWORD: faultlens
+      # Password of faultlens_app, the restricted role of the backend (deploy/APP_ROLE.md).
+      FAULTLENS_APP_PASSWORD: faultlens
     ports:
       - "5433:5432"
     volumes:
       # Postgres 18 keeps data under /var/lib/postgresql/<major>/docker; mount the parent.
       # New volume name: a Postgres 16 data directory cannot be opened by 18 (see deploy/POSTGRES_UPGRADE.md).
       - postgres18_data:/var/lib/postgresql
+      # Creates faultlens_app in a new volume. Existing volume: run it once by hand, see
+      # deploy/APP_ROLE.md. "z": readable for the container with SELinux, ignored elsewhere.
+      - ./deploy/postgres/01-app-role.sh:/docker-entrypoint-initdb.d/01-app-role.sh:ro,z
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U faultlens"]
       interval: 10s
@@ -69,6 +74,14 @@ services:
       KAFKA_CLUSTERS_0_NAME: local
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
 
+  # Local SMTP trap for development (P11 / 14): UI on 127.0.0.1:8025, SMTP on 127.0.0.1:1025.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
   backend:
     build:
       context: ./faultlens-backend
@@ -76,11 +89,16 @@ services:
     ports:
       - "3500:3500"
     environment:
+      # Local development profile: permits the dev fallback secrets key when SECRETS_ENCRYPTION_KEY is unset.
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-dev}
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_NAME=faultlens
-      - DB_USER=faultlens
+      - DB_USER=faultlens_app
       - DB_PASS=faultlens
+      # Schema owner: migrations, log partitions, retention.
+      - DB_OWNER_USER=faultlens
+      - DB_OWNER_PASS=faultlens
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - KAFKA_SERVERS=kafka:29092
@@ -88,16 +106,27 @@ services:
       # Values below come from the root .env (see .env.example).
       # Empty JWT_SECRET -> random key per start (you are logged out on every backend restart).
       - JWT_SECRET=${JWT_SECRET:-}
+      - SECRETS_ENCRYPTION_KEY=${SECRETS_ENCRYPTION_KEY:-}
+      - SECRETS_ENCRYPTION_KEY_ID=${SECRETS_ENCRYPTION_KEY_ID:-k1}
+      - SECRETS_ENCRYPTION_OLD_KEYS=${SECRETS_ENCRYPTION_OLD_KEYS:-}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
       # Refresh cookie is Secure (HTTPS; browsers also accept it on http://localhost).
       # Set false only for plain-HTTP access through another host name or IP.
       - REFRESH_COOKIE_SECURE=${REFRESH_COOKIE_SECURE:-true}
-      # Alarm e-mails over SMTP; SMTP_HOST empty -> the e-mail channel is off.
-      - SMTP_HOST=${SMTP_HOST:-}
-      - SMTP_PORT=${SMTP_PORT:-587}
+      - REGISTRATION_ENABLED=${REGISTRATION_ENABLED:-true}
+      - PASSWORD_RESET_ENABLED=${PASSWORD_RESET_ENABLED:-true}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - API_PUBLIC_URL=${API_PUBLIC_URL:-http://localhost:3500}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+      - FAULTLENS_IDENTITY_PEPPER=${FAULTLENS_IDENTITY_PEPPER:-}
+      # Alarm and account lifecycle e-mails over SMTP; dev defaults to local Mailpit (http://127.0.0.1:8025).
+      - SMTP_HOST=${SMTP_HOST:-mailpit}
+      - SMTP_PORT=${SMTP_PORT:-1025}
       - SMTP_USERNAME=${SMTP_USERNAME:-}
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
-      - SMTP_STARTTLS=${SMTP_STARTTLS:-true}
+      - SMTP_AUTH=${SMTP_AUTH:-false}
+      - SMTP_STARTTLS=${SMTP_STARTTLS:-false}
       - SMTP_FROM=${SMTP_FROM:-FaultLens <faultlens@localhost>}
       - APP_URL=${APP_URL:-http://localhost:3000}
       - WEBHOOK_ALLOW_PRIVATE_HOSTS=${WEBHOOK_ALLOW_PRIVATE_HOSTS:-false}
@@ -106,10 +135,13 @@ services:
       # Empty -> generated and printed once in the backend log; must be changed at first login
       - ADMIN_INITIAL_PASSWORD=${ADMIN_INITIAL_PASSWORD:-}
       - COLLECTOR_FILE_ALLOWED_DIRS=${COLLECTOR_FILE_ALLOWED_DIRS:-/var/log}
+      - SSH_ALLOW_PRIVATE_TARGETS=${SSH_ALLOW_PRIVATE_TARGETS:-true}
       # Docker sources go through the read-only socket proxy (the backend runs as non-root).
       - DOCKER_HOST=tcp://docker-proxy:2375
     depends_on:
       docker-proxy:
+        condition: service_started
+      mailpit:
         condition: service_started
       postgres:
         condition: service_healthy
@@ -123,6 +155,10 @@ services:
   docker-proxy:
     image: tecnativa/docker-socket-proxy:v0.4.1
     restart: unless-stopped
+    # On SELinux hosts the confined container may not open docker.sock (503 from the proxy).
+    # Lift the label only here instead of relabelling the host socket with :z; the proxy stays read-only.
+    security_opt:
+      - label=disable
     environment:
       CONTAINERS: 1
       POST: 0

@@ -6,12 +6,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import tools.jackson.databind.ObjectMapper;
 import com.faultlens.api.exception.GlobalExceptionHandler;
 import com.faultlens.api.mapper.ApiDtoMapper;
+import com.faultlens.api.security.RateLimitExceededException;
+import com.faultlens.api.security.SourceTestRateLimiter;
+import com.faultlens.collector.adapter.ConnectionTestResult;
 import com.faultlens.collector.dto.LogSourceCreateRequest;
 import com.faultlens.collector.dto.LogSourceUpdateRequest;
 import com.faultlens.collector.model.LogSource;
@@ -30,14 +34,17 @@ class SourceControllerTest {
     private MockMvc mockMvc;
     private LogSourceService service;
     private CollectorOrchestrator orchestrator;
+    private SourceTestRateLimiter testRateLimiter;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @BeforeEach
     void setUp() {
         service = mock(LogSourceService.class);
         orchestrator = mock(CollectorOrchestrator.class);
+        testRateLimiter = mock(SourceTestRateLimiter.class);
         ApiDtoMapper mapper = new ApiDtoMapper();
-        mockMvc = MockMvcBuilders.standaloneSetup(new SourceController(service, mapper, orchestrator))
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new SourceController(service, mapper, orchestrator, testRateLimiter))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -57,12 +64,34 @@ class SourceControllerTest {
                 .andExpect(jsonPath("$.data[2].status").value("DISCONNECTED"));
     }
 
+    @Test
+    void pushedSourceStatusTreatsEnabledHttpAsConnectedUnlessInError() throws Exception {
+        when(service.findAll()).thenReturn(List.of(
+                source(1L, LogSourceType.HTTP, true, null),
+                source(2L, LogSourceType.HTTP, false, null),
+                source(3L, LogSourceType.HTTP, true, "ERROR"),
+                source(4L, LogSourceType.LOCAL_FILE, true, null)));
+        when(orchestrator.isCollectedAnywhere(any())).thenReturn(false);
+
+        mockMvc.perform(get("/api/v1/sources"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].status").value("CONNECTED"))
+                .andExpect(jsonPath("$.data[1].status").value("DISCONNECTED"))
+                .andExpect(jsonPath("$.data[2].status").value("WARNING"))
+                .andExpect(jsonPath("$.data[3].status").value("WARNING"));
+    }
+
     private static LogSource source(Long id, boolean enabled) {
+        return source(id, LogSourceType.LOCAL_FILE, enabled, null);
+    }
+
+    private static LogSource source(Long id, LogSourceType type, boolean enabled, String status) {
         LogSource source = new LogSource();
         source.setId(id);
         source.setName("source-" + id);
-        source.setType(LogSourceType.LOCAL_FILE);
+        source.setType(type);
         source.setEnabled(enabled);
+        source.setStatus(status);
         return source;
     }
 
@@ -146,13 +175,103 @@ class SourceControllerTest {
 
     @Test
     void testConnectionReturnsConnectedState() throws Exception {
-        when(service.testConnection(1L)).thenReturn(true);
+        when(service.testConnectionDetailed(1L)).thenReturn(ConnectionTestResult.of(true));
 
         mockMvc.perform(post("/api/v1/sources/1/test"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.connected").value(true));
+                .andExpect(jsonPath("$.data.connected").value(true))
+                .andExpect(jsonPath("$.data.host_key_fingerprint").doesNotExist());
 
-        verify(service).testConnection(1L);
+        verify(service).testConnectionDetailed(1L);
+    }
+
+    @Test
+    void testConnectionReturnsHostKeyFingerprintWhenUnverified() throws Exception {
+        when(service.testConnectionDetailed(1L)).thenReturn(ConnectionTestResult.failed(
+                "HOST_KEY_UNVERIFIED",
+                "Server host key is not yet confirmed",
+                "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+                "ssh-ed25519"));
+
+        mockMvc.perform(post("/api/v1/sources/1/test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.connected").value(false))
+                .andExpect(jsonPath("$.data.host_key_fingerprint")
+                        .value("SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"))
+                .andExpect(jsonPath("$.data.host_key_type").value("ssh-ed25519"))
+                .andExpect(jsonPath("$.data.error_code").value("HOST_KEY_UNVERIFIED"));
+    }
+
+    @Test
+    void testConnectionAcceptsOptionalOverrideBody() throws Exception {
+        LogSourceUpdateRequest override = LogSourceUpdateRequest.builder()
+                .name("prod-ssh")
+                .type(LogSourceType.SSH)
+                .config("{\"host\":\"10.0.0.5\",\"username\":\"deploy\",\"password\":\"••••••••\"}")
+                .enabled(true)
+                .build();
+        when(service.testConnectionDetailed(eq(1L), any(LogSourceUpdateRequest.class)))
+                .thenReturn(ConnectionTestResult.connected(
+                        "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU", "ssh-ed25519"));
+
+        mockMvc.perform(post("/api/v1/sources/1/test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(override)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.connected").value(true))
+                .andExpect(jsonPath("$.data.host_key_type").value("ssh-ed25519"));
+
+        verify(service).testConnectionDetailed(eq(1L), any(LogSourceUpdateRequest.class));
+    }
+
+    @Test
+    void testConfigReturnsHostKeyMismatchDetails() throws Exception {
+        LogSourceCreateRequest request = LogSourceCreateRequest.builder()
+                .name("prod-ssh")
+                .type(LogSourceType.SSH)
+                .config("{\"host\":\"10.0.0.5\",\"username\":\"deploy\",\"password\":\"pw\",\"logFilePath\":\"/var/log/app.log\"}")
+                .build();
+        when(service.testConnectionDetailed(any(LogSourceCreateRequest.class)))
+                .thenReturn(ConnectionTestResult.failed(
+                        "HOST_KEY_MISMATCH",
+                        "HOST_KEY_MISMATCH: mismatch",
+                        "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+                        "ssh-ed25519"));
+
+        mockMvc.perform(post("/api/v1/sources/test-config")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.connected").value(false))
+                .andExpect(jsonPath("$.data.error_code").value("HOST_KEY_MISMATCH"))
+                .andExpect(jsonPath("$.data.host_key_fingerprint")
+                        .value("SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"))
+                .andExpect(jsonPath("$.data.host_key_type").value("ssh-ed25519"));
+    }
+
+    @Test
+    void testEndpointsReturn429WithRetryAfterWhenRateLimited() throws Exception {
+        doThrow(new RateLimitExceededException(37L, "Too many connection test requests"))
+                .when(testRateLimiter).checkLimit(any());
+
+        mockMvc.perform(post("/api/v1/sources/1/test"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "37"))
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+
+        LogSourceCreateRequest request = LogSourceCreateRequest.builder()
+                .name("prod-ssh")
+                .type(LogSourceType.SSH)
+                .config("{\"host\":\"93.184.216.34\",\"username\":\"deploy\",\"password\":\"pw\",\"logFilePath\":\"/var/log/app.log\"}")
+                .build();
+        mockMvc.perform(post("/api/v1/sources/test-config")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "37"))
+                .andExpect(jsonPath("$.error.code").value("RATE_LIMITED"));
+
+        verifyNoInteractions(service);
     }
 
     @Test

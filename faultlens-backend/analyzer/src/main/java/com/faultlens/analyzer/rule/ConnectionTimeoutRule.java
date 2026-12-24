@@ -2,6 +2,7 @@ package com.faultlens.analyzer.rule;
 
 import com.faultlens.analyzer.engine.AnalysisResult;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.text.LocalizedText;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -24,8 +25,12 @@ public class ConnectionTimeoutRule implements AnalysisRule {
     @Override
     public AnalysisResult analyze(LogEntryDto entry) {
         return new AnalysisResult(
-                "Bagimli servis veya veritabanina ulasilamiyor.",
-                "Network policy, servis health durumu ve firewall kurallarini kontrol et.",
+                new LocalizedText(
+                        "Bağımlı servis veya veritabanına ulaşılamıyor.",
+                        "A dependent service or the database cannot be reached."),
+                new LocalizedText(
+                        "Network policy, servis health durumu ve firewall kurallarını kontrol et.",
+                        "Check the network policy, the health of the service and the firewall rules."),
                 null,
                 0.85,
                 "RULE_BASED",

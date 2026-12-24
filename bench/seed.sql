@@ -7,8 +7,8 @@
 -- Re-runnable: the bench database holds generated data only.
 TRUNCATE log_entries CASCADE;
 
-INSERT INTO log_sources (name, type, config, enabled)
-SELECT n, t, '{}'::jsonb, false
+INSERT INTO log_sources (workspace_id, project_id, name, type, config, enabled)
+SELECT 1, 1, n, t, '{}'::jsonb, false
 FROM (VALUES ('orders-api', 'DOCKER'), ('payments-svc', 'KUBERNETES'), ('edge-nginx', 'LOCAL_FILE')) AS s(n, t)
 WHERE NOT EXISTS (SELECT 1 FROM log_sources WHERE name = s.n);
 
@@ -31,13 +31,13 @@ INSERT INTO tpl VALUES
  (14, 'ERROR',   'Payment {u} declined by provider: insufficient_funds');
 
 -- Groups for the error templates (fingerprint per template x variant).
-INSERT INTO log_groups (fingerprint, first_message, severity, count, source_id, first_seen_at, last_seen_at)
-SELECT md5('bench-' || t.i || '-' || v), t.msg, t.severity, 1,
+INSERT INTO log_groups (workspace_id, project_id, fingerprint, first_message, severity, count, source_id, first_seen_at, last_seen_at)
+SELECT 1, 1, md5('bench-' || t.i || '-' || v), t.msg, t.severity, 1,
        (SELECT id FROM log_sources ORDER BY id LIMIT 1 OFFSET (v % 3)),
        now() - make_interval(days => :days), now()
 FROM tpl t CROSS JOIN generate_series(0, 49) v
 WHERE t.severity IN ('ERROR', 'CRITICAL', 'WARN')
-ON CONFLICT (fingerprint) DO NOTHING;
+ON CONFLICT (project_id, fingerprint) DO NOTHING;
 
 -- Weighted template pick: ~70% INFO/DEBUG, ~15% WARN, ~15% ERROR/CRITICAL.
 CREATE TEMP TABLE pick AS
@@ -49,8 +49,8 @@ SELECT g::bigint AS k,
        now() - random() * make_interval(days => :days) AS ts
 FROM (SELECT g, random() AS r FROM generate_series(1, :rows) g) x;
 
-INSERT INTO log_entries (source_id, group_id, severity, message, raw_line, service_name, timestamp)
-SELECT src.id,
+INSERT INTO log_entries (workspace_id, project_id, source_id, group_id, severity, message, raw_line, service_name, timestamp)
+SELECT 1, 1, src.id,
        CASE WHEN t.severity IN ('ERROR', 'CRITICAL', 'WARN')
             THEN (SELECT id FROM log_groups WHERE fingerprint = md5('bench-' || t.i || '-' || (p.k % 50))) END,
        t.severity, m.msg,

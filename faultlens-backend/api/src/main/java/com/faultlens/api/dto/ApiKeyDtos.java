@@ -19,7 +19,7 @@ public final class ApiKeyDtos {
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record ApiKeyResponse(Long id, String name, String displayKey, List<String> scopes, Long sourceId,
-                                 String createdBy, Instant createdAt, Instant expiresAt,
+                                 String createdBy, boolean createdByDeleted, Instant createdAt, Instant expiresAt,
                                  Instant lastUsedAt, String lastUsedIp, Instant revokedAt, boolean active) {
     }
 

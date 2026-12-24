@@ -49,4 +49,83 @@ describe("proxy session check", () => {
       "http://localhost:3000/dashboard",
     );
   });
+
+  it("lets an invitation link open signed out and signed in", () => {
+    expect(proxy(request("/invite")).headers.get("location")).toBeNull();
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    expect(proxy(request("/invite", session)).headers.get("location")).toBeNull();
+  });
+
+  it("protects /w/[workspace]/p/[project] paths and redirects bare project roots to /dashboard", () => {
+    const unauth = proxy(request("/w/acme/p/api/logs"));
+    expect(unauth.status).toBe(307);
+    expect(unauth.headers.get("location")).toBe("http://localhost:3000/login");
+
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    expect(proxy(request("/w/acme/p/api/logs", session)).headers.get("location")).toBeNull();
+
+    const bare = proxy(request("/w/acme/p/api", session));
+    expect(bare.status).toBe(307);
+    expect(bare.headers.get("location")).toBe("http://localhost:3000/w/acme/p/api/dashboard");
+  });
+
+  it("keeps /register, /verify-email, /confirm-email, /forgot-password and /reset-password public and redirects signed-in users off /register", () => {
+    expect(proxy(request("/register")).headers.get("location")).toBeNull();
+    expect(proxy(request("/verify-email")).headers.get("location")).toBeNull();
+    expect(proxy(request("/confirm-email")).headers.get("location")).toBeNull();
+    expect(proxy(request("/forgot-password")).headers.get("location")).toBeNull();
+    expect(proxy(request("/reset-password")).headers.get("location")).toBeNull();
+
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    expect(proxy(request("/register", session)).headers.get("location")).toBe(
+      "http://localhost:3000/dashboard",
+    );
+    expect(proxy(request("/confirm-email", session)).headers.get("location")).toBeNull();
+    expect(proxy(request("/reset-password", session)).headers.get("location")).toBeNull();
+  });
+
+  it("keeps the e-mail change and account deletion token pages public for everyone", () => {
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    for (const path of [
+      "/confirm-email-change",
+      "/cancel-email-change",
+      "/confirm-account-deletion",
+    ]) {
+      expect(proxy(request(path)).headers.get("location")).toBeNull();
+      expect(proxy(request(path, session)).headers.get("location")).toBeNull();
+    }
+  });
+
+  it("returns NextResponse.next() for /auth/callback?new=1 and ?error= with and without a session marker", () => {
+    const anonNew = proxy(request("/auth/callback?new=1"));
+    expect(anonNew.status).toBe(200);
+    expect(anonNew.headers.get("x-middleware-next")).toBe("1");
+    expect(anonNew.headers.get("location")).toBeNull();
+
+    const anonError = proxy(request("/auth/callback?error=OAUTH_CANCELLED"));
+    expect(anonError.status).toBe(200);
+    expect(anonError.headers.get("x-middleware-next")).toBe("1");
+    expect(anonError.headers.get("location")).toBeNull();
+
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+
+    const signedInNew = proxy(request("/auth/callback?new=1", session));
+    expect(signedInNew.status).toBe(200);
+    expect(signedInNew.headers.get("x-middleware-next")).toBe("1");
+    expect(signedInNew.headers.get("location")).toBeNull();
+
+    const signedInLinkErr = proxy(request("/auth/callback?error=IDENTITY_IN_USE", session));
+    expect(signedInLinkErr.status).toBe(200);
+    expect(signedInLinkErr.headers.get("x-middleware-next")).toBe("1");
+    expect(signedInLinkErr.headers.get("location")).toBeNull();
+  });
+
+  it("protects /onboarding so anonymous visitors are redirected to /login", () => {
+    const unauth = proxy(request("/onboarding"));
+    expect(unauth.status).toBe(307);
+    expect(unauth.headers.get("location")).toBe("http://localhost:3000/login");
+
+    const session = { faultlens_session: String(Math.floor(Date.now() / 1000) + 3600) };
+    expect(proxy(request("/onboarding", session)).headers.get("location")).toBeNull();
+  });
 });

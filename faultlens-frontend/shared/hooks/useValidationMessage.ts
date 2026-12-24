@@ -2,12 +2,12 @@
 
 import { useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { MESSAGES } from "@/messages";
+import trCommon from "@/messages/tr/common.json";
 
-type ValidationKey = keyof (typeof MESSAGES)["tr"]["validation"];
+type ValidationKey = keyof typeof trCommon.validation;
 
 function isValidationKey(value: string): value is ValidationKey {
-  return value in MESSAGES.tr.validation;
+  return value in trCommon.validation;
 }
 
 /**

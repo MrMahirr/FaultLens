@@ -1,0 +1,68 @@
+# Docker Compose override for Playwright end-to-end tests (P11 / 23).
+#
+# Uses its own project name (`faultlens-e2e`) so networks and volumes never collide with the
+# local development Compose project. Internal services (postgres, redis, kafka, Mailpit SMTP) do
+# not publish host ports; only frontend (:3000), backend (:3500), and Mailpit HTTP API
+# (127.0.0.1:8025) are exposed to Playwright.
+#
+# Usage:
+#   docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+#   docker compose -p faultlens-e2e -f docker-compose.yml -f docker-compose.e2e.yml down -v --remove-orphans
+#
+# NEVER run `down -v` against the development project without `-p faultlens-e2e -f docker-compose.e2e.yml`.
+#
+# Enables self-registration, Mailpit SMTP trapping, dummy Google OAuth2 client config (so the
+# authorize URL redirect and state cookie can be verified without reaching Google), and raised
+# localhost IP rate limits so the full E2E suite and retries never flake with 429.
+name: faultlens-e2e
+
+services:
+  postgres:
+    # Accessed only over the Compose network during E2E; avoid clashing with a local DB on :5433.
+    ports: !reset []
+
+  redis:
+    # Accessed only over the Compose network during E2E; avoid clashing with a local Redis on :6379.
+    ports: !reset []
+
+  kafka:
+    # Accessed only over the Compose network during E2E; avoid clashing with a local Kafka on :9092.
+    ports: !reset []
+
+  mailpit:
+    # Only the Mailpit HTTP API (127.0.0.1:8025) is needed on the host; SMTP stays internal (:1025).
+    ports: !override
+      - "127.0.0.1:8025:8025"
+
+  kafka-ui:
+    # Not needed during headless E2E runs; saves RAM and pull time in CI.
+    profiles: ["tools"]
+
+  backend:
+    environment:
+      - SPRING_PROFILES_ACTIVE=dev
+      - JWT_SECRET=e2e-test-jwt-secret-key-at-least-32-bytes-long-0123456789
+      - ADMIN_INITIAL_PASSWORD=AdminPass123!
+      - REGISTRATION_ENABLED=true
+      - PASSWORD_RESET_ENABLED=true
+      - SMTP_HOST=mailpit
+      - SMTP_PORT=1025
+      - SMTP_AUTH=false
+      - SMTP_STARTTLS=false
+      - SMTP_FROM=FaultLens <faultlens@localhost>
+      - APP_URL=http://localhost:3000
+      - API_PUBLIC_URL=http://localhost:3500
+      - CORS_ORIGINS=http://localhost:3000
+      # Dummy client credentials enable /api/v1/auth/oauth2/authorize/google so E2E verifies
+      # the redirect URL, state, and PKCE challenge without calling Google.
+      - GOOGLE_CLIENT_ID=e2e-test-google-client-id
+      - GOOGLE_CLIENT_SECRET=e2e-test-google-client-secret
+      # Raise per-IP rate limits for localhost E2E runs and retries.
+      # A full help recording (pnpm help:record) registers one account per topic, language and theme.
+      - AUTH_REGISTER_RATE_LIMIT_PER_IP=2000
+      - AUTH_VERIFY_RATE_LIMIT_PER_IP=2000
+      - AUTH_FORGOT_RATE_LIMIT_PER_IP=200
+      - AUTH_RESET_RATE_LIMIT_PER_IP=200
+      - AUTH_EMAIL_CONFIRM_RATE_LIMIT_PER_IP=200
+      - AUTH_OAUTH_AUTHORIZE_RATE_LIMIT_PER_IP=200
+      - AUTH_INVITATION_RATE_LIMIT_PER_IP=200
