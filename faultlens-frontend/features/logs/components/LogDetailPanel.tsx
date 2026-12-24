@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { X, ExternalLink } from "lucide-react";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
+import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { lockScroll } from "@/shared/lib/scrollLock";
 import { useProjectPath } from "@/features/workspaces/hooks/useProject";
@@ -31,6 +33,7 @@ interface LogDetailPanelProps {
 /** Side drawer with one log: a modal dialog (focus trapped, Esc / backdrop close). */
 function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
   const t = useTranslations("logs.detail");
+  const isClient = useIsClient();
   const [tab, setTab] = useState<"details" | "context">("details");
   const dates = useDateFormat();
   const projectPath = useProjectPath();
@@ -38,10 +41,11 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
   const titleId = useId();
   const { data: detailData, isLoading } = useLogDetailQuery(log?.id ?? 0);
 
-  const isTop = useFocusTrap(panelRef, !!log);
+  const active = Boolean(log) && isClient;
+  const isTop = useFocusTrap(panelRef, active);
 
   useEffect(() => {
-    if (!log) return;
+    if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || !isTop()) return;
       e.preventDefault();
@@ -54,9 +58,9 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
       document.removeEventListener("keydown", onKeyDown);
       unlockScroll();
     };
-  }, [log, onClose, isTop]);
+  }, [active, onClose, isTop]);
 
-  if (!log) return null;
+  if (!log || !isClient) return null;
 
   const meta: [string, string | undefined][] = [
     [t("time"), dates.dateTimeLong(log.timestamp)],
@@ -66,7 +70,7 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
     [t("container"), log.containerName],
   ];
 
-  return (
+  return createPortal(
     <motion.div
       className="fixed inset-0 z-50 flex justify-end"
       initial={{ opacity: 0 }}
@@ -181,7 +185,8 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
           </div>
         )}
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
 

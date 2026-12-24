@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MESSAGES } from "@/messages";
 import { fireEvent, screen } from "@/test/rtl";
 import { API, ok, server } from "@/test/msw/server";
 import { renderWithQuery, signInAs } from "@/test/utils";
@@ -37,6 +38,22 @@ describe("LogDetailPanel", () => {
         ),
       ),
     );
+  });
+
+  it("renders the dialog in document.body outside the page container", () => {
+    const { container } = renderWithQuery(<LogDetailPanel log={LOG} onClose={vi.fn()} />);
+
+    const dialog = screen.getByRole("dialog", { name: MESSAGES.tr.logs.detail.title });
+    expect(document.body).toContainElement(dialog);
+    expect(container).not.toContainElement(dialog);
+  });
+
+  it("calls onClose when the close button is clicked", () => {
+    const onClose = vi.fn();
+    renderWithQuery(<LogDetailPanel log={LOG} onClose={onClose} />);
+
+    fireEvent.click(screen.getByRole("button", { name: MESSAGES.tr.logs.detail.close }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("closes on Escape when no modal is above it", () => {
