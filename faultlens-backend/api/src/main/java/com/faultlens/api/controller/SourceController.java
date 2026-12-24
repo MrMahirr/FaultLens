@@ -127,9 +127,12 @@ public class SourceController {
 
     private LogSourceDto toDto(LogSource source) {
         LogSourceDto dto = mapper.toLogSourceDto(source);
-        // Any instance may be collecting it (P08 leases); a failing adapter is not "connected".
-        boolean collecting = orchestrator.isCollectedAnywhere(source.getId()) && !"ERROR".equals(source.getStatus());
-        dto.setStatus(SourceStatus.of(source.isEnabled(), collecting));
+        // Pushed sources (HTTP) have no collector lease; pulled sources must be collected by some
+        // instance (P08 leases). Either way, a stored ERROR status is not "connected".
+        boolean pushed = source.getType() != null && source.getType().isPushed();
+        boolean active = (pushed || orchestrator.isCollectedAnywhere(source.getId()))
+                && !"ERROR".equals(source.getStatus());
+        dto.setStatus(SourceStatus.of(source.isEnabled(), active));
         return dto;
     }
 }

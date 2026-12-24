@@ -64,12 +64,34 @@ class SourceControllerTest {
                 .andExpect(jsonPath("$.data[2].status").value("DISCONNECTED"));
     }
 
+    @Test
+    void pushedSourceStatusTreatsEnabledHttpAsConnectedUnlessInError() throws Exception {
+        when(service.findAll()).thenReturn(List.of(
+                source(1L, LogSourceType.HTTP, true, null),
+                source(2L, LogSourceType.HTTP, false, null),
+                source(3L, LogSourceType.HTTP, true, "ERROR"),
+                source(4L, LogSourceType.LOCAL_FILE, true, null)));
+        when(orchestrator.isCollectedAnywhere(any())).thenReturn(false);
+
+        mockMvc.perform(get("/api/v1/sources"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].status").value("CONNECTED"))
+                .andExpect(jsonPath("$.data[1].status").value("DISCONNECTED"))
+                .andExpect(jsonPath("$.data[2].status").value("WARNING"))
+                .andExpect(jsonPath("$.data[3].status").value("WARNING"));
+    }
+
     private static LogSource source(Long id, boolean enabled) {
+        return source(id, LogSourceType.LOCAL_FILE, enabled, null);
+    }
+
+    private static LogSource source(Long id, LogSourceType type, boolean enabled, String status) {
         LogSource source = new LogSource();
         source.setId(id);
         source.setName("source-" + id);
-        source.setType(LogSourceType.LOCAL_FILE);
+        source.setType(type);
         source.setEnabled(enabled);
+        source.setStatus(status);
         return source;
     }
 
