@@ -48,6 +48,12 @@ function alarmsPath(user: ProvisionedUser): string {
   return `/w/${ws}/p/${project}/alarms`;
 }
 
+function logsPath(user: ProvisionedUser): string {
+  const ws = encodeURIComponent(user.workspace.slug);
+  const project = encodeURIComponent(user.project.slug);
+  return `/w/${ws}/p/${project}/logs`;
+}
+
 test.describe("Contextual help", () => {
   test("plays step 3 from the manifest chapter and marks it active", async ({ page, api }) => {
     const user = await signInFreshUser(page, api, "helpstep");
@@ -155,6 +161,52 @@ test.describe("Contextual help", () => {
     await page.keyboard.press("Escape");
     await expect(form).toBeHidden();
     await expect(pagePanel).toBeVisible();
+  });
+
+  test("places the log drawer beside the docked help panel without overlapping", async ({
+    page,
+    api,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const user = await signInFreshUser(page, api, "helplog");
+    const message = "Checkout connection timeout during payment capture";
+
+    const source = await api.createHttpSource(user.token, user.project.id, "checkout");
+    const key = await api.createIngestApiKey(user.token, user.project.id, source.id, "checkout");
+    await api.ingestLog(key.token, message, "checkout");
+    await api.waitForLogGroup(user.token, user.project.id, message);
+
+    await page.goto(logsPath(user));
+    await page.getByRole("button", { name: helpButtonName("logs-search") }).click();
+
+    const helpPanel = page.getByRole("dialog", { name: EN.help.topics["logs-search"].title });
+    await expect(helpPanel).toBeVisible();
+    await expect(helpPanel).not.toHaveAttribute("aria-modal");
+
+    const row = page.getByRole("row").filter({ hasText: message }).first();
+    await expect(row).toBeVisible();
+    await row.getByText(message).click();
+
+    const drawer = page.getByRole("dialog", { name: EN.logs.detail.title });
+    await expect(drawer).toBeVisible();
+    await expect(helpPanel).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const [drawerBox, panelBox] = await Promise.all([
+          drawer.boundingBox(),
+          helpPanel.boundingBox(),
+        ]);
+        if (!drawerBox || !panelBox) return false;
+        return (
+          drawerBox.width > 0 &&
+          panelBox.width > 0 &&
+          drawerBox.x >= 0 &&
+          panelBox.x + panelBox.width <= 1280 &&
+          drawerBox.x + drawerBox.width <= panelBox.x
+        );
+      })
+      .toBe(true);
   });
 
   test("opens on Enter, keeps Tab usable, and returns focus on Escape", async ({ page, api }) => {

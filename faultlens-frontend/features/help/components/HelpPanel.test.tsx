@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateRuleModal } from "@/features/alarms/components/CreateRuleModal";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { MESSAGES, type Messages } from "@/messages";
+import { Dropdown } from "@/shared/components/ui/Dropdown";
 import { Modal } from "@/shared/components/ui/Modal";
 import { DESKTOP_QUERY } from "@/shared/hooks/useMediaQuery";
 import { DEFAULT_THEME, type ThemeId } from "@/shared/lib/theme";
@@ -124,8 +125,8 @@ describe("HelpPanel", () => {
     expect(dialog).not.toHaveAttribute("aria-modal");
     expect(document.body).toContainElement(dialog);
     expect(container).not.toContainElement(dialog);
-    expect(dialog.parentElement?.className).toContain("z-50");
-    expect(dialog.parentElement?.className).toContain("lg:z-[65]");
+    expect(dialog.parentElement).toHaveClass("z-[65]");
+    expect(dialog.parentElement).not.toHaveClass("z-50");
     expect(document.body.style.overflow).not.toBe("hidden");
 
     // Focus moved inside the panel on open.
@@ -214,7 +215,7 @@ describe("HelpPanel", () => {
 
     const helpDialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
     expect(helpDialog).not.toHaveAttribute("aria-modal");
-    expect(helpDialog.parentElement?.className).toContain("lg:z-[65]");
+    expect(helpDialog.parentElement).toHaveClass("z-[65]");
     expect(modalDialog).toHaveAttribute("aria-owns", helpDialog.id);
     expect(document.body.style.overflow).toBe("hidden");
 
@@ -306,8 +307,8 @@ describe("HelpPanel", () => {
       viewport.setDesktop(true);
     });
     expect(dialog).not.toHaveAttribute("aria-modal");
-    expect(dialog.parentElement?.className).toContain("z-50");
-    expect(dialog.parentElement?.className).toContain("lg:z-[65]");
+    expect(dialog.parentElement).toHaveClass("z-[65]");
+    expect(dialog.parentElement).not.toHaveClass("z-50");
     expect(document.body.style.overflow).toBe("");
 
     await user.click(closeBtn);
@@ -523,6 +524,71 @@ describe("HelpPanel", () => {
     expect(onFormKeyDown).not.toHaveBeenCalled();
   });
 
+  it("closes a Dropdown on mousedown in docked help without closing an open Modal", async () => {
+    const user = userEvent.setup();
+    const onModalClose = vi.fn();
+    const problemName = ALARM_RULE_TEXT.problems["no-alarm"].question;
+
+    function Harness() {
+      const [modalOpen, setModalOpen] = useState(false);
+      return (
+        <div>
+          <Dropdown
+            label="İşlemler"
+            items={[{ value: "a", label: "Seçenek" }]}
+            onSelect={vi.fn()}
+            trigger={<button type="button">Menü</button>}
+          />
+          <HelpButton topic="alarm-rule" />
+          <button type="button" onClick={() => setModalOpen(true)}>
+            Pencere aç
+          </button>
+          <Modal
+            isOpen={modalOpen}
+            onClose={() => {
+              onModalClose();
+              setModalOpen(false);
+            }}
+            title="Açık pencere"
+            help={<HelpButton topic="alarm-rule" />}
+          >
+            <p>İçerik</p>
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: `Yardım: ${ALARM_RULE_TEXT.title}` }));
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+
+    // Dropdown closes on native document mousedown when clicking inside the docked panel.
+    await user.click(screen.getByRole("button", { name: "Menü" }));
+    expect(screen.getByRole("menu", { name: "İşlemler" })).toBeInTheDocument();
+    fireEvent.mouseDown(within(panel).getByRole("heading", { level: 2 }));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(panel).toBeInTheDocument();
+
+    // Clicking inside the panel still does not close an open Modal.
+    await user.click(screen.getByRole("button", { name: "Pencere aç" }));
+    const modal = screen.getByRole("dialog", { name: "Açık pencere" });
+    await user.click(within(panel).getByRole("button", { name: problemName }));
+    expect(onModalClose).not.toHaveBeenCalled();
+    expect(modal).toBeInTheDocument();
+
+    // Also verify when the panel is portaled from the Modal's own HelpButton and mousedown
+    // bubbles through React's tree to the scrim handler.
+    const modalHelpButton = within(modal).getByRole("button", {
+      name: `Yardım: ${ALARM_RULE_TEXT.title}`,
+    });
+    await user.click(modalHelpButton);
+    await user.click(modalHelpButton);
+    const ownPanel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    await user.click(within(ownPanel).getByRole("button", { name: problemName }));
+    expect(onModalClose).not.toHaveBeenCalled();
+    expect(modal).toBeInTheDocument();
+  });
+
   it("restores body scrolling after the help panel and then its host dialog close", async () => {
     const user = userEvent.setup();
     render(<HostDialog />);
@@ -602,24 +668,76 @@ describe("HelpPanel", () => {
     const input = screen.getByLabelText("Kural adı");
     expect(input).toHaveFocus();
     expect(modal).toHaveAttribute("aria-owns", panel.id);
-    expect(panel.parentElement?.className).toContain("lg:z-[65]");
+    expect(panel.parentElement).toHaveClass("z-[65]");
 
     act(() => {
       viewport.setDesktop(false);
     });
 
     expect(panel).not.toHaveAttribute("aria-modal");
-    expect(panel.parentElement?.className).toContain("z-50");
-    expect(panel.parentElement?.className).not.toContain("z-[65]");
+    expect(panel.parentElement).toHaveClass("z-50");
+    expect(panel.parentElement).not.toHaveClass("z-[65]");
     expect(modal).not.toHaveAttribute("aria-owns");
     expect(input).toHaveFocus();
 
     // Once the dialog is gone the narrow screen gets the modal panel after all.
     await user.keyboard("{Escape}");
     await waitFor(() => expect(panel).toHaveAttribute("aria-modal", "true"));
-    expect(panel.parentElement?.className).toContain("z-[65]");
+    expect(panel.parentElement).toHaveClass("z-[65]");
     expect(panel.contains(document.activeElement)).toBe(true);
     expect(document.body.style.overflow).toBe("hidden");
+  });
+
+  it("moves focus from the panel into the open dialog when the viewport shrinks", async () => {
+    const user = userEvent.setup();
+    const viewport = mockDesktopMedia(true);
+
+    function PageWithDialog() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <HelpButton topic="alarm-rule" />
+          <button type="button" onClick={() => setOpen(true)}>
+            Pencere aç
+          </button>
+          <Modal isOpen={open} onClose={() => setOpen(false)} title="Üstteki pencere">
+            <input aria-label="Kural adı" autoFocus />
+          </Modal>
+        </>
+      );
+    }
+
+    render(<PageWithDialog />);
+    await user.click(screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" }));
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    await user.click(screen.getByRole("button", { name: "Pencere aç" }));
+    const modal = screen.getByRole("dialog", { name: "Üstteki pencere" });
+
+    // Move focus into the docked panel before shrinking the viewport.
+    const problemButton = within(panel).getByRole("button", {
+      name: ALARM_RULE_TEXT.problems["no-alarm"].question,
+    });
+    await user.click(problemButton);
+    expect(panel.contains(document.activeElement)).toBe(true);
+
+    act(() => {
+      viewport.setDesktop(false);
+    });
+
+    expect(panel).not.toHaveAttribute("aria-modal");
+    expect(panel.parentElement).toHaveClass("z-50");
+    expect(panel.parentElement).not.toHaveClass("z-[65]");
+    expect(modal).not.toHaveAttribute("aria-owns");
+    expect(panel.contains(document.activeElement)).toBe(false);
+    expect(modal.contains(document.activeElement)).toBe(true);
+
+    // Escape now closes the topmost dialog instead of the hidden panel behind it.
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Üstteki pencere" })).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(panel).toHaveAttribute("aria-modal", "true"));
+    expect(panel.contains(document.activeElement)).toBe(true);
   });
 
   it("animates the panel and scrim when motion is on", () => {

@@ -71,6 +71,7 @@ function stopPortalEvent(event: SyntheticEvent) {
 function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelProps) {
   const modal = useHelpModality(requestedModal);
   const isDocked = !modal && !requestedModal;
+  const isHeldUnderDialog = requestedModal && !modal;
   const docked = useSyncExternalStore(
     subscribeDockedPanel,
     getDockedPanelSnapshot,
@@ -170,6 +171,18 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
     (closeButtonRef.current ?? root).focus({ preventScroll: true });
   }, [modal]);
 
+  // When held non-modal under an open dialog below desktop width, move focus out of the
+  // now-covered panel into the topmost dialog.
+  useEffect(() => {
+    if (!isHeldUnderDialog) return;
+    const root = panelRef.current;
+    if (!root || !root.contains(document.activeElement)) return;
+    const topLayer = getTopLayerElement();
+    if (topLayer && document.contains(topLayer)) {
+      focusInside(topLayer);
+    }
+  }, [isHeldUnderDialog]);
+
   // Modal mode: body scroll is locked, and Escape pressed with focus outside the panel closes it
   // when topmost on the layer stack. Escape from inside is handled by `handlePortalKeyDown`.
   useEffect(() => {
@@ -229,17 +242,16 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
 
   return createPortal(
     <div
-      onMouseDown={stopPortalEvent}
       onClick={stopPortalEvent}
       onSubmit={stopPortalEvent}
       onKeyDown={handlePortalKeyDown}
-      // Modal: above .scrim (60) and below HelpHint (75). Docked: above .scrim (60) and the log
-      // drawer (50) at >= 1024 px, still z-50 below that or while held non-modal under a dialog.
+      // Modal and docked (>= 1024 px): above .scrim (60) and the log drawer (50), below
+      // HelpHint (75). Held non-modal under a dialog below 1024 px: z-50 so it stays behind it.
       className={
         modal
           ? "fixed inset-0 z-[65] flex justify-end"
           : isDocked
-            ? "pointer-events-none fixed inset-0 z-50 lg:z-[65] flex justify-end"
+            ? "pointer-events-none fixed inset-0 z-[65] flex justify-end"
             : "pointer-events-none fixed inset-0 z-50 flex justify-end"
       }
     >
