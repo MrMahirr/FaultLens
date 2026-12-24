@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { KeyRound, Plus } from "lucide-react";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { useSourcesQuery } from "@/features/sources/api/useSourceQuery";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { Button } from "@/shared/components/ui/Button";
@@ -42,6 +43,7 @@ export function ApiKeysView() {
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
+        help={<HelpButton topic="api-key" />}
         action={
           <Button
             variant="primary"

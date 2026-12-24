@@ -33,7 +33,11 @@ vi.mock("../lib/topics", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/topics")>();
   return {
     ...actual,
-    HELP_TOPICS: { ...actual.HELP_TOPICS },
+    // No related topics unless a test adds one, whatever the real registry links to.
+    HELP_TOPICS: {
+      ...actual.HELP_TOPICS,
+      "alarm-rule": { ...actual.HELP_TOPICS["alarm-rule"], related: [] },
+    },
   };
 });
 
@@ -310,7 +314,7 @@ describe("HelpPanel", () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
 
-    // Real alarm-rule has no related topics: section is omitted.
+    // No related topics: section is omitted.
     const { unmount } = render(<HelpPanel topic="alarm-rule" onClose={onClose} modal={false} />);
     expect(
       screen.queryByRole("heading", { level: 3, name: MESSAGES.tr.help.ui.relatedHeading }),
@@ -1061,6 +1065,8 @@ describe("HelpPanel page docking", () => {
   });
 
   afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    document.body.style.overflow = "";
     useAuthStore.setState({ token: null, user: null });
   });
 
@@ -1114,5 +1120,152 @@ describe("HelpPanel page docking", () => {
 
     const dialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
     expect(dialog).toHaveClass("sm:w-[var(--help-panel-w)]");
+  });
+
+  it("closes the previous docked panel when another opens without moving focus back", async () => {
+    const user = userEvent.setup();
+    mockDesktopMedia(true);
+    const emailTopic = MESSAGES.tr.help.topics["notify-email"];
+    const slackTopic = MESSAGES.tr.help.topics["notify-slack"];
+
+    render(
+      <div>
+        <HelpButton topic="notify-email" />
+        <HelpButton topic="notify-slack" />
+      </div>,
+    );
+
+    const emailButton = screen.getByRole("button", { name: `Yardım: ${emailTopic.title}` });
+    const slackButton = screen.getByRole("button", { name: `Yardım: ${slackTopic.title}` });
+
+    await user.click(emailButton);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: emailTopic.title })).toBeInTheDocument();
+    expect(emailButton).toHaveAttribute("aria-expanded", "true");
+    expect(slackButton).toHaveAttribute("aria-expanded", "false");
+    expect(docked()).toBe(true);
+
+    const removeAttrSpy = vi.spyOn(document.documentElement, "removeAttribute");
+
+    await user.click(slackButton);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    const slackDialog = screen.getByRole("dialog", { name: slackTopic.title });
+    expect(slackDialog).toBeInTheDocument();
+    expect(emailButton).toHaveAttribute("aria-expanded", "false");
+    expect(slackButton).toHaveAttribute("aria-expanded", "true");
+    expect(slackDialog.contains(document.activeElement)).toBe(true);
+    expect(emailButton).not.toHaveFocus();
+    expect(docked()).toBe(true);
+    expect(removeAttrSpy).not.toHaveBeenCalledWith("data-help-docked");
+
+    removeAttrSpy.mockRestore();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(slackButton).toHaveAttribute("aria-expanded", "false");
+    expect(slackButton).toHaveFocus();
+    expect(docked()).toBe(false);
+  });
+
+  it("keeps a docked panel open while a dialog's own modal help opens and closes", async () => {
+    const user = userEvent.setup();
+    mockDesktopMedia(true);
+    const triageTopic = MESSAGES.tr.help.topics["alarm-triage"];
+
+    function PageWithDialogHelp() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <HelpButton topic="alarm-triage" />
+          <button type="button" onClick={() => setOpen(true)}>
+            Pencere aç
+          </button>
+          <Modal
+            isOpen={open}
+            onClose={() => setOpen(false)}
+            title="Ev sahibi pencere"
+            help={<HelpButton topic="alarm-rule" />}
+          >
+            <p>İçerik</p>
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<PageWithDialogHelp />);
+    const pageHelpButton = screen.getByRole("button", { name: `Yardım: ${triageTopic.title}` });
+    await user.click(pageHelpButton);
+    expect(screen.getByRole("dialog", { name: triageTopic.title })).toBeInTheDocument();
+    expect(docked()).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Pencere aç" }));
+    const modalDialog = screen.getByRole("dialog", { name: "Ev sahibi pencere" });
+    const modalHelpButton = within(modalDialog).getByRole("button", {
+      name: `Yardım: ${ALARM_RULE_TEXT.title}`,
+    });
+
+    await user.click(modalHelpButton);
+    const innerHelp = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(innerHelp).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByRole("dialog", { name: triageTopic.title })).toBeInTheDocument();
+    expect(pageHelpButton).toHaveAttribute("aria-expanded", "true");
+    expect(docked()).toBe(true);
+
+    // Closing the modal help returns focus inside the host dialog and keeps the docked panel.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(modalHelpButton).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: triageTopic.title })).toBeInTheDocument();
+    expect(pageHelpButton).toHaveAttribute("aria-expanded", "true");
+    expect(docked()).toBe(true);
+
+    // Closing the host dialog still leaves the docked panel open until closed itself.
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Ev sahibi pencere" })).not.toBeInTheDocument(),
+    );
+    const dockedDialog = screen.getByRole("dialog", { name: triageTopic.title });
+    expect(dockedDialog).toBeInTheDocument();
+    expect(docked()).toBe(true);
+
+    const closeBtn = within(dockedDialog).getByRole("button", { name: MESSAGES.tr.help.ui.close });
+    await user.click(closeBtn);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(docked()).toBe(false);
+  });
+
+  it("unregisters a docked panel when resizing turns it modal and re-registers it", async () => {
+    const user = userEvent.setup();
+    const viewport = mockDesktopMedia(true);
+    const emailTopic = MESSAGES.tr.help.topics["notify-email"];
+    const slackTopic = MESSAGES.tr.help.topics["notify-slack"];
+
+    render(
+      <div>
+        <HelpButton topic="notify-email" />
+        <HelpButton topic="notify-slack" />
+      </div>,
+    );
+
+    await user.click(screen.getByRole("button", { name: `Yardım: ${emailTopic.title}` }));
+    const emailDialog = screen.getByRole("dialog", { name: emailTopic.title });
+    expect(docked()).toBe(true);
+
+    act(() => {
+      viewport.setDesktop(false);
+    });
+    expect(emailDialog).toHaveAttribute("aria-modal", "true");
+    expect(docked()).toBe(false);
+
+    act(() => {
+      viewport.setDesktop(true);
+    });
+    expect(emailDialog).not.toHaveAttribute("aria-modal");
+    expect(docked()).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: `Yardım: ${slackTopic.title}` }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: slackTopic.title })).toBeInTheDocument();
+    expect(docked()).toBe(true);
   });
 });

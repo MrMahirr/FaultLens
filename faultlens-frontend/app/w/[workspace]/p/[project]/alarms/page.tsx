@@ -26,7 +26,7 @@ export default function AlarmsPage() {
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
-        help={<HelpButton topic="alarm-rule" />}
+        help={<HelpButton topic={activeTab === "alarms" ? "alarm-triage" : "alarm-rule"} />}
         action={
           canEdit && (
             <Button

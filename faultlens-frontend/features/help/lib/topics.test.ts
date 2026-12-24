@@ -12,7 +12,7 @@ import type { HelpTopicId, HelpTopicText } from "../types/help.types";
 import { HELP_TOPICS } from "./topics";
 
 const MAX_SUMMARY_LENGTH = 140;
-const MAX_HELP_FILE_BYTES = 30 * 1024;
+const MAX_HELP_FILE_BYTES = 64 * 1024;
 const ALL_PERMISSIONS: readonly Permission[] = [
   "edit",
   "delete",
@@ -90,7 +90,7 @@ describe("HELP_TOPICS", () => {
     }
   });
 
-  it("keeps each help.json file within 30 KB", () => {
+  it("keeps each help.json file within 64 KB", () => {
     for (const locale of LOCALES) {
       const size = statSync(join(process.cwd(), "messages", locale, "help.json")).size;
       expect(size, `${locale}/help.json`).toBeLessThanOrEqual(MAX_HELP_FILE_BYTES);

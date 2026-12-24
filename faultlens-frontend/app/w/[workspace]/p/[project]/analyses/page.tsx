@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { Brain, Trash2 } from "lucide-react";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { SkeletonCard } from "@/shared/components/ui/Skeleton";
@@ -64,6 +65,7 @@ function AnalysesView() {
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
+        help={<HelpButton topic="analyses" />}
         action={
           <>
             <DropdownSelect

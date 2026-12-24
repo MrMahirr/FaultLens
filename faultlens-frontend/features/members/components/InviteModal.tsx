@@ -9,6 +9,7 @@ import { z } from "zod";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
 import { Modal } from "@/shared/components/ui/Modal";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import type { Workspace } from "@/features/workspaces/types/workspace.types";
 import { useCreateInvitationMutation } from "../api/useMembers";
 import { useProjectRoleSelection } from "../hooks/useProjectRoleSelection";
@@ -108,6 +109,7 @@ export function InviteModal({ workspace, isOpen, onClose }: InviteModalProps) {
       isOpen={isOpen}
       onClose={invite.isPending ? () => {} : close}
       title={workspace.type === "PERSONAL" ? t("titlePersonal") : t("title")}
+      help={<HelpButton topic="member-invite" />}
       description={t("description")}
       size="lg"
       footer={

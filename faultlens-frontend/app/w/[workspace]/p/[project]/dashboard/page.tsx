@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { AiSummaryWidget } from "@/features/dashboard/components/AiSummaryWidget";
 import { StatsGrid } from "@/features/dashboard/components/StatsGrid";
@@ -14,7 +15,11 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title={t("title")} description={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        description={t("subtitle")}
+        help={<HelpButton topic="dashboard" />}
+      />
 
       <StatsGrid />
 

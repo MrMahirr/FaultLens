@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MESSAGES } from "@/messages";
 import { screen, waitFor, within } from "@/test/rtl";
 import { API, fail, ok, server } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/utils";
@@ -307,6 +308,20 @@ describe("MembersPanel", () => {
 
     await userEvent.setup().click(await screen.findByRole("button", { name: "Personel ekle" }));
     expect(await screen.findByRole("dialog", { name: "Personel hesabı ekle" })).toBeInTheDocument();
+  });
+
+  it("places the member-invite help button beside the h2 without changing its name", async () => {
+    serve([OWNER]);
+    renderWithQuery(<MembersPanel workspace={workspace()} />);
+
+    await screen.findByRole("table");
+    const heading = screen.getByRole("heading", { level: 2, name: "Üyeler1 üye" });
+    const help = screen.getByRole("button", {
+      name: `Yardım: ${MESSAGES.tr.help.topics["member-invite"].title}`,
+    });
+    expect(heading).toHaveAccessibleName("Üyeler1 üye");
+    expect(heading).not.toContainElement(help);
+    expect(heading.parentElement).toContainElement(help);
   });
 
   describe("an admin who lost access while the page was open", () => {

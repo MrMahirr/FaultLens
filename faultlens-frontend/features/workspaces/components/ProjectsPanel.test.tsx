@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MESSAGES } from "@/messages";
 import { screen, waitFor, within } from "@/test/rtl";
 import { API, ok, server } from "@/test/msw/server";
 import { renderWithQuery, signInAs } from "@/test/utils";
@@ -160,5 +161,17 @@ describe("ProjectsPanel", () => {
     await user.type(slug, "website");
 
     expect(within(dialog).getByText(/eski bağlantılar açılmaz/)).toBeInTheDocument();
+  });
+
+  it("renders the project-create help button beside the heading even for a plain member", () => {
+    renderWithQuery(<ProjectsPanel workspace={workspaceWith("MEMBER")} />);
+
+    const heading = screen.getByRole("heading", { level: 2, name: "Projeler" });
+    const help = screen.getByRole("button", {
+      name: `Yardım: ${MESSAGES.tr.help.topics["project-create"].title}`,
+    });
+    expect(heading).toHaveAccessibleName("Projeler");
+    expect(heading).not.toContainElement(help);
+    expect(heading.parentElement).toContainElement(help);
   });
 });

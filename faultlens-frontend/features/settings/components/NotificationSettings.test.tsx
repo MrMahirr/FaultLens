@@ -1,8 +1,9 @@
-import { screen, waitFor } from "@/test/rtl";
+import { screen, waitFor, within } from "@/test/rtl";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import toast from "react-hot-toast";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MESSAGES } from "@/messages";
 import { API, ok, server } from "@/test/msw/server";
 import { renderWithQuery } from "@/test/utils";
 import { NotificationSettings } from "./NotificationSettings";
@@ -541,5 +542,29 @@ describe("NotificationSettings (SMTP + webhook)", () => {
 
     pendingResolvers.shift()?.();
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("renders each channel help button in its card without changing switch names", async () => {
+    server.use(http.get(`${API}/settings/notifications`, () => HttpResponse.json(ok(stored))));
+    renderWithQuery(<NotificationSettings />);
+
+    expect(await screen.findByRole("switch", { name: "E-posta" })).toHaveAccessibleName("E-posta");
+    expect(screen.getByRole("switch", { name: "Slack" })).toHaveAccessibleName("Slack");
+    expect(screen.getByRole("switch", { name: "Webhook" })).toHaveAccessibleName("Webhook");
+
+    const cards = [
+      ["E-posta", "notify-email"],
+      ["Slack", "notify-slack"],
+      ["Webhook", "notify-webhook"],
+    ] as const;
+
+    for (const [cardName, topic] of cards) {
+      const card = screen.getByRole("region", { name: cardName });
+      expect(
+        within(card).getByRole("button", {
+          name: `Yardım: ${MESSAGES.tr.help.topics[topic].title}`,
+        }),
+      ).toBeInTheDocument();
+    }
   });
 });

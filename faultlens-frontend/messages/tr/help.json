@@ -186,6 +186,438 @@
             "answer": "Bu üç tür, FaultLens’in kurulu olduğu makinenin okuyabildiği logları alır; güvenlik için yalnızca izin verilen çalışma alanlarında görünür. İzniniz yoksa uzak sunucular için “SSH”, uygulamanın kendi gönderdiği loglar için “HTTP / OTLP” kullanabilirsiniz. Bu iznin açılması gerekiyorsa platform yöneticinizden (FaultLens’i kuran kişi) talep edin."
           }
         }
+      },
+      "alarm-triage": {
+        "title": "Alarmları inceleme ve kapatma",
+        "summary": "Gelen bir alarmın mesajını okuyun, üstlenin, nedenini çözün ve kaydı kapatın.",
+        "steps": {
+          "read": {
+            "title": "Alarmı açıp mesajını okuyun",
+            "body": "Sol menüden “Alarmlar” sayfasını açın; “Alarmlar” sekmesi doğrudan açılır. Tabloda uzun mesajlar kısaltıldığı için incelemek istediğiniz satıra tıklayın. Açılan pencerede alarmın tam “Mesaj” metnini, önem seviyesini, durumunu ve ne zaman tetiklendiğini görebilirsiniz."
+          },
+          "ack": {
+            "title": "Alarmı üstlenin",
+            "body": "İlgilenmeye başladığınızı ekibinize göstermek için satırın “Eylemler” sütunundaki el simgeli “Üstlen” düğmesine tıklayın. Alarmın durumu “Üstlenildi” olur. Düğme yalnızca “Aktif” alarmlarda ve projede “Editör” veya “Yönetici” olanlarda görünür."
+          },
+          "fix": {
+            "title": "Hatanın nedenini inceleyip giderin",
+            "body": "Alarm penceresindeki “Mesaj” metninden ayırt edici birkaç kelimeyi not edin. Sol menüden “Loglar” sayfasını açıp bu kelimeleri “Mesajda ara…” kutusuna yazın; çıkan kayda tıklayıp ayrıntılarını okuyun. Kayıt yoksa zaman aralığını “Son 7 gün” yapın. Sonra sorunu uygulamanızda veya sunucunuzda giderin."
+          },
+          "resolve": {
+            "title": "Alarmı çözüldü olarak kapatın",
+            "body": "Sorunu giderdiğinizde “Alarmlar” sekmesine dönün ve satırın “Eylemler” sütunundaki onay simgeli “Çöz” düğmesine tıklayın. Bu işlem hem “Aktif” hem “Üstlenildi” alarmlarda çalışır; alarm “Çözüldü” durumuna geçer, kapanış saati kaydedilir ve geçmişte saklanır."
+          }
+        },
+        "problems": {
+          "delete-or-resolve": {
+            "question": "“Çöz” yerine “Sil” kullanmalı mıyım?",
+            "answer": "Normalde her zaman “Çöz” düğmesini kullanın. “Çöz” alarmı kapatır ama kaydı “Alarm geçmişi” listesinde saklar, böylece geçmiş olayları sonradan inceleyebilirsiniz. Çöp kutusu simgeli “Sil” düğmesi yalnızca proje yöneticilerinde görünür ve kaydı kalıcı olarak siler; silinen bir alarm geri getirilemez."
+          }
+        }
+      },
+      "logs-search": {
+        "title": "Log arama ve canlı izleme",
+        "summary": "Log kayıtları içinde arama yapın, sonuçları daraltın, ayrıntıları inceleyin ve yeni kayıtları canlı izleyin.",
+        "steps": {
+          "text": {
+            "title": "Arama kutusuna metin yazın",
+            "body": "Sol menüden “Loglar” sayfasını açın. “Mesajda ara…” kutusuna aradığınız hata mesajının bir parçasını yazın. Yazmayı bıraktığınızda liste kendiliğinden güncellenir; büyük ya da küçük harf yazmanız fark etmez."
+          },
+          "narrow": {
+            "title": "Seviye, kaynak ve zaman aralığıyla daraltın",
+            "body": "Sonuçlar çoksa arama kutusunun yanındaki listeden zaman aralığını (başlangıçta “Son 24 saat”), onun yanındaki listeden kaynağı seçin. Yalnızca bir önem seviyesini görmek için alttaki “Seviye” düğmelerinden birine tıklayın; ERROR hata, CRITICAL ciddi hata demektir."
+          },
+          "detail": {
+            "title": "Bir satıra tıklayıp ayrıntıları okuyun",
+            "body": "Listedeki bir satıra tıkladığınızda sağda ayrıntı paneli açılır. “Ayrıntılar” sekmesinde zaman, kaynak, tam “Mesaj”, varsa “Stack trace” (hata izi) ve “Kök neden ve analiz” yer alır. “Bağlam” sekmesi, aynı kaynaktan ve varsa aynı pod’dan (çalışma birimi) bu kaydın hemen öncesinde ve sonrasında gelen satırları gösterir."
+          },
+          "live": {
+            "title": "Yeni logları canlı izleyin",
+            "body": "Yeni kayıtları sayfayı yenilemeden görmek için “Canlı izle” düğmesine tıklayın. Seçtiğiniz filtrelere uyan kayıtlar listenin ilk sayfasında en üste eklenir. Durdurmak için “Duraklat” düğmesine basın."
+          }
+        },
+        "problems": {
+          "no-results": {
+            "question": "Hiç sonuç çıkmıyor",
+            "answer": "Önce zaman aralığını kontrol edin: sayfa varsayılan olarak “Son 24 saat” aralığını gösterir, bu yüzden eski kayıtlar için “Son 7 gün” veya “Tümü” seçeneğini deneyin. Etkin bir seviye, kaynak veya arama metni filtresi varsa filtre çubuğundaki “Temizle” düğmesiyle tümünü sıfırlayın. Liste yine boşsa “Kaynaklar” sayfasında bağlı bir kaynağınız olduğunu doğrulayın."
+          }
+        }
+      },
+      "group-triage": {
+        "title": "Hata gruplarını yönetme",
+        "summary": "Tekrarlayan hataları bir kişiye atayın, çözüldüğünde kapatın ya da geçici olarak yok sayın.",
+        "steps": {
+          "what": {
+            "title": "Bir hata grubunu açın",
+            "body": "Sol menüden “Loglar” sayfasına girip üstteki “Hata grupları” sekmesine geçin. Aynı hatanın tekrarları burada tek bir grupta toplanır. Liste varsayılan olarak “Çözülmemiş” grupları gösterir; son kayıtları, notları ve zaman çizelgesini görmek için bir satıra tıklayın."
+          },
+          "assign": {
+            "title": "Grubu bir kişiye atayın",
+            "body": "Grubun sayfasında “Atanan kişi” listesinden bu hatayla ilgilenecek kişiyi seçin. Atamayı kaldırmak için “Atanmamış” seçin. Seçtiğiniz kişi o sırada FaultLens’te bu projeyi açmış durumdaysa ekranında bir bildirim görür."
+          },
+          "resolve": {
+            "title": "Hata giderilince grubu çözün",
+            "body": "Sorun çözüldüğünde satırdaki veya grup sayfasının üstündeki “Çöz” düğmesine tıklayın; grup “Çözülmüş” sekmesine taşınır. Kapatma anından sonra aynı hatadan yeni bir kayıt gelirse grup kendiliğinden “Çözülmemiş” olarak yeniden açılır ve regresyon (çözüldükten sonra tekrar görülen hata) olarak işaretlenir."
+          },
+          "ignore": {
+            "title": "Önemsiz hataları süreli yok sayın",
+            "body": "Şu an ilgilenmeyeceğiniz gürültülü bir hata için “Yok say” düğmesine tıklayıp “1 saat yok say”, “24 saat yok say”, “7 gün yok say” veya “Ben açana kadar yok say” seçin. Yok sayılan grubun logları kaydedilir ama alarm ve otomatik analiz üretmez; süre dolunca yeni kayıt geldiğinde grup kendiliğinden açılır."
+          }
+        },
+        "problems": {
+          "wrong-click": {
+            "question": "Yanlışlıkla “Çöz” veya “Yok say” düğmesine bastım",
+            "answer": "Sağ altta çıkan bildirimdeki “Geri al” düğmesine 6 saniye içinde tıklarsanız grup eski durumuna döner. Bildirim kaybolduysa “Çözülmüş” veya “Yok sayılan” sekmesini açın, grubu bulun ve “Yeniden aç” düğmesine tıklayın."
+          }
+        }
+      },
+      "group-merge": {
+        "title": "İki hata grubunu birleştirme",
+        "summary": "Aynı hataya ait iki grubu birleştirerek yeni kayıtların tek bir grupta toplanmasını sağlayın.",
+        "steps": {
+          "when": {
+            "title": "İki grubun aynı hata olduğundan emin olun",
+            "body": "Sol menüden “Loglar”, ardından “Hata grupları” sekmesini açın. İki grubun mesajlarını karşılaştırıp aynı hata olduğundan emin olun; geri almayı yalnızca proje yöneticisi yapabilir. Sonra bundan sonra kullanılmayacak grubu açıp üstteki “Birleştir” düğmesine tıklayın."
+          },
+          "pick": {
+            "title": "Hedef grubu seçin",
+            "body": "Açılan “Başka bir grupla birleştir” penceresinde yeni kayıtların gideceği grubu “Hedef grup” listesinden seçin; listede en son görülen 100 birleştirilmemiş grup bulunur. Aradığınız grup daha eskiyse numarasını “…ya da grup numarası” kutusuna yazabilirsiniz."
+          },
+          "confirm": {
+            "title": "Birleştirmeyi onaylayın",
+            "body": "Pencerenin altındaki “Birleştir” düğmesine tıklayın. Bu andan itibaren bu grubun yeni kayıtları hedef gruba gider ve bu grup “Hata grupları” listesinden gizlenir. Eski kayıtlar kendi grubunda kalır; daha önce bu gruba birleştirilmiş gruplar da otomatik olarak yeni hedefe yönlendirilir."
+          },
+          "undo": {
+            "title": "Gerekirse birleştirmeyi geri alın",
+            "body": "Geri almayı yalnızca proje yöneticisi yapabilir. Birleştirmeden sonraki 6 saniye içinde bildirimdeki “Geri al” düğmesine basın. Süre geçtiyse ve hâlâ birleştirdiğiniz grubun sayfasındaysanız üstteki “Ayır” düğmesine, açılan onayda yine “Ayır” düğmesine basın. Sayfadan ayrıldıysanız aşağıdaki soruya bakın."
+          }
+        },
+        "problems": {
+          "no-undo": {
+            "question": "“Geri al” veya “Ayır” düğmesini görmüyorum",
+            "answer": "Birleştirmeyi yalnızca proje yöneticisi geri alabilir. Yönetici, hedef grubun sayfasında “Zaman çizelgesi” altında birleştirilen grubun numarasını bulur. Tarayıcının adres çubuğunda adresin sonundaki sayıyı bu numarayla değiştirip Enter’a basar. Açılan sayfada “Ayır” düğmesine, ardından onaydaki “Ayır” düğmesine tıklar."
+          }
+        }
+      },
+      "dashboard": {
+        "title": "Genel bakış ekranını okuma",
+        "summary": "Son bir saatin hata sayısını, seviye dağılımını, canlı hata akışını ve kaynak sağlığını tek ekranda izleyin.",
+        "steps": {
+          "stats": {
+            "title": "Üstteki özet kartları okuyun",
+            "body": "Sol menüden “Genel bakış” sayfasını açın. Üstteki kartlar sırasıyla şunları gösterir: “Hata · son 1 saat” (uyarı, hata ve kritik hata kayıtları: WARN, ERROR, CRITICAL), “Bağlı kaynak” (bağlı / toplam), “Hata grubu” (tekrarları birleştirilmiş farklı hatalar) ve “Analiz” (toplam analiz sayısı)."
+          },
+          "severity": {
+            "title": "Seviye dağılımını kontrol edin",
+            "body": "“Seviye dağılımı” paneli son 1 saatte gelen logların önem derecesine göre (CRITICAL’dan TRACE’e) sayılarını ve sağ üstte toplamını gösterir. Bu panel 30 saniyede bir kendiliğinden yenilenir; son bir saatte hiç log gelmediyse boş görünür."
+          },
+          "feed": {
+            "title": "Canlı hata akışını izleyin",
+            "body": "“Canlı akış” paneli açıldığında son 24 saatin ERROR (hata) kayıtlarını gösterir. Sağ üstte “Canlı” yazdığı sürece yeni ERROR ve CRITICAL (kritik) kayıtlar en üste eklenir; eski CRITICAL kayıtlar için “Loglar” sayfasına bakın. Bir satıra tıklarsanız o kaydın ayrıntıları açılır."
+          },
+          "health": {
+            "title": "Kaynak sağlığına bakın",
+            "body": "“Kaynak sağlığı” paneli en fazla 6 kaynağın türünü, son log zamanını ve bağlantı durumunu (“Bağlı”, “Uyarı” veya “Bağlı değil”) gösterir. Tüm kaynakları görmek veya sorunlu bir kaynağı incelemek için sağ üstteki “Tüm kaynaklar” bağlantısına tıklayın."
+          }
+        },
+        "problems": {
+          "all-empty": {
+            "question": "Her yer boş veya sıfır görünüyor",
+            "answer": "Kaynağınız yoksa “Kaynak sağlığı” panelindeki “Kaynak ekle” düğmesiyle ekleyin (“Editör” veya “Yönetici” yetkisi gerekir). Kaynağınız varsa “Kaynaklar” sayfasında “Bağlı” göründüğünü kontrol edin. Hata sayısı ve “Seviye dağılımı” yalnızca son 1 saati sayar; eski kayıtlar için “Loglar” sayfasında “Son 24 saat” yazan listeden daha uzun bir süre seçin."
+          }
+        }
+      },
+      "analyses": {
+        "title": "Hata analizlerini inceleme",
+        "summary": "Ciddi hataların olası kök nedenini, güven puanını ve çözüm önerisini inceleyin; gerekirse yeniden analiz edin.",
+        "steps": {
+          "what": {
+            "title": "Analiz kartlarını tanıyın",
+            "body": "Sol menüden “Analizler” sayfasını açın. ERROR veya CRITICAL seviyesinde bir log geldiğinde FaultLens, hatanın olası kök nedenini (asıl sebebini) grup başına saatte en fazla bir kez otomatik inceler. Her kartta sonucun “Kural tabanlı” mı yoksa “AI” (yapay zeka) ile mi üretildiği ve kısa “Kök neden özeti” yer alır."
+          },
+          "confidence": {
+            "title": "Güven puanına bakın",
+            "body": "Her kartın sağ üstündeki “Güven” çubuğu ve yüzdesi, FaultLens’in bulduğu nedenden ne kadar emin olduğunu gösterir. Puan %70’in altındaysa yanında “İnceleme” etiketi çıkar; bu durumda ilgili logları kendiniz de kontrol edin."
+          },
+          "suggestion": {
+            "title": "Ayrıntılardan öneri ve çözümü okuyun",
+            "body": "Kartta yalnızca kısa özet görünür; tam “Kök neden” açıklamasını ve varsa “Öneri ve çözüm” adımlarını okumak için kartın altındaki “Ayrıntılar” düğmesine tıklayın. Hata yakın tarihli bir sürüm yayınıyla ilişkili görünüyorsa pencerede “Etkilenen deployment” uyarısı da yer alır."
+          },
+          "again": {
+            "title": "Gerekirse yeniden analiz edin",
+            "body": "Bir hata grubunu yeniden değerlendirmek için “Ayrıntılar” düğmesinin yanındaki dairesel ok simgeli “Yeniden analiz et” düğmesine tıklayın. Bu düğme yalnızca projede “Editör” veya “Yönetici” olanlarda, bir hata grubuna bağlı analizlerde görünür; proje başına saatte en fazla 30 kez çalıştırılabilir ve listeye yeni bir analiz ekler."
+          }
+        },
+        "problems": {
+          "list-empty": {
+            "question": "Analiz listesi boş",
+            "answer": "Yalnızca ERROR ve CRITICAL seviyesindeki kayıtlar analiz edilir. Sağ üstte tek bir kaynak seçiliyse “Tüm kaynaklar” yapın. “Yok sayıldı” durumundaki hata grupları da analiz edilmez. Bunların hiçbiri değilse “Kaynaklar” sayfasında kaynağınızın bağlı olduğunu kontrol edin."
+          }
+        }
+      },
+      "api-key": {
+        "title": "API anahtarı oluşturma",
+        "summary": "Uygulamaların ve otomasyon araçlarının FaultLens’e güvenle bağlanması için sınırlı yetkili bir API anahtarı oluşturun.",
+        "steps": {
+          "open": {
+            "title": "Yeni anahtar formunu açın",
+            "body": "API anahtarı, dış uygulamaların ve otomasyon araçlarının kişisel hesap kullanmadan FaultLens’e bağlanmasını sağlayan gizli bir erişim kodudur. Sol menüden “API anahtarları” sayfasını açın (yalnızca proje yöneticileri görür) ve “Yeni anahtar” düğmesine tıklayın."
+          },
+          "name": {
+            "title": "Anahtara ad verin",
+            "body": "“Ad” alanına bu anahtarı hangi uygulamanın veya aracın kullanacağını belli eden kısa bir ad yazın. Böylece ileride listede baktığınızda hangi anahtarın ne işe yaradığını kolayca ayırt edebilirsiniz."
+          },
+          "scope": {
+            "title": "Yalnızca gereken kapsamları seçin",
+            "body": "“Kapsamlar”, anahtarın neler yapabileceğini belirler. deployments:write (sürüm kaydı ekleme) işaretli gelir; ihtiyacınız yoksa işaretini kaldırın. Uygulamanızdan log gönderecekseniz logs:ingest kutusunu işaretleyin ve altında çıkan “Kaynak” listesinden ilgili kaynağı seçin."
+          },
+          "expiry": {
+            "title": "Geçerlilik süresini seçin",
+            "body": "“Geçerlilik” listesinden anahtarın ne kadar süre çalışacağını seçin (varsayılan “1 yıl”dır). Süresi dolan anahtarlar kendiliğinden geçersiz olur. Güvenlik için gerçekten gerekmedikçe “Süresiz” yerine sınırlı bir süre seçmeniz önerilir."
+          },
+          "copy": {
+            "title": "Oluşturup anahtarı hemen kopyalayın",
+            "body": "“Anahtarı oluştur” düğmesine tıklayın. Oluşan anahtar güvenlik nedeniyle yalnızca bu pencerede bir kez gösterilir; “Kopyala” ile kopyalayıp güvenli bir yerde saklayın. İşiniz bitince “Kopyaladım, kapat” düğmesine basın."
+          }
+        },
+        "problems": {
+          "no-source": {
+            "question": "logs:ingest seçtiğimde kaynak listesi boş görünüyor",
+            "answer": "logs:ingest kapsamı yalnızca “HTTP / OTLP” türündeki kaynaklarla çalışır; SSH veya Docker kaynakları burada listelenmez. Önce sol menüden “Kaynaklar” sayfasına gidip “Yeni kaynak” ile bu projeye bir “HTTP / OTLP” kaynağı ekleyin, ardından tekrar anahtar oluşturun."
+          },
+          "leaked": {
+            "question": "Anahtar sızdırıldı veya kayboldu",
+            "answer": "“API anahtarları” listesinde anahtarın satırındaki çöp kutusu simgesine (“İptal et”) tıklayın ve açılan onayda “Anahtarı iptal et” düğmesine basın. Bu işlem geri alınamaz; eski anahtarla gelen istekler hemen reddedilir. Ardından yeni bir anahtar oluşturup uygulama veya araçtaki eski anahtarın yerine yazın."
+          }
+        }
+      },
+      "deployment-add": {
+        "title": "Deployment kaydı ekleme",
+        "summary": "Yeni sürüm yayınlarını kaydedin; hangi sürümün ardından hataların başladığını zaman çizelgesinden takip edin.",
+        "steps": {
+          "why": {
+            "title": "Deployment sayfasını açın",
+            "body": "Deployment, uygulamanızın yeni bir sürümünü canlıya alma işlemidir. Bu kayıtları tutmak, hataların hangi sürümden sonra başladığını görmenizi sağlar. Sol menüden “Deployments” sayfasını açın ve sağ üstteki “Yeni deployment” düğmesine tıklayın (liste boşsa “Deployment ekle” de aynı formu açar)."
+          },
+          "form": {
+            "title": "Sürüm bilgilerini doldurun",
+            "body": "“Servis adı” alanına güncellenen uygulamanın adını, “Sürüm” alanına sürüm numarasını (örneğin v2.3.1) yazın. “Ortam” listesinden bu sürümün hangi ortama çıktığını seçin: “Production” (canlı), “Staging” (test) veya “Development” (geliştirme). Üç alan da doldurulmadan “Kaydet” açılmaz."
+          },
+          "save": {
+            "title": "Kaydı ekleyin ve sonraki loglara bakın",
+            "body": "“Kaydet” düğmesine tıklayın. Kayıt o anki saat ve kullanıcı adınızla zaman çizelgesinin en üstüne eklenir. Her kayıttaki “Sonraki logları incele” düğmesi, “Loglar” sayfasını doğrudan o sürümün yayınlandığı andan itibaren açar."
+          },
+          "ci": {
+            "title": "Otomatik yayın hattına bağlayın (isteğe bağlı)",
+            "body": "Bu adımı yayın hattınızı (uygulamanızı otomatik yayınlayan sistem, örneğin GitHub Actions) kuran kişi yapar. “Komutu kopyala” ile komutu alıp hatta ekler; içindeki my-service, v1.0.0 ve PRODUCTION örneklerini gerçek servis, sürüm ve ortamla değiştirir. deployments:write kapsamlı API anahtarını da hattın gizli değişkeni FAULTLENS_API_KEY olarak kaydeder."
+          }
+        },
+        "problems": {
+          "ci-401": {
+            "question": "CI isteği 401 veya 403 hatası veriyor",
+            "answer": "401 hatası FAULTLENS_API_KEY değişkeninin boş, yanlış kopyalanmış, iptal edilmiş ya da süresinin dolmuş olduğunu gösterir; CI aracınızdaki gizli değişkeni ve “API anahtarları” sayfasındaki anahtar durumunu kontrol edin. 403 hatası ise anahtarın geçerli olduğunu ancak deployments:write kapsamına sahip olmadığını gösterir; proje yöneticinizden bu kapsamla yeni bir anahtar oluşturmasını isteyin."
+          }
+        }
+      },
+      "notify-slack": {
+        "title": "Slack bildirimlerini açma",
+        "summary": "Alarm oluştuğunda seçtiğiniz Slack kanalına otomatik mesaj gelmesi için Slack bağlantısını kurun.",
+        "steps": {
+          "slack": {
+            "title": "Slack’te gelen web kancası oluşturun",
+            "body": "Tarayıcıda api.slack.com/apps adresini açın. Create New App ile bir uygulama oluşturun, Incoming Webhooks bölümünü açıp etkinleştirin, Add New Webhook to Workspace düğmesiyle mesajların geleceği kanalı seçin. Oluşan, https://hooks.slack.com/services/ ile başlayan adresi kopyalayın. Yetkiniz yoksa Slack yöneticinizden isteyin."
+          },
+          "toggle": {
+            "title": "Slack kanalını açın",
+            "body": "FaultLens’te sol menüden “Hesabım” sayfasını ve “Bildirimler” sekmesini açın. “Slack” satırının sağındaki aç/kapa düğmesini açın. Bu tercih hemen kaydedilir ve altında adres kutusu görünür."
+          },
+          "url": {
+            "title": "Webhook adresini yapıştırın",
+            "body": "Slack’ten kopyaladığınız adresi “Slack webhook URL” kutusuna yapıştırın. Adres sunucuda şifreli olarak saklanır ve güvenlik için yalnızca https://hooks.slack.com/ ile başlayan Slack adresleri kabul edilir."
+          },
+          "save": {
+            "title": "Adresi kaydedin",
+            "body": "Sağ üstteki “Değişiklikleri kaydet” düğmesine tıklayın. Kanal anahtarını açmak adresi kaydetmez; bu düğmeye basmadan girdiğiniz Slack adresi saklanmaz."
+          },
+          "test": {
+            "title": "Test mesajı gönderin",
+            "body": "“Test mesajı gönder” düğmesine tıklayın ve seçtiğiniz Slack kanalına test mesajının düştüğünü kontrol edin."
+          }
+        },
+        "problems": {
+          "no-message": {
+            "question": "Test mesajı geliyor ama gerçek alarmlar Slack’e düşmüyor",
+            "answer": "Önce “Alarmlar” sayfasındaki “Kurallar” sekmesinde ilgili kuralın “Kanallar” sütununda “Slack” göründüğünü ve kuralın “Aktif” olduğunu kontrol edin; “Slack” seçili değilse “Yeni kural” ile Slack seçili bir kural oluşturun. Ayrıca “Hesabım” içindeki “Bildirimler” sekmesinde “Slack” anahtarının açık, adresin “Değişiklikleri kaydet” ile kaydedilmiş ve ilgili projeye erişiminizin olduğundan emin olun."
+          }
+        }
+      },
+      "notify-webhook": {
+        "title": "Webhook bildirimlerini açma",
+        "summary": "Alarmları kendi uygulamanıza veya otomasyon aracınıza otomatik web isteğiyle iletmek için webhook bağlayın.",
+        "steps": {
+          "endpoint": {
+            "title": "Alıcı adresi hazırlayıp sayfayı açın",
+            "body": "Webhook, alarm oluştuğunda FaultLens’in bilgi gönderdiği bir web adresidir. Bu adresi yazılımcınızdan veya kullandığınız otomasyon aracından alın. Adres https:// ile başlamalı, internetten erişilebilmeli, JSON biçimindeki POST isteğini (veri gönderimi) kabul etmeli ve başarılı olunca 2xx yanıtı vermelidir."
+          },
+          "toggle": {
+            "title": "Webhook kanalını açın",
+            "body": "“Bildirimler” sekmesinde “Webhook” satırındaki aç/kapa düğmesini açın. Açma-kapama durumu hemen kaydedilir ve altta adres kutusu açılır."
+          },
+          "url": {
+            "title": "Webhook adresini girin",
+            "body": "Hazırladığınız https:// adresini “Webhook URL” kutusuna yapıştırın. Gönderilen gövdenin alan adları kutunun altındaki açıklamada görünür; adresiniz sunucuda şifreli saklanır."
+          },
+          "save": {
+            "title": "Değişiklikleri kaydedin",
+            "body": "Sağ üstteki “Değişiklikleri kaydet” düğmesine tıklayın. Kanal anahtarını açmak adresi tek başına kaydetmez; kaydetme sırasında adresin herkese açık bir https:// adresi olduğu doğrulanır."
+          },
+          "test": {
+            "title": "Test isteği gönderin",
+            "body": "“Test isteği gönder” düğmesine tıklayın. FaultLens adresinize örnek bir alarm isteği yollar; karşı sistem 10 saniye içinde 2xx yanıtı verirse test onaylanır. Gerçek alarmlar için kuralda da “Webhook” seçili olmalıdır."
+          }
+        },
+        "problems": {
+          "address-refused": {
+            "question": "Webhook adresi reddediliyor",
+            "answer": "Güvenlik nedeniyle şifresiz http:// adresleri, içinde kullanıcı adı/şifre bulunan adresler ve yerel ya da özel ağ adresleri (örneğin localhost, .internal, 10.x.x.x veya 192.168.x.x) varsayılan olarak reddedilir. İnternetten doğrudan erişilebilen geçerli bir https:// adresi kullanın (yönlendirmeler de izlenmez). Kurum içi adrese ihtiyacınız varsa platform yöneticinizle görüşün."
+          }
+        }
+      },
+      "notify-email": {
+        "title": "E-posta bildirimlerini açma",
+        "summary": "Hesabınızdaki doğrulanmış e-posta adresine otomatik alarm iletileri almak için e-posta bildirimlerini hazırlayın.",
+        "steps": {
+          "address": {
+            "title": "Hesabınızda e-posta adresi olduğunu kontrol edin",
+            "body": "Sol menüden “Hesabım” sayfasını açıp “Hesap” sekmesine geçin. “E-posta adresi” alanı boşsa adresinizi ve “Mevcut şifre” alanını doldurup “Bilgileri kaydet” düğmesine basın. Alan kapalıysa önce “Şifre belirle” bağlantısıyla bir şifre oluşturun. Yeni adres, sonraki adımda onaylanana kadar kullanılmaz."
+          },
+          "verify": {
+            "title": "E-posta adresinizi doğrulayın",
+            "body": "Alarm e-postası yalnızca “Doğrulanmış” adrese gider. Adresinizin altında “Doğrulanmamış” yazıyorsa “Doğrulama e-postası gönder” düğmesine tıklayın, gelen e-postadaki bağlantıyı açın ve açılan sayfada “E-posta adresimi doğrula” düğmesine basın. Adresi yeni eklediyseniz açılan sayfadaki düğme “E-posta değişikliğini onayla” adını taşır; ona basmanız yeterlidir."
+          },
+          "toggle": {
+            "title": "E-posta bildirimlerini açık tutun",
+            "body": "“Bildirimler” sekmesine geçin ve “E-posta” satırındaki aç/kapa düğmesinin açık olduğunu kontrol edin. Yeni hesaplarda bu seçenek varsayılan olarak açıktır; düğmeyi değiştirdiğinizde “Değişiklikleri kaydet” düğmesine basmadan anında kaydedilir. Gerçek alarmlar için kuralda da “E-posta” seçili olmalıdır."
+          },
+          "test": {
+            "title": "Test e-postası gönderin",
+            "body": "“E-posta” kartındaki “Test e-postası gönder” düğmesine tıklayın (adresiniz doğrulanmadan düğme etkinleşmez). Gelen kutunuzu ve gerekirse spam klasörünüzü kontrol edin."
+          }
+        },
+        "problems": {
+          "no-smtp": {
+            "question": "Sunucuda SMTP yapılandırılmamış uyarısı görünüyor",
+            "answer": "SMTP, FaultLens’in e-posta göndermek için kullandığı posta sunucusudur ve bu ayar yalnızca sunucu tarafında yapılır. Platform yöneticinizden (FaultLens’i kuran kişi) sunucuda SMTP_HOST ve ilgili posta ayarlarını tanımlamasını isteyin. Bu arada “Bildirimler” sekmesinden “Slack”, “Webhook” veya “Tarayıcı bildirimleri” kullanabilirsiniz."
+          }
+        }
+      },
+      "member-invite": {
+        "title": "Üye davet etme",
+        "summary": "Çalışma alanınıza e-postayla yeni bir üye davet edin ve hangi projelere erişeceğini belirleyin.",
+        "steps": {
+          "open": {
+            "title": "Davet penceresini açın",
+            "body": "Sol menüden “Çalışma alanı ayarları” sayfasını ve “Üyeler” sekmesini açın (bu sekmeyi yalnızca sahip ve yöneticiler görür). Firma alanlarında “Davet et”, kişisel çalışma alanlarında “Ortak davet et” düğmesine tıklayın."
+          },
+          "email": {
+            "title": "E-posta adresini yazın",
+            "body": "“E-posta adresi” alanına davet edeceğiniz kişinin adresini yazın. Davet bağlantısı yalnızca bu adrese gönderilir ve sadece bu adrese ait hesapla kabul edilebilir."
+          },
+          "role": {
+            "title": "Rol ve proje erişimini seçin",
+            "body": "“Çalışma alanı rolü” alanından “Üye” ya da “Yönetici” seçin. “Yönetici” tüm projelere tam erişim alır. “Üye” seçerseniz “Proje erişimi” altında her proje için “Erişim yok”, “İzleyici” (yalnızca okuma) veya “Editör” (düzenleme) belirleyin."
+          },
+          "send": {
+            "title": "Daveti gönderin",
+            "body": "İsterseniz “E-posta dili” seçimini değiştirip “Daveti gönder” düğmesine tıklayın. Kişiye 7 gün geçerli bir bağlantı gönderilir; hesabı varsa giriş yapıp kabul eder, yoksa bağlantıdan hesap açar. Gönderilen davetleri “Bekleyen davetler” sekmesinden “Yeniden gönder” veya “İptal et” ile yönetebilirsiniz."
+          }
+        },
+        "problems": {
+          "other-address": {
+            "question": "Davet başka bir e-posta adresindeki hesapla kabul edilmiyor",
+            "answer": "Daveti yalnızca davet edilen adrese sahip hesap kabul edebilir. Kişi başka bir hesaptaysa davet sayfasında “Hesap değiştir” düğmesine tıklamalıdır. Adresi doğrulanmamışsa “Hesabım” sayfasının “Hesap” sekmesinden doğrulamalıdır. Firmanın yönettiği hesaplar katılamaz. Adresi yanlış yazdıysanız daveti “İptal et” ile kapatıp yenisini gönderin."
+          }
+        }
+      },
+      "staff-create": {
+        "title": "Personel hesabı ekleme",
+        "summary": "Firma çalışma alanınızda, geçici şifreyle kurulan ve firmanın yönettiği bir personel hesabı açın.",
+        "steps": {
+          "open": {
+            "title": "Personel ekleme formunu açın",
+            "body": "Personel hesapları yalnızca firma çalışma alanlarında açılır. Sol menüden “Çalışma alanı ayarları” ve “Üyeler” sekmesini açıp “Personel ekle” düğmesine tıklayın. Kişisel alandaysanız sahip “Genel” sekmesindeki “Firma alanına çevir” ile alanı çevirebilir (bu işlem geri alınmaz)."
+          },
+          "username": {
+            "title": "Kullanıcı adını ve isteğe bağlı e-postayı girin",
+            "body": "“Kullanıcı adı” alanına 3–50 karakterlik bir ad yazın. İngilizce harf, rakam, nokta, alt çizgi ve tire kullanın; ş, ç, ı gibi harfler ve boşluk kabul edilmez. “E-posta (isteğe bağlı)” boş kalabilir. Adres girerseniz kişiye onay bağlantısı gider; onaylayana kadar kullanıcı adıyla giriş yapar."
+          },
+          "access": {
+            "title": "Rol ve proje erişimini belirleyin",
+            "body": "“Çalışma alanı rolü” alanından “Üye” veya “Yönetici” seçin. “Yönetici” tüm projelere tam erişir. “Üye” seçerseniz “Proje erişimi” bölümünde her proje için “Erişim yok”, “İzleyici” (yalnızca okuma) ya da “Editör” (düzenleme) seçin."
+          },
+          "password": {
+            "title": "Hesabı açıp geçici şifreyi iletin",
+            "body": "“Hesabı aç” düğmesine tıklayın; tarayıcınız rastgele bir geçici şifre üretir ve yalnızca bir kez gösterir. “Şifreyi kopyala” ile kopyalayıp kullanıcı adıyla birlikte güvenli bir yoldan kişiye iletin, ardından “Şifreyi aldım, kapat” düğmesine basın. Kişi ilk girişte kendi şifresini belirler."
+          }
+        },
+        "problems": {
+          "password-lost": {
+            "question": "Geçici şifreyi kopyalamadan kapattım veya personel şifresini unuttu",
+            "answer": "Eski şifre tekrar gösterilmez. “Üyeler” sekmesinde kişinin satırındaki üç nokta (⋯) düğmesinden “Şifreyi sıfırla” seçip onaylayın. Yeni geçici şifre bir kez gösterilir; açık oturumlar en geç 15 dakikada kapanır. Bu seçenek yalnızca firmanın açtığı hesaplarda vardır; bir yöneticinin şifresini yalnızca “Sahip” sıfırlayabilir."
+          }
+        }
+      },
+      "member-roles": {
+        "title": "Üye rolleri ve proje erişimi",
+        "summary": "Bir üyenin çalışma alanı rolünü ve hangi projelerde ne yapabileceğini düzenleyin.",
+        "steps": {
+          "workspace": {
+            "title": "Çalışma alanı rolünü seçin",
+            "body": "Sol menüden “Çalışma alanı ayarları” ve “Üyeler” sekmesini açın. Üyenin satırındaki üç nokta (⋯) düğmesinden “Rol ve erişimi düzenle” seçin. “Çalışma alanı rolü” için “Yönetici” (her şeyi yönetir) veya “Üye” (yalnızca verilen projeleri görür) seçin. Sahip rolü buradan değiştirilmez."
+          },
+          "project": {
+            "title": "Proje bazında yetki verin",
+            "body": "“Çalışma alanı rolü” olarak “Üye” seçiliyse “Proje erişimi” bölümünde her proje için ayrı yetki belirlersiniz. “Erişim yok” projeyi gizler; “İzleyici” logları ve analizleri yalnızca okur; “Editör” kaynak, alarm kuralı, sürüm ve hata gruplarını da düzenler. “Yönetici” için tüm projelerde “Tam erişim” otomatik açıktır."
+          },
+          "least": {
+            "title": "Gerektiği kadar yetki verip kaydedin",
+            "body": "Kişiye yalnızca işinin gerektirdiği yetkiyi verin: sadece izleme yapacaklara “Üye” rolüyle ilgili projelerde “İzleyici” vermek yeterlidir. “Editör” ve “Yönetici” rollerini değişiklik yapması gerekenlerle sınırlayın. Bitirince “Kaydet” düğmesine tıklayın; değişiklik kişinin bir sonraki işleminde geçerli olur."
+          }
+        },
+        "problems": {
+          "project-hidden": {
+            "question": "Üye bir projeyi göremiyor veya proje listesi boş görünüyor",
+            "answer": "“Üye” rolündeki kişiler yalnızca kendilerine erişim verilmiş projeleri görür; yeni açılan projeler mevcut üyelere otomatik eklenmez. “Çalışma alanı ayarları” içindeki “Üyeler” sekmesinde kişinin satırındaki üç nokta (⋯) düğmesinden “Rol ve erişimi düzenle” seçin, ilgili projeyi “İzleyici” veya “Editör” yapıp “Kaydet” düğmesine tıklayın. Yönetici rolündeki bir üyeyi ise yalnızca “Sahip” düzenleyebilir."
+          }
+        }
+      },
+      "project-create": {
+        "title": "Proje oluşturma",
+        "summary": "Farklı uygulama veya ortamların loglarını, kaynaklarını ve anahtarlarını ayırmak için yeni bir proje oluşturun.",
+        "steps": {
+          "why": {
+            "title": "Projenin neyi ayırdığını bilin",
+            "body": "Her projenin kendi kaynakları, API anahtarları, logları, alarmları ve analizleri vardır; ekip üyelerine de proje bazında erişim verebilirsiniz. Projeleri sol menüdeki “Çalışma alanı ayarları” sayfasının “Projeler” sekmesinden yönetirsiniz."
+          },
+          "open": {
+            "title": "Yeni proje formunu açın",
+            "body": "“Projeler” sekmesindeki “Yeni proje” düğmesine tıklayın. Aynı düğmeye üst çubuktaki proje menüsünün altından da ulaşabilirsiniz; bu seçenek yalnızca çalışma alanı “Sahip” ve “Yönetici” rollerine görünür."
+          },
+          "name": {
+            "title": "Proje adını yazın",
+            "body": "“Proje adı” alanına projeyi tanıtan bir ad yazın. “Kısa ad (slug)”, projenin web adresinde görünen addır ve siz yazdıkça kendiliğinden dolar. İsterseniz küçük harf, rakam ve tire kullanarak (3–40 karakter) değiştirin. Bu kısa ad kullanılıyorsa alanın altında çıkan öneri düğmesine tıklayın."
+          },
+          "save": {
+            "title": "Projeyi oluşturun",
+            "body": "“Projeyi oluştur” düğmesine tıklayın. Proje oluşturulur ve doğrudan o projenin ekranına geçilir. Çalışma alanı sahipleri ve yöneticileri projeye hemen erişir; diğer üyeler için “Üyeler” sekmesinden proje erişimi vermeniz gerekir."
+          }
+        },
+        "problems": {
+          "last-project": {
+            "question": "Bir projenin silme düğmesi kapalı veya silinemiyor",
+            "answer": "Her çalışma alanında en az bir proje bulunması gerektiği için son kalan proje silinemez; silmek istiyorsanız önce başka bir proje oluşturun. Ayrıca kurulumun varsayılan projesi hiçbir zaman silinemez. Silme işlemini yalnızca çalışma alanı “Sahip” ve “Yönetici” rolleri yapabilir ve onay için projenin adını yazmaları gerekir."
+          }
+        }
       }
     }
   }

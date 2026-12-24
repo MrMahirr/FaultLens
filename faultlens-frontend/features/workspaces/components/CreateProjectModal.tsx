@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { Modal } from "@/shared/components/ui/Modal";
 import { useCreateProjectMutation } from "../api/useWorkspaceMutations";
 import { buildProjectPath } from "../hooks/projectPath";
@@ -25,6 +26,7 @@ export function CreateProjectModal({ workspace, isOpen, onClose }: CreateProject
       isOpen={isOpen}
       onClose={onClose}
       title={t("title")}
+      help={<HelpButton topic="project-create" />}
       description={t("description", { workspace: workspace.name })}
       size="md"
     >

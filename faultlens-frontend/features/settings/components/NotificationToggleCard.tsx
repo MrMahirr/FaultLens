@@ -8,6 +8,8 @@ interface NotificationToggleCardProps {
   title: string;
   description: string;
   icon: React.ReactNode;
+  /** Optional help trigger rendered beside the heading, outside `<h3>`. */
+  help?: React.ReactNode;
   enabled: boolean;
   /** Keeps the settings body visible even when disabled (e.g. an unreadable secret warning). */
   forceExpanded?: boolean;
@@ -21,6 +23,7 @@ export function NotificationToggleCard({
   title,
   description,
   icon,
+  help,
   enabled,
   forceExpanded = false,
   onToggle,
@@ -32,7 +35,7 @@ export function NotificationToggleCard({
   return (
     <section className="card" aria-labelledby={titleId}>
       <div className="between p-4">
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
           <span
             className="w-8 h-8 rounded-md well grid place-items-center t2 shrink-0"
             aria-hidden="true"
@@ -40,9 +43,13 @@ export function NotificationToggleCard({
             {icon}
           </span>
           <div className="min-w-0">
-            <h3 id={titleId} className="h3">
-              {title}
-            </h3>
+            <div className="flex items-center gap-1.5">
+              <h3 id={titleId} className="h3 min-w-0 break-words">
+                {title}
+              </h3>
+              {/* Negative margin keeps the 40 px button at <=760 px from inflating the title row. */}
+              {help && <span className="-my-2 inline-flex shrink-0">{help}</span>}
+            </div>
             <p id={`channel-${id}-desc`} className="xs t3 mt-0.5">
               {description}
             </p>

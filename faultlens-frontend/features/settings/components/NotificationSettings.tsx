@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { Mail, Hash, BellRing, Smartphone, Webhook } from "lucide-react";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { Button } from "@/shared/components/ui/Button";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
@@ -69,6 +70,7 @@ export function NotificationSettings() {
             title={t("email.title")}
             description={t("email.description")}
             icon={<Mail size={16} />}
+            help={<HelpButton topic="notify-email" />}
             enabled={settings.emailEnabled}
             onToggle={() => toggleOption("emailEnabled")}
           >
@@ -80,6 +82,7 @@ export function NotificationSettings() {
             title={t("slack.title")}
             description={t("slack.description")}
             icon={<Hash size={16} />}
+            help={<HelpButton topic="notify-slack" />}
             enabled={settings.slackEnabled}
             forceExpanded={unreadableStatus.slackWebhookUnreadable}
             onToggle={() => toggleOption("slackEnabled")}
@@ -105,6 +108,7 @@ export function NotificationSettings() {
             title={t("webhook.title")}
             description={t("webhook.description")}
             icon={<Webhook size={16} />}
+            help={<HelpButton topic="notify-webhook" />}
             enabled={settings.webhookEnabled}
             forceExpanded={unreadableStatus.webhookUrlUnreadable}
             onToggle={() => toggleOption("webhookEnabled")}

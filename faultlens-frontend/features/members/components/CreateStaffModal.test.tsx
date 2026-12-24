@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import toast from "react-hot-toast";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MESSAGES } from "@/messages";
 import { screen, waitFor, within } from "@/test/rtl";
 import { API, fail, ok, server } from "@/test/msw/server";
 import { createTestQueryClient, renderWithQuery } from "@/test/utils";
@@ -378,5 +379,25 @@ describe("CreateStaffModal", () => {
 
     await screen.findByTestId("temporary-password");
     expect(bodies[0].project_roles).toEqual([{ project_id: 101, role: "EDITOR" }]);
+  });
+
+  it("shows the staff-create help button on the form, not the password step", async () => {
+    server.use(
+      http.post(`${API}/workspaces/10/staff`, () =>
+        HttpResponse.json(ok(memberWire({ user_id: 9, username: "staff.new" })), { status: 201 }),
+      ),
+    );
+    renderModal();
+    const user = userEvent.setup();
+
+    const helpLabel = `Yardım: ${MESSAGES.tr.help.topics["staff-create"].title}`;
+    const dialog = screen.getByRole("dialog", { name: "Personel hesabı ekle" });
+    expect(within(dialog).getByRole("button", { name: helpLabel })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Kullanıcı adı/), "staff.new");
+    await user.click(screen.getByRole("button", { name: "Hesabı aç" }));
+    await screen.findByTestId("temporary-password");
+
+    expect(screen.queryByRole("button", { name: helpLabel })).not.toBeInTheDocument();
   });
 });

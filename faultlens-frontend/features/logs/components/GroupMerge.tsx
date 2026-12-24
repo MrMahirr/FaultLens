@@ -12,6 +12,7 @@ import { DropdownSelect } from "@/shared/components/ui/Dropdown";
 import { useConfirm } from "@/shared/components/ui/ConfirmDialog";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { useLogGroupsQuery } from "@/features/logs/api/useLogQuery";
 import { useMergeGroupMutation, useUnmergeGroupMutation } from "@/features/logs/api/useLogMutation";
@@ -98,6 +99,7 @@ export function MergeGroupButton({ group }: { group: Pick<LogGroupDto, "id"> }) 
         isOpen={open}
         onClose={() => setOpen(false)}
         title={t("title")}
+        help={<HelpButton topic="group-merge" />}
         description={t("description")}
         footer={
           <Button

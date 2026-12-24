@@ -8,6 +8,7 @@ import { Modal } from "@/shared/components/ui/Modal";
 import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
 import { cn } from "@/shared/lib/utils";
 import { LogSourceType } from "@/shared/types/common.types";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { useSourcesQuery } from "@/features/sources/api/useSourceQuery";
 import { useCreateApiKeyMutation } from "../api/useApiKeys";
 import { API_KEY_SCOPES, type ApiKeyScope, type CreatedApiKey } from "../types/apiKey.types";
@@ -74,6 +75,7 @@ export function CreateKeyDialog({
       isOpen={isOpen}
       onClose={close}
       title={t("form.title")}
+      help={<HelpButton topic="api-key" />}
       footer={
         <>
           <Button variant="secondary" onClick={close}>

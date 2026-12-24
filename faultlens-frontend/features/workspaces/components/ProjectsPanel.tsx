@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowUpRight, FolderKanban, Pencil, Plus, Trash2 } from "lucide-react";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { Button } from "@/shared/components/ui/Button";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
@@ -37,12 +38,15 @@ export function ProjectsPanel({ workspace }: { workspace: Workspace }) {
   return (
     <section className="card" aria-labelledby="ws-projects-title">
       <div className="panel-h">
-        <h2 id="ws-projects-title" className="h3 row">
-          <span className="t3 inline-flex" aria-hidden="true">
-            <FolderKanban size={15} />
-          </span>
-          {t("title")}
-        </h2>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <h2 id="ws-projects-title" className="h3 row">
+            <span className="t3 inline-flex" aria-hidden="true">
+              <FolderKanban size={15} />
+            </span>
+            {t("title")}
+          </h2>
+          <HelpButton topic="project-create" />
+        </div>
         {manage && (
           <Button
             size="sm"

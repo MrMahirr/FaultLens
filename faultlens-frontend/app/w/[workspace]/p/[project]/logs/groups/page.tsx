@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Layers, UserRound } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { DataTable, type DataTableColumnDef } from "@/shared/components/ui/Table";
 import { Tabs } from "@/shared/components/ui/Tabs";
@@ -153,6 +154,7 @@ function LogGroupsView() {
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
+        help={<HelpButton topic="group-triage" />}
         action={
           data && (
             <span className="xs t3 mono" aria-live="polite">

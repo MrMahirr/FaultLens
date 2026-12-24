@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -15,6 +16,7 @@ import { useTranslations } from "next-intl";
 import { DESKTOP_QUERY } from "@/shared/hooks/useMediaQuery";
 import { cn } from "@/shared/lib/utils";
 import { useHelpTopic } from "../hooks/useHelpTopic";
+import { claimDockedPanel } from "../lib/dockedPanel";
 import type { HelpTopicId } from "../types/help.types";
 import { HelpHint } from "./HelpHint";
 import { HelpPanel } from "./HelpPanel";
@@ -32,6 +34,12 @@ function isFocusVisible(element: HTMLElement): boolean {
 
 function getDesktopSnapshot(): boolean {
   return typeof window.matchMedia === "function" ? window.matchMedia(DESKTOP_QUERY).matches : true;
+}
+
+/** Holds the single docked-panel slot while a non-modal panel is mounted (client-only). */
+function DockedPanelLease({ onClose }: { onClose: () => void }) {
+  useLayoutEffect(() => claimDockedPanel(onClose), [onClose]);
+  return null;
 }
 
 export interface HelpButtonProps {
@@ -95,6 +103,10 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
   const closePanel = useCallback(() => {
     // The closing panel gives focus back to the button; that focus must not reopen the hint.
     ignoreFocusRef.current = true;
+    setPanelOpen(false);
+  }, []);
+
+  const dismissPanel = useCallback(() => {
     setPanelOpen(false);
   }, []);
 
@@ -219,6 +231,8 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
     }
   };
 
+  const modal = insideModal || !isDesktop;
+
   return (
     <>
       <button
@@ -267,9 +281,8 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
         />
       )}
 
-      {panelOpen && (
-        <HelpPanel topic={topic} onClose={closePanel} modal={insideModal || !isDesktop} />
-      )}
+      {panelOpen && <HelpPanel topic={topic} onClose={closePanel} modal={modal} />}
+      {panelOpen && !modal && <DockedPanelLease onClose={dismissPanel} />}
     </>
   );
 }

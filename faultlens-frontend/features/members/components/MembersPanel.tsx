@@ -8,6 +8,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { ErrorState } from "@/shared/components/feedback/ErrorState";
 import { useUserId } from "@/features/auth/hooks/useUserId";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import type { Workspace } from "@/features/workspaces/types/workspace.types";
 import { useMembersQuery } from "../api/useMembers";
 import { CreateStaffModal } from "./CreateStaffModal";
@@ -60,17 +61,23 @@ export function MembersPanel({ workspace }: { workspace: Workspace }) {
   return (
     <section className="card" aria-labelledby="members-title">
       <div className="panel-h">
-        <h2 id="members-title" className="h3 row">
-          <span className="t3 inline-flex" aria-hidden="true">
-            <Users size={15} />
-          </span>
-          {t("page.title")}
-          {members && (
-            <span className="badge mono ol" aria-label={t("list.count", { count: members.length })}>
-              {members.length}
+        <div className="flex items-center gap-1.5 min-w-0">
+          <h2 id="members-title" className="h3 row">
+            <span className="t3 inline-flex" aria-hidden="true">
+              <Users size={15} />
             </span>
-          )}
-        </h2>
+            {t("page.title")}
+            {members && (
+              <span
+                className="badge mono ol"
+                aria-label={t("list.count", { count: members.length })}
+              >
+                {members.length}
+              </span>
+            )}
+          </h2>
+          <HelpButton topic="member-invite" />
+        </div>
         <div className="row gap-2">
           {isCompany && (
             <Button

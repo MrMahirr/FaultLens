@@ -10,6 +10,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
 import { Modal } from "@/shared/components/ui/Modal";
 import { isReservedUsername, USERNAME_PATTERN } from "@/features/auth/lib/validation";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import type { Workspace } from "@/features/workspaces/types/workspace.types";
 import { useCreateStaffMutation } from "../api/useMembers";
 import { useProjectRoleSelection } from "../hooks/useProjectRoleSelection";
@@ -140,6 +141,7 @@ export function CreateStaffModal({ workspace, isOpen, onClose }: CreateStaffModa
       isOpen={isOpen}
       onClose={create.isPending ? () => {} : close}
       title={created ? tPassword("readyTitle", { name: created.username }) : t("title")}
+      help={created ? undefined : <HelpButton topic="staff-create" />}
       description={created ? undefined : t("description")}
       size="lg"
       // The password is shown once: only the button below closes the screen it is on.

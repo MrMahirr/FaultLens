@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
 import { ErrorState } from "@/shared/components/feedback/ErrorState";
 import { LogsNav } from "@/features/logs/components/LogsNav";
@@ -103,6 +104,7 @@ function LogsView() {
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
+        help={<HelpButton topic="logs-search" />}
         action={
           resultSummary && (
             <span className="xs t3 mono" aria-live="polite">

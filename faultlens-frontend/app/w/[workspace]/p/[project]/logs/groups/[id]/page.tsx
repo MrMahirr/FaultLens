@@ -11,6 +11,7 @@ import { RouteLoading } from "@/shared/components/route/RouteLoading";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import {
   useLogGroupEventsQuery,
@@ -136,12 +137,15 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
             )}
           </div>
         </div>
-        {canEdit && (
-          <div className="row gap-1 flex-wrap">
-            <GroupActions group={group} size="md" />
-            {!group.mergedIntoId && <MergeGroupButton group={group} />}
-          </div>
-        )}
+        <div className="row gap-1 flex-wrap">
+          {canEdit && (
+            <>
+              <GroupActions group={group} size="md" />
+              {!group.mergedIntoId && <MergeGroupButton group={group} />}
+            </>
+          )}
+          <HelpButton topic="group-triage" />
+        </div>
       </header>
 
       <MergedBanner group={group} />

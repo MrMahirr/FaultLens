@@ -6,6 +6,7 @@ import { Info } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/shared/components/ui/Button";
 import { Modal } from "@/shared/components/ui/Modal";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import type { Workspace } from "@/features/workspaces/types/workspace.types";
 import { useUpdateMemberMutation } from "../api/useMembers";
 import { useProjectRoleSelection } from "../hooks/useProjectRoleSelection";
@@ -91,6 +92,7 @@ function EditMemberDialog({
       isOpen
       onClose={update.isPending ? () => {} : onClose}
       title={t("title", { name: member.username })}
+      help={<HelpButton topic="member-roles" />}
       description={t("description")}
       size="lg"
       footer={

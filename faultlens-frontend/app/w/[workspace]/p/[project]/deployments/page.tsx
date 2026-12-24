@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { Plus, Rocket, Terminal, ExternalLink, Copy, Search, KeyRound } from "lucide-react";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { PageHeader } from "@/shared/components/layout/PageHeader";
@@ -128,6 +129,7 @@ function DeploymentsView() {
       <PageHeader
         title={t("title")}
         description={t("subtitle")}
+        help={<HelpButton topic="deployment-add" />}
         action={
           canEdit && (
             <Button
@@ -295,6 +297,7 @@ function DeploymentsView() {
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         title={t("form.title")}
+        help={<HelpButton topic="deployment-add" />}
         footer={
           <>
             <Button variant="secondary" onClick={() => setShowModal(false)}>
