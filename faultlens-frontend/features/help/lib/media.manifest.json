@@ -1,1 +1,2732 @@
-{}
+{
+  "alarm-rule": {
+    "en": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 782,
+            "step": "open"
+          },
+          {
+            "startMs": 8230,
+            "step": "type"
+          },
+          {
+            "startMs": 13380,
+            "step": "condition"
+          },
+          {
+            "startMs": 18529,
+            "step": "channels"
+          },
+          {
+            "startMs": 23099,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27681,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40080,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.beyaz.webp?v=59c1b5b4fa",
+        "src": "/help/alarm-rule.en.beyaz.mp4?v=b6113c9cd6",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 769,
+            "step": "open"
+          },
+          {
+            "startMs": 8248,
+            "step": "type"
+          },
+          {
+            "startMs": 13398,
+            "step": "condition"
+          },
+          {
+            "startMs": 18557,
+            "step": "channels"
+          },
+          {
+            "startMs": 23136,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27734,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40120,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.fistik.webp?v=e6eada29b8",
+        "src": "/help/alarm-rule.en.fistik.mp4?v=7a57d42403",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 791,
+            "step": "open"
+          },
+          {
+            "startMs": 8239,
+            "step": "type"
+          },
+          {
+            "startMs": 13405,
+            "step": "condition"
+          },
+          {
+            "startMs": 18556,
+            "step": "channels"
+          },
+          {
+            "startMs": 23142,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27743,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40160,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.gece-denizi.webp?v=187baff074",
+        "src": "/help/alarm-rule.en.gece-denizi.mp4?v=b0674c665c",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 776,
+            "step": "open"
+          },
+          {
+            "startMs": 8244,
+            "step": "type"
+          },
+          {
+            "startMs": 13375,
+            "step": "condition"
+          },
+          {
+            "startMs": 18528,
+            "step": "channels"
+          },
+          {
+            "startMs": 23093,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27694,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40080,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.limonata.webp?v=000ce94ae3",
+        "src": "/help/alarm-rule.en.limonata.mp4?v=178ef8ec8e",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 786,
+            "step": "open"
+          },
+          {
+            "startMs": 8252,
+            "step": "type"
+          },
+          {
+            "startMs": 13398,
+            "step": "condition"
+          },
+          {
+            "startMs": 18554,
+            "step": "channels"
+          },
+          {
+            "startMs": 23135,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27734,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40120,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.orman.webp?v=2d7f574f76",
+        "src": "/help/alarm-rule.en.orman.mp4?v=d817b3532a",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 784,
+            "step": "open"
+          },
+          {
+            "startMs": 8251,
+            "step": "type"
+          },
+          {
+            "startMs": 13398,
+            "step": "condition"
+          },
+          {
+            "startMs": 18549,
+            "step": "channels"
+          },
+          {
+            "startMs": 23118,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27719,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40120,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.pamuk-seker.webp?v=98a6b99e65",
+        "src": "/help/alarm-rule.en.pamuk-seker.mp4?v=cc7d1abd92",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 782,
+            "step": "open"
+          },
+          {
+            "startMs": 8268,
+            "step": "type"
+          },
+          {
+            "startMs": 13415,
+            "step": "condition"
+          },
+          {
+            "startMs": 18547,
+            "step": "channels"
+          },
+          {
+            "startMs": 23133,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27717,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40080,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.sahil.webp?v=454c086bf6",
+        "src": "/help/alarm-rule.en.sahil.mp4?v=4d62900f94",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 766,
+            "step": "open"
+          },
+          {
+            "startMs": 8237,
+            "step": "type"
+          },
+          {
+            "startMs": 13402,
+            "step": "condition"
+          },
+          {
+            "startMs": 18569,
+            "step": "channels"
+          },
+          {
+            "startMs": 23153,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27734,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40160,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.siyah.webp?v=b1ce83bfe7",
+        "src": "/help/alarm-rule.en.siyah.mp4?v=995e98044f",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 777,
+            "step": "open"
+          },
+          {
+            "startMs": 8239,
+            "step": "type"
+          },
+          {
+            "startMs": 13412,
+            "step": "condition"
+          },
+          {
+            "startMs": 18589,
+            "step": "channels"
+          },
+          {
+            "startMs": 23192,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27793,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.visne.webp?v=067b10094c",
+        "src": "/help/alarm-rule.en.visne.mp4?v=6f1fad0ffb",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "open"
+          },
+          {
+            "startMs": 8273,
+            "step": "type"
+          },
+          {
+            "startMs": 13422,
+            "step": "condition"
+          },
+          {
+            "startMs": 18572,
+            "step": "channels"
+          },
+          {
+            "startMs": 23140,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27739,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40120,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.en.yaban-mersini.webp?v=7e3a6a2612",
+        "src": "/help/alarm-rule.en.yaban-mersini.mp4?v=15a876c601",
+        "width": 960
+      }
+    },
+    "tr": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 802,
+            "step": "open"
+          },
+          {
+            "startMs": 8388,
+            "step": "type"
+          },
+          {
+            "startMs": 13563,
+            "step": "condition"
+          },
+          {
+            "startMs": 18718,
+            "step": "channels"
+          },
+          {
+            "startMs": 23302,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27903,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40320,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.beyaz.webp?v=6c043f9b43",
+        "src": "/help/alarm-rule.tr.beyaz.mp4?v=282b438ed1",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 783,
+            "step": "open"
+          },
+          {
+            "startMs": 8333,
+            "step": "type"
+          },
+          {
+            "startMs": 13496,
+            "step": "condition"
+          },
+          {
+            "startMs": 18629,
+            "step": "channels"
+          },
+          {
+            "startMs": 23205,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27810,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.fistik.webp?v=6543bac9e6",
+        "src": "/help/alarm-rule.tr.fistik.mp4?v=55e588aa4c",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 773,
+            "step": "open"
+          },
+          {
+            "startMs": 8327,
+            "step": "type"
+          },
+          {
+            "startMs": 13470,
+            "step": "condition"
+          },
+          {
+            "startMs": 18604,
+            "step": "channels"
+          },
+          {
+            "startMs": 23174,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27757,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.gece-denizi.webp?v=e258535cb3",
+        "src": "/help/alarm-rule.tr.gece-denizi.mp4?v=41f593881a",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "open"
+          },
+          {
+            "startMs": 8344,
+            "step": "type"
+          },
+          {
+            "startMs": 13506,
+            "step": "condition"
+          },
+          {
+            "startMs": 18638,
+            "step": "channels"
+          },
+          {
+            "startMs": 23209,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27811,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.limonata.webp?v=a03cc77b13",
+        "src": "/help/alarm-rule.tr.limonata.mp4?v=37e18440e9",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 777,
+            "step": "open"
+          },
+          {
+            "startMs": 8327,
+            "step": "type"
+          },
+          {
+            "startMs": 13492,
+            "step": "condition"
+          },
+          {
+            "startMs": 18644,
+            "step": "channels"
+          },
+          {
+            "startMs": 23225,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27826,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40280,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.orman.webp?v=84b84cba50",
+        "src": "/help/alarm-rule.tr.orman.mp4?v=93ebf05679",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 770,
+            "step": "open"
+          },
+          {
+            "startMs": 8306,
+            "step": "type"
+          },
+          {
+            "startMs": 13469,
+            "step": "condition"
+          },
+          {
+            "startMs": 18601,
+            "step": "channels"
+          },
+          {
+            "startMs": 23172,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27774,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.pamuk-seker.webp?v=ddecf3466e",
+        "src": "/help/alarm-rule.tr.pamuk-seker.mp4?v=bb8169d13f",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 799,
+            "step": "open"
+          },
+          {
+            "startMs": 8354,
+            "step": "type"
+          },
+          {
+            "startMs": 13499,
+            "step": "condition"
+          },
+          {
+            "startMs": 18666,
+            "step": "channels"
+          },
+          {
+            "startMs": 23236,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27850,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40240,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.sahil.webp?v=c083df6f7e",
+        "src": "/help/alarm-rule.tr.sahil.mp4?v=ae8ffb0248",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 806,
+            "step": "open"
+          },
+          {
+            "startMs": 8378,
+            "step": "type"
+          },
+          {
+            "startMs": 13525,
+            "step": "condition"
+          },
+          {
+            "startMs": 18669,
+            "step": "channels"
+          },
+          {
+            "startMs": 23243,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27862,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40280,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.siyah.webp?v=d3e8dfa582",
+        "src": "/help/alarm-rule.tr.siyah.mp4?v=2506eae097",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 785,
+            "step": "open"
+          },
+          {
+            "startMs": 8298,
+            "step": "type"
+          },
+          {
+            "startMs": 13431,
+            "step": "condition"
+          },
+          {
+            "startMs": 18565,
+            "step": "channels"
+          },
+          {
+            "startMs": 23136,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27734,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40120,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.visne.webp?v=94094a62e4",
+        "src": "/help/alarm-rule.tr.visne.mp4?v=2134b14c4d",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 781,
+            "step": "open"
+          },
+          {
+            "startMs": 8347,
+            "step": "type"
+          },
+          {
+            "startMs": 13496,
+            "step": "condition"
+          },
+          {
+            "startMs": 18648,
+            "step": "channels"
+          },
+          {
+            "startMs": 23211,
+            "step": "cooldown"
+          },
+          {
+            "startMs": 27803,
+            "step": "save"
+          }
+        ],
+        "durationMs": 40200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-rule.tr.yaban-mersini.webp?v=2db9a0ff13",
+        "src": "/help/alarm-rule.tr.yaban-mersini.mp4?v=0cba0767d9",
+        "width": 960
+      }
+    }
+  },
+  "source-choose": {
+    "en": {
+      "beyaz": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.beyaz.webp?v=d97d8c75fe",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "fistik": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.fistik.webp?v=dc7fa3fd56",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "gece-denizi": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.gece-denizi.webp?v=3625a683aa",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "limonata": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.limonata.webp?v=af638c3799",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "orman": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.orman.webp?v=fbb7046738",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "pamuk-seker": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.pamuk-seker.webp?v=0dafa3078b",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "sahil": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.sahil.webp?v=08157b3510",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "siyah": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.siyah.webp?v=02d9850fad",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "visne": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.visne.webp?v=c072f4aa8e",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "yaban-mersini": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.en.yaban-mersini.webp?v=70a0c4f468",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      }
+    },
+    "tr": {
+      "beyaz": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.beyaz.webp?v=7617deebdc",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "fistik": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.fistik.webp?v=a6fbb9e49a",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "gece-denizi": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.gece-denizi.webp?v=3669e179b4",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "limonata": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.limonata.webp?v=abe86cda25",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "orman": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.orman.webp?v=4e7cd7f08c",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "pamuk-seker": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.pamuk-seker.webp?v=8c42eea4c0",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "sahil": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.sahil.webp?v=d66fcb3388",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "siyah": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.siyah.webp?v=c656896b4c",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "visne": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.visne.webp?v=8e9ed92ea4",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      },
+      "yaban-mersini": {
+        "height": 600,
+        "kind": "image",
+        "src": "/help/source-choose.tr.yaban-mersini.webp?v=6059bc9fac",
+        "steps": ["what", "pull", "push"],
+        "width": 960
+      }
+    }
+  },
+  "source-host": {
+    "en": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 784,
+            "step": "type"
+          },
+          {
+            "startMs": 9432,
+            "step": "fill"
+          },
+          {
+            "startMs": 17569,
+            "step": "test"
+          },
+          {
+            "startMs": 26151,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.beyaz.webp?v=907564da97",
+        "src": "/help/source-host.en.beyaz.mp4?v=129098862b",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 772,
+            "step": "type"
+          },
+          {
+            "startMs": 9423,
+            "step": "fill"
+          },
+          {
+            "startMs": 17556,
+            "step": "test"
+          },
+          {
+            "startMs": 26156,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.fistik.webp?v=3bdffb8d32",
+        "src": "/help/source-host.en.fistik.mp4?v=5432b285a1",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 775,
+            "step": "type"
+          },
+          {
+            "startMs": 9428,
+            "step": "fill"
+          },
+          {
+            "startMs": 17576,
+            "step": "test"
+          },
+          {
+            "startMs": 26160,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.gece-denizi.webp?v=f911675383",
+        "src": "/help/source-host.en.gece-denizi.mp4?v=701a1f03be",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "type"
+          },
+          {
+            "startMs": 9424,
+            "step": "fill"
+          },
+          {
+            "startMs": 17609,
+            "step": "test"
+          },
+          {
+            "startMs": 26189,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35760,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.limonata.webp?v=5a84507359",
+        "src": "/help/source-host.en.limonata.mp4?v=f0e1f8deba",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 778,
+            "step": "type"
+          },
+          {
+            "startMs": 9430,
+            "step": "fill"
+          },
+          {
+            "startMs": 17579,
+            "step": "test"
+          },
+          {
+            "startMs": 26160,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.orman.webp?v=c83f453301",
+        "src": "/help/source-host.en.orman.mp4?v=e3967b0232",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "type"
+          },
+          {
+            "startMs": 9439,
+            "step": "fill"
+          },
+          {
+            "startMs": 17551,
+            "step": "test"
+          },
+          {
+            "startMs": 26154,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.pamuk-seker.webp?v=8cb4217c95",
+        "src": "/help/source-host.en.pamuk-seker.mp4?v=0b331f2e66",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 780,
+            "step": "type"
+          },
+          {
+            "startMs": 9432,
+            "step": "fill"
+          },
+          {
+            "startMs": 17567,
+            "step": "test"
+          },
+          {
+            "startMs": 26163,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.sahil.webp?v=5d74beeb55",
+        "src": "/help/source-host.en.sahil.mp4?v=b3b5100ed5",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 785,
+            "step": "type"
+          },
+          {
+            "startMs": 9420,
+            "step": "fill"
+          },
+          {
+            "startMs": 17573,
+            "step": "test"
+          },
+          {
+            "startMs": 26150,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.siyah.webp?v=18b1e67d17",
+        "src": "/help/source-host.en.siyah.mp4?v=4b15a4fd57",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 781,
+            "step": "type"
+          },
+          {
+            "startMs": 9431,
+            "step": "fill"
+          },
+          {
+            "startMs": 17564,
+            "step": "test"
+          },
+          {
+            "startMs": 26148,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.visne.webp?v=3a68ab8f8c",
+        "src": "/help/source-host.en.visne.mp4?v=076cfafd4f",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 789,
+            "step": "type"
+          },
+          {
+            "startMs": 9456,
+            "step": "fill"
+          },
+          {
+            "startMs": 17608,
+            "step": "test"
+          },
+          {
+            "startMs": 26204,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35760,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.en.yaban-mersini.webp?v=4befe8d5fc",
+        "src": "/help/source-host.en.yaban-mersini.mp4?v=9fe45b47bd",
+        "width": 960
+      }
+    },
+    "tr": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 772,
+            "step": "type"
+          },
+          {
+            "startMs": 9408,
+            "step": "fill"
+          },
+          {
+            "startMs": 17673,
+            "step": "test"
+          },
+          {
+            "startMs": 26270,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35840,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.beyaz.webp?v=952cdb1ed3",
+        "src": "/help/source-host.tr.beyaz.mp4?v=2947120644",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 786,
+            "step": "type"
+          },
+          {
+            "startMs": 9422,
+            "step": "fill"
+          },
+          {
+            "startMs": 17688,
+            "step": "test"
+          },
+          {
+            "startMs": 26270,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35840,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.fistik.webp?v=51a31092a3",
+        "src": "/help/source-host.tr.fistik.mp4?v=b47e8e71ec",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 769,
+            "step": "type"
+          },
+          {
+            "startMs": 9406,
+            "step": "fill"
+          },
+          {
+            "startMs": 17672,
+            "step": "test"
+          },
+          {
+            "startMs": 26252,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35800,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.gece-denizi.webp?v=c624b31571",
+        "src": "/help/source-host.tr.gece-denizi.mp4?v=e1c8e4a78e",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 786,
+            "step": "type"
+          },
+          {
+            "startMs": 9455,
+            "step": "fill"
+          },
+          {
+            "startMs": 17755,
+            "step": "test"
+          },
+          {
+            "startMs": 26369,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35960,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.limonata.webp?v=3ee9fac551",
+        "src": "/help/source-host.tr.limonata.mp4?v=3dcc947606",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 795,
+            "step": "type"
+          },
+          {
+            "startMs": 9462,
+            "step": "fill"
+          },
+          {
+            "startMs": 17728,
+            "step": "test"
+          },
+          {
+            "startMs": 26330,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35920,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.orman.webp?v=b7b7ccb9c6",
+        "src": "/help/source-host.tr.orman.mp4?v=aa41e6b496",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 775,
+            "step": "type"
+          },
+          {
+            "startMs": 9409,
+            "step": "fill"
+          },
+          {
+            "startMs": 17679,
+            "step": "test"
+          },
+          {
+            "startMs": 26275,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35840,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.pamuk-seker.webp?v=80fa75a8e7",
+        "src": "/help/source-host.tr.pamuk-seker.mp4?v=72056f5023",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 787,
+            "step": "type"
+          },
+          {
+            "startMs": 9453,
+            "step": "fill"
+          },
+          {
+            "startMs": 17704,
+            "step": "test"
+          },
+          {
+            "startMs": 26286,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35840,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.sahil.webp?v=8ca07f9a57",
+        "src": "/help/source-host.tr.sahil.mp4?v=71abf7f514",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 788,
+            "step": "type"
+          },
+          {
+            "startMs": 9452,
+            "step": "fill"
+          },
+          {
+            "startMs": 17751,
+            "step": "test"
+          },
+          {
+            "startMs": 26337,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35920,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.siyah.webp?v=ce8cf066dc",
+        "src": "/help/source-host.tr.siyah.mp4?v=d75cabd15b",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 782,
+            "step": "type"
+          },
+          {
+            "startMs": 9449,
+            "step": "fill"
+          },
+          {
+            "startMs": 17731,
+            "step": "test"
+          },
+          {
+            "startMs": 26294,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35840,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.visne.webp?v=5ca1d75bd4",
+        "src": "/help/source-host.tr.visne.mp4?v=ac9d4d6fb6",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 783,
+            "step": "type"
+          },
+          {
+            "startMs": 9433,
+            "step": "fill"
+          },
+          {
+            "startMs": 17669,
+            "step": "test"
+          },
+          {
+            "startMs": 26244,
+            "step": "save"
+          }
+        ],
+        "durationMs": 35800,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-host.tr.yaban-mersini.webp?v=3d14d67620",
+        "src": "/help/source-host.tr.yaban-mersini.mp4?v=7cc6420c7f",
+        "width": 960
+      }
+    }
+  },
+  "source-http": {
+    "en": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 762,
+            "step": "type"
+          },
+          {
+            "startMs": 6383,
+            "step": "name"
+          },
+          {
+            "startMs": 13584,
+            "step": "test"
+          },
+          {
+            "startMs": 20032,
+            "step": "key"
+          },
+          {
+            "startMs": 26145,
+            "step": "send"
+          },
+          {
+            "startMs": 32715,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39160,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.beyaz.webp?v=d1e397a7ea",
+        "src": "/help/source-http.en.beyaz.mp4?v=634771bb4f",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 768,
+            "step": "type"
+          },
+          {
+            "startMs": 6405,
+            "step": "name"
+          },
+          {
+            "startMs": 13637,
+            "step": "test"
+          },
+          {
+            "startMs": 20108,
+            "step": "key"
+          },
+          {
+            "startMs": 26220,
+            "step": "send"
+          },
+          {
+            "startMs": 32784,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.fistik.webp?v=3824d4ca98",
+        "src": "/help/source-http.en.fistik.mp4?v=d677535105",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "type"
+          },
+          {
+            "startMs": 6408,
+            "step": "name"
+          },
+          {
+            "startMs": 13625,
+            "step": "test"
+          },
+          {
+            "startMs": 20090,
+            "step": "key"
+          },
+          {
+            "startMs": 26207,
+            "step": "send"
+          },
+          {
+            "startMs": 32787,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39240,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.gece-denizi.webp?v=d27e0eeb36",
+        "src": "/help/source-http.en.gece-denizi.mp4?v=570e0983f1",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "type"
+          },
+          {
+            "startMs": 6404,
+            "step": "name"
+          },
+          {
+            "startMs": 13621,
+            "step": "test"
+          },
+          {
+            "startMs": 20072,
+            "step": "key"
+          },
+          {
+            "startMs": 26169,
+            "step": "send"
+          },
+          {
+            "startMs": 33035,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 40160,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.limonata.webp?v=98f7f86fcf",
+        "src": "/help/source-http.en.limonata.mp4?v=9e879c68c0",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "type"
+          },
+          {
+            "startMs": 6393,
+            "step": "name"
+          },
+          {
+            "startMs": 13611,
+            "step": "test"
+          },
+          {
+            "startMs": 20074,
+            "step": "key"
+          },
+          {
+            "startMs": 26173,
+            "step": "send"
+          },
+          {
+            "startMs": 32756,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39880,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.orman.webp?v=2f425a57f9",
+        "src": "/help/source-http.en.orman.mp4?v=1d86f57b29",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 790,
+            "step": "type"
+          },
+          {
+            "startMs": 6440,
+            "step": "name"
+          },
+          {
+            "startMs": 13673,
+            "step": "test"
+          },
+          {
+            "startMs": 20135,
+            "step": "key"
+          },
+          {
+            "startMs": 26221,
+            "step": "send"
+          },
+          {
+            "startMs": 32771,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.pamuk-seker.webp?v=d62c995080",
+        "src": "/help/source-http.en.pamuk-seker.mp4?v=41e58f4893",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 787,
+            "step": "type"
+          },
+          {
+            "startMs": 6428,
+            "step": "name"
+          },
+          {
+            "startMs": 13641,
+            "step": "test"
+          },
+          {
+            "startMs": 20086,
+            "step": "key"
+          },
+          {
+            "startMs": 26187,
+            "step": "send"
+          },
+          {
+            "startMs": 32754,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.sahil.webp?v=b4cd3f7beb",
+        "src": "/help/source-http.en.sahil.mp4?v=24356ef431",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 782,
+            "step": "type"
+          },
+          {
+            "startMs": 6413,
+            "step": "name"
+          },
+          {
+            "startMs": 13615,
+            "step": "test"
+          },
+          {
+            "startMs": 20093,
+            "step": "key"
+          },
+          {
+            "startMs": 26178,
+            "step": "send"
+          },
+          {
+            "startMs": 32748,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39160,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.siyah.webp?v=f5514a4758",
+        "src": "/help/source-http.en.siyah.mp4?v=d0815e805f",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 770,
+            "step": "type"
+          },
+          {
+            "startMs": 6405,
+            "step": "name"
+          },
+          {
+            "startMs": 13637,
+            "step": "test"
+          },
+          {
+            "startMs": 20102,
+            "step": "key"
+          },
+          {
+            "startMs": 26202,
+            "step": "send"
+          },
+          {
+            "startMs": 32752,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.visne.webp?v=f0fefbd0c9",
+        "src": "/help/source-http.en.visne.mp4?v=fe1467ace7",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 780,
+            "step": "type"
+          },
+          {
+            "startMs": 6416,
+            "step": "name"
+          },
+          {
+            "startMs": 13633,
+            "step": "test"
+          },
+          {
+            "startMs": 20080,
+            "step": "key"
+          },
+          {
+            "startMs": 26194,
+            "step": "send"
+          },
+          {
+            "startMs": 32745,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39200,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.en.yaban-mersini.webp?v=38fa84bb57",
+        "src": "/help/source-http.en.yaban-mersini.mp4?v=3a778dd4ff",
+        "width": 960
+      }
+    },
+    "tr": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 798,
+            "step": "type"
+          },
+          {
+            "startMs": 6447,
+            "step": "name"
+          },
+          {
+            "startMs": 13896,
+            "step": "test"
+          },
+          {
+            "startMs": 20345,
+            "step": "key"
+          },
+          {
+            "startMs": 26478,
+            "step": "send"
+          },
+          {
+            "startMs": 33030,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39520,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.beyaz.webp?v=0179ceee74",
+        "src": "/help/source-http.tr.beyaz.mp4?v=f8fbbcde3d",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 769,
+            "step": "type"
+          },
+          {
+            "startMs": 6392,
+            "step": "name"
+          },
+          {
+            "startMs": 13823,
+            "step": "test"
+          },
+          {
+            "startMs": 20273,
+            "step": "key"
+          },
+          {
+            "startMs": 26387,
+            "step": "send"
+          },
+          {
+            "startMs": 32938,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 40400,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.fistik.webp?v=09a5ce53af",
+        "src": "/help/source-http.tr.fistik.mp4?v=809c05c801",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 778,
+            "step": "type"
+          },
+          {
+            "startMs": 6396,
+            "step": "name"
+          },
+          {
+            "startMs": 13815,
+            "step": "test"
+          },
+          {
+            "startMs": 20265,
+            "step": "key"
+          },
+          {
+            "startMs": 26378,
+            "step": "send"
+          },
+          {
+            "startMs": 32958,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39400,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.gece-denizi.webp?v=3515553969",
+        "src": "/help/source-http.tr.gece-denizi.mp4?v=2b967050b3",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 779,
+            "step": "type"
+          },
+          {
+            "startMs": 6430,
+            "step": "name"
+          },
+          {
+            "startMs": 13862,
+            "step": "test"
+          },
+          {
+            "startMs": 20326,
+            "step": "key"
+          },
+          {
+            "startMs": 26442,
+            "step": "send"
+          },
+          {
+            "startMs": 33027,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39520,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.limonata.webp?v=a135d86149",
+        "src": "/help/source-http.tr.limonata.mp4?v=cf4772465e",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 781,
+            "step": "type"
+          },
+          {
+            "startMs": 6414,
+            "step": "name"
+          },
+          {
+            "startMs": 13832,
+            "step": "test"
+          },
+          {
+            "startMs": 20297,
+            "step": "key"
+          },
+          {
+            "startMs": 26412,
+            "step": "send"
+          },
+          {
+            "startMs": 33281,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 40440,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.orman.webp?v=57c650814e",
+        "src": "/help/source-http.tr.orman.mp4?v=dd0b8391ae",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 779,
+            "step": "type"
+          },
+          {
+            "startMs": 6400,
+            "step": "name"
+          },
+          {
+            "startMs": 13831,
+            "step": "test"
+          },
+          {
+            "startMs": 20296,
+            "step": "key"
+          },
+          {
+            "startMs": 26415,
+            "step": "send"
+          },
+          {
+            "startMs": 32996,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 40160,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.pamuk-seker.webp?v=2442096ba6",
+        "src": "/help/source-http.tr.pamuk-seker.mp4?v=27aa854b0c",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 786,
+            "step": "type"
+          },
+          {
+            "startMs": 6420,
+            "step": "name"
+          },
+          {
+            "startMs": 13852,
+            "step": "test"
+          },
+          {
+            "startMs": 20319,
+            "step": "key"
+          },
+          {
+            "startMs": 26432,
+            "step": "send"
+          },
+          {
+            "startMs": 33000,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 40160,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.sahil.webp?v=15f2cb41d1",
+        "src": "/help/source-http.tr.sahil.mp4?v=3b7d3cd274",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 784,
+            "step": "type"
+          },
+          {
+            "startMs": 6421,
+            "step": "name"
+          },
+          {
+            "startMs": 13887,
+            "step": "test"
+          },
+          {
+            "startMs": 20369,
+            "step": "key"
+          },
+          {
+            "startMs": 26499,
+            "step": "send"
+          },
+          {
+            "startMs": 33382,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39880,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.siyah.webp?v=3f2b8728e3",
+        "src": "/help/source-http.tr.siyah.mp4?v=7aa9b89a93",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 783,
+            "step": "type"
+          },
+          {
+            "startMs": 6411,
+            "step": "name"
+          },
+          {
+            "startMs": 13811,
+            "step": "test"
+          },
+          {
+            "startMs": 20283,
+            "step": "key"
+          },
+          {
+            "startMs": 26378,
+            "step": "send"
+          },
+          {
+            "startMs": 32948,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39400,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.visne.webp?v=25e3ea427b",
+        "src": "/help/source-http.tr.visne.mp4?v=bd54f7af71",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 786,
+            "step": "type"
+          },
+          {
+            "startMs": 6433,
+            "step": "name"
+          },
+          {
+            "startMs": 13903,
+            "step": "test"
+          },
+          {
+            "startMs": 20352,
+            "step": "key"
+          },
+          {
+            "startMs": 26466,
+            "step": "send"
+          },
+          {
+            "startMs": 33018,
+            "step": "verify"
+          }
+        ],
+        "durationMs": 39520,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-http.tr.yaban-mersini.webp?v=0f03a079ad",
+        "src": "/help/source-http.tr.yaban-mersini.mp4?v=bab9d6ce3a",
+        "width": 960
+      }
+    }
+  },
+  "source-ssh": {
+    "en": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 765,
+            "step": "type"
+          },
+          {
+            "startMs": 6403,
+            "step": "host"
+          },
+          {
+            "startMs": 14703,
+            "step": "auth"
+          },
+          {
+            "startMs": 21118,
+            "step": "read"
+          },
+          {
+            "startMs": 28920,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36414,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.beyaz.webp?v=20c247cc7c",
+        "src": "/help/source-ssh.en.beyaz.mp4?v=47b0207c9f",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 784,
+            "step": "type"
+          },
+          {
+            "startMs": 6439,
+            "step": "host"
+          },
+          {
+            "startMs": 14750,
+            "step": "auth"
+          },
+          {
+            "startMs": 21182,
+            "step": "read"
+          },
+          {
+            "startMs": 28934,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36449,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43800,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.fistik.webp?v=ca0704fce0",
+        "src": "/help/source-ssh.en.fistik.mp4?v=662ef10245",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 766,
+            "step": "type"
+          },
+          {
+            "startMs": 6417,
+            "step": "host"
+          },
+          {
+            "startMs": 14701,
+            "step": "auth"
+          },
+          {
+            "startMs": 21116,
+            "step": "read"
+          },
+          {
+            "startMs": 28867,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36365,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.gece-denizi.webp?v=49ba8551c9",
+        "src": "/help/source-ssh.en.gece-denizi.mp4?v=02da65ccc9",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 775,
+            "step": "type"
+          },
+          {
+            "startMs": 6436,
+            "step": "host"
+          },
+          {
+            "startMs": 14704,
+            "step": "auth"
+          },
+          {
+            "startMs": 21141,
+            "step": "read"
+          },
+          {
+            "startMs": 28919,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36419,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.limonata.webp?v=e48c2298b5",
+        "src": "/help/source-ssh.en.limonata.mp4?v=dc4fae1293",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 786,
+            "step": "type"
+          },
+          {
+            "startMs": 6434,
+            "step": "host"
+          },
+          {
+            "startMs": 14750,
+            "step": "auth"
+          },
+          {
+            "startMs": 21182,
+            "step": "read"
+          },
+          {
+            "startMs": 28946,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36465,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43800,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.orman.webp?v=3d12ee4337",
+        "src": "/help/source-ssh.en.orman.mp4?v=6d63daf197",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 771,
+            "step": "type"
+          },
+          {
+            "startMs": 6412,
+            "step": "host"
+          },
+          {
+            "startMs": 14689,
+            "step": "auth"
+          },
+          {
+            "startMs": 21130,
+            "step": "read"
+          },
+          {
+            "startMs": 28890,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36387,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43680,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.pamuk-seker.webp?v=cb9064c5ce",
+        "src": "/help/source-ssh.en.pamuk-seker.mp4?v=e9e53306f8",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 772,
+            "step": "type"
+          },
+          {
+            "startMs": 6421,
+            "step": "host"
+          },
+          {
+            "startMs": 14721,
+            "step": "auth"
+          },
+          {
+            "startMs": 21122,
+            "step": "read"
+          },
+          {
+            "startMs": 28906,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36402,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.sahil.webp?v=f301ad305a",
+        "src": "/help/source-ssh.en.sahil.mp4?v=31dda6449e",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 769,
+            "step": "type"
+          },
+          {
+            "startMs": 6404,
+            "step": "host"
+          },
+          {
+            "startMs": 14742,
+            "step": "auth"
+          },
+          {
+            "startMs": 21174,
+            "step": "read"
+          },
+          {
+            "startMs": 28940,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36438,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43800,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.siyah.webp?v=69c2ee6be4",
+        "src": "/help/source-ssh.en.siyah.mp4?v=68a8302b4b",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 772,
+            "step": "type"
+          },
+          {
+            "startMs": 6428,
+            "step": "host"
+          },
+          {
+            "startMs": 14725,
+            "step": "auth"
+          },
+          {
+            "startMs": 21157,
+            "step": "read"
+          },
+          {
+            "startMs": 28921,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36402,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.visne.webp?v=9bb879ad5a",
+        "src": "/help/source-ssh.en.visne.mp4?v=9eacc034d5",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 776,
+            "step": "type"
+          },
+          {
+            "startMs": 6425,
+            "step": "host"
+          },
+          {
+            "startMs": 14727,
+            "step": "auth"
+          },
+          {
+            "startMs": 21159,
+            "step": "read"
+          },
+          {
+            "startMs": 28926,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36426,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43760,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.en.yaban-mersini.webp?v=8c30b46316",
+        "src": "/help/source-ssh.en.yaban-mersini.mp4?v=ac909f369b",
+        "width": 960
+      }
+    },
+    "tr": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 784,
+            "step": "type"
+          },
+          {
+            "startMs": 6452,
+            "step": "host"
+          },
+          {
+            "startMs": 14949,
+            "step": "auth"
+          },
+          {
+            "startMs": 21386,
+            "step": "read"
+          },
+          {
+            "startMs": 29203,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36733,
+            "step": "save"
+          }
+        ],
+        "durationMs": 44080,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.beyaz.webp?v=8863c489a6",
+        "src": "/help/source-ssh.tr.beyaz.mp4?v=143921050f",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 783,
+            "step": "type"
+          },
+          {
+            "startMs": 6413,
+            "step": "host"
+          },
+          {
+            "startMs": 14865,
+            "step": "auth"
+          },
+          {
+            "startMs": 21284,
+            "step": "read"
+          },
+          {
+            "startMs": 29101,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36595,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43920,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.fistik.webp?v=031cc92654",
+        "src": "/help/source-ssh.tr.fistik.mp4?v=29078d1d95",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 772,
+            "step": "type"
+          },
+          {
+            "startMs": 6409,
+            "step": "host"
+          },
+          {
+            "startMs": 14894,
+            "step": "auth"
+          },
+          {
+            "startMs": 21325,
+            "step": "read"
+          },
+          {
+            "startMs": 29143,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36624,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43920,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.gece-denizi.webp?v=bde90190d0",
+        "src": "/help/source-ssh.tr.gece-denizi.mp4?v=7878ed21a3",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 796,
+            "step": "type"
+          },
+          {
+            "startMs": 6431,
+            "step": "host"
+          },
+          {
+            "startMs": 14913,
+            "step": "auth"
+          },
+          {
+            "startMs": 21332,
+            "step": "read"
+          },
+          {
+            "startMs": 29150,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36645,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43960,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.limonata.webp?v=4346566cc4",
+        "src": "/help/source-ssh.tr.limonata.mp4?v=02d463c8a6",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 784,
+            "step": "type"
+          },
+          {
+            "startMs": 6437,
+            "step": "host"
+          },
+          {
+            "startMs": 14955,
+            "step": "auth"
+          },
+          {
+            "startMs": 21393,
+            "step": "read"
+          },
+          {
+            "startMs": 29222,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36716,
+            "step": "save"
+          }
+        ],
+        "durationMs": 44080,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.orman.webp?v=4ccdef3543",
+        "src": "/help/source-ssh.tr.orman.mp4?v=67784aa2d8",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 781,
+            "step": "type"
+          },
+          {
+            "startMs": 6433,
+            "step": "host"
+          },
+          {
+            "startMs": 14916,
+            "step": "auth"
+          },
+          {
+            "startMs": 21318,
+            "step": "read"
+          },
+          {
+            "startMs": 29148,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36629,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43960,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.pamuk-seker.webp?v=32b3cf8723",
+        "src": "/help/source-ssh.tr.pamuk-seker.mp4?v=578bc7c518",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 785,
+            "step": "type"
+          },
+          {
+            "startMs": 6417,
+            "step": "host"
+          },
+          {
+            "startMs": 14901,
+            "step": "auth"
+          },
+          {
+            "startMs": 21319,
+            "step": "read"
+          },
+          {
+            "startMs": 29133,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36616,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43920,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.sahil.webp?v=33b40fd465",
+        "src": "/help/source-ssh.tr.sahil.mp4?v=a9235d576e",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 789,
+            "step": "type"
+          },
+          {
+            "startMs": 6456,
+            "step": "host"
+          },
+          {
+            "startMs": 14938,
+            "step": "auth"
+          },
+          {
+            "startMs": 21375,
+            "step": "read"
+          },
+          {
+            "startMs": 29190,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36686,
+            "step": "save"
+          }
+        ],
+        "durationMs": 44000,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.siyah.webp?v=3bf10a9cf0",
+        "src": "/help/source-ssh.tr.siyah.mp4?v=6407353487",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "type"
+          },
+          {
+            "startMs": 6411,
+            "step": "host"
+          },
+          {
+            "startMs": 14861,
+            "step": "auth"
+          },
+          {
+            "startMs": 21273,
+            "step": "read"
+          },
+          {
+            "startMs": 29092,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36590,
+            "step": "save"
+          }
+        ],
+        "durationMs": 43880,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.visne.webp?v=2371a98adc",
+        "src": "/help/source-ssh.tr.visne.mp4?v=505ae31a2e",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 783,
+            "step": "type"
+          },
+          {
+            "startMs": 6432,
+            "step": "host"
+          },
+          {
+            "startMs": 14900,
+            "step": "auth"
+          },
+          {
+            "startMs": 21334,
+            "step": "read"
+          },
+          {
+            "startMs": 29168,
+            "step": "fingerprint"
+          },
+          {
+            "startMs": 36664,
+            "step": "save"
+          }
+        ],
+        "durationMs": 44000,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/source-ssh.tr.yaban-mersini.webp?v=ec0ee01d46",
+        "src": "/help/source-ssh.tr.yaban-mersini.mp4?v=2ea9020952",
+        "width": 960
+      }
+    }
+  }
+}
