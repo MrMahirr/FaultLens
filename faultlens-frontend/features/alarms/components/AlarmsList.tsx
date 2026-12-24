@@ -11,10 +11,12 @@ import { DropdownSelect } from "@/shared/components/ui/Dropdown";
 import { Pagination } from "@/shared/components/ui/Pagination";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
 import { useConfirm } from "@/shared/components/ui/ConfirmDialog";
+import { useLocalizedText } from "@/shared/hooks/useLocalizedText";
 import { Severity } from "@/shared/types/common.types";
 import { Alarm, AlarmFilters, AlarmStatus } from "../types/alarm.types";
 import { AlarmDetailModal } from "./AlarmDetailModal";
 import { useAlarmsQuery } from "../api/useAlarmsQuery";
+import { useAlarmName } from "../hooks/useAlarmName";
 import {
   useAcknowledgeAlarmMutation,
   useDeleteAlarmMutation,
@@ -34,6 +36,8 @@ const STATUS_BADGE: Record<AlarmStatus, "error" | "warning" | "success"> = {
 export function AlarmsList() {
   const t = useTranslations("alarms");
   const format = useFormatter();
+  const localize = useLocalizedText();
+  const alarmName = useAlarmName();
   const [filters, setFilters] = useState<AlarmFilters>({ page: 0, size: PAGE_SIZE });
   const [selectedAlarm, setSelectedAlarm] = useState<Alarm | null>(null);
   const { confirm, dialog } = useConfirm();
@@ -61,7 +65,7 @@ export function AlarmsList() {
         header: t("list.columns.name"),
         cell: ({ row }) => (
           <div className="font-medium text-text-primary min-w-[8.5rem]">
-            {row.original.ruleName}
+            {alarmName(row.original)}
           </div>
         ),
       },
@@ -76,7 +80,7 @@ export function AlarmsList() {
         cell: ({ row }) => (
           // Full text is in the detail modal (row click); keep the column narrow so actions stay visible.
           <div className="text-text-muted truncate max-w-[150px] 2xl:max-w-[320px]">
-            {row.original.message}
+            {localize(row.original.message, row.original.messageEn)}
           </div>
         ),
       },
@@ -164,6 +168,8 @@ export function AlarmsList() {
     [
       t,
       format,
+      localize,
+      alarmName,
       acknowledgeMutation,
       resolveMutation,
       deleteMutation,
@@ -176,9 +182,10 @@ export function AlarmsList() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+      {/* Wraps by the space there is, not by the window: a docked help panel narrows the page. */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="h2">{t("list.title")}</h2>
-        <div className="grid grid-cols-2 gap-2 md:flex">
+        <div className="flex flex-wrap gap-2">
           <DropdownSelect
             label={t("list.statusFilter")}
             value={filters.status ?? ""}
@@ -190,7 +197,7 @@ export function AlarmsList() {
               })),
             ]}
             onChange={(value) => updateFilter("status", value)}
-            className="min-w-0 md:min-w-[160px] [&_.label]:sr-only"
+            className="min-w-[160px] flex-1 [&_.label]:sr-only"
           />
           <DropdownSelect
             label={t("list.severityFilter")}
@@ -200,7 +207,7 @@ export function AlarmsList() {
               ...FILTER_SEVERITIES.map((severity) => ({ label: severity, value: severity })),
             ]}
             onChange={(value) => updateFilter("severity", value)}
-            className="min-w-0 md:min-w-[160px] [&_.label]:sr-only"
+            className="min-w-[160px] flex-1 [&_.label]:sr-only"
           />
         </div>
       </div>

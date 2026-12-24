@@ -2,7 +2,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { Locale } from "../../../i18n/config";
 import type { FaultLensApi, ProvisionedUser } from "../../helpers/api";
-import { answerChanged, type HelpMocks } from "../mocks";
 import type { Translator } from "../recorder";
 import { createDemoUser } from "./demo";
 
@@ -79,54 +78,4 @@ export function navigation(page: Page, t: Translator) {
       .getByRole("navigation", { name: t("logs.nav.label") })
       .getByRole("link", { name: t("logs.nav.groups") }),
   };
-}
-
-/** The rule engine writes in Turkish whatever the language of the person reading. */
-const RULE_TEXTS_IN_ENGLISH: Array<[string, string]> = [
-  [
-    "Veritabani baglanti havuzu yetersiz veya DB yanit vermiyor.",
-    "The database connection pool is too small, or the database is not responding.",
-  ],
-  [
-    "HikariCP pool boyutunu artir, uzun suren sorgulari ve connection leak'leri kontrol et.",
-    "Raise the HikariCP pool size and look for long-running queries and connection leaks.",
-  ],
-  [
-    "Bagimli servis veya veritabanina ulasilamiyor.",
-    "A dependent service or the database cannot be reached.",
-  ],
-  [
-    "Network policy, servis health durumu ve firewall kurallarini kontrol et.",
-    "Check the network policy, the health of the service and the firewall rules.",
-  ],
-  ["Bilinmeyen hata", "Unknown error"],
-  [
-    "Log detaylarini, son deployment kayitlarini ve bagimli servis durumlarini birlikte incele.",
-    "Look at the log details, recent deployments and dependent services together.",
-  ],
-];
-
-/** Shows the rule engine's answers in the language of an English recording. */
-export async function showAnalysesInEnglish(
-  mocks: HelpMocks,
-  locale: Locale,
-  path: RegExp,
-): Promise<void> {
-  if (locale !== "en") return;
-  await mocks.on("GET", path, (route) =>
-    answerChanged<object>(route, (data) => translate(data as Record<string, unknown>)),
-  );
-}
-
-function translate(node: Record<string, unknown>): void {
-  for (const [key, value] of Object.entries(node)) {
-    if (typeof value === "string") {
-      node[key] = RULE_TEXTS_IN_ENGLISH.reduce(
-        (text, [turkish, english]) => text.replace(turkish, english),
-        value,
-      );
-    } else if (value && typeof value === "object") {
-      translate(value as Record<string, unknown>);
-    }
-  }
 }

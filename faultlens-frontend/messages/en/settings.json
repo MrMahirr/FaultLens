@@ -209,6 +209,17 @@
         "title": "Mobile notifications",
         "description": "Sends push notifications to the mobile app."
       },
+      "testErrors": {
+        "INVALID_SLACK_WEBHOOK": "Invalid Slack webhook URL. It must look like https://hooks.slack.com/services/…",
+        "SLACK_DELIVERY_FAILED": "The test message could not be sent. Check the webhook URL.",
+        "MAIL_NOT_CONFIGURED": "SMTP is not configured on the server (SMTP_HOST). Ask your administrator.",
+        "EMAIL_MISSING": "Your profile has no email address. Add one in account settings.",
+        "EMAIL_NOT_VERIFIED": "Your email address is not verified yet. Verify it in account settings.",
+        "EMAIL_DELIVERY_FAILED": "The email could not be sent. Check the server's SMTP settings.",
+        "INVALID_WEBHOOK_URL": "The webhook URL must be an https:// address on a public server.",
+        "WEBHOOK_DELIVERY_FAILED": "The webhook request failed (no 2xx answer).",
+        "RATE_LIMITED": "Too many test requests. Try again later."
+      },
       "urlRequired": "Enter a webhook URL first."
     },
     "system": {

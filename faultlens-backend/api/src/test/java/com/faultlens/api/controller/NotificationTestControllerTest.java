@@ -1,5 +1,7 @@
 package com.faultlens.api.controller;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +23,7 @@ import com.faultlens.api.service.InAppNotificationService;
 import com.faultlens.api.service.NotificationSettingsService;
 import com.faultlens.api.service.SlackNotificationService;
 import com.faultlens.common.exception.FaultLensException;
+import com.faultlens.common.text.LocalizedText;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -71,7 +74,7 @@ class NotificationTestControllerTest {
         assertThatThrownBy(() -> controller.testEmail(user))
                 .isInstanceOf(FaultLensException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "EMAIL_NOT_VERIFIED");
-        verify(emailChannel, never()).sendTo(anyString(), any(Notification.class));
+        verify(emailChannel, never()).sendTo(anyString(), any(Notification.class), any());
     }
 
     @Test
@@ -80,12 +83,84 @@ class NotificationTestControllerTest {
         when(settingsService.getByUserId(8L)).thenReturn(new NotificationSettingsResponse(
                 true, false, null, false, false, null, false, false, false,
                 "bob@example.com", true, true));
-        when(emailChannel.sendTo(anyString(), any(Notification.class))).thenReturn(true);
+        when(emailChannel.sendTo(anyString(), any(Notification.class), any())).thenReturn(true);
 
         var response = controller.testEmail(user);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        verify(emailChannel).sendTo(anyString(), any(Notification.class));
+        verify(emailChannel).sendTo(anyString(), any(Notification.class), any());
+    }
+
+    @Test
+    void testEmailIsInTheCallersLanguage() {
+        CurrentUser user = new CurrentUser(5L, "erin");
+        when(settingsService.getByUserId(5L)).thenReturn(new NotificationSettingsResponse(
+                true, false, null, false, false, null, false, false, false,
+                "erin@example.com", true, true));
+        when(settingsService.languageOf(5L)).thenReturn("en");
+        when(emailChannel.sendTo(anyString(), any(Notification.class), any())).thenReturn(true);
+
+        controller.testEmail(user);
+
+        verify(emailChannel).sendTo(eq("erin@example.com"), any(Notification.class), eq("en"));
+    }
+
+    @Test
+    void failedDeliveriesCarryACodeForTheDashboardToTranslate() {
+        CurrentUser user = new CurrentUser(4L, "frank");
+        when(settingsService.getByUserId(4L)).thenReturn(new NotificationSettingsResponse(
+                true, false, null, false, false, null, false, false, false,
+                "frank@example.com", true, true));
+        when(webhookChannel.isAllowed(anyString())).thenReturn(true);
+
+        assertThatThrownBy(() -> controller.testEmail(user))
+                .hasFieldOrPropertyWithValue("errorCode", "EMAIL_DELIVERY_FAILED");
+        assertThatThrownBy(() -> controller.testSlack(user,
+                new NotificationTestController.SlackTestRequest("https://hooks.slack.com/services/T/B/X")))
+                .hasFieldOrPropertyWithValue("errorCode", "SLACK_DELIVERY_FAILED");
+        assertThatThrownBy(() -> controller.testSlack(user,
+                new NotificationTestController.SlackTestRequest("https://example.com/x")))
+                .hasFieldOrPropertyWithValue("errorCode", "INVALID_SLACK_WEBHOOK");
+        assertThatThrownBy(() -> controller.testWebhook(user,
+                new NotificationTestController.WebhookTestRequest("https://93.184.216.34/hook")))
+                .hasFieldOrPropertyWithValue("errorCode", "WEBHOOK_DELIVERY_FAILED");
+
+        when(webhookChannel.isAllowed("http://127.0.0.1/blocked")).thenReturn(false);
+        assertThatThrownBy(() -> controller.testWebhook(user,
+                new NotificationTestController.WebhookTestRequest("http://127.0.0.1/blocked")))
+                .hasFieldOrPropertyWithValue("errorCode", "INVALID_WEBHOOK_URL");
+        when(settingsService.getByUserId(4L)).thenReturn(new NotificationSettingsResponse(
+                true, false, null, false, false, null, false, false, false,
+                "frank@example.com", true, false));
+        assertThatThrownBy(() -> controller.testEmail(user))
+                .hasFieldOrPropertyWithValue("errorCode", "MAIL_NOT_CONFIGURED");
+        when(settingsService.getByUserId(4L)).thenReturn(new NotificationSettingsResponse(
+                true, false, null, false, false, null, false, false, false,
+                null, false, true));
+        assertThatThrownBy(() -> controller.testEmail(user))
+                .hasFieldOrPropertyWithValue("errorCode", "EMAIL_MISSING");
+    }
+
+    @Test
+    void testNotificationsAreInTheCallersLanguage() {
+        CurrentUser user = new CurrentUser(6L, "dave");
+        when(settingsService.languageOf(6L)).thenReturn("en");
+        when(webhookChannel.isAllowed(anyString())).thenReturn(true);
+
+        when(slack.sendNotification(anyString(), anyString())).thenReturn(true);
+        when(webhookChannel.post(anyString(), any(Notification.class), any())).thenReturn(true);
+
+        controller.testPush(user);
+        controller.testSlack(user,
+                new NotificationTestController.SlackTestRequest("https://hooks.slack.com/services/T/B/X"));
+        controller.testWebhook(user, new NotificationTestController.WebhookTestRequest("https://93.184.216.34/hook"));
+
+        verify(inApp).sendTest(6L,
+                new LocalizedText("FaultLens Test Bildirimi", "FaultLens Test Notification"),
+                new LocalizedText("dave kullanıcısı tarayıcı/uygulama içi bildirimleri test ediyor.",
+                        "dave is testing the browser / in-app notifications."));
+        verify(slack).sendNotification(anyString(), contains("dave is testing the Slack integration"));
+        verify(webhookChannel).post(anyString(), any(Notification.class), eq("en"));
     }
 
     @Test
@@ -94,10 +169,10 @@ class NotificationTestControllerTest {
         when(settingsService.getByUserId(9L)).thenReturn(new NotificationSettingsResponse(
                 true, false, null, false, false, null, false, false, false,
                 "carol@example.com", true, true));
-        when(emailChannel.sendTo(anyString(), any(Notification.class))).thenReturn(true);
+        when(emailChannel.sendTo(anyString(), any(Notification.class), any())).thenReturn(true);
         when(slack.sendNotification(anyString(), anyString())).thenReturn(true);
         when(webhookChannel.isAllowed(anyString())).thenReturn(true);
-        when(webhookChannel.post(anyString(), any(Notification.class))).thenReturn(true);
+        when(webhookChannel.post(anyString(), any(Notification.class), any())).thenReturn(true);
 
         // Spread 10 calls across all test endpoints.
         for (int i = 0; i < 3; i++) {

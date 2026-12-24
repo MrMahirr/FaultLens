@@ -2,6 +2,7 @@ package com.faultlens.analyzer.rule;
 
 import com.faultlens.analyzer.engine.AnalysisResult;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.text.LocalizedText;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -21,8 +22,12 @@ public class ClassNotFoundRule implements AnalysisRule {
     @Override
     public AnalysisResult analyze(LogEntryDto entry) {
         return new AnalysisResult(
-                "Eksik bagimlilik veya classpath sorunu.",
-                "pom.xml / build.gradle bagimliliklarini ve deployment artifact'ini kontrol et.",
+                new LocalizedText(
+                        "Eksik bağımlılık veya classpath sorunu.",
+                        "A dependency is missing, or the classpath is wrong."),
+                new LocalizedText(
+                        "pom.xml / build.gradle bağımlılıklarını ve deployment artifact'ini kontrol et.",
+                        "Check the dependencies in pom.xml / build.gradle and the deployment artifact."),
                 null,
                 0.90,
                 "RULE_BASED",

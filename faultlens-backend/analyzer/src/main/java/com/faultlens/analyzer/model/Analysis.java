@@ -34,6 +34,11 @@ public class Analysis {
     private String rootCause;
     @Column(columnDefinition = "TEXT")
     private String suggestion;
+    /** English of the two texts above; null for AI answers and rows of earlier versions. */
+    @Column(columnDefinition = "TEXT")
+    private String rootCauseEn;
+    @Column(columnDefinition = "TEXT")
+    private String suggestionEn;
     private String affectedDeployment;
     private Double confidenceScore;
     private String engineType;

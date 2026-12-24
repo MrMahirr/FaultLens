@@ -1,5 +1,6 @@
 package com.faultlens.api.service;
 
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -18,6 +19,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.faultlens.common.text.LocalizedText;
 import com.faultlens.api.model.AlarmChannel;
 import com.faultlens.api.model.NotificationSettings;
 import com.faultlens.api.notification.EmailChannel;
@@ -54,8 +56,10 @@ import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 
 class AlarmNotifierTest {
-    private static final String TITLE = "Yeni Kritik Hata Tespit Edildi!";
-    private static final String MESSAGE = "Hata Analizi (Grup ID: 42)";
+    private static final LocalizedText TITLE =
+            new LocalizedText("Yeni Kritik Hata Tespit Edildi!", "New Critical Error Detected!");
+    private static final LocalizedText MESSAGE =
+            new LocalizedText("Hata Analizi (Grup ID: 42)", "Error analysis (Group ID: 42)");
 
     private ProjectAudienceLoader audiences;
     private SlackNotificationService slack;
@@ -101,7 +105,7 @@ class AlarmNotifierTest {
     void alwaysBroadcastsInApp() {
         notifyProject();
 
-        verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), contains("Grup ID: 42"));
+        verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), argThat(message -> message.tr().contains("Grup ID: 42")));
     }
 
     @Test
@@ -125,10 +129,10 @@ class AlarmNotifierTest {
     void ruleAlarmsUseOnlyTheRulesChannelsAndCarryTheSeverity() {
         audience(recipient(2L, "ops@example.com", true, "https://hooks.slack.com/b", true));
 
-        notifier.notifyProject(7L, new Notification("Alarm: x", MESSAGE, "ERROR", Instant.now()),
+        notifier.notifyProject(7L, new Notification(new LocalizedText("Alarm: x", "Alarm: x"), MESSAGE, "ERROR", Instant.now()),
                 EnumSet.of(AlarmChannel.EMAIL));
 
-        verify(inApp, never()).broadcastAlarm(anyLong(), anyString(), anyString());
+        verify(inApp, never()).broadcastAlarm(anyLong(), any(), any());
         verify(slack, never()).sendNotification(anyString(), anyString());
         ArgumentCaptor<Notification> sent = ArgumentCaptor.forClass(Notification.class);
         verify(email).send(sent.capture(), any());
@@ -147,7 +151,7 @@ class AlarmNotifierTest {
 
     @Test
     void aFailingChannelDoesNotStopTheOthers() {
-        doThrow(new RuntimeException("ws down")).when(inApp).broadcastAlarm(anyLong(), anyString(), anyString());
+        doThrow(new RuntimeException("ws down")).when(inApp).broadcastAlarm(anyLong(), any(), any());
         when(slack.sendNotification(eq("https://hooks.slack.com/a"), anyString())).thenThrow(new RuntimeException("slack down"));
         audience(
                 recipient(1L, "a@example.com", true, "https://hooks.slack.com/a", true),
@@ -185,7 +189,7 @@ class AlarmNotifierTest {
 
         notifyProject();
 
-        verify(slack).sendNotification("https://hooks.slack.com/a", TITLE + "\nProje: Acme / Shop\n" + MESSAGE);
+        verify(slack).sendNotification("https://hooks.slack.com/a", TITLE.tr() + "\nProje: Acme / Shop\n" + MESSAGE.tr());
     }
 
     @Test
@@ -196,7 +200,7 @@ class AlarmNotifierTest {
         try {
             notifyProject();
 
-            verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), anyString());
+            verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), any());
             verify(slack, never()).sendNotification(anyString(), anyString());
             verify(email, never()).send(any(), any());
             verify(webhook, never()).send(any(), any());
@@ -403,11 +407,11 @@ class AlarmNotifierTest {
             return true;
         });
         doAnswer(inv -> {
-            if ("Second".equals(inv.getArgument(1))) {
+            if ("Second".equals(inv.getArgument(1, LocalizedText.class).tr())) {
                 secondInAppDelivered.countDown();
             }
             return null;
-        }).when(inApp).broadcastAlarm(eq(7L), anyString(), anyString());
+        }).when(inApp).broadcastAlarm(eq(7L), any(), any());
 
         Thread blocker = Thread.startVirtualThread(() ->
                 limited.notifyProject(7L, Notification.of(TITLE, MESSAGE), EnumSet.of(AlarmChannel.SLACK)));
@@ -417,11 +421,12 @@ class AlarmNotifierTest {
 
             // In-app-only alarm returns immediately without needing a permit.
             limited.notifyProject(7L, Notification.of(TITLE, MESSAGE), EnumSet.of(AlarmChannel.IN_APP));
-            verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), anyString());
+            verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), any());
 
             // Mixed alarm delivers in-app right away while its personal channel waits for a permit.
-            mixed = Thread.startVirtualThread(() -> limited.notifyProject(
-                    7L, Notification.of("Second", MESSAGE), EnumSet.of(AlarmChannel.IN_APP, AlarmChannel.SLACK)));
+            mixed = Thread.startVirtualThread(() -> limited.notifyProject(7L,
+                    Notification.of(new LocalizedText("Second", "Second"), MESSAGE),
+                    EnumSet.of(AlarmChannel.IN_APP, AlarmChannel.SLACK)));
             assertThat(secondInAppDelivered.await(5, TimeUnit.SECONDS)).isTrue();
 
             releasePermit.countDown();
@@ -621,7 +626,7 @@ class AlarmNotifierTest {
 
             // No send permit is held, yet the alarm is dropped before its audience is loaded.
             limited.notifyProject(7L, alarm, EnumSet.of(AlarmChannel.IN_APP, AlarmChannel.SLACK));
-            verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), anyString());
+            verify(inApp).broadcastAlarm(eq(7L), eq(TITLE), any());
             verify(audiences, times(1)).load(7L);
             assertThat(registry.counter("faultlens.alarms.notifications.dropped").count()).isEqualTo(1.0);
 
@@ -675,7 +680,7 @@ class AlarmNotifierTest {
     }
 
     private static Recipient recipient(Long userId, String address, boolean slackOn, String webhook, boolean emailOn) {
-        return new Recipient("user" + userId, address, NotificationSettings.builder()
+        return new Recipient("user" + userId, address, "tr", NotificationSettings.builder()
                 .userId(userId).slackEnabled(slackOn).slackWebhook(webhook).emailEnabled(emailOn).build());
     }
 }

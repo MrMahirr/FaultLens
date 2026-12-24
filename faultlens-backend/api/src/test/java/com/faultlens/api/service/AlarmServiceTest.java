@@ -44,6 +44,7 @@ class AlarmServiceTest {
     @Test
     void listReturnsNewestFirstPage() {
         Alarm alarm = alarm(1L, AlarmStatus.ACTIVE);
+        alarm.setMessageEn("m in English");
         when(repository.search(eq(9L), eq(AlarmStatus.ACTIVE), eq(Severity.CRITICAL), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(alarm), PageRequest.of(0, 20), 41));
 
@@ -54,7 +55,10 @@ class AlarmServiceTest {
         assertThat(pageable.getValue().getSort().getOrderFor("triggeredAt").getDirection())
                 .isEqualTo(Sort.Direction.DESC);
         assertThat(page.getContent()).singleElement()
-                .satisfies(dto -> assertThat(dto.getStatus()).isEqualTo(AlarmStatus.ACTIVE));
+                .satisfies(dto -> {
+                    assertThat(dto.getStatus()).isEqualTo(AlarmStatus.ACTIVE);
+                    assertThat(dto.getMessageEn()).isEqualTo("m in English");
+                });
         assertThat(page.getTotalElements()).isEqualTo(41);
         assertThat(page.getTotalPages()).isEqualTo(3);
     }

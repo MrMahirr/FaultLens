@@ -1,6 +1,7 @@
 /**
  * @testing-library/react with the app's i18n provider (Turkish messages, the default
  * locale). Tests import render & co. from here instead of "@testing-library/react".
+ * For another language, wrap the element in `<IntlWrapper locale="en">`.
  */
 import {
   render as rtlRender,
@@ -13,9 +14,15 @@ import { MESSAGES } from "@/messages";
 
 export * from "@testing-library/react";
 
-export function IntlWrapper({ children }: { children: ReactNode }) {
+export function IntlWrapper({
+  children,
+  locale = "tr",
+}: {
+  children: ReactNode;
+  locale?: keyof typeof MESSAGES;
+}) {
   return (
-    <NextIntlClientProvider locale="tr" messages={MESSAGES.tr} timeZone="Europe/Istanbul">
+    <NextIntlClientProvider locale={locale} messages={MESSAGES[locale]} timeZone="Europe/Istanbul">
       {children}
     </NextIntlClientProvider>
   );

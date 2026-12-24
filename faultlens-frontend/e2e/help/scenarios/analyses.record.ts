@@ -1,13 +1,6 @@
 import { expect } from "@playwright/test";
 import { captureHelp } from "../recorder";
-import {
-  ANALYSES_PATH,
-  createShop,
-  projectUrl,
-  showAnalysesInEnglish,
-  waitForCount,
-  type ShopRecord,
-} from "./shop";
+import { ANALYSES_PATH, createShop, projectUrl, waitForCount, type ShopRecord } from "./shop";
 
 /** Oldest first: the list shows the last one on top. */
 const ERRORS: Array<[string, ShopRecord]> = [
@@ -26,10 +19,9 @@ captureHelp("analyses", {
     return shop.user;
   },
 
-  async prepare({ mocks, locale }) {
+  async prepare({ mocks }) {
     // Errors raise analysis alarms; their toasts would cover the cards.
     await mocks.silence(/\/ws\/logs$/);
-    await showAnalysesInEnglish(mocks, locale, /\/api\/v1\/analyses$/);
   },
 
   async open(page, user, t) {

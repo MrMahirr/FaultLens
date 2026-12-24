@@ -4569,6 +4569,9 @@
           "message" : {
             "type" : "string"
           },
+          "message_en" : {
+            "type" : "string"
+          },
           "resolved_at" : {
             "type" : "string",
             "format" : "date-time"
@@ -4777,11 +4780,17 @@
           "root_cause" : {
             "type" : "string"
           },
+          "root_cause_en" : {
+            "type" : "string"
+          },
           "source_id" : {
             "type" : "integer",
             "format" : "int64"
           },
           "suggestion" : {
+            "type" : "string"
+          },
+          "suggestion_en" : {
             "type" : "string"
           }
         }

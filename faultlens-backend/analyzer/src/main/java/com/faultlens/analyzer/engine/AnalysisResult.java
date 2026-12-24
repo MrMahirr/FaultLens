@@ -1,15 +1,21 @@
 package com.faultlens.analyzer.engine;
 
+import com.faultlens.common.text.LocalizedText;
+
 public record AnalysisResult(
-        String rootCause,
-        String suggestion,
+        LocalizedText rootCause,
+        LocalizedText suggestion,
         String affectedDeployment,
         Double confidenceScore,
         String engineType,
         String matchedRule
 ) {
+    static final LocalizedText UNKNOWN_ROOT_CAUSE = new LocalizedText("Bilinmeyen hata", "Unknown error");
+
+    /** A result in Turkish only, as a model answers. */
     public AnalysisResult(String rootCause, String suggestion, String affectedDeployment, Double confidenceScore, String engineType) {
-        this(rootCause, suggestion, affectedDeployment, confidenceScore, engineType, null);
+        this(new LocalizedText(rootCause, null), new LocalizedText(suggestion, null),
+                affectedDeployment, confidenceScore, engineType, null);
     }
 
     /**
@@ -17,8 +23,10 @@ public record AnalysisResult(
      */
     public static AnalysisResult unknown() {
         return new AnalysisResult(
-                "Bilinmeyen hata",
-                "Log detaylarini, son deployment kayitlarini ve bagimli servis durumlarini birlikte incele.",
+                UNKNOWN_ROOT_CAUSE,
+                new LocalizedText(
+                        "Log detaylarını, son deployment kayıtlarını ve bağımlı servis durumlarını birlikte incele.",
+                        "Look at the log details, recent deployments and dependent services together."),
                 null,
                 0.1,
                 "RULE_BASED",

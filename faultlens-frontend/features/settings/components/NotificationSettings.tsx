@@ -7,8 +7,8 @@ import { HelpButton } from "@/features/help/components/HelpButton";
 import { Button } from "@/shared/components/ui/Button";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
-import { getApiErrorMessage } from "@/shared/api/errors";
 import { useNotificationSettings } from "../hooks/useNotificationSettings";
+import { useTestNotificationError } from "../hooks/useTestNotificationError";
 import { NotificationToggleCard } from "./NotificationToggleCard";
 import { EmailConfigForm } from "./EmailConfigForm";
 import { SlackConfigForm } from "./SlackConfigForm";
@@ -17,6 +17,7 @@ import { WebhookConfigForm } from "./WebhookConfigForm";
 export function NotificationSettings() {
   const t = useTranslations("settings.notifications");
   const tSettings = useTranslations("settings");
+  const testError = useTestNotificationError();
   const {
     settings,
     setSettings,
@@ -35,7 +36,7 @@ export function NotificationSettings() {
       await apiClient.post(Endpoints.SETTINGS.TEST.PUSH);
       toast.success(t("push.testSent"));
     } catch (err) {
-      toast.error(getApiErrorMessage(err, t("push.testFailed")));
+      toast.error(testError(err, t("push.testFailed")));
     }
   };
 

@@ -1,5 +1,6 @@
 package com.faultlens.api.it;
 
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -97,6 +98,33 @@ class AlarmNotifierIT extends AbstractIntegrationTest {
                 .containsExactly(member.username(), workspaceAdmin.username());
         assertThat(audience.projectName()).isEqualTo(jdbc.queryForObject("select w.name || ' / ' || p.name "
                 + "from projects p join workspaces w on w.id = p.workspace_id where p.id = ?", String.class, project.projectId()));
+    }
+
+    /** The language comes with the recipients query: the user's own, else the installation's. */
+    @Test
+    void everyRecipientIsWrittenToInTheirOwnLanguageOrTheInstallations() {
+        User english = withSlack(tenants.projectMember(project, "VIEWER"));
+        User turkish = withSlack(tenants.projectMember(project, "VIEWER"));
+        User undecided = withSlack(tenants.projectMember(project, "VIEWER"));
+        jdbc.update("update users set locale = 'en' where id = ?", english.id());
+        jdbc.update("update users set locale = 'tr' where id = ?", turkish.id());
+        String installation = jdbc.queryForObject("select language from system_settings order by id limit 1",
+                String.class);
+        try {
+            jdbc.update("update system_settings set language = 'en'");
+
+            assertThat(audiences.load(project.projectId()).recipients())
+                    .extracting(Recipient::username, Recipient::locale)
+                    .containsExactly(tuple(english.username(), "en"), tuple(turkish.username(), "tr"),
+                            tuple(undecided.username(), "en"));
+            raiseAlarm();
+        } finally {
+            jdbc.update("update system_settings set language = ?", installation);
+        }
+
+        verify(slack).sendNotification(eq(slackOf(english)), contains("Project: "));
+        verify(slack).sendNotification(eq(slackOf(turkish)), contains("Proje: "));
+        verify(slack).sendNotification(eq(slackOf(undecided)), contains("Error analysis (Group ID: 2)"));
     }
 
     private void raiseAlarm() {

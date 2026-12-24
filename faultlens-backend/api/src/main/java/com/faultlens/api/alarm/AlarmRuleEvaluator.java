@@ -6,6 +6,7 @@ import com.faultlens.api.model.AlarmRuleType;
 import com.faultlens.api.service.AlarmDispatcherService;
 import com.faultlens.common.dto.LogEntryDto;
 import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.text.LocalizedText;
 import com.faultlens.processor.event.LogGroupCreatedEvent;
 import com.faultlens.processor.event.LogGroupRegressedEvent;
 import com.faultlens.processor.event.LogProcessedEvent;
@@ -115,7 +116,8 @@ public class AlarmRuleEvaluator {
                 }
                 if (deduplicator.tryAcquire(projectId, "rule:" + rule.getId() + ":group:" + event.groupId(), cooldown(rule))) {
                     dispatcher.raiseForRule(rule, event.severity(), event.sourceId(),
-                            "Yeni hata grubu (Grup ID: %d)\n%s".formatted(event.groupId(), abbreviate(event.firstMessage())));
+                            LocalizedText.format("Yeni hata grubu (Grup ID: %d)\n%s", "New error group (Group ID: %d)\n%s",
+                                    event.groupId(), abbreviate(event.firstMessage())));
                 }
             } catch (RuntimeException | StackOverflowError ex) {
                 log.error("Alarm rule {} failed", compiled.rule().getId(), ex);
@@ -138,7 +140,8 @@ public class AlarmRuleEvaluator {
                         + ":regression:" + event.regressionCount();
                 if (deduplicator.tryAcquire(projectId, key, cooldown(rule))) {
                     dispatcher.raiseForRule(rule, event.severity(), event.sourceId(),
-                            "Çözülmüş hata grubu tekrar görüldü (Grup ID: %d, %d. regresyon)\n%s".formatted(
+                            LocalizedText.format("Çözülmüş hata grubu tekrar görüldü (Grup ID: %d, %d. regresyon)\n%s",
+                                    "Resolved error group seen again (Group ID: %d, regression %d)\n%s",
                                     event.groupId(), event.regressionCount(), abbreviate(event.firstMessage())));
                 }
             } catch (RuntimeException | StackOverflowError ex) {
@@ -166,7 +169,8 @@ public class AlarmRuleEvaluator {
         if (deduplicator.tryAcquire(projectId, "rule:" + rule.getId(), cooldown(rule))) {
             Long sourceId = matchesPerSource.size() == 1 ? matchesPerSource.keySet().iterator().next() : null;
             dispatcher.raiseForRule(rule, rule.getSeverity(), sourceId != null && sourceId < 0 ? null : sourceId,
-                    "Eşik aşıldı: son %d sn içinde %d kayıt (eşik %d, seviye ≥ %s)".formatted(
+                    LocalizedText.format("Eşik aşıldı: son %d sn içinde %d kayıt (eşik %d, seviye ≥ %s)",
+                            "Threshold exceeded: %2$d records in the last %1$d s (threshold %3$d, severity ≥ %4$s)",
                             rule.getWindowSec(), count.getAsLong(), rule.getThreshold(), rule.getSeverity()));
         }
     }
@@ -194,8 +198,8 @@ public class AlarmRuleEvaluator {
             String matchScope = entry.getGroupId() == null ? "entry:" + entry.getId() : "group:" + entry.getGroupId();
             if (deduplicator.tryAcquire(projectId, "rule:" + rule.getId() + ":" + matchScope, cooldown(rule))) {
                 dispatcher.raiseForRule(rule, entry.getSeverity(), entry.getSourceId(),
-                        "Desen eşleşti: /%s/ (Grup ID: %s)\n%s".formatted(rule.getPattern(), entry.getGroupId(),
-                                abbreviate(entry.getMessage())));
+                        LocalizedText.format("Desen eşleşti: /%s/ (Grup ID: %s)\n%s", "Pattern matched: /%s/ (Group ID: %s)\n%s",
+                                rule.getPattern(), entry.getGroupId(), abbreviate(entry.getMessage())));
             }
         }
         return true;

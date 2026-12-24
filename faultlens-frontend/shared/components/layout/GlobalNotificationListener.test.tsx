@@ -1,7 +1,8 @@
 import { act } from "@testing-library/react";
+import type { ReactElement } from "react";
 import toast from "react-hot-toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "@/test/rtl";
+import { IntlWrapper, render, screen } from "@/test/rtl";
 import { signInAs } from "@/test/utils";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { GlobalNotificationListener } from "./GlobalNotificationListener";
@@ -56,6 +57,37 @@ describe("GlobalNotificationListener outside a project (e.g. /settings)", () => 
     );
 
     expect(custom).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["en", { title_en: "Disk full", message_en: "Group ID: 1" }, ["Disk full", "Group ID: 1"]],
+    ["en", {}, ["Disk doldu", "Grup ID: 1"]],
+    ["tr", { title_en: "Disk full", message_en: "Group ID: 1" }, ["Disk doldu", "Grup ID: 1"]],
+  ] as const)("writes the alarm toast in %s from %j", (locale, english, expected) => {
+    const custom = vi.spyOn(toast, "custom").mockImplementation(() => "");
+    render(
+      <IntlWrapper locale={locale}>
+        <GlobalNotificationListener />
+      </IntlWrapper>,
+    );
+
+    act(() =>
+      FakeWebSocket.instances[0].onmessage?.({
+        data: JSON.stringify({
+          type: "ALARM",
+          title: "Disk doldu",
+          message: "Grup ID: 1",
+          ...english,
+        }),
+      }),
+    );
+    const content = custom.mock.calls[0][0] as (item: {
+      visible: boolean;
+      id: string;
+    }) => ReactElement;
+    render(content({ visible: true, id: "1" }));
+
+    for (const text of expected) expect(screen.getByText(text)).toBeInTheDocument();
   });
 
   it("stays closed without a session", () => {

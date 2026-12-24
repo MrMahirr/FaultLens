@@ -128,6 +128,7 @@ public class AlarmService {
                 .alarmRuleId(alarm.getAlarmRuleId())
                 .status(alarm.getStatus())
                 .message(alarm.getMessage())
+                .messageEn(alarm.getMessageEn())
                 .triggeredAt(alarm.getTriggeredAt())
                 .resolvedAt(alarm.getResolvedAt())
                 .build();

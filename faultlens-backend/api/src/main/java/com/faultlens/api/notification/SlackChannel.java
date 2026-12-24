@@ -26,6 +26,6 @@ public class SlackChannel implements PersonalChannel {
     @Override
     public boolean send(Notification notification, Recipient recipient) {
         return slack.sendNotification(recipient.settings().getSlackWebhook(),
-                notification.title() + "\n" + notification.message());
+                notification.title().in(recipient.locale()) + "\n" + notification.message().in(recipient.locale()));
     }
 }

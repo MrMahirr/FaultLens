@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import Link from "next/link";
 import { AlertTriangle, UserRound, X } from "lucide-react";
 import { useIsClient } from "@/shared/hooks/useIsClient";
+import { useLocalizedText } from "@/shared/hooks/useLocalizedText";
 import { useWebSocket } from "@/shared/hooks/useWebSocket";
 import { Endpoints } from "@/shared/api/endpoints";
 import { useAuthStore } from "@/features/auth/store/auth.store";
@@ -16,6 +17,9 @@ interface AlarmSocketMessage {
   type?: string;
   title?: string;
   message?: string;
+  /** English of the two, on alarm broadcasts (raw socket JSON, not camel-cased). */
+  title_en?: string;
+  message_en?: string;
   /** GROUP_ASSIGNED only (raw socket JSON, not camel-cased). */
   group_id?: number;
   assigned_by?: string;
@@ -49,6 +53,7 @@ function playNotificationSound() {
 export function GlobalNotificationListener() {
   const t = useTranslations("shell");
   const tGroups = useTranslations("logs.groups");
+  const localize = useLocalizedText();
   const mounted = useIsClient();
   const token = useAuthStore((state) => state.token);
   const activeProject = useOptionalProject();
@@ -105,6 +110,8 @@ export function GlobalNotificationListener() {
     }
     if (data?.type !== "ALARM") return;
     playNotificationSound();
+    const title = localize(data.title, data.title_en) || t("alarmToastTitle");
+    const message = localize(data.message, data.message_en) || t("alarmToastFallback");
     const reduced = useUIStore.getState().motion === "off";
     toast.custom(
       (item) => (
@@ -119,8 +126,8 @@ export function GlobalNotificationListener() {
         >
           <AlertTriangle size={16} className="text-critical mt-0.5 shrink-0" aria-hidden="true" />
           <div className="flex-1 min-w-0">
-            <p className="small font-medium">{data.title || t("alarmToastTitle")}</p>
-            <p className="xs t2 mt-0.5 break-words">{data.message || t("alarmToastFallback")}</p>
+            <p className="small font-medium">{title}</p>
+            <p className="xs t2 mt-0.5 break-words">{message}</p>
           </div>
           <button
             type="button"

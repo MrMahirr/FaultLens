@@ -61,6 +61,10 @@ public class Alarm {
     @Column(name = "message", columnDefinition = "TEXT")
     private String message;
 
+    /** English of {@link #message}; null for alarms raised by earlier versions. */
+    @Column(name = "message_en", columnDefinition = "TEXT")
+    private String messageEn;
+
     @Column(name = "triggered_at", nullable = false)
     private Instant triggeredAt;
 

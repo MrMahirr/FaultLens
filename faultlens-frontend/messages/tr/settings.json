@@ -209,6 +209,17 @@
         "title": "Mobil bildirimler",
         "description": "Mobil uygulamaya push bildirimi gönderir."
       },
+      "testErrors": {
+        "INVALID_SLACK_WEBHOOK": "Geçersiz Slack webhook URL'si. https://hooks.slack.com/services/… biçiminde olmalı.",
+        "SLACK_DELIVERY_FAILED": "Test mesajı gönderilemedi. Webhook URL'sini kontrol edin.",
+        "MAIL_NOT_CONFIGURED": "Sunucuda SMTP yapılandırılmamış (SMTP_HOST). Yöneticinize başvurun.",
+        "EMAIL_MISSING": "Profilinizde e-posta adresi yok. Hesap ayarlarından ekleyin.",
+        "EMAIL_NOT_VERIFIED": "E-posta adresiniz henüz doğrulanmamış. Hesap ayarlarından doğrulayın.",
+        "EMAIL_DELIVERY_FAILED": "E-posta gönderilemedi. Sunucunun SMTP ayarlarını kontrol edin.",
+        "INVALID_WEBHOOK_URL": "Webhook URL'si herkese açık bir sunucuda https:// adresi olmalı.",
+        "WEBHOOK_DELIVERY_FAILED": "Webhook isteği başarısız oldu (2xx yanıt alınamadı).",
+        "RATE_LIMITED": "Çok fazla test isteği gönderildi. Daha sonra tekrar deneyin."
+      },
       "urlRequired": "Önce bir webhook URL girin."
     },
     "system": {

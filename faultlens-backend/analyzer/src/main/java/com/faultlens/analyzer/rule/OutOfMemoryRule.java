@@ -2,6 +2,7 @@ package com.faultlens.analyzer.rule;
 
 import com.faultlens.analyzer.engine.AnalysisResult;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.text.LocalizedText;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -21,8 +22,12 @@ public class OutOfMemoryRule implements AnalysisRule {
     @Override
     public AnalysisResult analyze(LogEntryDto entry) {
         return new AnalysisResult(
-                "JVM heap alani doldu.",
-                "JVM -Xmx parametresini artir, heap dump al ve memory leak analizi yap.",
+                new LocalizedText(
+                        "JVM heap alanı doldu.",
+                        "The JVM heap is full."),
+                new LocalizedText(
+                        "JVM -Xmx parametresini artır, heap dump al ve memory leak analizi yap.",
+                        "Raise the JVM -Xmx setting, take a heap dump and analyze it for memory leaks."),
                 null,
                 0.95,
                 "RULE_BASED",

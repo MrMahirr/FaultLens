@@ -60,15 +60,15 @@ public class WebhookChannel implements PersonalChannel, DisposableBean {
 
     @Override
     public boolean send(Notification notification, Recipient recipient) {
-        return post(recipient.settings().getWebhookUrl(), notification);
+        return post(recipient.settings().getWebhookUrl(), notification, recipient.locale());
     }
 
     public boolean isAllowed(String url) {
         return url != null && WebhookUrls.isAllowed(url, allowPrivateHosts);
     }
 
-    /** One POST; false when the URL is not allowed, unreachable or answers non-2xx. */
-    public boolean post(String url, Notification notification) {
+    /** One POST in the given language; false when the URL is not allowed, unreachable or answers non-2xx. */
+    public boolean post(String url, Notification notification, String language) {
         if (url == null || !WebhookUrls.hasAllowedSyntax(url, allowPrivateHosts)) {
             log.warn("Refusing to call a webhook that is not a public https URL");
             return false;
@@ -76,8 +76,8 @@ public class WebhookChannel implements PersonalChannel, DisposableBean {
         try {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("event", "alarm");
-            payload.put("title", notification.title());
-            payload.put("message", notification.message());
+            payload.put("title", notification.title().in(language));
+            payload.put("message", notification.message().in(language));
             payload.put("severity", notification.severity());
             payload.put("at", notification.at().toString());
             payload.put("url", appUrl + "/alarms");

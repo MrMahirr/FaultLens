@@ -14,6 +14,9 @@
       "acknowledged": "Acknowledged",
       "resolved": "Resolved"
     },
+    "builtIn": {
+      "AI_ANALYSIS": "AI critical error detection"
+    },
     "status": {
       "ACTIVE": "Active",
       "ACKNOWLEDGED": "Acknowledged",

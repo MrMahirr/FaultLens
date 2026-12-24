@@ -38,6 +38,7 @@ class NotificationSettingsServiceTest {
     private EmailChannel emailChannel;
     private WebhookChannel webhookChannel;
     private NotificationSettingsService service;
+    private SystemSettingsService systemSettings;
 
     @BeforeEach
     void setUp() {
@@ -45,7 +46,9 @@ class NotificationSettingsServiceTest {
         userRepository = mock(UserAccountRepository.class);
         emailChannel = mock(EmailChannel.class);
         webhookChannel = mock(WebhookChannel.class);
-        service = new NotificationSettingsService(settingsRepository, userRepository, emailChannel, webhookChannel);
+        systemSettings = mock(SystemSettingsService.class);
+        service = new NotificationSettingsService(settingsRepository, userRepository, emailChannel, webhookChannel,
+                systemSettings);
 
         UserAccount user = UserAccount.builder().id(USER_ID).username("alice").email("alice@example.com").build();
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
@@ -53,6 +56,16 @@ class NotificationSettingsServiceTest {
         when(webhookChannel.isAllowed(WEBHOOK_URL)).thenReturn(true);
         when(webhookChannel.isAllowed(NEW_WEBHOOK_URL)).thenReturn(true);
         when(settingsRepository.save(any(NotificationSettings.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void writesInTheUsersLanguageAndOtherwiseInTheInstallations() {
+        when(systemSettings.getDefaultLanguageCode()).thenReturn("en");
+        assertThat(service.languageOf(USER_ID)).isEqualTo("en");
+
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(
+                UserAccount.builder().id(USER_ID).username("alice").locale("tr").build()));
+        assertThat(service.languageOf(USER_ID)).isEqualTo("tr");
     }
 
     @Test

@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import { Button } from "@/shared/components/ui/Button";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
-import { getApiErrorMessage } from "@/shared/api/errors";
+import { useTestNotificationError } from "../hooks/useTestNotificationError";
 import type { EmailStatus } from "../hooks/useNotificationSettings";
 
 /**
@@ -16,13 +16,14 @@ import type { EmailStatus } from "../hooks/useNotificationSettings";
  */
 export function EmailConfigForm({ email, emailAvailable, emailVerified }: EmailStatus) {
   const t = useTranslations("settings.notifications.email");
+  const testError = useTestNotificationError();
 
   const handleTest = async () => {
     try {
       await apiClient.post(Endpoints.SETTINGS.TEST.EMAIL);
       toast.success(t("testSent"));
     } catch (err) {
-      toast.error(getApiErrorMessage(err, t("testFailed")));
+      toast.error(testError(err, t("testFailed")));
     }
   };
 

@@ -10,6 +10,7 @@ import com.faultlens.collector.kafka.LogEventProducer;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.tenant.TenantScope;
+import com.faultlens.common.text.LocalizedText;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -121,7 +122,7 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
         assertThat(exchangeInProject(project.projectId(), HttpMethod.PUT, "/api/v1/logs/groups/" + group + "/assignee",
                 owner.token(), Map.of("assignee", editor.username())).getStatusCode()).isEqualTo(HttpStatus.OK);
         own.awaitMessage("GROUP_ASSIGNED");
-        inApp.sendTest(editor.id(), "later", "later");
+        inApp.sendTest(editor.id(), text("later"), text("later"));
         elsewhere.awaitMessage("later");
 
         assertThat(elsewhere.received("GROUP_ASSIGNED")).isFalse();
@@ -141,12 +142,12 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
 
         sendError(createSource(project), marker);
         own.awaitMessage("Alarm: own-rule");
-        inApp.sendTest(owner.id(), "other-user-test", "other-user-test");
+        inApp.sendTest(owner.id(), text("other-user-test"), text("other-user-test"));
         own.awaitMessage("other-user-test");
         // Control: this socket is connected and receives what is addressed to its user, so that what it
         // does not receive below was held back and not just missed.
         ownerOutsideProject.awaitMessage("other-user-test");
-        inApp.sendTest(settingsUser.id(), "my-test", "my-test");
+        inApp.sendTest(settingsUser.id(), text("my-test"), text("my-test"));
         settings.awaitMessage("my-test");
 
         assertThat(ownerOutsideProject.received(marker)).as("log of the project, user has access").isFalse();
@@ -184,7 +185,7 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
                 .isEqualTo(HttpStatus.NO_CONTENT);
 
         assertThat(removedSocket.closeCode.get(10, TimeUnit.SECONDS)).isEqualTo(ACCESS_LOST);
-        inApp.sendTest(staying.id(), "still here", "still here");
+        inApp.sendTest(staying.id(), text("still here"), text("still here"));
         stayingSocket.awaitMessage("still here");
         assertThat(stayingSocket.closeCode).isNotDone();
         exchange(HttpMethod.DELETE, "/api/v1/platform/users/" + staying.id(), adminToken(), null);
@@ -200,7 +201,7 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
                 owner.token(), null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
         assertThat(inDeleted.closeCode.get(10, TimeUnit.SECONDS)).isEqualTo(ACCESS_LOST);
-        inApp.sendTest(owner.id(), "still here", "still here");
+        inApp.sendTest(owner.id(), text("still here"), text("still here"));
         inOther.awaitMessage("still here");
         assertThat(inOther.closeCode).isNotDone();
     }
@@ -287,5 +288,9 @@ class RealtimeIsolationIT extends AbstractIntegrationTest {
 
     private LiveSocket connect(User user, TenantScope target) throws Exception {
         return sockets.connect(user, target);
+    }
+
+    private static LocalizedText text(String both) {
+        return new LocalizedText(both, null);
     }
 }

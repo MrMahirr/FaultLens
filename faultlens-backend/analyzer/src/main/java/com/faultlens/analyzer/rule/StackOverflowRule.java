@@ -2,6 +2,7 @@ package com.faultlens.analyzer.rule;
 
 import com.faultlens.analyzer.engine.AnalysisResult;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.text.LocalizedText;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -20,8 +21,12 @@ public class StackOverflowRule implements AnalysisRule {
     @Override
     public AnalysisResult analyze(LogEntryDto entry) {
         return new AnalysisResult(
-                "Sonsuz recursive cagri.",
-                "Stack trace'deki tekrar eden method cagrilarini incele, base case ekle.",
+                new LocalizedText(
+                        "Sonsuz recursive çağrı.",
+                        "Endless recursive call."),
+                new LocalizedText(
+                        "Stack trace'deki tekrar eden method çağrılarını incele, base case ekle.",
+                        "Look at the repeating method calls in the stack trace and add a base case."),
                 null,
                 0.95,
                 "RULE_BASED",

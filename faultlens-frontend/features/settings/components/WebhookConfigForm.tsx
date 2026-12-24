@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import { Button } from "@/shared/components/ui/Button";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
-import { getApiErrorMessage } from "@/shared/api/errors";
+import { useTestNotificationError } from "../hooks/useTestNotificationError";
 import { UnreadableWebhookWarning } from "./UnreadableWebhookWarning";
 
 interface WebhookConfigFormProps {
@@ -29,6 +29,7 @@ export function WebhookConfigForm({
   onRemove,
 }: WebhookConfigFormProps) {
   const t = useTranslations("settings.notifications");
+  const testError = useTestNotificationError();
 
   const handleTest = async () => {
     if (!webhookUrl) {
@@ -39,7 +40,7 @@ export function WebhookConfigForm({
       await apiClient.post(Endpoints.SETTINGS.TEST.WEBHOOK, { webhookUrl });
       toast.success(t("webhook.testSent"));
     } catch (err) {
-      toast.error(getApiErrorMessage(err, t("webhook.testFailed")));
+      toast.error(testError(err, t("webhook.testFailed")));
     }
   };
 

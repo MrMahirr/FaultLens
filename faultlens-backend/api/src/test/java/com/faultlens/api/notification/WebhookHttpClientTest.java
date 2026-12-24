@@ -1,5 +1,6 @@
 package com.faultlens.api.notification;
 
+import com.faultlens.common.text.LocalizedText;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -524,7 +525,7 @@ class WebhookHttpClientTest {
             try (WebhookHttpClient client = new WebhookHttpClient(
                     true, loopback, ssl, Duration.ofSeconds(2), Duration.ofSeconds(3))) {
                 WebhookChannel channel = new WebhookChannel(new ObjectMapper(), true, "https://app.test", client);
-                assertThat(channel.post("https://webhook.test:" + port + "/hook", Notification.of("t", "m")))
+                assertThat(channel.post("https://webhook.test:" + port + "/hook", Notification.of(new LocalizedText("t", null), new LocalizedText("m", null)), "tr"))
                         .isFalse();
             }
             assertThat(requests.get()).isEqualTo(1);
@@ -574,7 +575,7 @@ class WebhookHttpClientTest {
             try (WebhookHttpClient client = new WebhookHttpClient(
                     true, loopback, ssl, Duration.ofSeconds(2), Duration.ofSeconds(3))) {
                 WebhookChannel channel = new WebhookChannel(new ObjectMapper(), true, "https://app.test", client);
-                assertThat(channel.post("https://webhook.test:" + port + "/hook", Notification.of("t", "m")))
+                assertThat(channel.post("https://webhook.test:" + port + "/hook", Notification.of(new LocalizedText("t", null), new LocalizedText("m", null)), "tr"))
                         .isTrue();
             }
 

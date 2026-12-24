@@ -6,7 +6,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
-import { getApiErrorMessage } from "@/shared/api/errors";
+import { useTestNotificationError } from "../hooks/useTestNotificationError";
 import { UnreadableWebhookWarning } from "./UnreadableWebhookWarning";
 
 interface SlackConfigFormProps {
@@ -27,6 +27,7 @@ export function SlackConfigForm({
   onRemove,
 }: SlackConfigFormProps) {
   const t = useTranslations("settings.notifications");
+  const testError = useTestNotificationError();
 
   const handleTest = async () => {
     if (!webhookUrl) {
@@ -37,7 +38,7 @@ export function SlackConfigForm({
       await apiClient.post(Endpoints.SETTINGS.TEST.SLACK, { webhookUrl });
       toast.success(t("slack.testSent"));
     } catch (err) {
-      toast.error(getApiErrorMessage(err, t("slack.testFailed")));
+      toast.error(testError(err, t("slack.testFailed")));
     }
   };
 

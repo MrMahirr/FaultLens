@@ -66,6 +66,8 @@ export interface Alarm {
   severity: Severity;
   status: AlarmStatus;
   message: string;
+  /** English of the message; missing on alarms raised by earlier versions. */
+  messageEn?: string | null;
   triggeredAt: string;
   resolvedAt?: string;
   /** Rule that raised the alarm; null for built-in alarms (e.g. AI analysis). */

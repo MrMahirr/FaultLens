@@ -18,6 +18,7 @@ import com.faultlens.analyzer.model.Analysis;
 import com.faultlens.analyzer.repository.AnalysisRepository;
 import com.faultlens.common.dto.AnalysisResultDto;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.text.LocalizedText;
 import com.faultlens.common.exception.ResourceNotFoundException;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantKafkaHeaders;
@@ -168,6 +169,36 @@ class AnalyzerServiceTest {
                 .isEqualTo("7");
         assertThat(new String(record.headers().lastHeader(TenantKafkaHeaders.PROJECT_ID).value(), StandardCharsets.UTF_8))
                 .isEqualTo("11");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theEnglishTextsReachTheStoredAnalysisAndTheKafkaRecord() {
+        preferAi.set(false);
+        LogEntryDto entry = LogEntryDto.builder().id(100L).groupId(1L).build();
+        LogGroup group = new LogGroup();
+        group.setId(1L);
+        group.setWorkspaceId(1L);
+        group.setProjectId(1L);
+        when(logGroupRepository.findByIdAndProjectId(1L, 1L)).thenReturn(Optional.of(group));
+        when(ruleBasedEngine.analyze(eq(entry), eq(group))).thenReturn(new AnalysisResult(
+                new LocalizedText("Kök neden", "Root cause"), new LocalizedText("Öneri", "Suggestion"),
+                null, 0.8, "RULE_BASED", "Rule"));
+        when(deploymentCorrelator.correlate(entry)).thenReturn(Optional.empty());
+        when(analysisRepository.save(any(Analysis.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        inProject(1L, () -> service.analyze(entry));
+
+        ArgumentCaptor<Analysis> saved = ArgumentCaptor.forClass(Analysis.class);
+        verify(analysisRepository).save(saved.capture());
+        assertThat(saved.getValue().getRootCauseEn()).isEqualTo("Root cause");
+        assertThat(saved.getValue().getSuggestionEn()).isEqualTo("Suggestion");
+        ArgumentCaptor<ProducerRecord<String, AnalysisResultDto>> sent =
+                (ArgumentCaptor<ProducerRecord<String, AnalysisResultDto>>) (ArgumentCaptor<?>)
+                        ArgumentCaptor.forClass(ProducerRecord.class);
+        verify(kafkaTemplate).send(sent.capture());
+        assertThat(sent.getValue().value().getRootCauseEn()).isEqualTo("Root cause");
+        assertThat(sent.getValue().value().getSuggestionEn()).isEqualTo("Suggestion");
     }
 
     @Test

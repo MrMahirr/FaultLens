@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.faultlens.common.text.LocalizedText;
 import com.faultlens.api.model.AlarmChannel;
 import com.faultlens.api.notification.EmailChannel;
 import com.faultlens.api.notification.InAppChannel;
@@ -127,7 +128,8 @@ class VerifiedAlarmMailIT extends AbstractAccountIT {
                 1, 0, 20);
 
         String marker = "AlarmMarker-" + suffix;
-        notifier.notifyProject(ws.projectId(), Notification.of("Alarm " + marker, "Disk full " + marker),
+        notifier.notifyProject(ws.projectId(), Notification.of(new LocalizedText("Alarm " + marker, null),
+                new LocalizedText("Disk full " + marker, null)),
                 EnumSet.allOf(AlarmChannel.class));
 
         // Verified member receives alarm mail; unverified member does NOT.
@@ -142,7 +144,8 @@ class VerifiedAlarmMailIT extends AbstractAccountIT {
         verify(mockSlack).sendNotification(eq(unverifiedSlack), contains(marker));
         verify(mockWebhook).send(org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.argThat(r -> unverifiedWebhook.equals(r.settings().getWebhookUrl())));
-        verify(mockInApp).broadcastAlarm(eq(ws.projectId()), eq("Alarm " + marker), contains(marker));
+        verify(mockInApp).broadcastAlarm(eq(ws.projectId()), eq(new LocalizedText("Alarm " + marker, null)),
+                org.mockito.ArgumentMatchers.argThat(message -> message.tr().contains(marker)));
     }
 
     @Test

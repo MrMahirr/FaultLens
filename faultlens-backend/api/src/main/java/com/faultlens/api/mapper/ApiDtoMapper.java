@@ -72,6 +72,8 @@ public class ApiDtoMapper {
                 .logEntryId(analysis.getLogEntryId())
                 .rootCause(analysis.getRootCause())
                 .suggestion(analysis.getSuggestion())
+                .rootCauseEn(analysis.getRootCauseEn())
+                .suggestionEn(analysis.getSuggestionEn())
                 .affectedDeployment(analysis.getAffectedDeployment())
                 .confidenceScore(analysis.getConfidenceScore())
                 .engineType(analysis.getEngineType())

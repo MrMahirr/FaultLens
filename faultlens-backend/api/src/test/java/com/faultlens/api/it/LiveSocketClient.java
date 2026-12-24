@@ -7,6 +7,7 @@ import static org.awaitility.Awaitility.await;
 import com.faultlens.api.it.TenantFixture.User;
 import com.faultlens.api.service.InAppNotificationService;
 import com.faultlens.common.tenant.TenantScope;
+import com.faultlens.common.text.LocalizedText;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -54,7 +55,7 @@ final class LiveSocketClient implements AutoCloseable {
         sockets.add(socket);
         String ready = "ready-" + UUID.randomUUID();
         await().atMost(Duration.ofSeconds(10)).until(() -> {
-            inApp.sendTest(user.id(), ready, ready);
+            inApp.sendTest(user.id(), new LocalizedText(ready, null), new LocalizedText(ready, null));
             return socket.received(ready);
         });
         return socket;

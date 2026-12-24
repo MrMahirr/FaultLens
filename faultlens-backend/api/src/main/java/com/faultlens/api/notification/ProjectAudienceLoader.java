@@ -33,6 +33,7 @@ public class ProjectAudienceLoader {
                    CASE WHEN u.email_verified_at IS NOT NULL THEN u.email END AS email,
                    (s.email_enabled AND u.email IS NOT NULL AND btrim(u.email) <> '' AND u.email_verified_at IS NULL) AS email_unverified,
                    s.user_id,
+                   COALESCE(u.locale, (SELECT language FROM system_settings ORDER BY id LIMIT 1)) AS locale,
                    s.email_enabled, s.slack_enabled, s.slack_webhook, s.webhook_enabled, s.webhook_url
               FROM %s access
               JOIN projects p ON p.id = access.project_id
@@ -68,7 +69,7 @@ public class ProjectAudienceLoader {
             return new Row(
                     rs.getString("project_name"),
                     new Recipient(
-                            rs.getString("username"), rs.getString("email"),
+                            rs.getString("username"), rs.getString("email"), rs.getString("locale"),
                             NotificationSettings.builder()
                                     .userId(userId)
                                     .emailEnabled(rs.getBoolean("email_enabled"))

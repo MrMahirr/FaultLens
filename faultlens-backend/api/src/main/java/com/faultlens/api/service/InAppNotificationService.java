@@ -2,11 +2,13 @@ package com.faultlens.api.service;
 
 import tools.jackson.databind.ObjectMapper;
 import com.faultlens.api.ws.LogWebSocketHandler;
+import com.faultlens.common.text.LocalizedText;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -19,24 +21,30 @@ public class InAppNotificationService {
     private final ObjectMapper objectMapper;
 
     /**
-     * Sends an alarm to the open dashboards of its project.
+     * Sends an alarm to the open dashboards of its project. Everybody there gets the same message, so
+     * it carries both languages ({@code title}/{@code message} Turkish, {@code *_en} English) and each
+     * dashboard picks the one it shows.
      *
      * @param projectId The project of the alarm
      * @param title The alarm title
      * @param message The alarm details
      */
-    public void broadcastAlarm(long projectId, String title, String message) {
+    public void broadcastAlarm(long projectId, LocalizedText title, LocalizedText message) {
         try {
-            logWebSocketHandler.sendToProject(projectId, alarmPayload(title, message));
-            log.info("Sent in-app notification to project {}: {}", projectId, title);
+            logWebSocketHandler.sendToProject(projectId,
+                    objectMapper.writeValueAsString(bilingualPayload(title, message)));
+            log.info("Sent in-app notification to project {}: {}", projectId, title.tr());
         } catch (Exception e) {
             log.error("Failed to broadcast in-app notification", e);
         }
     }
 
-    /** Shows a test notification to the user who asked for it, in all their open dashboards. */
-    public void sendTest(long userId, String title, String message) {
-        sendToUser(userId, title, message, "Failed to send the in-app test notification");
+    /**
+     * Shows a test notification to the user who asked for it, in all their open dashboards. Like an alarm
+     * it carries both languages, so it follows the language on screen.
+     */
+    public void sendTest(long userId, LocalizedText title, LocalizedText message) {
+        sendToUser(userId, bilingualPayload(title, message), "Failed to send the in-app test notification");
     }
 
     /**
@@ -44,19 +52,26 @@ public class InAppNotificationService {
      * dashboards, whichever project they are on. Best effort: the notice is also sent by e-mail.
      */
     public void notifyQuota(long userId, String title, String message) {
-        sendToUser(userId, title, message, "Failed to send the in-app quota notification");
+        sendToUser(userId, alarmPayload(title, message), "Failed to send the in-app quota notification");
     }
 
-    private void sendToUser(long userId, String title, String message, String failure) {
+    private void sendToUser(long userId, Map<String, String> payload, String failure) {
         try {
-            logWebSocketHandler.sendToUser(userId, alarmPayload(title, message));
+            logWebSocketHandler.sendToUser(userId, objectMapper.writeValueAsString(payload));
         } catch (Exception e) {
             log.error(failure, e);
         }
     }
 
-    private String alarmPayload(String title, String message) {
-        return objectMapper.writeValueAsString(Map.of(
+    private static Map<String, String> bilingualPayload(LocalizedText title, LocalizedText message) {
+        Map<String, String> payload = alarmPayload(title.tr(), message.tr());
+        payload.put("title_en", title.english());
+        payload.put("message_en", message.english());
+        return payload;
+    }
+
+    private static Map<String, String> alarmPayload(String title, String message) {
+        return new HashMap<>(Map.of(
                 "id", UUID.randomUUID().toString(),
                 "title", title,
                 "message", message,

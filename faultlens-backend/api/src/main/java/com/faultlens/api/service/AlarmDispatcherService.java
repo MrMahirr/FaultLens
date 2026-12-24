@@ -10,6 +10,7 @@ import com.faultlens.common.dto.AnalysisResultDto;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.common.tenant.TenantContext;
 import com.faultlens.common.tenant.TenantScope;
+import com.faultlens.common.text.LocalizedText;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
@@ -27,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class AlarmDispatcherService {
-    static final String TITLE = "Yeni Kritik Hata Tespit Edildi!";
+    static final LocalizedText TITLE =
+            new LocalizedText("Yeni Kritik Hata Tespit Edildi!", "New Critical Error Detected!");
     /** alarms.rule_id of rule alarms ("RULE:<id>"); built-in alarms use e.g. AI_ANALYSIS. */
     static final String RULE_PREFIX = "RULE:";
 
@@ -41,6 +43,8 @@ public class AlarmDispatcherService {
         Severity severityLevel = analysis.getConfidenceScore() != null && analysis.getConfidenceScore() > 0.8
                 ? Severity.CRITICAL : Severity.ERROR;
 
+        LocalizedText message = describe(analysis);
+
         Alarm alarm = Alarm.builder()
                 .workspaceId(scope.workspaceId())
                 .projectId(scope.projectId())
@@ -49,18 +53,27 @@ public class AlarmDispatcherService {
                 .sourceId(analysis.getSourceId())
                 .severity(severityLevel)
                 .status(AlarmStatus.ACTIVE)
-                .message(String.format("Hata Analizi (Grup ID: %d)\nKök Neden: %s\nÖneri: %s\nGüven Skoru: %%%.0f",
-                        analysis.getLogGroupId(),
-                        analysis.getRootCause(),
-                        analysis.getSuggestion(),
-                        analysis.getConfidenceScore() != null ? analysis.getConfidenceScore() * 100 : 0.0))
+                .message(message.tr())
+                .messageEn(message.en())
                 .triggeredAt(Instant.now())
                 .build();
 
         alarmRepository.save(alarm);
         countFired("analysis", alarm.getSeverity());
-        notifier.notifyProject(scope.projectId(), Notification.of(TITLE, alarm.getMessage()),
+        notifier.notifyProject(scope.projectId(), Notification.of(TITLE, message),
                 EnumSet.allOf(AlarmChannel.class));
+    }
+
+    /** What the analysis says; in English too, around the Turkish words where it has no English ones. */
+    private static LocalizedText describe(AnalysisResultDto analysis) {
+        LocalizedText rootCause = new LocalizedText(analysis.getRootCause(), analysis.getRootCauseEn());
+        LocalizedText suggestion = new LocalizedText(analysis.getSuggestion(), analysis.getSuggestionEn());
+        double percent = analysis.getConfidenceScore() != null ? analysis.getConfidenceScore() * 100 : 0.0;
+        return new LocalizedText(
+                "Hata Analizi (Grup ID: %d)\nKök Neden: %s\nÖneri: %s\nGüven Skoru: %%%.0f"
+                        .formatted(analysis.getLogGroupId(), rootCause.tr(), suggestion.tr(), percent),
+                "Error analysis (Group ID: %d)\nRoot cause: %s\nSuggestion: %s\nConfidence score: %.0f%%"
+                        .formatted(analysis.getLogGroupId(), rootCause.english(), suggestion.english(), percent));
     }
 
     /**
@@ -70,7 +83,7 @@ public class AlarmDispatcherService {
      * transaction is already committed but still bound; joining it would silently not persist.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Alarm raiseForRule(AlarmRule rule, Severity severity, Long sourceId, String message) {
+    public Alarm raiseForRule(AlarmRule rule, Severity severity, Long sourceId, LocalizedText message) {
         TenantScope scope = TenantContext.requireProjectScope();
         if ((rule.getProjectId() != null && !rule.getProjectId().equals(scope.projectId()))
                 || (rule.getWorkspaceId() != null && !rule.getWorkspaceId().equals(scope.workspaceId()))) {
@@ -86,12 +99,14 @@ public class AlarmDispatcherService {
                 .sourceId(sourceId)
                 .severity(severity == null ? rule.getSeverity() : severity)
                 .status(AlarmStatus.ACTIVE)
-                .message(message)
+                .message(message.tr())
+                .messageEn(message.en())
                 .triggeredAt(Instant.now())
                 .build());
         countFired("rule", alarm.getSeverity());
         notifier.notifyProject(scope.projectId(),
-                new Notification("Alarm: " + rule.getName(), message, alarm.getSeverity().name(), Instant.now()),
+                new Notification(new LocalizedText("Alarm: " + rule.getName(), "Alarm: " + rule.getName()),
+                        message, alarm.getSeverity().name(), Instant.now()),
                 EnumSet.copyOf(rule.getChannels().isEmpty() ? List.of(AlarmChannel.IN_APP) : rule.getChannels()));
         return alarm;
     }

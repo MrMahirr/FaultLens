@@ -24,6 +24,13 @@ public class NotificationSettingsService {
     private final UserAccountRepository userRepository;
     private final EmailChannel emailChannel;
     private final WebhookChannel webhookChannel;
+    private final SystemSettingsService systemSettings;
+
+    /** The language to write to a user in: their own choice, else the installation's. */
+    public String languageOf(long userId) {
+        String locale = findUser(userId).getLocale();
+        return locale != null ? locale : systemSettings.getDefaultLanguageCode();
+    }
 
     /**
      * Returns notification preferences for the given user.

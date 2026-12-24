@@ -7,6 +7,9 @@ export interface AnalysisResultDto {
   sourceId?: number;
   rootCause: string;
   suggestion: string;
+  /** English of the two texts above; missing for AI answers and analyses of earlier versions. */
+  rootCauseEn?: string | null;
+  suggestionEn?: string | null;
   affectedDeployment?: string;
   confidenceScore: number;
   engineType: AnalysisType;

@@ -44,7 +44,7 @@ class ApiContractIT extends AbstractIntegrationTest {
     static final Set<String> PAGE = Set.of("content", "page", "size", "total_elements", "total_pages", "has_next");
 
     static final Set<String> ALARM = Set.of("id", "rule_id", "rule_name", "source_id", "severity", "status",
-            "message", "triggered_at", "resolved_at", "alarm_rule_id");
+            "message", "message_en", "triggered_at", "resolved_at", "alarm_rule_id");
     static final Set<String> ALARM_STATS = Set.of("active", "acknowledged", "resolved", "open_critical");
     static final Set<String> LOG_ENTRY = Set.of("id", "source_id", "group_id", "severity", "message",
             "parsed_message", "stack_trace", "namespace", "pod_name", "container_name", "service_name", "cluster",
@@ -62,7 +62,8 @@ class ApiContractIT extends AbstractIntegrationTest {
             "created_at", "edited_at");
     static final Set<String> LOG_STATS = Set.of("TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL", "total");
     static final Set<String> ANALYSIS = Set.of("id", "log_group_id", "log_entry_id", "source_id", "root_cause",
-            "suggestion", "affected_deployment", "confidence_score", "engine_type", "analyzed_at");
+            "suggestion", "affected_deployment", "confidence_score", "engine_type", "analyzed_at", "root_cause_en",
+            "suggestion_en");
     static final Set<String> DEPLOYMENT = Set.of("id", "service_name", "version", "environment", "deployed_at",
             "deployed_by", "status", "notes");
     static final Set<String> SOURCE = Set.of("id", "name", "type", "config", "enabled", "created_at", "status",

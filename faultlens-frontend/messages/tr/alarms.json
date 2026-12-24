@@ -14,6 +14,9 @@
       "acknowledged": "Üstlenilen",
       "resolved": "Çözülen"
     },
+    "builtIn": {
+      "AI_ANALYSIS": "Yapay Zeka Kritik Hata Tespiti"
+    },
     "status": {
       "ACTIVE": "Aktif",
       "ACKNOWLEDGED": "Üstlenildi",

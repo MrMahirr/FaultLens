@@ -5,7 +5,6 @@ import {
   GROUPS_PATH,
   createShop,
   projectUrl,
-  showAnalysesInEnglish,
   waitForCount,
   type Shop,
   type ShopRecord,
@@ -37,8 +36,6 @@ recordHelp("logs-search", {
     await waitForCount(api, shop.user, ANALYSES_PATH, 1);
     return shop.user;
   },
-
-  prepare: ({ mocks, locale }) => showAnalysesInEnglish(mocks, locale, /\/api\/v1\/logs\/\d+$/),
 
   async open(page, user) {
     await page.goto(projectUrl(user, "logs"));

@@ -11,6 +11,7 @@ import com.faultlens.api.service.SlackNotificationService;
 import com.faultlens.api.service.SlackWebhookUrls;
 import com.faultlens.common.dto.ApiResponse;
 import com.faultlens.common.exception.FaultLensException;
+import com.faultlens.common.text.LocalizedText;
 import java.security.Principal;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
@@ -45,21 +46,26 @@ public class NotificationTestController {
         testRateLimiter.checkLimit(principal);
         
         if (request.webhookUrl() == null || request.webhookUrl().isBlank()) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Webhook URL boş olamaz.", 400));
+            throw new FaultLensException("Webhook URL boş olamaz.", "INVALID_SLACK_WEBHOOK");
         }
         if (!SlackWebhookUrls.isAllowed(request.webhookUrl())) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(
-                    "Geçersiz Slack webhook URL'si. https://hooks.slack.com/services/... biçiminde olmalı.", 400));
+            throw new FaultLensException(
+                    "Geçersiz Slack webhook URL'si. https://hooks.slack.com/services/... biçiminde olmalı.",
+                    "INVALID_SLACK_WEBHOOK");
         }
 
-        String testMessage = "🚀 *FaultLens Test:* " + principal.getName() + " kullanıcısı Slack entegrasyonunu test ediyor. Bağlantı başarılı!";
-        boolean success = slackNotificationService.sendNotification(request.webhookUrl(), testMessage);
+        LocalizedText testMessage = LocalizedText.format(
+                "🚀 *FaultLens Test:* %s kullanıcısı Slack entegrasyonunu test ediyor. Bağlantı başarılı!",
+                "🚀 *FaultLens Test:* %s is testing the Slack integration. The connection works!",
+                principal.getName());
+        boolean success = slackNotificationService.sendNotification(request.webhookUrl(),
+                testMessage.in(languageOf(principal)));
 
-        if (success) {
-            return ResponseEntity.ok(ApiResponse.ok("Test mesajı başarıyla gönderildi."));
-        } else {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Test mesajı gönderilemedi. Webhook URL'sini kontrol edin.", 400));
+        if (!success) {
+            throw new FaultLensException(
+                    "Test mesajı gönderilemedi. Webhook URL'sini kontrol edin.", "SLACK_DELIVERY_FAILED");
         }
+        return ResponseEntity.ok(ApiResponse.ok("Test mesajı başarıyla gönderildi."));
     }
 
     /**
@@ -72,12 +78,12 @@ public class NotificationTestController {
         testRateLimiter.checkLimit(principal);
         var settings = notificationSettingsService.getByUserId(CurrentUser.require(principal).id());
         if (!settings.emailAvailable()) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(
-                    "Sunucuda SMTP yapılandırılmamış (SMTP_HOST). Yöneticinize başvurun.", 400));
+            throw new FaultLensException(
+                    "Sunucuda SMTP yapılandırılmamış (SMTP_HOST). Yöneticinize başvurun.", "MAIL_NOT_CONFIGURED");
         }
         if (settings.email() == null || settings.email().isBlank()) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(
-                    "Profilinizde e-posta adresi yok. Ayarlar → Hesap bölümünden ekleyin.", 400));
+            throw new FaultLensException(
+                    "Profilinizde e-posta adresi yok. Ayarlar → Hesap bölümünden ekleyin.", "EMAIL_MISSING");
         }
         if (!settings.emailVerified()) {
             throw new FaultLensException(
@@ -85,41 +91,53 @@ public class NotificationTestController {
                     "EMAIL_NOT_VERIFIED");
         }
         boolean success = emailChannel.sendTo(settings.email(), Notification.of(
-                "Test e-postası",
-                principal.getName() + " kullanıcısı FaultLens e-posta bildirimlerini test ediyor. "
-                        + "Bu e-postayı aldıysanız SMTP yapılandırması çalışıyor."));
-        if (success) {
-            return ResponseEntity.ok(ApiResponse.ok("Test e-postası " + settings.email() + " adresine gönderildi."));
+                new LocalizedText("Test e-postası", "Test e-mail"),
+                LocalizedText.format(
+                        "%s kullanıcısı FaultLens e-posta bildirimlerini test ediyor. "
+                                + "Bu e-postayı aldıysanız SMTP yapılandırması çalışıyor.",
+                        "%s is testing the FaultLens e-mail notifications. "
+                                + "If you received this e-mail, the SMTP configuration works.",
+                        principal.getName())), languageOf(principal));
+        if (!success) {
+            throw new FaultLensException(
+                    "E-posta gönderilemedi. Sunucu SMTP ayarlarını kontrol edin.", "EMAIL_DELIVERY_FAILED");
         }
-        return ResponseEntity.badRequest().body(ApiResponse.error(
-                "E-posta gönderilemedi. Sunucu SMTP ayarlarını kontrol edin.", 400));
+        return ResponseEntity.ok(ApiResponse.ok("Test e-postası " + settings.email() + " adresine gönderildi."));
     }
 
     @PostMapping("/webhook")
     public ResponseEntity<ApiResponse<String>> testWebhook(Principal principal, @RequestBody WebhookTestRequest request) {
         testRateLimiter.checkLimit(principal);
         if (request.webhookUrl() == null || !webhookChannel.isAllowed(request.webhookUrl())) {
-            return ResponseEntity.badRequest().body(ApiResponse.error(
-                    "Webhook URL'si herkese açık bir sunucuda https:// adresi olmalı.", 400));
+            throw new FaultLensException(
+                    "Webhook URL'si herkese açık bir sunucuda https:// adresi olmalı.", "INVALID_WEBHOOK_URL");
         }
         boolean success = webhookChannel.post(request.webhookUrl(), Notification.of(
-                "Test bildirimi", principal.getName() + " kullanıcısı FaultLens webhook entegrasyonunu test ediyor."));
-        if (success) {
-            return ResponseEntity.ok(ApiResponse.ok("Webhook test isteği başarıyla gönderildi."));
+                new LocalizedText("Test bildirimi", "Test notification"),
+                LocalizedText.format("%s kullanıcısı FaultLens webhook entegrasyonunu test ediyor.",
+                        "%s is testing the FaultLens webhook integration.", principal.getName())),
+                languageOf(principal));
+        if (!success) {
+            throw new FaultLensException(
+                    "Webhook isteği başarısız oldu (2xx yanıt alınamadı).", "WEBHOOK_DELIVERY_FAILED");
         }
-        return ResponseEntity.badRequest().body(ApiResponse.error(
-                "Webhook isteği başarısız oldu (2xx yanıt alınamadı).", 400));
+        return ResponseEntity.ok(ApiResponse.ok("Webhook test isteği başarıyla gönderildi."));
     }
 
     @PostMapping("/push")
     public ResponseEntity<ApiResponse<String>> testPush(Principal principal) {
         testRateLimiter.checkLimit(principal);
-        String title = "FaultLens Test Bildirimi";
-        String message = principal.getName() + " kullanıcısı tarayıcı/uygulama içi bildirimleri test ediyor.";
-        
+        LocalizedText title = new LocalizedText("FaultLens Test Bildirimi", "FaultLens Test Notification");
+        LocalizedText message = LocalizedText.format("%s kullanıcısı tarayıcı/uygulama içi bildirimleri test ediyor.",
+                "%s is testing the browser / in-app notifications.", principal.getName());
+
         // Settings work without a project, so this goes to the caller only.
         inAppNotificationService.sendTest(CurrentUser.require(principal).id(), title, message);
-        
+
         return ResponseEntity.ok(ApiResponse.ok("Push bildirimi WebSocket üzerinden başarıyla yayınlandı."));
+    }
+
+    private String languageOf(Principal principal) {
+        return notificationSettingsService.languageOf(CurrentUser.require(principal).id());
     }
 }

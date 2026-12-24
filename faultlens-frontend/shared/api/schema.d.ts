@@ -1474,6 +1474,7 @@ export interface components {
       /** Format: int64 */
       id?: number;
       message?: string;
+      message_en?: string;
       /** Format: date-time */
       resolved_at?: string;
       rule_id?: string;
@@ -1553,9 +1554,11 @@ export interface components {
       /** Format: int64 */
       log_group_id?: number;
       root_cause?: string;
+      root_cause_en?: string;
       /** Format: int64 */
       source_id?: number;
       suggestion?: string;
+      suggestion_en?: string;
     };
     ApiKeyResponse: {
       active?: boolean;

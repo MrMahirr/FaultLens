@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@/test/rtl";
+import { IntlWrapper, screen, waitFor, within } from "@/test/rtl";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import toast from "react-hot-toast";
@@ -44,6 +44,60 @@ describe("NotificationSettings (SMTP + webhook)", () => {
     await user.click(screen.getByRole("button", { name: "Test e-postası gönder" }));
     await waitFor(() => expect(tested).toBe(1));
   });
+
+  it.each([
+    [
+      "email",
+      "en",
+      "EMAIL_DELIVERY_FAILED",
+      "The email could not be sent. Check the server's SMTP settings.",
+    ],
+    ["email", "en", "SOMETHING_NEW", "The email could not be sent."],
+    [
+      "slack",
+      "en",
+      "SLACK_DELIVERY_FAILED",
+      "The test message could not be sent. Check the webhook URL.",
+    ],
+    ["webhook", "en", "WEBHOOK_DELIVERY_FAILED", "The webhook request failed (no 2xx answer)."],
+    ["push", "tr", "RATE_LIMITED", "Çok fazla test isteği gönderildi. Daha sonra tekrar deneyin."],
+  ] as const)(
+    "shows a failed %s test in %s, never the server's text (%s)",
+    async (channel, locale, code, text) => {
+      server.use(
+        http.get(`${API}/settings/notifications`, () =>
+          HttpResponse.json(
+            ok({
+              ...stored,
+              slack_enabled: true,
+              slack_webhook: "https://hooks.slack.com/services/saved",
+              webhook_enabled: true,
+              webhook_url: "https://hooks.example.com/saved",
+              push_enabled: true,
+            }),
+          ),
+        ),
+        http.post(`${API}/settings/notifications/test/${channel}`, () =>
+          HttpResponse.json(
+            { success: false, error: { code, message: "Sunucudan gelen metin" } },
+            { status: 400 },
+          ),
+        ),
+      );
+      const user = userEvent.setup();
+      renderWithQuery(
+        <IntlWrapper locale={locale}>
+          <NotificationSettings />
+        </IntlWrapper>,
+      );
+
+      await screen.findByText("ops@example.com");
+      await user.click(
+        screen.getByRole("button", { name: MESSAGES[locale].settings.notifications[channel].test }),
+      );
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text));
+    },
+  );
 
   it("explains when the server has no SMTP", async () => {
     server.use(

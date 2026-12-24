@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Brain, Lightbulb } from "lucide-react";
 import { Badge } from "@/shared/components/ui/Badge";
+import { useLocalizedText } from "@/shared/hooks/useLocalizedText";
 import { AnalysisType } from "@/shared/types/common.types";
 import type { AnalysisResultDto } from "@/features/analyses/types/analysis.types";
 
@@ -66,6 +67,7 @@ export function AnalysisBody({
   compact?: boolean;
 }) {
   const t = useTranslations("analyses");
+  const localize = useLocalizedText();
   return (
     <div className="stack gap-3">
       <section>
@@ -73,7 +75,9 @@ export function AnalysisBody({
           <Brain size={12} aria-hidden="true" />
           {t("rootCause")}
         </h4>
-        <p className={compact ? "small" : "text-[14px] leading-relaxed"}>{analysis.rootCause}</p>
+        <p className={compact ? "small" : "text-[14px] leading-relaxed"}>
+          {localize(analysis.rootCause, analysis.rootCauseEn)}
+        </p>
       </section>
       {analysis.suggestion && (
         <section>
@@ -84,7 +88,7 @@ export function AnalysisBody({
           <p
             className={`whitespace-pre-wrap t2 ${compact ? "small" : "text-[14px] leading-relaxed"}`}
           >
-            {analysis.suggestion}
+            {localize(analysis.suggestion, analysis.suggestionEn)}
           </p>
         </section>
       )}
