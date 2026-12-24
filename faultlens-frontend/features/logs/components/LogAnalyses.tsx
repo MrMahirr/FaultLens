@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { Lightbulb } from "lucide-react";
 import { Severity } from "@/shared/types/common.types";
 import type { LogEntryDto } from "@/features/logs/types/log.types";
@@ -26,6 +27,7 @@ export function LogAnalyses({
   loading: boolean;
 }) {
   const t = useTranslations("logs.detail");
+  const projectPath = useProjectPath();
 
   if (loading) {
     return (
@@ -62,7 +64,7 @@ export function LogAnalyses({
         <Lightbulb size={14} aria-hidden="true" />
         <div className="stack gap-2">
           <p className="small">{t("groupHint")}</p>
-          <Link href="/analyses" className="link small w-fit">
+          <Link href={projectPath("/analyses")} className="link small w-fit">
             {t("goToAnalyses")} →
           </Link>
         </div>

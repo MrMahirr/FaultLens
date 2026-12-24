@@ -7,6 +7,7 @@ import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { useLogsQuery } from "@/features/logs/api/useLogQuery";
 import { useLogStream } from "@/features/logs/hooks/useLogStream";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import type { LogEntryDto } from "@/features/logs/types/log.types";
 import { Severity } from "@/shared/types/common.types";
 import { cn } from "@/shared/lib/utils";
@@ -17,6 +18,7 @@ function RealtimeFeed() {
   const t = useTranslations("dashboard.feed");
   const tLogs = useTranslations("logs");
   const dates = useDateFormat();
+  const projectPath = useProjectPath();
   // Only logs received over the WebSocket live in state; the initial page comes from the
   // query and is merged at render time (no state syncing in an effect).
   const [liveLogs, setLiveLogs] = useState<LogEntryDto[]>([]);
@@ -67,7 +69,7 @@ function RealtimeFeed() {
         {logs.map((log) => (
           <li key={log.id} className={cn(freshIds.has(log.id) && "inA")}>
             <Link
-              href={`/logs/${log.id}`}
+              href={projectPath(`/logs/${log.id}`)}
               className="flex items-start gap-3 px-4 py-2.5 border-b border-border-default hover:bg-bg-glass transition-colors"
             >
               <SeverityBadge severity={log.severity} />

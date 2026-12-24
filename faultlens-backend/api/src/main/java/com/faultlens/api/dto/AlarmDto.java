@@ -24,6 +24,8 @@ public class AlarmDto {
     private Long alarmRuleId;
     private AlarmStatus status;
     private String message;
+    /** English of the message; null for alarms raised by earlier versions. */
+    private String messageEn;
     private Instant triggeredAt;
     private Instant resolvedAt;
 }

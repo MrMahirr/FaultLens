@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+  "/api/v1/account/delete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountDelete"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/delete/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountConfirmDelete"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/identities": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["accountIdentityList"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/account/identities/google": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountIdentityStartGoogleLink"];
+    delete: operations["accountIdentityUnlinkGoogle"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/alarms": {
     parameters: {
       query?: never;
@@ -228,6 +292,134 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/config": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["accountConfig"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/change/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountCancelEmailChange"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/change/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountConfirmEmailChange"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/change/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountPreviewEmailChange"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/confirm": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountConfirmEmail"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/pending": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["accountCancelPendingEmail"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/email/verification": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountRequestEmailVerification"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/forgot-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountForgotPassword"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/login": {
     parameters: {
       query?: never;
@@ -276,6 +468,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/password/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountRequestPasswordSetup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/profile": {
     parameters: {
       query?: never;
@@ -308,6 +516,86 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/register": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountRegister"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/resend-verification": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountResendVerification"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/reset-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountResetPassword"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/sessions/revoke-all": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["authRevokeAllSessions"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/auth/verify-email": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["accountVerifyEmail"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/deployments": {
     parameters: {
       query?: never;
@@ -334,6 +622,54 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["ingestJson"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invitations/accept": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["invitationAccept"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invitations/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["invitationPreview"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/invitations/register": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["invitationRegister"];
     delete?: never;
     options?: never;
     head?: never;
@@ -580,6 +916,118 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/platform/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["platformSettingsGet"];
+    put: operations["platformSettingsUpdate"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/users": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["platformUserList"];
+    put?: never;
+    post: operations["platformUserCreate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/users/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["platformUserDelete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/users/{id}/reset-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["platformUserResetPassword"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/platform/users/{id}/role": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["platformUserChangeRole"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/projects/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["projectDelete"];
+    options?: never;
+    head?: never;
+    patch: operations["projectUpdate"];
+    trace?: never;
+  };
+  "/api/v1/settings/language": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["settingsGetDefaultLanguage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/settings/notifications": {
     parameters: {
       query?: never;
@@ -654,22 +1102,6 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations["notificationTestTestWebhook"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/v1/settings/system": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations["settingsGetSystemSettings"];
-    put: operations["settingsUpdateSystemSettings"];
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -772,23 +1204,39 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/v1/users": {
+  "/api/v1/workspaces": {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    get: operations["userList"];
+    get: operations["workspaceList"];
     put?: never;
-    post: operations["userCreate"];
+    post: operations["workspaceCreate"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/api/v1/users/{id}": {
+  "/api/v1/workspaces/deleted": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["workspaceListDeleted"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -798,13 +1246,13 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    delete: operations["userDelete"];
+    delete: operations["workspaceDelete"];
     options?: never;
     head?: never;
-    patch?: never;
+    patch: operations["workspaceUpdate"];
     trace?: never;
   };
-  "/api/v1/users/{id}/reset-password": {
+  "/api/v1/workspaces/{id}/convert-to-company": {
     parameters: {
       query?: never;
       header?: never;
@@ -813,14 +1261,30 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["userResetPassword"];
+    post: operations["workspaceConvertToCompany"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/api/v1/users/{id}/role": {
+  "/api/v1/workspaces/{id}/invitations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["workspaceInvitationList"];
+    put?: never;
+    post: operations["workspaceInvitationCreate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/invitations/{invitationId}": {
     parameters: {
       query?: never;
       header?: never;
@@ -828,7 +1292,151 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put: operations["userChangeRole"];
+    put?: never;
+    post?: never;
+    delete: operations["workspaceInvitationRevoke"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/invitations/{invitationId}/resend": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceInvitationResend"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/members": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["workspaceMemberList"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/members/{userId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations["workspaceMemberRemove"];
+    options?: never;
+    head?: never;
+    patch: operations["workspaceMemberUpdate"];
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/members/{userId}/reset-password": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceMemberResetPassword"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/projects": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceCreateProject"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceRestore"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/staff": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceMemberCreateStaff"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/transfer-ownership": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["workspaceMemberTransferOwnership"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/workspaces/{id}/usage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["workspaceUsage"];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -856,12 +1464,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AccountIdentitiesResponse: {
+      has_password?: boolean;
+      identities?: components["schemas"]["LinkedIdentityDto"][];
+    };
     AlarmDto: {
       /** Format: int64 */
       alarm_rule_id?: number;
       /** Format: int64 */
       id?: number;
       message?: string;
+      message_en?: string;
       /** Format: date-time */
       resolved_at?: string;
       rule_id?: string;
@@ -898,11 +1511,13 @@ export interface components {
       /** Format: date-time */
       created_at?: string;
       created_by?: string;
+      created_by_deleted?: boolean;
       enabled?: boolean;
       /** Format: int64 */
       id?: number;
       name?: string;
       pattern?: string;
+      pattern_unsupported?: boolean;
       /** @enum {string} */
       severity?: "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR" | "CRITICAL";
       source_ids?: number[];
@@ -939,15 +1554,18 @@ export interface components {
       /** Format: int64 */
       log_group_id?: number;
       root_cause?: string;
+      root_cause_en?: string;
       /** Format: int64 */
       source_id?: number;
       suggestion?: string;
+      suggestion_en?: string;
     };
     ApiKeyResponse: {
       active?: boolean;
       /** Format: date-time */
       created_at?: string;
       created_by?: string;
+      created_by_deleted?: boolean;
       display_key?: string;
       /** Format: date-time */
       expires_at?: string;
@@ -962,6 +1580,13 @@ export interface components {
       scopes?: string[];
       /** Format: int64 */
       source_id?: number;
+    };
+    ApiResponseAccountIdentitiesResponse: {
+      data?: components["schemas"]["AccountIdentitiesResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
     };
     ApiResponseAlarmDto: {
       data?: components["schemas"]["AlarmDto"];
@@ -991,8 +1616,36 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseAuthConfigResponse: {
+      data?: components["schemas"]["AuthConfigResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseCancelEmailChangeResponse: {
+      data?: components["schemas"]["CancelEmailChangeResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseClearedResponse: {
       data?: components["schemas"]["ClearedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseConfirmEmailChangeResponse: {
+      data?: components["schemas"]["ConfirmEmailChangeResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseConfirmEmailResponse: {
+      data?: components["schemas"]["ConfirmEmailResponse"];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1012,8 +1665,64 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseDefaultLanguageResponse: {
+      data?: components["schemas"]["DefaultLanguageResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseDeleteAccountResponse: {
+      data?: components["schemas"]["DeleteAccountResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseDeploymentDto: {
       data?: components["schemas"]["DeploymentDto"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseEmailChangePreviewResponse: {
+      data?: components["schemas"]["EmailChangePreviewResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseEmailConfirmationAcceptedResponse: {
+      data?: components["schemas"]["EmailConfirmationAcceptedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseForgotPasswordAcceptedResponse: {
+      data?: components["schemas"]["ForgotPasswordAcceptedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseInvitationPreviewResponse: {
+      data?: components["schemas"]["InvitationPreviewResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseInvitationResponse: {
+      data?: components["schemas"]["InvitationResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseLinkGoogleResponse: {
+      data?: components["schemas"]["LinkGoogleResponse"];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1035,6 +1744,20 @@ export interface components {
     };
     ApiResponseListAssignableUser: {
       data?: components["schemas"]["AssignableUser"][];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseListDeletedWorkspaceResponse: {
+      data?: components["schemas"]["DeletedWorkspaceResponse"][];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseListInvitationResponse: {
+      data?: components["schemas"]["InvitationResponse"][];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1063,6 +1786,20 @@ export interface components {
     };
     ApiResponseListUserResponse: {
       data?: components["schemas"]["UserResponse"][];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseListWorkspaceMemberResponse: {
+      data?: components["schemas"]["WorkspaceMemberResponse"][];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseListWorkspaceResponse: {
+      data?: components["schemas"]["WorkspaceResponse"][];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1163,6 +1900,13 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponsePasswordSetupAcceptedResponse: {
+      data?: components["schemas"]["PasswordSetupAcceptedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     ApiResponseProfileResponse: {
       data?: components["schemas"]["ProfileResponse"];
       message?: string;
@@ -1172,6 +1916,20 @@ export interface components {
     };
     ApiResponseProfileUpdateResponse: {
       data?: components["schemas"]["ProfileUpdateResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseRegistrationAcceptedResponse: {
+      data?: components["schemas"]["RegistrationAcceptedResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseResetPasswordResponse: {
+      data?: components["schemas"]["ResetPasswordResponse"];
       message?: string;
       success?: boolean;
       /** Format: date-time */
@@ -1205,11 +1963,49 @@ export interface components {
       /** Format: date-time */
       timestamp?: string;
     };
+    ApiResponseWorkspaceMemberResponse: {
+      data?: components["schemas"]["WorkspaceMemberResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseWorkspaceProjectResponse: {
+      data?: components["schemas"]["WorkspaceProjectResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseWorkspaceResponse: {
+      data?: components["schemas"]["WorkspaceResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
+    ApiResponseWorkspaceUsageResponse: {
+      data?: components["schemas"]["WorkspaceUsageResponse"];
+      message?: string;
+      success?: boolean;
+      /** Format: date-time */
+      timestamp?: string;
+    };
     AssignRequest: {
       assignee?: string;
     };
     AssignableUser: {
       username?: string;
+    };
+    AuthConfigResponse: {
+      google_enabled?: boolean;
+      password_reset_enabled?: boolean;
+      registration_enabled?: boolean;
+      /** Format: int32 */
+      workspace_restore_days?: number;
+    };
+    CancelEmailChangeResponse: {
+      status?: string;
     };
     ChangePasswordRequest: {
       current_password: string;
@@ -1221,8 +2017,28 @@ export interface components {
     CommentRequest: {
       body: string;
     };
+    ConfirmDeleteAccountRequest: {
+      token: string;
+    };
+    ConfirmEmailChangeResponse: {
+      status?: string;
+    };
+    ConfirmEmailRequest: {
+      token: string;
+    };
+    ConfirmEmailResponse: {
+      status?: string;
+    };
+    ConfirmPasswordResetRequest: {
+      new_password: string;
+      token: string;
+    };
     ConnectionTestResponse: {
       connected?: boolean;
+      error_code?: string;
+      error_message?: string;
+      host_key_fingerprint?: string;
+      host_key_type?: string;
     };
     CreateApiKeyRequest: {
       /** Format: int32 */
@@ -1232,6 +2048,25 @@ export interface components {
       /** Format: int64 */
       source_id?: number;
     };
+    CreateInvitationRequest: {
+      /** Format: email */
+      email: string;
+      locale?: string;
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      role: string;
+    };
+    CreateProjectRequest: {
+      name: string;
+      slug?: string;
+    };
+    CreateStaffRequest: {
+      /** Format: email */
+      email?: string;
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      role: string;
+      temporary_password: string;
+      username: string;
+    };
     CreateUserRequest: {
       /** Format: email */
       email?: string;
@@ -1239,9 +2074,34 @@ export interface components {
       role: string;
       username: string;
     };
+    CreateWorkspaceRequest: {
+      name: string;
+      slug?: string;
+    };
     CreatedApiKeyResponse: {
       key?: components["schemas"]["ApiKeyResponse"];
       token?: string;
+    };
+    DefaultLanguageResponse: {
+      language?: string;
+    };
+    DeleteAccountRequest: {
+      password?: string;
+    };
+    DeleteAccountResponse: {
+      status?: string;
+    };
+    DeletedWorkspaceResponse: {
+      /** Format: date-time */
+      deleted_at?: string;
+      /** Format: int64 */
+      id?: number;
+      name?: string;
+      /** Format: date-time */
+      purge_after?: string;
+      slug?: string;
+      /** @enum {string} */
+      type?: "COMPANY" | "PERSONAL";
     };
     DeploymentDto: {
       /** Format: date-time */
@@ -1255,15 +2115,32 @@ export interface components {
       status?: string;
       version?: string;
     };
+    EmailChangePreviewResponse: {
+      new_email_masked?: string;
+      username?: string;
+    };
+    EmailConfirmationAcceptedResponse: {
+      status?: string;
+    };
     ErrorBody: {
       code?: string;
+      details?: string[];
       message?: string;
+      suggestion?: string;
       /** Format: date-time */
       timestamp?: string;
+      workspaces?: components["schemas"]["WorkspaceRef"][];
     };
     ErrorEnvelope: {
       error?: components["schemas"]["ErrorBody"];
       success?: boolean;
+    };
+    ForgotPasswordAcceptedResponse: {
+      status?: string;
+    };
+    ForgotPasswordRequest: {
+      /** Format: email */
+      email: string;
     };
     GroupStatusUpdateRequest: {
       /** Format: date-time */
@@ -1297,6 +2174,49 @@ export interface components {
        * @example 2026-11-07T10:00:00Z
        */
       timestamp?: string;
+    };
+    InvitationPreviewResponse: {
+      account_exists?: boolean;
+      email_masked?: string;
+      /** Format: date-time */
+      expires_at?: string;
+      inviter_username?: string;
+      /** @enum {string} */
+      role?: "OWNER" | "ADMIN" | "MEMBER";
+      workspace_name?: string;
+      /** @enum {string} */
+      workspace_type?: "COMPANY" | "PERSONAL";
+    };
+    InvitationResponse: {
+      /** Format: date-time */
+      created_at?: string;
+      email?: string;
+      /** Format: date-time */
+      expires_at?: string;
+      /** Format: int64 */
+      id?: number;
+      invited_by?: string;
+      locale?: string;
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      /** @enum {string} */
+      role?: "OWNER" | "ADMIN" | "MEMBER";
+      /** @enum {string} */
+      status?: "PENDING" | "EXPIRED" | "INVITER_REMOVED";
+    };
+    InvitationTokenRequest: {
+      token: string;
+    };
+    LinkGoogleRequest: {
+      password: string;
+    };
+    LinkGoogleResponse: {
+      authorize_url?: string;
+    };
+    LinkedIdentityDto: {
+      /** Format: date-time */
+      created_at?: string;
+      email?: string;
+      provider?: string;
     };
     LogContextDto: {
       /** Format: int64 */
@@ -1333,6 +2253,7 @@ export interface components {
     };
     LogGroupCommentDto: {
       author?: string;
+      author_deleted?: boolean;
       body?: string;
       /** Format: date-time */
       created_at?: string;
@@ -1347,6 +2268,7 @@ export interface components {
       /** Format: date-time */
       assigned_at?: string;
       assignee?: string;
+      assignee_deleted?: boolean;
       /** Format: int64 */
       count?: number;
       fingerprint?: string;
@@ -1370,6 +2292,7 @@ export interface components {
       /** Format: date-time */
       resolved_at?: string;
       resolved_by?: string;
+      resolved_by_deleted?: boolean;
       /** @enum {string} */
       severity?: "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR" | "CRITICAL";
       /** Format: int64 */
@@ -1379,7 +2302,9 @@ export interface components {
     };
     LogGroupEventDto: {
       actor?: string;
+      actor_deleted?: boolean;
       assignee?: string;
+      assignee_deleted?: boolean;
       /** Format: date-time */
       created_at?: string;
       /** @enum {string} */
@@ -1453,83 +2378,164 @@ export interface components {
       email?: string;
       email_available?: boolean;
       email_enabled?: boolean;
+      email_verified?: boolean;
       mobile_enabled?: boolean;
       push_enabled?: boolean;
       slack_enabled?: boolean;
       slack_webhook?: string;
+      slack_webhook_unreadable?: boolean;
       webhook_enabled?: boolean;
       webhook_url?: string;
+      webhook_url_unreadable?: boolean;
     };
     PagedResponseAlarmDto: {
       content?: components["schemas"]["AlarmDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     PagedResponseAnalysisResultDto: {
       content?: components["schemas"]["AnalysisResultDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     PagedResponseDeploymentDto: {
       content?: components["schemas"]["DeploymentDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     PagedResponseLogEntryDto: {
       content?: components["schemas"]["LogEntryDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
     };
     PagedResponseLogGroupDto: {
       content?: components["schemas"]["LogGroupDto"][];
+      has_next?: boolean;
       /** Format: int32 */
       page?: number;
       /** Format: int32 */
       size?: number;
       /** Format: int64 */
-      total_elements?: number;
+      total_elements?: number | null;
       /** Format: int32 */
-      total_pages?: number;
+      total_pages?: number | null;
+    };
+    PasswordSetupAcceptedResponse: {
+      status?: string;
     };
     ProfileResponse: {
       email?: string;
+      email_pending?: string;
+      email_verified?: boolean;
+      has_password?: boolean;
+      locale?: string;
       role?: string;
       username?: string;
     };
     ProfileUpdateResponse: {
       email?: string;
+      email_pending?: string;
+      email_verified?: boolean;
       /** Format: date-time */
       expires_at?: string;
+      has_password?: boolean;
+      locale?: string;
       role?: string;
       token?: string;
       username?: string;
     };
+    ProjectRoleAssignment: {
+      /** Format: int64 */
+      project_id: number;
+      role: string;
+    };
+    QuotaLimitsRequest: {
+      /** Format: int64 */
+      daily_lines?: number;
+      /** Format: int32 */
+      members?: number;
+      /** Format: int32 */
+      projects?: number;
+      /** Format: int32 */
+      sources?: number;
+    };
+    QuotaLimitsResponse: {
+      /** Format: int64 */
+      daily_lines?: number;
+      /** Format: int32 */
+      members?: number;
+      /** Format: int32 */
+      projects?: number;
+      /** Format: int32 */
+      sources?: number;
+    };
+    QuotasRequest: {
+      company?: components["schemas"]["QuotaLimitsRequest"];
+      personal?: components["schemas"]["QuotaLimitsRequest"];
+    };
+    QuotasResponse: {
+      company?: components["schemas"]["QuotaLimitsResponse"];
+      personal?: components["schemas"]["QuotaLimitsResponse"];
+    };
+    RegisterInvitedRequest: {
+      locale?: string;
+      password: string;
+      token: string;
+      username: string;
+    };
+    RegisterRequest: {
+      /** @enum {string} */
+      account_type: "COMPANY" | "PERSONAL";
+      /** Format: email */
+      email: string;
+      locale?: string;
+      password: string;
+      username: string;
+      workspace_name?: string;
+    };
+    RegistrationAcceptedResponse: {
+      status?: string;
+    };
+    ResendVerificationRequest: {
+      /** Format: email */
+      email: string;
+    };
+    ResetMemberPasswordRequest: {
+      temporary_password: string;
+    };
     ResetPasswordRequest: {
       password: string;
+    };
+    ResetPasswordResponse: {
+      status?: string;
     };
     SlackTestRequest: {
       webhook_url?: string;
@@ -1540,12 +2546,21 @@ export interface components {
       language?: string;
       /** Format: int32 */
       log_retention_days?: number;
+      quotas?: components["schemas"]["QuotasResponse"];
     };
     TokenResponse: {
       /** Format: date-time */
       expires_at?: string;
       must_change_password?: boolean;
       token?: string;
+    };
+    TransferOwnershipRequest: {
+      /** Format: int64 */
+      user_id: number;
+    };
+    UpdateMemberRequest: {
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      role?: string;
     };
     UpdateNotificationRequest: {
       email_enabled?: boolean;
@@ -1557,8 +2572,15 @@ export interface components {
       webhook_url?: string;
     };
     UpdateProfileRequest: {
+      current_password?: string;
+      /** Format: email */
       email?: string;
-      username: string;
+      locale?: string;
+      username?: string;
+    };
+    UpdateProjectRequest: {
+      name?: string;
+      slug?: string;
     };
     UpdateRoleRequest: {
       role: string;
@@ -1568,6 +2590,17 @@ export interface components {
       language: string;
       /** Format: int32 */
       log_retention_days: number;
+      quotas?: components["schemas"]["QuotasRequest"];
+    };
+    UpdateWorkspaceRequest: {
+      name?: string;
+      slug?: string;
+    };
+    Usage: {
+      /** Format: int64 */
+      limit?: number;
+      /** Format: int64 */
+      used?: number;
     };
     UserResponse: {
       /** Format: date-time */
@@ -1579,18 +2612,234 @@ export interface components {
       role?: string;
       username?: string;
     };
+    VerifyEmailRequest: {
+      password: string;
+      token: string;
+    };
     WebhookTestRequest: {
       webhook_url?: string;
     };
+    WorkspaceMemberResponse: {
+      email?: string;
+      /** Format: date-time */
+      joined_at?: string;
+      managed?: boolean;
+      must_change_password?: boolean;
+      pending_email?: string;
+      project_roles?: components["schemas"]["ProjectRoleAssignment"][];
+      /** @enum {string} */
+      role?: "OWNER" | "ADMIN" | "MEMBER";
+      /** Format: int64 */
+      user_id?: number;
+      username?: string;
+    };
+    WorkspaceProjectResponse: {
+      /** Format: int64 */
+      id?: number;
+      name?: string;
+      role?: string;
+      slug?: string;
+    };
+    WorkspaceRef: {
+      name?: string;
+      slug?: string;
+    };
+    WorkspaceResponse: {
+      allow_host_sources?: boolean;
+      /** Format: int64 */
+      id?: number;
+      managed?: boolean;
+      name?: string;
+      projects?: components["schemas"]["WorkspaceProjectResponse"][];
+      /** @enum {string} */
+      role?: "OWNER" | "ADMIN" | "MEMBER";
+      slug?: string;
+      /** @enum {string} */
+      type?: "COMPANY" | "PERSONAL";
+    };
+    WorkspaceUsageResponse: {
+      daily_lines?: components["schemas"]["Usage"];
+      members?: components["schemas"]["Usage"];
+      projects?: components["schemas"]["Usage"];
+      /** Format: date-time */
+      resets_at?: string;
+      sources?: components["schemas"]["Usage"];
+      unlimited?: boolean;
+    };
   };
   responses: never;
-  parameters: never;
+  parameters: {
+    /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+    Project: number;
+    /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+    ProjectForUsers: number;
+  };
   requestBodies: never;
   headers: never;
   pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  accountDelete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["DeleteAccountRequest"];
+      };
+    };
+    responses: {
+      /** @description Deletion confirmation e-mail sent (passwordless account) */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseDeleteAccountResponse"];
+        };
+      };
+      /** @description Account deleted immediately (password verified) */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountConfirmDelete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmDeleteAccountRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountIdentityList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseAccountIdentitiesResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountIdentityStartGoogleLink: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LinkGoogleRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseLinkGoogleResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountIdentityUnlinkGoogle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   alarmList: {
     parameters: {
       query?: {
@@ -1599,7 +2848,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1628,7 +2880,10 @@ export interface operations {
   alarmRuleList: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1657,7 +2912,10 @@ export interface operations {
   alarmRuleCreate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1690,7 +2948,10 @@ export interface operations {
   alarmRuleGet: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -1721,7 +2982,10 @@ export interface operations {
   alarmRuleUpdate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1756,7 +3020,10 @@ export interface operations {
   alarmRuleDelete: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1785,7 +3052,10 @@ export interface operations {
   alarmRuleDisable: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1816,7 +3086,10 @@ export interface operations {
   alarmRuleEnable: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1847,7 +3120,10 @@ export interface operations {
   alarmStats: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -1876,7 +3152,10 @@ export interface operations {
   alarmDelete: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1905,7 +3184,10 @@ export interface operations {
   alarmAcknowledge: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1936,7 +3218,10 @@ export interface operations {
   alarmResolve: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -1971,7 +3256,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2002,7 +3290,10 @@ export interface operations {
       query?: {
         sourceId?: number;
       };
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2031,7 +3322,10 @@ export interface operations {
   analysisTrigger: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         groupId: number;
       };
@@ -2062,7 +3356,10 @@ export interface operations {
   analysisGet: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2093,7 +3390,10 @@ export interface operations {
   apiKeyList: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2122,7 +3422,10 @@ export interface operations {
   apiKeyCreate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2155,7 +3458,10 @@ export interface operations {
   apiKeyRevoke: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2169,6 +3475,256 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountConfig: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseAuthConfigResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountCancelEmailChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseCancelEmailChangeResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountConfirmEmailChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseConfirmEmailChangeResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountPreviewEmailChange: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseEmailChangePreviewResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountConfirmEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseConfirmEmailResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountCancelPendingEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountRequestEmailVerification: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseEmailConfirmationAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountForgotPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ForgotPasswordRequest"];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseForgotPasswordAcceptedResponse"];
+        };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
       default: {
@@ -2276,6 +3832,35 @@ export interface operations {
       };
     };
   };
+  accountRequestPasswordSetup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponsePasswordSetupAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   authGetProfile: {
     parameters: {
       query?: never;
@@ -2369,6 +3954,165 @@ export interface operations {
       };
     };
   };
+  accountRegister: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RegisterRequest"];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseRegistrationAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountResendVerification: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResendVerificationRequest"];
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseRegistrationAcceptedResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountResetPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmPasswordResetRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseResetPasswordResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  authRevokeAllSessions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  accountVerifyEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VerifyEmailRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseTokenResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   deploymentList: {
     parameters: {
       query?: {
@@ -2377,7 +4121,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2406,7 +4153,10 @@ export interface operations {
   deploymentCreate: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2474,6 +4224,105 @@ export interface operations {
       };
     };
   };
+  invitationAccept: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InvitationTokenRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  invitationPreview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InvitationTokenRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseInvitationPreviewResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  invitationRegister: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RegisterInvitedRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseTokenResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   logList: {
     parameters: {
       query?: {
@@ -2485,7 +4334,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2516,7 +4368,10 @@ export interface operations {
       query: {
         sourceId: number;
       };
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2553,7 +4408,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2582,7 +4440,10 @@ export interface operations {
   logGroupAssignees: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -2611,7 +4472,10 @@ export interface operations {
   logGroup: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -2642,7 +4506,10 @@ export interface operations {
   logUpdateGroupStatus: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2677,7 +4544,10 @@ export interface operations {
   logAssignGroup: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2712,7 +4582,10 @@ export interface operations {
   logGroupComments: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -2743,7 +4616,10 @@ export interface operations {
   logAddGroupComment: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2778,7 +4654,10 @@ export interface operations {
   logEditGroupComment: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
         commentId: number;
@@ -2814,7 +4693,10 @@ export interface operations {
   logDeleteGroupComment: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
         commentId: number;
@@ -2847,7 +4729,10 @@ export interface operations {
         page?: number;
         size?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -2878,7 +4763,10 @@ export interface operations {
   logGroupEvents: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -2909,7 +4797,10 @@ export interface operations {
   logMergeGroup: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2944,7 +4835,10 @@ export interface operations {
   logUnmergeGroup: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -2977,7 +4871,10 @@ export interface operations {
       query?: {
         windowMinutes?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3006,7 +4903,10 @@ export interface operations {
   logDetail: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -3040,7 +4940,10 @@ export interface operations {
         before?: number;
         after?: number;
       };
-      header?: never;
+      header?: {
+        /** @description Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project. */
+        "X-FaultLens-Project"?: components["parameters"]["ProjectForUsers"];
+      };
       path: {
         id: number;
       };
@@ -3055,6 +4958,324 @@ export interface operations {
         };
         content: {
           "*/*": components["schemas"]["ApiResponseLogContextDto"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  platformSettingsGet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseSystemSettingsResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  platformSettingsUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateSystemSettingsRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseSystemSettingsResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  platformUserList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseListUserResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  platformUserCreate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateUserRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseUserResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  platformUserDelete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  platformUserResetPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResetPasswordRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseUserResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  platformUserChangeRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateRoleRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseUserResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  projectDelete: {
+    parameters: {
+      query?: {
+        confirm_name?: string;
+      };
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  projectUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateProjectRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceProjectResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  settingsGetDefaultLanguage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseDefaultLanguageResponse"];
         };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
@@ -3254,72 +5475,13 @@ export interface operations {
       };
     };
   };
-  settingsGetSystemSettings: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "*/*": components["schemas"]["ApiResponseSystemSettingsResponse"];
-        };
-      };
-      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
-  settingsUpdateSystemSettings: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateSystemSettingsRequest"];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "*/*": components["schemas"]["ApiResponseSystemSettingsResponse"];
-        };
-      };
-      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
-      default: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ErrorEnvelope"];
-        };
-      };
-    };
-  };
   sourceList: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3348,7 +5510,10 @@ export interface operations {
   sourceCreate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3381,7 +5546,10 @@ export interface operations {
   sourceTestConfig: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path?: never;
       cookie?: never;
     };
@@ -3414,7 +5582,10 @@ export interface operations {
   sourceUpdate: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -3449,7 +5620,10 @@ export interface operations {
   sourceDelete: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -3478,7 +5652,10 @@ export interface operations {
   sourceDisable: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -3509,7 +5686,10 @@ export interface operations {
   sourceEnable: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
@@ -3540,13 +5720,20 @@ export interface operations {
   sourceTest: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        /** @description Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access. */
+        "X-FaultLens-Project": components["parameters"]["Project"];
+      };
       path: {
         id: number;
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["LogSourceUpdateRequest"];
+      };
+    };
     responses: {
       /** @description OK */
       200: {
@@ -3568,7 +5755,7 @@ export interface operations {
       };
     };
   };
-  userList: {
+  workspaceList: {
     parameters: {
       query?: never;
       header?: never;
@@ -3583,7 +5770,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ApiResponseListUserResponse"];
+          "*/*": components["schemas"]["ApiResponseListWorkspaceResponse"];
         };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
@@ -3597,7 +5784,7 @@ export interface operations {
       };
     };
   };
-  userCreate: {
+  workspaceCreate: {
     parameters: {
       query?: never;
       header?: never;
@@ -3606,7 +5793,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["CreateUserRequest"];
+        "application/json": components["schemas"]["CreateWorkspaceRequest"];
       };
     };
     responses: {
@@ -3616,7 +5803,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ApiResponseUserResponse"];
+          "*/*": components["schemas"]["ApiResponseWorkspaceResponse"];
         };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
@@ -3630,9 +5817,40 @@ export interface operations {
       };
     };
   };
-  userDelete: {
+  workspaceListDeleted: {
     parameters: {
       query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseListDeletedWorkspaceResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceDelete: {
+    parameters: {
+      query?: {
+        confirm_name?: string;
+      };
       header?: never;
       path: {
         id: number;
@@ -3659,7 +5877,7 @@ export interface operations {
       };
     };
   };
-  userResetPassword: {
+  workspaceUpdate: {
     parameters: {
       query?: never;
       header?: never;
@@ -3670,7 +5888,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["ResetPasswordRequest"];
+        "application/json": components["schemas"]["UpdateWorkspaceRequest"];
       };
     };
     responses: {
@@ -3680,7 +5898,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ApiResponseUserResponse"];
+          "*/*": components["schemas"]["ApiResponseWorkspaceResponse"];
         };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
@@ -3694,7 +5912,69 @@ export interface operations {
       };
     };
   };
-  userChangeRole: {
+  workspaceConvertToCompany: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceInvitationList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseListInvitationResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceInvitationCreate: {
     parameters: {
       query?: never;
       header?: never;
@@ -3705,7 +5985,166 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["UpdateRoleRequest"];
+        "application/json": components["schemas"]["CreateInvitationRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseInvitationResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceInvitationRevoke: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        invitationId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceInvitationResend: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        invitationId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseInvitationResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberList: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseListWorkspaceMemberResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberRemove: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateMemberRequest"];
       };
     };
     responses: {
@@ -3715,7 +6154,206 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ApiResponseUserResponse"];
+          "*/*": components["schemas"]["ApiResponseWorkspaceMemberResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberResetPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+        userId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResetMemberPasswordRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceCreateProject: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateProjectRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceProjectResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceRestore: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberCreateStaff: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateStaffRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceMemberResponse"];
+        };
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceMemberTransferOwnership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TransferOwnershipRequest"];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  workspaceUsage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "*/*": components["schemas"]["ApiResponseWorkspaceUsageResponse"];
         };
       };
       /** @description Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY) */

@@ -34,6 +34,39 @@ public class SystemSettings {
     @Builder.Default
     private String language = "tr";
 
+    // Limits per workspace type (V46); the defaults match the column defaults.
+    @Builder.Default
+    @Column(name = "quota_personal_daily_lines")
+    private Long quotaPersonalDailyLines = 100_000L;
+
+    @Builder.Default
+    @Column(name = "quota_personal_projects")
+    private Integer quotaPersonalProjects = 3;
+
+    @Builder.Default
+    @Column(name = "quota_personal_members")
+    private Integer quotaPersonalMembers = 5;
+
+    @Builder.Default
+    @Column(name = "quota_personal_sources")
+    private Integer quotaPersonalSources = 5;
+
+    @Builder.Default
+    @Column(name = "quota_company_daily_lines")
+    private Long quotaCompanyDailyLines = 1_000_000L;
+
+    @Builder.Default
+    @Column(name = "quota_company_projects")
+    private Integer quotaCompanyProjects = 20;
+
+    @Builder.Default
+    @Column(name = "quota_company_members")
+    private Integer quotaCompanyMembers = 50;
+
+    @Builder.Default
+    @Column(name = "quota_company_sources")
+    private Integer quotaCompanySources = 50;
+
     @Column(name = "updated_at")
     private Instant updatedAt;
 }

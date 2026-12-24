@@ -7,6 +7,7 @@ import { useCan } from "@/features/auth/hooks/useCan";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
+import { useLocalizedText } from "@/shared/hooks/useLocalizedText";
 import type { AnalysisResultDto } from "@/features/analyses/types/analysis.types";
 import { useTriggerAnalysisMutation } from "@/features/analyses/api/useAnalysisMutation";
 import { AnalysisDetailModal } from "./AnalysisDetailModal";
@@ -26,6 +27,7 @@ interface AnalysisCardProps {
 function AnalysisCard({ analysis, index, sourceName }: AnalysisCardProps) {
   const t = useTranslations("analyses");
   const dates = useDateFormat();
+  const localize = useLocalizedText();
   const triggerAnalysis = useTriggerAnalysisMutation();
   const canEdit = useCan("edit");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -52,7 +54,9 @@ function AnalysisCard({ analysis, index, sourceName }: AnalysisCardProps) {
           <h3 id={`analysis-${analysis.id}`} className="eyebrow mb-1">
             {t("rootCauseSummary")}
           </h3>
-          <p className="text-[14px] line-clamp-2 leading-relaxed">{analysis.rootCause}</p>
+          <p className="text-[14px] line-clamp-2 leading-relaxed">
+            {localize(analysis.rootCause, analysis.rootCauseEn)}
+          </p>
         </div>
 
         <footer className="between pt-3 border-t border-border-default">

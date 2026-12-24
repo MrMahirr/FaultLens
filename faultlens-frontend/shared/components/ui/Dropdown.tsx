@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/shared/lib/utils";
+import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
 
 /* ── Types ─────────────────────────────────────────────────── */
 
@@ -25,6 +26,8 @@ interface DropdownItem {
   checked?: boolean;
   /** Small trailing hint, e.g. "Sistem · Koyu". */
   hint?: string;
+  /** Optional group header label; consecutive items with the same group share a section. */
+  group?: string;
 }
 
 interface DropdownProps {
@@ -48,12 +51,13 @@ function Dropdown({ trigger, items, onSelect, align = "right", label, className 
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const motionAllowed = useMotionAllowed();
   const hasChecks = items.some((i) => i.checked !== undefined);
 
+  // A disabled item stays in the list (aria-disabled, not `disabled`): the keyboard reaches it, so
+  // its reason (the hint) can be read, and a menu with only disabled items still takes focus and Esc.
   const itemEls = () =>
-    Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]") ?? [],
-    ).filter((el) => !el.disabled);
+    Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]") ?? []);
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -111,39 +115,53 @@ function Dropdown({ trigger, items, onSelect, align = "right", label, className 
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKeyDown}
+          style={motionAllowed ? undefined : { animation: "none" }}
           className={cn(
             "menu absolute z-50 top-[calc(100%+6px)]",
             align === "right" ? "right-0" : "left-0",
           )}
         >
-          {items.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role={hasChecks ? "menuitemradio" : "menuitem"}
-              aria-checked={hasChecks ? !!item.checked : undefined}
-              tabIndex={-1}
-              disabled={item.disabled}
-              onClick={() => {
-                onSelect(item.value);
-                close(true);
-              }}
-              className={cn(
-                "menu-item",
-                item.danger && "text-error",
-                item.disabled && "opacity-40 cursor-not-allowed",
-              )}
-            >
-              {item.icon && <span className="shrink-0 inline-flex t3">{item.icon}</span>}
-              <span className="truncate">{item.label}</span>
-              {item.hint && <span className="k xs t4">{item.hint}</span>}
-              {item.checked && (
-                <span className="tick" aria-hidden="true">
-                  ✓
-                </span>
-              )}
-            </button>
-          ))}
+          {items.map((item, index) => {
+            const prevGroup = index > 0 ? items[index - 1].group : undefined;
+            const showGroupHeader = item.group !== undefined && item.group !== prevGroup;
+            const showSeparator = showGroupHeader && index > 0;
+            return (
+              <div key={item.value} role="none">
+                {showSeparator && <div className="menu-sep" role="separator" />}
+                {showGroupHeader && (
+                  <p className="menu-label" aria-hidden="true">
+                    {item.group}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  role={hasChecks ? "menuitemradio" : "menuitem"}
+                  aria-checked={hasChecks ? !!item.checked : undefined}
+                  tabIndex={-1}
+                  aria-disabled={item.disabled ? true : undefined}
+                  onClick={() => {
+                    if (item.disabled) return;
+                    onSelect(item.value);
+                    close(true);
+                  }}
+                  className={cn(
+                    "menu-item",
+                    item.danger && "text-error",
+                    item.disabled && "opacity-40 cursor-not-allowed",
+                  )}
+                >
+                  {item.icon && <span className="shrink-0 inline-flex t3">{item.icon}</span>}
+                  <span className="truncate">{item.label}</span>
+                  {item.hint && <span className="k xs t4">{item.hint}</span>}
+                  {item.checked && (
+                    <span className="tick" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -161,6 +179,7 @@ interface DropdownSelectProps {
   onChange: (value: string) => void;
   placeholder?: string;
   error?: string;
+  disabled?: boolean;
   className?: string;
   id?: string;
 }
@@ -173,6 +192,7 @@ function DropdownSelect({
   onChange,
   placeholder,
   error,
+  disabled,
   className,
   id,
 }: DropdownSelectProps) {
@@ -188,6 +208,7 @@ function DropdownSelect({
       <select
         id={selectId}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${selectId}-error` : undefined}

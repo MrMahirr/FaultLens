@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
-import { MoreVertical, Wifi, WifiOff, TestTube, Trash2, Send } from "lucide-react";
+import { MoreVertical, Wifi, WifiOff, TestTube, Trash2, Send, Pencil } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { LogSourceType } from "@/shared/types/common.types";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -21,6 +21,11 @@ import { useCan } from "@/features/auth/hooks/useCan";
 import { SourceDetailModal } from "./SourceDetailModal";
 import { SourceStatus } from "./SourceStatus";
 import { IngestSetup } from "./IngestSetup";
+import { AddSourceModal } from "./AddSourceModal";
+import { SourceBlockedNotice } from "./SourceBlockedNotice";
+import { SourceQuotaNotice } from "./SourceQuotaNotice";
+import { useHostSourcePolicy } from "../hooks/useHostSourcePolicy";
+import { isHostSourceBlocked, isQuotaPaused, sourceErrorCodeIn } from "../lib/hostSources";
 
 /* ── Props ─────────────────────────────────────────────────── */
 
@@ -43,8 +48,10 @@ function parseConfig(raw?: string): Record<string, string> {
 function SourceCard({ source, index }: SourceCardProps) {
   const t = useTranslations("sources");
   const tToast = useTranslations("sources.toast");
+  const tErrors = useTranslations("sources.errors");
   const dates = useDateFormat();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const [showIngest, setShowIngest] = useState(false);
   const testConnection = useTestConnectionMutation();
   const toggleSource = useToggleSourceMutation();
@@ -53,10 +60,22 @@ function SourceCard({ source, index }: SourceCardProps) {
   const canDelete = useCan("delete");
   const { confirm, dialog } = useConfirm();
   const config = parseConfig(source.config);
+  const blocked = isHostSourceBlocked(source, useHostSourcePolicy());
+  const refusedCode = sourceErrorCodeIn(source.lastError);
+  // The daily quota stopped it: it resumes after 00:00 UTC, so a connection test cannot help.
+  const quotaPaused = !blocked && isQuotaPaused(source);
 
-  // The API enforces the same rules (EDITOR: toggle/test, ADMIN: delete); hiding avoids 403s.
+  // The API enforces the same rules (EDITOR: toggle/edit/test, ADMIN: delete); hiding avoids 403s.
   const menuItems: DropdownItem[] = [];
-  if (canEdit) {
+  // A blocked source can only be disabled or deleted: editing, enabling and testing would fail.
+  if (canEdit && !blocked) {
+    menuItems.push({
+      label: t("edit"),
+      value: "edit",
+      icon: <Pencil size={14} />,
+    });
+  }
+  if (canEdit && (!blocked || source.enabled)) {
     menuItems.push({
       label: source.enabled ? t("disable") : t("enable"),
       value: "toggle",
@@ -73,7 +92,9 @@ function SourceCard({ source, index }: SourceCardProps) {
   }
 
   const handleMenu = (value: string) => {
-    if (value === "toggle") {
+    if (value === "edit") {
+      setIsEditOpen(true);
+    } else if (value === "toggle") {
       toggleSource.mutate({ id: source.id, enabled: !source.enabled });
     } else if (value === "delete") {
       confirm({
@@ -85,7 +106,10 @@ function SourceCard({ source, index }: SourceCardProps) {
     }
   };
 
-  const failing = source.enabled && source.health === "ERROR" && source.lastError;
+  const failing =
+    !blocked && !quotaPaused && source.enabled && source.health === "ERROR" && source.lastError;
+  // The collector's own text for a refused source is a code; show ours instead.
+  const errorText = refusedCode ? tErrors(refusedCode) : source.lastError;
 
   return (
     <li className={`list-none in d${Math.min(index + 1, 8)}`}>
@@ -145,6 +169,8 @@ function SourceCard({ source, index }: SourceCardProps) {
             </div>
           )}
           <div>{t("lastLog", { time: dates.relative(source.lastSeenAt) })}</div>
+          {blocked && <SourceBlockedNotice className="break-words" />}
+          {quotaPaused && <SourceQuotaNotice className="break-words" />}
           {failing && (
             <p
               className="text-error break-words"
@@ -155,9 +181,9 @@ function SourceCard({ source, index }: SourceCardProps) {
               {source.lastErrorAt
                 ? t("lastError", {
                     time: dates.relative(source.lastErrorAt),
-                    error: source.lastError!,
+                    error: errorText!,
                   })
-                : t("lastErrorNoTime", { error: source.lastError! })}
+                : t("lastErrorNoTime", { error: errorText! })}
             </p>
           )}
           {source.enabled && source.collectorInstance && (
@@ -183,7 +209,9 @@ function SourceCard({ source, index }: SourceCardProps) {
             </Button>
           </div>
         ) : (
-          canEdit && (
+          canEdit &&
+          !blocked &&
+          !quotaPaused && (
             <div className="mt-auto pt-1">
               <Button
                 variant="secondary"
@@ -192,10 +220,23 @@ function SourceCard({ source, index }: SourceCardProps) {
                 icon={<TestTube size={14} aria-hidden="true" />}
                 loading={testConnection.isPending}
                 onClick={() =>
-                  testConnection.mutate(source.id, {
-                    onSuccess: () => toast.success(tToast("testOk")),
-                    onError: (error) => toast.error(error.message || tToast("connectFailed")),
-                  })
+                  testConnection.mutate(
+                    { id: source.id },
+                    {
+                      onSuccess: (res) => {
+                        if (res.connected) {
+                          toast.success(tToast("testOk"));
+                        } else if (res.errorCode === "HOST_KEY_UNVERIFIED") {
+                          toast.error(tToast("hostKeyUnverified"));
+                        } else if (res.errorCode === "HOST_KEY_MISMATCH") {
+                          toast.error(tToast("hostKeyMismatch"));
+                        } else {
+                          toast.error(res.errorMessage || tToast("connectFailed"));
+                        }
+                      },
+                      onError: (error) => toast.error(error.message || tToast("connectFailed")),
+                    },
+                  )
                 }
                 title={t("testHint")}
               >
@@ -211,6 +252,13 @@ function SourceCard({ source, index }: SourceCardProps) {
         onClose={() => setIsModalOpen(false)}
         source={source}
       />
+      {canEdit && !blocked && (
+        <AddSourceModal
+          isOpen={isEditOpen}
+          onClose={() => setIsEditOpen(false)}
+          editingSource={source}
+        />
+      )}
       {source.type === LogSourceType.HTTP && (
         <Modal
           isOpen={showIngest}

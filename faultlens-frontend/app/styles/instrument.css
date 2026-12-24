@@ -147,6 +147,8 @@
   gap: 20px;
   max-width: 1440px;
   width: 100%;
+  /* Pages inside the shell lay out by available content width (e.g. when help is docked). */
+  container-type: inline-size;
 }
 .page-head {
   display: flex;
@@ -154,6 +156,36 @@
   gap: 12px;
   align-items: flex-end;
   justify-content: space-between;
+}
+/* The non-modal help panel sits beside the shell's content, dialogs and drawers from 1024 px up
+   (400 px at 1024–1279 px so the page still has room beside the sidebar, 480 px from 1280 px and
+   below 1024 px where the panel runs modal). Padding, not margin: the shell transitions its
+   margin, and layout must not. */
+:root {
+  --help-panel-w: 480px;
+}
+@media (min-width: 1024px) {
+  :root {
+    --help-panel-w: 400px;
+  }
+  :root[data-help-docked] .shell-content {
+    padding-right: var(--help-panel-w);
+  }
+  /* Specificity (0,3,0) stays above .scrim and .scrim.center defined later in this file. */
+  :root[data-help-docked] .scrim {
+    padding-right: calc(var(--help-panel-w) + 16px);
+  }
+  :root[data-help-docked] .log-drawer {
+    padding-right: var(--help-panel-w);
+  }
+  :root[data-help-docked] .log-drawer > [role="dialog"] {
+    max-width: 100%;
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --help-panel-w: 480px;
+  }
 }
 @media (max-width: 760px) {
   .hide-sm {
@@ -329,6 +361,15 @@
   background: var(--crit);
   color: var(--on-crit);
   border-color: transparent;
+}
+.btn-google {
+  background: var(--google-bg);
+  border-color: var(--google-border);
+  color: var(--google-fg);
+}
+.btn-google:hover {
+  background: var(--google-bg-hover);
+  border-color: var(--google-border);
 }
 .btn-sm {
   height: var(--h-sm);
@@ -1141,10 +1182,16 @@ select.input {
   color: var(--fg-2);
 }
 .menu-item:hover,
+.menu-item[data-active],
 .menu-item[aria-selected="true"],
 .menu-item[aria-checked="true"] {
   background: var(--hover);
   color: var(--fg);
+}
+/* The row a keyboard or pointer is on: a bar in the text colour, so it reads without the fill
+   (3:1 against the surface in both themes, WCAG 1.4.11). */
+.menu-item[data-active] {
+  box-shadow: inset 3px 0 0 var(--fg);
 }
 .menu-item .k,
 .menu-item .tick {
@@ -1485,21 +1532,13 @@ select.input {
   .draw {
     stroke-dashoffset: 0;
   }
+  /* A still placeholder, not a shimmer frozen at its last frame. */
+  .skel {
+    animation: none;
+    background: var(--line);
+  }
 }
 
-/* Scroll reveal (features/landing/components/Reveal.tsx): only blocks that start below the
-   fold wait; data-reveal="static" is the default and never hidden. */
-[data-reveal="wait"] {
-  opacity: 0;
-  transform: translateY(12px);
-}
-[data-reveal="in"] {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.5s var(--ease),
-    transform 0.5s var(--ease);
-}
 :root[data-motion="off"] {
   scroll-behavior: auto;
 }

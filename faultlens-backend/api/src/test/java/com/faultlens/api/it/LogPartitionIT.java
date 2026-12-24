@@ -17,8 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** P08: daily partitions of log_entries (V19) and their retention. */
 class LogPartitionIT extends AbstractIntegrationTest {
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
     @Autowired
     private LogPartitionMaintenance partitions;
     @Autowired
@@ -33,7 +32,8 @@ class LogPartitionIT extends AbstractIntegrationTest {
     }
 
     private void insert(String message, Instant at) {
-        jdbc.update("insert into log_entries (severity, message, timestamp) values ('INFO', ?, ?)", message, Timestamp.from(at));
+        jdbc.update("insert into log_entries (workspace_id, project_id, severity, message, timestamp) values (1, 1, 'INFO', ?, ?)",
+                message, Timestamp.from(at));
     }
 
     @Test
@@ -51,6 +51,21 @@ class LogPartitionIT extends AbstractIntegrationTest {
         String ancient = "part-ancient-" + UUID.randomUUID();
         insert(ancient, Instant.parse("2001-01-01T00:00:00Z"));
         assertThat(partitionHolding(ancient)).isEqualTo("log_entries_default");
+    }
+
+    @Test
+    void newPartitionHasTheProjectIndex() {
+        LocalDate day = LocalDate.now(ZoneOffset.UTC).plusDays(30);
+        jdbc.queryForObject("select faultlens_ensure_log_partitions(?, ?)", Integer.class,
+                Date.valueOf(day), Date.valueOf(day));
+        String partition = partitionOf(day);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM pg_inherits inheritance
+                JOIN pg_index child_index ON child_index.indexrelid = inheritance.inhrelid
+                JOIN pg_class child_table ON child_table.oid = child_index.indrelid
+                WHERE inheritance.inhparent = 'idx_log_entries_project'::regclass
+                  AND child_table.relname = ? AND child_index.indisvalid
+                """, Integer.class, partition)).isEqualTo(1);
     }
 
     @Test

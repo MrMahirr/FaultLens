@@ -20,9 +20,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
      */
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        return repository.findByUsername(username)
+        return repository.findByUsernameIgnoreCase(username)
                 .map(user -> User.withUsername(user.getUsername())
-                        .password(user.getPassword())
+                        .password(user.getPassword() == null ? "" : user.getPassword())
                         .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))
                         .build())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));

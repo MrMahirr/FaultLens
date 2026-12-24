@@ -12,11 +12,75 @@ const API_ORIGIN = BASE.replace(/\/api\/v1\/?$/, "");
 export const Endpoints = {
   // ── Auth ──────────────────────────────────────────────────
   AUTH: {
+    CONFIG: `${BASE}/auth/config`,
+    REGISTER: `${BASE}/auth/register`,
+    VERIFY_EMAIL: `${BASE}/auth/verify-email`,
+    RESEND_VERIFICATION: `${BASE}/auth/resend-verification`,
+    REQUEST_EMAIL_VERIFICATION: `${BASE}/auth/email/verification`,
+    CONFIRM_EMAIL: `${BASE}/auth/email/confirm`,
+    CONFIRM_EMAIL_CHANGE: `${BASE}/auth/email/change/confirm`,
+    PREVIEW_EMAIL_CHANGE: `${BASE}/auth/email/change/preview`,
+    CANCEL_EMAIL_CHANGE: `${BASE}/auth/email/change/cancel`,
+    PENDING_EMAIL: `${BASE}/auth/email/pending`,
+    FORGOT_PASSWORD: `${BASE}/auth/forgot-password`,
+    RESET_PASSWORD: `${BASE}/auth/reset-password`,
+    PASSWORD_SETUP: `${BASE}/auth/password/setup`,
     LOGIN: `${BASE}/auth/login`,
+    OAUTH_GOOGLE: `${BASE}/auth/oauth2/authorize/google`,
     REFRESH: `${BASE}/auth/refresh`,
     LOGOUT: `${BASE}/auth/logout`,
+    REVOKE_ALL_SESSIONS: `${BASE}/auth/sessions/revoke-all`,
     PROFILE: `${BASE}/auth/profile`,
     CHANGE_PASSWORD: `${BASE}/auth/password`,
+  },
+
+  // ── Account (self-service identities & deletion, P11 / 15–17) ─
+  ACCOUNT: {
+    IDENTITIES: `${BASE}/account/identities`,
+    IDENTITY_GOOGLE: `${BASE}/account/identities/google`,
+    DELETE: `${BASE}/account/delete`,
+    DELETE_CONFIRM: `${BASE}/account/delete/confirm`,
+  },
+
+  // ── Workspaces ────────────────────────────────────────────
+  WORKSPACES: {
+    LIST: `${BASE}/workspaces`,
+    /** Soft-deleted workspaces the caller owned that are still within their restore window (P11 / 23). */
+    DELETED: `${BASE}/workspaces/deleted`,
+    DETAIL: (id: number) => `${BASE}/workspaces/${id}`,
+    /** Owner only, within the 30-day restore window; sources remain disabled (P11 / 23). */
+    RESTORE: (id: number) => `${BASE}/workspaces/${id}/restore`,
+    PROJECTS: (id: number) => `${BASE}/workspaces/${id}/projects`,
+    /** Owners and admins: usage of the workspace's limits (P11 / 22). */
+    USAGE: (id: number) => `${BASE}/workspaces/${id}/usage`,
+    /** Owner only, personal to company, once and for all (P11 / 20). */
+    CONVERT_TO_COMPANY: (id: number) => `${BASE}/workspaces/${id}/convert-to-company`,
+    MEMBERS: (id: number) => `${BASE}/workspaces/${id}/members`,
+    MEMBER: (id: number, userId: number) => `${BASE}/workspaces/${id}/members/${userId}`,
+    MEMBER_RESET_PASSWORD: (id: number, userId: number) =>
+      `${BASE}/workspaces/${id}/members/${userId}/reset-password`,
+    STAFF: (id: number) => `${BASE}/workspaces/${id}/staff`,
+    TRANSFER_OWNERSHIP: (id: number) => `${BASE}/workspaces/${id}/transfer-ownership`,
+    INVITATIONS: (id: number) => `${BASE}/workspaces/${id}/invitations`,
+    INVITATION: (id: number, invitationId: number) =>
+      `${BASE}/workspaces/${id}/invitations/${invitationId}`,
+    INVITATION_RESEND: (id: number, invitationId: number) =>
+      `${BASE}/workspaces/${id}/invitations/${invitationId}/resend`,
+  },
+
+  // ── Invitation links (the token travels in the body only; P11 / 19) ──
+  INVITATIONS: {
+    /** Public: what the link is for. */
+    PREVIEW: `${BASE}/invitations/preview`,
+    /** Signed in: the account whose verified address was invited joins. */
+    ACCEPT: `${BASE}/invitations/accept`,
+    /** Public: makes the account of the invited address and signs it in. */
+    REGISTER: `${BASE}/invitations/register`,
+  },
+
+  // ── Projects (workspace OWNER/ADMIN manage them) ──────────
+  PROJECTS: {
+    DETAIL: (id: number) => `${BASE}/projects/${id}`,
   },
 
   // ── Logs ──────────────────────────────────────────────────
@@ -62,12 +126,15 @@ export const Endpoints = {
     RULE_DISABLE: (id: number) => `${BASE}/alarms/rules/${id}/disable`,
   },
 
-  // ── Users (ADMIN) ─────────────────────────────────────────
-  USERS: {
-    LIST: `${BASE}/users`,
-    DETAIL: (id: number) => `${BASE}/users/${id}`,
-    ROLE: (id: number) => `${BASE}/users/${id}/role`,
-    RESET_PASSWORD: (id: number) => `${BASE}/users/${id}/reset-password`,
+  // ── Platform (global ADMIN only: ROLE_PLATFORM_ADMIN) ────
+  PLATFORM: {
+    SETTINGS: `${BASE}/platform/settings`,
+    USERS: {
+      LIST: `${BASE}/platform/users`,
+      DETAIL: (id: number) => `${BASE}/platform/users/${id}`,
+      ROLE: (id: number) => `${BASE}/platform/users/${id}/role`,
+      RESET_PASSWORD: (id: number) => `${BASE}/platform/users/${id}/reset-password`,
+    },
   },
 
   // ── Analyses ──────────────────────────────────────────────
@@ -87,7 +154,8 @@ export const Endpoints = {
   // ── Settings ──────────────────────────────────────────────
   SETTINGS: {
     NOTIFICATIONS: `${BASE}/settings/notifications`,
-    SYSTEM: `${BASE}/settings/system`,
+    /** The instance default language: readable by every signed-in user. */
+    LANGUAGE: `${BASE}/settings/language`,
     TEST: {
       SLACK: `${BASE}/settings/notifications/test/slack`,
       EMAIL: `${BASE}/settings/notifications/test/email`,

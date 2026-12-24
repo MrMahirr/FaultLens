@@ -5,9 +5,11 @@ import { useTranslations } from "next-intl";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { useAnalysesQuery } from "@/features/analyses/api/useAnalysisQuery";
 import { AnalysisType } from "@/shared/types/common.types";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 
 function AiSummaryWidget() {
   const t = useTranslations("dashboard.summary");
+  const projectPath = useProjectPath();
   const { data: analysisData, isLoading } = useAnalysesQuery({ page: 0, size: 1 });
 
   const totalElements = analysisData?.totalElements ?? 0;
@@ -15,7 +17,7 @@ function AiSummaryWidget() {
 
   return (
     <section
-      className="card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      className="card p-4 flex flex-col @xl:flex-row @xl:items-center justify-between gap-4"
       style={{ boxShadow: "inset 2px 0 0 var(--ai)" }}
       aria-labelledby="ai-summary-title"
     >
@@ -50,7 +52,7 @@ function AiSummaryWidget() {
         </div>
       </div>
 
-      <Link href="/analyses" className="btn shrink-0">
+      <Link href={projectPath("/analyses")} className="btn shrink-0">
         {totalElements > 0 ? t("open") : t("goTo")}
         <ArrowRight size={14} aria-hidden="true" />
       </Link>

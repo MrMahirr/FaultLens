@@ -11,12 +11,12 @@ import { useUIStore } from "@/shared/store/ui.store";
  * "reduce motion" in Settings, or the OS asks for reduced motion.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const { resolvedTheme } = useTheme();
+  const { theme } = useTheme();
   const motion = useUIStore((state) => state.motion);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", resolvedTheme);
-  }, [resolvedTheme]);
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-motion", motion);

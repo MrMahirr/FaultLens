@@ -46,10 +46,9 @@ class LocalFileAdapterTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        // No interrupt: the adapter treats it as a read error and backs off 5s. Stopping is enough,
-        // the loop exits after its current 1s sleep.
         adapter.stopStreaming("1");
         if (streamer != null) {
+            streamer.interrupt();
             streamer.join(TimeUnit.SECONDS.toMillis(5));
         }
     }
@@ -85,6 +84,18 @@ class LocalFileAdapterTest {
     }
 
     @Test
+    void truncatesOverlongLineAndContinuesReadingFollowingLines() throws Exception {
+        Path file = Files.writeString(allowedDir.resolve("overlong.log"), "");
+        start(source(file));
+
+        append(file, "x".repeat(BoundedLineReader.MAX_LINE_LENGTH + 20_000) + "\nafter overlong\n");
+
+        await().atMost(WAIT).until(() -> events.size() >= 2);
+        assertThat(events.get(0).getMessage()).hasSize(BoundedLineReader.MAX_LINE_LENGTH);
+        assertThat(events.get(1).getMessage()).isEqualTo("after overlong");
+    }
+
+    @Test
     void restartsFromTheTopAfterTruncation() throws Exception {
         Path file = Files.writeString(allowedDir.resolve("app.log"), "a fairly long history line\n");
         start(source(file));
@@ -115,6 +126,62 @@ class LocalFileAdapterTest {
 
         streamer.join(TimeUnit.SECONDS.toMillis(5));
         assertThat(streamer.isAlive()).isFalse();
+    }
+
+    /**
+     * Regression: an edit stops the source and starts it again at once, while the old reader sleeps. It
+     * took the interrupt for a read error, then saw its source id running again and read on beside the new
+     * one, so every line was stored twice.
+     */
+    @Test
+    void aRestartDuringTheSleepLeavesOneReader() throws Exception {
+        Path file = Files.writeString(allowedDir.resolve("app.log"), "");
+        start(source(file));
+        Thread old = streamer;
+        adapter.stopStreaming("1");
+        old.interrupt();
+        start(source(file));
+
+        old.join(TimeUnit.SECONDS.toMillis(2));
+        assertThat(old.isAlive()).as("the old reader ended without its 5 s back-off").isFalse();
+        append(file, "only once\n");
+
+        await().atMost(WAIT).until(() -> !events.isEmpty());
+        Thread.sleep(1500); // a second reader would have polled by now
+        assertThat(events).extracting(LogEventDto::getMessage).containsExactly("only once");
+    }
+
+    /** The same without the interrupt: the old reader must not take the new start for its own. */
+    @Test
+    void aNewStartDoesNotReviveAStoppedReader() throws Exception {
+        Path file = Files.writeString(allowedDir.resolve("app.log"), "");
+        start(source(file));
+        Thread old = streamer;
+        adapter.stopStreaming("1");
+        start(source(file));
+
+        old.join(TimeUnit.SECONDS.toMillis(3));
+
+        assertThat(old.isAlive()).isFalse();
+        append(file, "the new one reads\n");
+        await().atMost(WAIT).until(() -> !events.isEmpty());
+    }
+
+    @Test
+    void anInterruptEndsTheReaderAndStaysSet() throws Exception {
+        Path file = Files.writeString(allowedDir.resolve("app.log"), "");
+        List<Boolean> flag = new CopyOnWriteArrayList<>();
+        streamer = new Thread(() -> {
+            adapter.startStreaming(source(file), events::add);
+            flag.add(Thread.currentThread().isInterrupted());
+        });
+        streamer.start();
+        Thread.sleep(300);
+
+        streamer.interrupt();
+
+        streamer.join(TimeUnit.SECONDS.toMillis(2));
+        assertThat(flag).containsExactly(true);
     }
 
     @Test

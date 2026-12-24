@@ -5,3 +5,8 @@ node_modules
 .vscode
 .env.local
 *.log
+# Test outputs and raw help recordings (the built videos in public/help stay in the image).
+# e2e itself stays: the type check of `next build` covers the root Playwright configs.
+e2e/help/.out
+playwright-report
+test-results

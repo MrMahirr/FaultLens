@@ -6,8 +6,9 @@ export const sourceKeys = {
   list: () => [...sourceKeys.all, "list"] as const,
 };
 
-export const useSourcesQuery = () =>
+export const useSourcesQuery = (options?: { enabled?: boolean }) =>
   useQuery({
     queryKey: sourceKeys.list(),
     queryFn: () => SourceApi.getSources(),
+    enabled: options?.enabled ?? true,
   });

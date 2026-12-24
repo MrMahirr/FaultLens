@@ -1,5 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { decodeJwt } from "@/shared/lib/jwt";
+import { resetProfileLocaleClaims } from "@/shared/lib/locale";
+import { clearPendingInvite } from "@/features/auth/lib/pendingInvite";
 /**
  * Session marker read by proxy.ts. Its value is the epoch second the refresh cookie expires; it
  * is not a credential. The access token itself is never written to a cookie or localStorage
@@ -57,6 +60,10 @@ export const useAuthStore = create<AuthStore>()(
 
       logout: () => {
         clearSessionCookies();
+        // Every sign-out path ends here: the next sign-in applies the stored language again.
+        resetProfileLocaleClaims();
+        // An invitation opened before is not for whoever signs in next in this tab.
+        clearPendingInvite();
         set({ token: null, user: null });
       },
 
@@ -77,5 +84,28 @@ export const useAuthStore = create<AuthStore>()(
     },
   ),
 );
+
+/**
+ * Decodes an access JWT into an AuthUser and writes the session (store + faultlens_session
+ * marker cookie). Shared by password login, e-mail verification, and refresh/OAuth bootstrap.
+ */
+export function storeSessionFromToken(
+  token: string,
+  options?: { mustChangePassword?: boolean; preserveUser?: AuthUser | null },
+) {
+  const payload = decodeJwt(token);
+  const existing = options?.preserveUser;
+  const username = payload?.username ?? existing?.username ?? "admin";
+  const role = payload?.roles?.[0]?.replace("ROLE_", "") || existing?.role || "VIEWER";
+  const mustChangePassword = options?.mustChangePassword ?? existing?.mustChangePassword;
+  const sameUser = existing !== undefined && existing !== null && existing.username === username;
+
+  useAuthStore.getState().login(token, {
+    ...(sameUser && existing.email !== undefined ? { email: existing.email } : {}),
+    username,
+    role,
+    ...(mustChangePassword !== undefined ? { mustChangePassword } : {}),
+  });
+}
 
 export type { AuthUser };

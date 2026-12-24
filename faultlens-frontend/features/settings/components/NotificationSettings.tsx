@@ -3,11 +3,12 @@
 import { useTranslations } from "next-intl";
 import toast from "react-hot-toast";
 import { Mail, Hash, BellRing, Smartphone, Webhook } from "lucide-react";
+import { HelpButton } from "@/features/help/components/HelpButton";
 import { Button } from "@/shared/components/ui/Button";
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
-import { getApiErrorMessage } from "@/shared/api/errors";
 import { useNotificationSettings } from "../hooks/useNotificationSettings";
+import { useTestNotificationError } from "../hooks/useTestNotificationError";
 import { NotificationToggleCard } from "./NotificationToggleCard";
 import { EmailConfigForm } from "./EmailConfigForm";
 import { SlackConfigForm } from "./SlackConfigForm";
@@ -16,15 +17,26 @@ import { WebhookConfigForm } from "./WebhookConfigForm";
 export function NotificationSettings() {
   const t = useTranslations("settings.notifications");
   const tSettings = useTranslations("settings");
-  const { settings, setSettings, emailStatus, isLoading, isSaving, toggleOption, handleSave } =
-    useNotificationSettings();
+  const testError = useTestNotificationError();
+  const {
+    settings,
+    setSettings,
+    emailStatus,
+    unreadableStatus,
+    isLoading,
+    isSaving,
+    clearingField,
+    toggleOption,
+    handleSave,
+    clearWebhook,
+  } = useNotificationSettings();
 
   const triggerPush = async () => {
     try {
       await apiClient.post(Endpoints.SETTINGS.TEST.PUSH);
       toast.success(t("push.testSent"));
     } catch (err) {
-      toast.error(getApiErrorMessage(err, t("push.testFailed")));
+      toast.error(testError(err, t("push.testFailed")));
     }
   };
 
@@ -35,7 +47,13 @@ export function NotificationSettings() {
           <h2 className="h2">{t("title")}</h2>
           <p className="small t3 mt-1">{t("subtitle")}</p>
         </div>
-        <Button variant="primary" size="sm" onClick={handleSave} loading={isSaving}>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={handleSave}
+          loading={isSaving}
+          disabled={isLoading || clearingField !== null}
+        >
           {tSettings("saveChanges")}
         </Button>
       </header>
@@ -53,6 +71,7 @@ export function NotificationSettings() {
             title={t("email.title")}
             description={t("email.description")}
             icon={<Mail size={16} />}
+            help={<HelpButton topic="notify-email" />}
             enabled={settings.emailEnabled}
             onToggle={() => toggleOption("emailEnabled")}
           >
@@ -64,12 +83,24 @@ export function NotificationSettings() {
             title={t("slack.title")}
             description={t("slack.description")}
             icon={<Hash size={16} />}
+            help={<HelpButton topic="notify-slack" />}
             enabled={settings.slackEnabled}
+            forceExpanded={unreadableStatus.slackWebhookUnreadable}
             onToggle={() => toggleOption("slackEnabled")}
           >
             <SlackConfigForm
               webhookUrl={settings.slackWebhook}
-              onChange={(value) => setSettings({ ...settings, slackWebhook: value })}
+              unreadable={unreadableStatus.slackWebhookUnreadable}
+              removing={clearingField === "slackWebhook"}
+              removeDisabled={isSaving || clearingField !== null}
+              onChange={(value) =>
+                setSettings({
+                  ...settings,
+                  slackWebhook:
+                    value === "" && unreadableStatus.slackWebhookUnreadable ? null : value,
+                })
+              }
+              onRemove={() => void clearWebhook("slackWebhook")}
             />
           </NotificationToggleCard>
 
@@ -78,12 +109,23 @@ export function NotificationSettings() {
             title={t("webhook.title")}
             description={t("webhook.description")}
             icon={<Webhook size={16} />}
+            help={<HelpButton topic="notify-webhook" />}
             enabled={settings.webhookEnabled}
+            forceExpanded={unreadableStatus.webhookUrlUnreadable}
             onToggle={() => toggleOption("webhookEnabled")}
           >
             <WebhookConfigForm
               webhookUrl={settings.webhookUrl}
-              onChange={(value) => setSettings({ ...settings, webhookUrl: value })}
+              unreadable={unreadableStatus.webhookUrlUnreadable}
+              removing={clearingField === "webhookUrl"}
+              removeDisabled={isSaving || clearingField !== null}
+              onChange={(value) =>
+                setSettings({
+                  ...settings,
+                  webhookUrl: value === "" && unreadableStatus.webhookUrlUnreadable ? null : value,
+                })
+              }
+              onRemove={() => void clearWebhook("webhookUrl")}
             />
           </NotificationToggleCard>
 

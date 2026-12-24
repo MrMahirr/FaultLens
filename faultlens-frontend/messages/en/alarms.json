@@ -14,6 +14,9 @@
       "acknowledged": "Acknowledged",
       "resolved": "Resolved"
     },
+    "builtIn": {
+      "AI_ANALYSIS": "AI critical error detection"
+    },
     "status": {
       "ACTIVE": "Active",
       "ACKNOWLEDGED": "Acknowledged",
@@ -69,6 +72,8 @@
       },
       "active": "Active",
       "inactive": "Inactive",
+      "notEvaluated": "Not running",
+      "patternUnsupported": "This pattern is not supported. Delete the rule and create it again with a supported pattern.",
       "deactivate": "Deactivate",
       "activate": "Activate",
       "delete": "Delete",

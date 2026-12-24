@@ -54,7 +54,7 @@ class LogControllerTest {
                 .severity(Severity.ERROR)
                 .build();
 
-        PagedResponse<LogEntryDto> response = new PagedResponse<>(List.of(entry), 0, 1, 1L, 1);
+        PagedResponse<LogEntryDto> response = new PagedResponse<>(List.of(entry), 0, 1, 1L, 1, false);
         when(service.list(any(), any(), any(), any(), any(), anyInt(), anyInt())).thenReturn(response);
 
         mockMvc.perform(get("/api/v1/logs")
@@ -106,7 +106,7 @@ class LogControllerTest {
 
     @Test
     void groupsPassTheStatusFilter() throws Exception {
-        when(service.groups(any(), any(), any(), anyInt(), anyInt())).thenReturn(new PagedResponse<>(List.of(), 0, 50, 0L, 0));
+        when(service.groups(any(), any(), any(), anyInt(), anyInt())).thenReturn(new PagedResponse<>(List.of(), 0, 50, 0L, 0, false));
 
         mockMvc.perform(get("/api/v1/logs/groups").param("status", "UNRESOLVED,IGNORED"))
                 .andExpect(status().isOk());

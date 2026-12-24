@@ -30,9 +30,11 @@ class ApiKeyScopeTest {
         for (ApiKeyScope scope : ApiKeyScope.values()) {
             for (String method : new String[] {"GET", "POST", "PUT", "DELETE"}) {
                 assertThat(scope.allows(method, "/api/v1/auth/login")).isFalse();
-                assertThat(scope.allows(method, "/api/v1/users")).isFalse();
+                assertThat(scope.allows(method, "/api/v1/platform/users")).isFalse();
                 assertThat(scope.allows(method, "/api/v1/api-keys")).isFalse();
-                assertThat(scope.allows(method, "/api/v1/settings/system")).isFalse();
+                assertThat(scope.allows(method, "/api/v1/platform/settings")).isFalse();
+                assertThat(scope.allows(method, "/api/v1/projects/1")).isFalse();
+                assertThat(scope.allows(method, "/api/v1/workspaces/1/projects")).isFalse();
             }
         }
     }

@@ -12,6 +12,8 @@ import { DropdownSelect } from "@/shared/components/ui/Dropdown";
 import { useConfirm } from "@/shared/components/ui/ConfirmDialog";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { useCan } from "@/features/auth/hooks/useCan";
+import { HelpButton } from "@/features/help/components/HelpButton";
+import { useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { useLogGroupsQuery } from "@/features/logs/api/useLogQuery";
 import { useMergeGroupMutation, useUnmergeGroupMutation } from "@/features/logs/api/useLogMutation";
 import { GroupStatus, type LogGroupDto } from "@/features/logs/types/log.types";
@@ -97,6 +99,7 @@ export function MergeGroupButton({ group }: { group: Pick<LogGroupDto, "id"> }) 
         isOpen={open}
         onClose={() => setOpen(false)}
         title={t("title")}
+        help={<HelpButton topic="group-merge" />}
         description={t("description")}
         footer={
           <Button
@@ -135,6 +138,7 @@ export function MergeGroupButton({ group }: { group: Pick<LogGroupDto, "id"> }) 
 export function MergedBanner({ group }: { group: Pick<LogGroupDto, "id" | "mergedIntoId"> }) {
   const t = useTranslations("logs.groups.merge");
   const isAdmin = useCan("manageUsers");
+  const projectPath = useProjectPath();
   const unmerge = useUnmergeGroupMutation();
   const { confirm, dialog } = useConfirm();
   if (!group.mergedIntoId) return null;
@@ -143,7 +147,7 @@ export function MergedBanner({ group }: { group: Pick<LogGroupDto, "id" | "merge
     <div className="card p-3 row gap-3 flex-wrap c-info" role="status">
       <GitMerge size={15} aria-hidden="true" />
       <span className="small grow">{t("banner", { id: group.mergedIntoId })}</span>
-      <Link href={`/logs/groups/${group.mergedIntoId}`} className="btn btn-sm">
+      <Link href={projectPath(`/logs/groups/${group.mergedIntoId}`)} className="btn btn-sm">
         {t("openTarget")}
       </Link>
       {isAdmin && (

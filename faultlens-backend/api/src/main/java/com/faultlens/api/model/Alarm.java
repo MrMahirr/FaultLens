@@ -14,6 +14,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.PartitionKey;
 
 @Data
 @Builder
@@ -22,6 +23,15 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "alarms")
 public class Alarm {
+
+    /** Set when the alarm is raised; it never moves to another project. */
+    @Column(name = "workspace_id", nullable = false, updatable = false)
+    private Long workspaceId;
+
+    /** Part of the WHERE clause of every UPDATE and DELETE of the entity, next to the id (P11 / 7). */
+    @PartitionKey
+    @Column(name = "project_id", nullable = false, updatable = false)
+    private Long projectId;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -50,6 +60,10 @@ public class Alarm {
 
     @Column(name = "message", columnDefinition = "TEXT")
     private String message;
+
+    /** English of {@link #message}; null for alarms raised by earlier versions. */
+    @Column(name = "message_en", columnDefinition = "TEXT")
+    private String messageEn;
 
     @Column(name = "triggered_at", nullable = false)
     private Instant triggeredAt;

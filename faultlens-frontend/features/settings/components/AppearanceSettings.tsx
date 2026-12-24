@@ -1,22 +1,17 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { Moon, Sun, Monitor } from "lucide-react";
 import { useUIStore } from "@/shared/store/ui.store";
 import { useTheme } from "@/shared/hooks/useTheme";
-import { useChangeLocale } from "@/shared/lib/locale";
 import { LOCALES, type Locale } from "@/i18n/config";
 import { Switch } from "@/shared/components/ui/Switch";
-import type { ThemePreference } from "@/shared/lib/theme";
-
-const THEMES: { value: ThemePreference; icon: React.ReactNode }[] = [
-  { value: "system", icon: <Monitor size={14} /> },
-  { value: "dark", icon: <Moon size={14} /> },
-  { value: "light", icon: <Sun size={14} /> },
-];
+import { ThemeSwatch } from "@/shared/components/ui/ThemeSwatch";
+import { useLocalePreference } from "@/features/auth/hooks/useLocalePreference";
+import { THEMES } from "@/shared/lib/theme";
+import { cn } from "@/shared/lib/utils";
 
 /**
- * WAI-ARIA radio group keys for a `.seg`: ←/→ (and ↑/↓) pick the previous/next option and
+ * WAI-ARIA radio group keys: ←/→ (and ↑/↓) pick the previous/next option and
  * move focus to it; only the checked option is in the Tab order (roving tabindex).
  */
 function segKeyDown<T>(options: readonly T[], current: T, pick: (value: T) => void) {
@@ -35,8 +30,6 @@ function segKeyDown<T>(options: readonly T[], current: T, pick: (value: T) => vo
     e.currentTarget.querySelectorAll<HTMLButtonElement>("[role=radio]")[next]?.focus();
   };
 }
-
-const THEME_VALUES = THEMES.map((theme) => theme.value);
 
 /** One labelled settings row: text on the left, control on the right. */
 function Row({
@@ -70,55 +63,56 @@ function Row({
 export function AppearanceSettings() {
   const t = useTranslations("settings.appearance");
   const tShell = useTranslations("shell");
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const locale = useLocale();
-  const { change: changeLocale, pending } = useChangeLocale();
+  const { select: selectLocale, pending } = useLocalePreference();
   const motion = useUIStore((state) => state.motion);
   const setMotion = useUIStore((state) => state.setMotion);
   const compactMode = useUIStore((state) => state.compactMode);
   const setCompactMode = useUIStore((state) => state.setCompactMode);
 
   return (
-    <div className="stack gap-4">
+    <div className="@container stack gap-4">
       <header>
         <h2 className="h2">{t("title")}</h2>
         <p className="small t3 mt-1">{t("subtitle")}</p>
       </header>
 
       <div className="card px-4">
-        <Row
-          id="pref-theme"
-          label={t("theme")}
-          hint={
-            theme === "system"
-              ? t("systemResolved", { theme: t(`themes.${resolvedTheme}`) })
-              : undefined
-          }
-        >
+        <div className="py-4 border-b border-border-default">
+          <p id="pref-theme" className="small font-medium">
+            {t("theme")}
+          </p>
           <div
-            className="seg"
             role="radiogroup"
             aria-labelledby="pref-theme"
-            onKeyDown={segKeyDown(THEME_VALUES, theme, setTheme)}
+            onKeyDown={segKeyDown(THEMES, theme, setTheme)}
+            className="mt-3 grid grid-cols-2 @md:grid-cols-5 gap-2.5"
           >
-            {THEMES.map(({ value, icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={theme === value}
-                tabIndex={theme === value ? 0 : -1}
-                onClick={() => setTheme(value)}
-                className="inline-flex items-center gap-1.5"
-              >
-                <span aria-hidden="true" className="inline-flex">
-                  {icon}
-                </span>
-                {t(`themes.${value}`)}
-              </button>
-            ))}
+            {THEMES.map((id) => {
+              const selected = theme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setTheme(id)}
+                  className={cn(
+                    "flex flex-col items-start gap-2 rounded-[var(--r-md)] border border-border-default bg-bg-sunken p-2 text-left transition-colors hover:border-border-hover cursor-pointer",
+                    selected && "ring-2 ring-[var(--signal-ink)]",
+                  )}
+                >
+                  <ThemeSwatch theme={id} size="lg" />
+                  <span className="small font-medium truncate w-full">
+                    {tShell(`themes.${id}`)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </Row>
+        </div>
 
         <Row id="pref-language" label={t("language")} hint={t("languageHint")}>
           <div
@@ -126,7 +120,7 @@ export function AppearanceSettings() {
             role="radiogroup"
             aria-labelledby="pref-language"
             aria-busy={pending || undefined}
-            onKeyDown={segKeyDown(LOCALES, locale as Locale, (l) => changeLocale(l))}
+            onKeyDown={segKeyDown(LOCALES, locale as Locale, (l) => void selectLocale(l))}
           >
             {LOCALES.map((l) => (
               <button
@@ -136,7 +130,7 @@ export function AppearanceSettings() {
                 aria-checked={locale === l}
                 tabIndex={locale === l ? 0 : -1}
                 lang={l}
-                onClick={() => changeLocale(l as Locale)}
+                onClick={() => void selectLocale(l as Locale)}
               >
                 {tShell(`languages.${l}`)}
               </button>

@@ -9,7 +9,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class NginxLogParser implements LogParser {
-    private static final Pattern COMBINED = Pattern.compile("^(\\S+) \\S+ \\S+ \\[[^]]+] \"([A-Z]+) ([^\"]+) HTTP/[^\"]+\" (\\d{3}) .*$");
+    private static final Pattern COMBINED = Pattern.compile(
+            "^(\\S++) \\S++ \\S++ \\[[^\\]]++] \"([A-Z]++) ([^\"]+) HTTP/[^\"\\s]++\" (\\d{3}) .*+$");
 
     /**
      * Detects Nginx combined access log format.
@@ -17,7 +18,7 @@ public class NginxLogParser implements LogParser {
     @Override
     public boolean supports(LogEventDto event) {
         String text = event.getRawLine() != null ? event.getRawLine() : event.getMessage();
-        return text != null && COMBINED.matcher(text).matches();
+        return text != null && COMBINED.matcher(LogTextLimit.prefixForParse(text)).matches();
     }
 
     /**
@@ -26,8 +27,8 @@ public class NginxLogParser implements LogParser {
     @Override
     public ParsedLog parse(LogEventDto event) {
         String text = event.getRawLine() != null ? event.getRawLine() : event.getMessage();
-        Matcher matcher = COMBINED.matcher(text);
-        if (!matcher.matches()) {
+        Matcher matcher = text == null ? null : COMBINED.matcher(LogTextLimit.prefixForParse(text));
+        if (matcher == null || !matcher.matches()) {
             return new ParsedLog(text, null, Severity.INFO, Map.of("format", "nginx"));
         }
         int status = Integer.parseInt(matcher.group(4));

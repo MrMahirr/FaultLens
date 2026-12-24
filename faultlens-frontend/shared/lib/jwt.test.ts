@@ -17,8 +17,11 @@ describe("decodeJwt", () => {
 
   it("returns the payload, including roles and exp", () => {
     const exp = Math.floor(Date.now() / 1000) + 3600;
-    expect(decodeJwt(token({ sub: "admin", roles: ["ROLE_ADMIN"], iat: 1, exp }))).toEqual({
-      sub: "admin",
+    expect(
+      decodeJwt(token({ sub: "42", username: "admin", roles: ["ROLE_ADMIN"], iat: 1, exp })),
+    ).toEqual({
+      sub: "42",
+      username: "admin",
       roles: ["ROLE_ADMIN"],
       iat: 1,
       exp,

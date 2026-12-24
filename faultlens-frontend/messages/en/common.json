@@ -38,7 +38,8 @@
     "copied": "Copied",
     "clearFilters": "Clear filters",
     "noPermission": "You don't have permission for this",
-    "adminOnly": "Admins only"
+    "adminOnly": "Admins only",
+    "deletedUser": "Deleted user"
   },
   "errors": {
     "pageTitle": "This page couldn't be loaded",
@@ -63,6 +64,7 @@
     "patternInvalid": "Invalid regular expression",
     "number": "Enter a valid number",
     "usernameRequired": "Username is required",
+    "identifierRequired": "Username or e-mail is required",
     "emailInvalid": "Invalid email",
     "passwordMin": "The password needs at least 8 characters",
     "passwordMin6": "The password needs at least 6 characters",
@@ -70,6 +72,16 @@
     "newPasswordMin": "The new password needs at least 8 characters",
     "max128": "At most 128 characters",
     "passwordMismatch": "The passwords do not match",
-    "passwordSame": "The new password must differ from the current one"
+    "passwordSame": "The new password must differ from the current one",
+    "max100": "At most 100 characters",
+    "slugInvalid": "The short name needs 3-40 characters: lowercase letters, digits and hyphens, starting with a letter or digit",
+    "slugReserved": "This short name is reserved for the application",
+    "usernameInvalid": "Username must be 3-50 characters, start with a lowercase letter or digit, and use only a-z, 0-9, '.', '_' or '-'",
+    "usernameReserved": "This username is reserved for the system",
+    "passwordMaxBytes": "Password must be at most 72 bytes in UTF-8",
+    "workspaceNameRequired": "Workspace name is required for company accounts",
+    "workspaceNameMin": "Workspace name must be at least 2 characters",
+    "emailRequired": "E-mail is required",
+    "passwordRequired": "Password is required"
   }
 }

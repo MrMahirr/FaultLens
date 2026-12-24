@@ -1,0 +1,151 @@
+.displayHeading {
+  font-family: var(--font-gabarito), var(--font);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.sectionTitle {
+  font-size: clamp(30px, 4vw, 48px);
+}
+
+.stepTitle {
+  font-family: var(--font-gabarito), var(--font);
+  font-weight: 600;
+  font-size: clamp(24px, 2.3vw, 30px);
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.counterNumber {
+  font-family: var(--font-gabarito), var(--font);
+  font-weight: 700;
+  font-size: clamp(48px, 6vw, 72px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepBlock {
+  position: relative;
+}
+
+.stepCopy {
+  position: relative;
+}
+
+.stepIndicator {
+  display: none;
+}
+
+.logTime {
+  display: none;
+}
+
+@media (min-width: 480px) {
+  .logTime {
+    display: inline;
+  }
+}
+
+.stickyStage {
+  display: none;
+}
+
+.sceneLayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(0.985);
+  pointer-events: none;
+}
+
+.sceneLayerActive {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  z-index: 1;
+}
+
+.sceneLayerAnimated {
+  transition:
+    opacity 320ms var(--ease),
+    transform 320ms var(--ease);
+}
+
+.sceneLayerInstant {
+  transform: none;
+  transition: none;
+}
+
+.diffRemoved {
+  color: var(--crit);
+  background: color-mix(in srgb, var(--crit) 10%, transparent);
+}
+
+.diffAdded {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+
+.sevBadgeError {
+  color: var(--sev-error);
+  background: color-mix(in srgb, var(--sev-error) 14%, transparent);
+}
+
+.sevBadgeWarn {
+  color: var(--sev-warn);
+  background: color-mix(in srgb, var(--sev-warn) 14%, transparent);
+}
+
+@media (min-width: 1024px) {
+  .stepTitle {
+    font-size: clamp(26px, 2.8vw, 38px);
+  }
+
+  /* Match the sticky stage height so first and last steps centre cleanly with the stage. */
+  .stepBlock {
+    min-height: min(68vh, 560px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .stepCopy {
+    padding-left: 24px;
+  }
+
+  .stepIndicator {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--signal-ink);
+    opacity: 0;
+  }
+
+  .stepIndicatorAnimated {
+    transition: opacity 240ms var(--ease);
+  }
+
+  .stepIndicatorActive {
+    opacity: 1;
+  }
+
+  .stepCopyInactive h3,
+  .stepCopyInactive p {
+    color: var(--fg-3);
+  }
+
+  .stickyStage {
+    display: block;
+    position: sticky;
+    top: calc(50vh - min(34vh, 280px) + 32px);
+    height: min(68vh, 560px);
+  }
+}

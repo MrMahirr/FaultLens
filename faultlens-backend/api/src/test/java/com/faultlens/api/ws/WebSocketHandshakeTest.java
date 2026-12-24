@@ -2,11 +2,18 @@ package com.faultlens.api.ws;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import tools.jackson.databind.ObjectMapper;
 import com.faultlens.api.security.JwtService;
+import com.faultlens.api.workspace.MembershipService;
+import com.faultlens.api.workspace.ProjectAccess;
+import com.faultlens.api.workspace.UserProject;
 import java.net.URI;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -48,12 +55,24 @@ class WebSocketHandshakeTest {
 
     @Test
     void connectsWithValidTokenAndNegotiatesBearerProtocol() throws Exception {
-        String token = jwtService.generateToken("admin", List.of("ADMIN"));
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
 
         WebSocketSession session = connect(ALLOWED_ORIGIN, "bearer", token);
         try {
             assertThat(session.isOpen()).isTrue();
             assertThat(session.getAcceptedProtocol()).isEqualTo("bearer");
+        } finally {
+            session.close();
+        }
+    }
+
+    @Test
+    void connectsWithoutAProjectForTheUsersOwnNotifications() throws Exception {
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
+
+        WebSocketSession session = connectTo(ALLOWED_ORIGIN, "", "bearer", token);
+        try {
+            assertThat(session.isOpen()).isTrue();
         } finally {
             session.close();
         }
@@ -72,20 +91,24 @@ class WebSocketHandshakeTest {
 
     @Test
     void rejectsHandshakeFromDisallowedOrigin() {
-        String token = jwtService.generateToken("admin", List.of("ADMIN"));
+        String token = jwtService.generateToken(1L, "admin", List.of("ADMIN"));
 
         assertThatThrownBy(() -> connect("https://evil.example", "bearer", token))
                 .isInstanceOf(ExecutionException.class);
     }
 
     private WebSocketSession connect(String origin, String... protocols) throws Exception {
+        return connectTo(origin, "?project=7", protocols);
+    }
+
+    private WebSocketSession connectTo(String origin, String query, String... protocols) throws Exception {
         WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
         headers.setOrigin(origin);
         if (protocols.length > 0) {
             headers.setSecWebSocketProtocol(List.of(protocols));
         }
         return new StandardWebSocketClient()
-                .execute(new TextWebSocketHandler(), headers, URI.create("ws://localhost:" + port + "/ws/logs"))
+                .execute(new TextWebSocketHandler(), headers, URI.create("ws://localhost:" + port + "/ws/logs" + query))
                 .get(5, TimeUnit.SECONDS);
     }
 
@@ -95,11 +118,16 @@ class WebSocketHandshakeTest {
             TomcatServletWebServerAutoConfiguration.class,
             DispatcherServletAutoConfiguration.class
     })
-    @Import({WebSocketConfig.class, LogWebSocketHandler.class, JwtService.class})
+    @Import({WebSocketConfig.class, LogWebSocketHandler.class, ProjectSessions.class, SessionAccessGuard.class,
+            JwtService.class})
     static class WebSocketSlice {
+        /** The admin (id 1) of these tests is a member of project 7. */
         @Bean
-        ObjectMapper objectMapper() {
-            return new ObjectMapper();
+        MembershipService membershipService() {
+            MembershipService memberships = mock(MembershipService.class);
+            when(memberships.access(1L, 7L)).thenReturn(Optional.of(new ProjectAccess(3L, 7L, "ADMIN")));
+            when(memberships.withAccess(anyCollection())).thenReturn(Set.of(new UserProject(1L, 7L)));
+            return memberships;
         }
     }
 }

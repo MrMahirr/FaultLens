@@ -1,0 +1,13 @@
+{
+  "account": {
+    "title": "My account",
+    "subtitle": "Preferences that concern only you: appearance, profile and notifications.",
+    "sections": "Account sections",
+    "tabs": {
+      "appearance": "Appearance",
+      "account": "Account",
+      "notifications": "Notifications",
+      "deletedWorkspaces": "Deleted workspaces"
+    }
+  }
+}

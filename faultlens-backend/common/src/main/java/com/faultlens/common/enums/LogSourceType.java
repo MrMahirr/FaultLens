@@ -16,4 +16,13 @@ public enum LogSourceType {
     public boolean isPushed() {
         return this == HTTP;
     }
+
+    /**
+     * True for sources that read with the server's own access: its files, its Docker daemon, or the
+     * cluster its own credentials open (the Kubernetes adapter knows no others). Only workspaces
+     * with {@code allow_host_sources} may have them (P11 / 21).
+     */
+    public boolean usesHostResources() {
+        return this == DOCKER || this == LOCAL_FILE || this == KUBERNETES;
+    }
 }

@@ -1,20 +1,22 @@
 package com.faultlens.api.controller;
 
+import com.faultlens.api.account.ClientIpResolver;
 import com.faultlens.api.dto.AuthDtos.ChangePasswordRequest;
 import com.faultlens.api.dto.AuthDtos.LoginRequest;
 import com.faultlens.api.dto.AuthDtos.ProfileResponse;
 import com.faultlens.api.dto.AuthDtos.ProfileUpdateResponse;
 import com.faultlens.api.dto.AuthDtos.TokenResponse;
 import com.faultlens.api.dto.AuthDtos.UpdateProfileRequest;
+import com.faultlens.api.oauth.OAuthCookieFactory;
 import com.faultlens.api.service.AuthService;
 import com.faultlens.api.service.AuthService.AuthSession;
+import com.faultlens.api.security.CurrentUser;
+import com.faultlens.api.security.RefreshCookieFactory;
 import com.faultlens.common.dto.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.security.Principal;
-import java.time.Duration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -34,19 +36,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
-    public static final String REFRESH_COOKIE = "faultlens_refresh";
-    static final String COOKIE_PATH = "/api/v1/auth";
+    public static final String REFRESH_COOKIE = RefreshCookieFactory.COOKIE_NAME;
+    static final String COOKIE_PATH = RefreshCookieFactory.COOKIE_PATH;
 
     private final AuthService authService;
-    private final boolean secureCookie;
-    private final Duration refreshTtl;
+    private final RefreshCookieFactory refreshCookies;
+    private final OAuthCookieFactory oauthCookies;
+    private final ClientIpResolver clientIpResolver;
 
-    public AuthController(AuthService authService,
-                          @Value("${faultlens.auth.refresh-cookie-secure:true}") boolean secureCookie,
-                          @Value("${faultlens.auth.refresh-ttl:P7D}") Duration refreshTtl) {
+    public AuthController(AuthService authService, RefreshCookieFactory refreshCookies,
+                          OAuthCookieFactory oauthCookies, ClientIpResolver clientIpResolver) {
         this.authService = authService;
-        this.secureCookie = secureCookie;
-        this.refreshTtl = refreshTtl;
+        this.refreshCookies = refreshCookies;
+        this.oauthCookies = oauthCookies;
+        this.clientIpResolver = clientIpResolver;
     }
 
     /**
@@ -67,13 +70,33 @@ public class AuthController {
     }
 
     /**
-     * Revokes the refresh token and clears the cookie. Idempotent; needs no access token.
+     * Revokes the refresh token and clears the refresh and OAuth2 cookies. Idempotent; needs no
+     * access token.
      */
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public ResponseEntity<Void> logout(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
         authService.logout(refreshToken);
-        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).build();
+        return clearSessionCookies();
+    }
+
+    /**
+     * Bumps the user's session epoch and revokes every refresh token (including this session's),
+     * clearing the refresh and OAuth2 cookies. Fails closed with 503 if Redis is unavailable.
+     */
+    @PostMapping("/sessions/revoke-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public ResponseEntity<Void> revokeAllSessions(Principal principal) {
+        authService.revokeAllSessions(CurrentUser.require(principal).id());
+        return clearSessionCookies();
+    }
+
+    private ResponseEntity<Void> clearSessionCookies() {
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshCookies.clear())
+                .header(HttpHeaders.SET_COOKIE, oauthCookies.clearLink())
+                .header(HttpHeaders.SET_COOKIE, oauthCookies.clearState())
+                .build();
     }
 
     /**
@@ -81,17 +104,20 @@ public class AuthController {
      */
     @GetMapping("/profile")
     public ResponseEntity<ApiResponse<ProfileResponse>> getProfile(Principal principal) {
-        return ResponseEntity.ok(ApiResponse.ok(authService.getProfile(principal.getName())));
+        return ResponseEntity.ok(ApiResponse.ok(authService.getProfile(CurrentUser.require(principal).id())));
     }
 
     /**
-     * Updates the profile of the authenticated user.
+     * Updates the profile of the authenticated user. A new e-mail address is only requested (see
+     * {@link AuthService#updateProfile}); such requests are rate limited (429 + Retry-After).
      */
     @PutMapping("/profile")
     public ResponseEntity<ApiResponse<ProfileUpdateResponse>> updateProfile(
             Principal principal,
-            @Valid @RequestBody UpdateProfileRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(authService.updateProfile(principal.getName(), request)));
+            @Valid @RequestBody UpdateProfileRequest request,
+            HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(ApiResponse.ok(authService.updateProfile(
+                CurrentUser.require(principal).id(), request, clientIpResolver.resolve(httpRequest))));
     }
 
     /**
@@ -102,25 +128,10 @@ public class AuthController {
     public ResponseEntity<ApiResponse<TokenResponse>> changePassword(
             Principal principal,
             @Valid @RequestBody ChangePasswordRequest request) {
-        return withSession(authService.changePassword(principal.getName(), request));
+        return withSession(authService.changePassword(CurrentUser.require(principal).id(), request));
     }
 
     private ResponseEntity<ApiResponse<TokenResponse>> withSession(AuthSession session) {
-        ResponseEntity.BodyBuilder response = ResponseEntity.ok();
-        if (session.refreshToken() != null) {
-            response.header(HttpHeaders.SET_COOKIE, cookie(session.refreshToken(), refreshTtl));
-        }
-        return response.body(ApiResponse.ok(session.token()));
-    }
-
-    private String cookie(String value, Duration maxAge) {
-        return ResponseCookie.from(REFRESH_COOKIE, value)
-                .httpOnly(true)
-                .secure(secureCookie)
-                .sameSite("Strict")
-                .path(COOKIE_PATH)
-                .maxAge(maxAge)
-                .build()
-                .toString();
+        return SessionResponses.signedIn(session, refreshCookies);
     }
 }

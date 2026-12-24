@@ -2,6 +2,7 @@ package com.faultlens.analyzer.rule;
 
 import com.faultlens.analyzer.engine.AnalysisResult;
 import com.faultlens.common.dto.LogEntryDto;
+import com.faultlens.common.text.LocalizedText;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -24,8 +25,12 @@ public class DatabaseConnectionRule implements AnalysisRule {
     @Override
     public AnalysisResult analyze(LogEntryDto entry) {
         return new AnalysisResult(
-                "Veritabani baglanti havuzu yetersiz veya DB yanit vermiyor.",
-                "HikariCP pool boyutunu artir, uzun suren sorgulari ve connection leak'leri kontrol et.",
+                new LocalizedText(
+                        "Veritabanı bağlantı havuzu yetersiz veya DB yanıt vermiyor.",
+                        "The database connection pool is too small, or the database is not responding."),
+                new LocalizedText(
+                        "HikariCP pool boyutunu artır, uzun süren sorguları ve connection leak'leri kontrol et.",
+                        "Raise the HikariCP pool size and look for long-running queries and connection leaks."),
                 null,
                 0.88,
                 "RULE_BASED",

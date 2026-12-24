@@ -14,6 +14,9 @@
       "acknowledged": "Üstlenilen",
       "resolved": "Çözülen"
     },
+    "builtIn": {
+      "AI_ANALYSIS": "Yapay Zeka Kritik Hata Tespiti"
+    },
     "status": {
       "ACTIVE": "Aktif",
       "ACKNOWLEDGED": "Üstlenildi",
@@ -69,6 +72,8 @@
       },
       "active": "Aktif",
       "inactive": "Pasif",
+      "notEvaluated": "Çalışmıyor",
+      "patternUnsupported": "Bu desen desteklenmiyor. Kuralı silip desteklenen bir desenle yeniden oluşturun.",
       "deactivate": "Pasife Al",
       "activate": "Aktifleştir",
       "delete": "Sil",

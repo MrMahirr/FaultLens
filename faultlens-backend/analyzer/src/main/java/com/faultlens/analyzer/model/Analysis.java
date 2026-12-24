@@ -20,6 +20,10 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "analyses")
 public class Analysis {
+    @Column(name = "workspace_id", nullable = false)
+    private Long workspaceId;
+    @Column(name = "project_id", nullable = false)
+    private Long projectId;
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -30,6 +34,11 @@ public class Analysis {
     private String rootCause;
     @Column(columnDefinition = "TEXT")
     private String suggestion;
+    /** English of the two texts above; null for AI answers and rows of earlier versions. */
+    @Column(columnDefinition = "TEXT")
+    private String rootCauseEn;
+    @Column(columnDefinition = "TEXT")
+    private String suggestionEn;
     private String affectedDeployment;
     private Double confidenceScore;
     private String engineType;

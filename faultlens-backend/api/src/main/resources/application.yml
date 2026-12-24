@@ -1,5 +1,11 @@
 spring:
-  # Alarm e-mails (P07). SMTP_HOST empty -> the e-mail channel is off (Slack/in-app still work).
+  # Thymeleaf is used exclusively for outbound account e-mail templates (MailTemplates),
+  # never for Spring MVC views (this is a pure REST API).
+  thymeleaf:
+    enabled: false
+    check-template-location: false
+  # Alarm and account lifecycle e-mails (P07 / P11). SMTP_HOST empty -> e-mail channel,
+  # self-registration and password reset are disabled.
   mail:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:587}
@@ -18,15 +24,24 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Apache httpclient5 is on the classpath for WebhookHttpClient only; keep the JDK client for
+  # Spring's own clients so default 429/503 Retry-After retries never stall request threads or tests.
+  http:
+    clients:
+      imperative:
+        factory: jdk
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:faultlens}
-    username: ${DB_USER:faultlens}
+    # The restricted role of the application, not the schema owner (deploy/APP_ROLE.md).
+    username: ${DB_USER:faultlens_app}
     password: ${DB_PASS:faultlens}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 30000
   jpa:
+    # A connection must not be acquired before request tenant scope has been established.
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     show-sql: false
@@ -41,6 +56,9 @@ spring:
       # Session-level migration lock: the default transactional lock keeps a transaction open,
       # and CREATE INDEX CONCURRENTLY (V18) waits for it forever.
       transactional-lock: false
+    placeholders:
+      # The role V32 and later migrations give rights to: created by deploy/postgres/01-app-role.sh.
+      app_role: faultlens_app
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
     consumer:
@@ -57,6 +75,10 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # A Redis that does not answer must not hold a request or the scheduler for Lettuce's default minute.
+      # Nothing here uses a blocking Redis command; the subscriptions are not commands.
+      timeout: ${REDIS_TIMEOUT:2s}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
 
 server:
   port: ${PORT:3500}
@@ -117,11 +139,31 @@ management:
         add-additional-paths: true
 
 faultlens:
+  datasource:
+    # true: start although DB_USER can bypass the project separation in the database (superuser,
+    # BYPASSRLS, schema owner or too many rights). Only for a short time; the role faultlens_app has
+    # to exist all the same, because V32 gives it its rights (deploy/APP_ROLE.md).
+    allow-lock-bypass: ${DB_ALLOW_LOCK_BYPASS:false}
+    # Schema owner: migrations, partitions and retention.
+    maintenance:
+      username: ${DB_OWNER_USER:}
+      password: ${DB_OWNER_PASS:}
   jwt:
     # >= 32 bytes. Unset -> random per-process key (sessions end on restart). Generate: openssl rand -base64 48
     secret: ${JWT_SECRET:}
     # Access tokens are short-lived (15 min); the SPA renews them with the refresh cookie.
     expiration-ms: ${JWT_EXPIRATION_MS:900000}
+  secrets:
+    # AES-256-GCM key (base64, exactly 32 bytes) for encrypting stored log source credentials and
+    # notification webhooks at rest (P11 / 22A). Never derived from JWT_SECRET. Mandatory by
+    # default (including when no Spring profile is active); only dev/local/test profiles allow the
+    # fixed dev-only fallback key (with a WARN). Generate: openssl rand -base64 32
+    encryption-key: ${SECRETS_ENCRYPTION_KEY:}
+    encryption-key-id: ${SECRETS_ENCRYPTION_KEY_ID:k1}
+    # Optional comma-separated id:base64key list used ONLY for decryption during key rotation.
+    encryption-old-keys: ${SECRETS_ENCRYPTION_OLD_KEYS:}
+    # Batch size for the startup re-encryption job.
+    reencryption-batch-size: ${SECRETS_REENCRYPTION_BATCH_SIZE:100}
   auth:
     # Single-use refresh token (HttpOnly cookie, rotated in Redis on every refresh).
     refresh-ttl: ${REFRESH_TOKEN_TTL:P7D}
@@ -129,6 +171,57 @@ faultlens:
     refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
     login-max-failures: 5
     login-lock-duration: PT15M
+    # Public self-registration switch (P11 / 13). Keep false until P11 / 23 sign-off.
+    registration-enabled: ${REGISTRATION_ENABLED:false}
+    # Self-service password reset switch (P11 / 14). Requires SMTP_HOST as well.
+    password-reset-enabled: ${PASSWORD_RESET_ENABLED:false}
+    # Both non-empty enables Google OIDC sign-in and /api/v1/auth/oauth2/** (P11 / 15).
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    google-client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # Public base URL of this API used to construct the OAuth2 redirect URI (never derived from the request).
+    api-public-url: ${API_PUBLIC_URL:http://localhost:3500}
+    # Comma-separated proxy IPs/CIDRs whose X-Forwarded-For header is trusted (e.g. 172.30.0.1/32, the pinned
+    # gateway of docker-compose.prod.yml, or 127.0.0.1/32,::1/128 on the host).
+    # Empty = ignore X-Forwarded-For and use the direct peer address (logs WARN if registration is enabled).
+    trusted-proxies: ${TRUSTED_PROXIES:}
+    register-rate-limit-per-hour-per-ip: ${AUTH_REGISTER_RATE_LIMIT_PER_IP:10}
+    mail-rate-limit-per-hour-per-email: ${AUTH_MAIL_RATE_LIMIT_PER_EMAIL:3}
+    mail-rate-limit-per-day-per-email: ${AUTH_MAIL_RATE_LIMIT_PER_EMAIL_DAY:10}
+    verify-max-attempts-per-token: ${AUTH_VERIFY_MAX_ATTEMPTS:5}
+    verify-rate-limit-per-hour-per-ip: ${AUTH_VERIFY_RATE_LIMIT_PER_IP:30}
+    forgot-rate-limit-per-hour-per-ip: ${AUTH_FORGOT_RATE_LIMIT_PER_IP:10}
+    reset-rate-limit-per-hour-per-ip: ${AUTH_RESET_RATE_LIMIT_PER_IP:30}
+    reset-max-attempts-per-token: ${AUTH_RESET_MAX_ATTEMPTS:5}
+    email-confirm-rate-limit-per-hour-per-ip: ${AUTH_EMAIL_CONFIRM_RATE_LIMIT_PER_IP:10}
+    email-change-rate-limit-per-hour-per-user: ${AUTH_EMAIL_CHANGE_RATE_LIMIT_PER_USER:5}
+    oauth-authorize-rate-limit-per-hour-per-ip: ${AUTH_OAUTH_AUTHORIZE_RATE_LIMIT_PER_IP:30}
+    # Workspace invitations (P11 / 19): mails per workspace and per invited address, link uses per client IP.
+    invitation-rate-limit-per-day-per-workspace: ${AUTH_INVITATION_RATE_LIMIT_PER_WORKSPACE_DAY:50}
+    invitation-rate-limit-per-day-per-email: ${AUTH_INVITATION_RATE_LIMIT_PER_EMAIL_DAY:5}
+    invitation-rate-limit-per-hour-per-ip: ${AUTH_INVITATION_RATE_LIMIT_PER_IP:60}
+    # Secret pepper for the HMAC pseudonyms of e-mails/usernames in Redis; blank = derived from JWT_SECRET.
+    identity-pepper: ${FAULTLENS_IDENTITY_PEPPER:}
+    unverified-account-ttl: ${AUTH_UNVERIFIED_ACCOUNT_TTL:PT48H}
+    unverified-cleanup-interval: ${AUTH_UNVERIFIED_CLEANUP_INTERVAL:PT1H}
+  ws:
+    # How often every open live session is checked against the project memberships. Changes are
+    # announced on Redis at once; this bounds the time when such a message is lost.
+    access-recheck-ms: 5000
+    # Maximum simultaneous live sessions per user on one instance (handshake answers 429).
+    max-connections-per-user: ${WS_MAX_CONNECTIONS_PER_USER:20}
+  quota:
+    # How often the workspaces are checked for the 80 % and 100 % notices of their daily lines.
+    notice-interval: ${QUOTA_NOTICE_INTERVAL:PT1M}
+  workspaces:
+    # Grace period in days before a soft-deleted workspace (or project) is permanently purged (P11 / 23).
+    purge-after-days: ${WORKSPACE_PURGE_AFTER_DAYS:30}
+  purge:
+    # How often WorkspacePurgeJob runs to permanently remove expired soft-deleted workspaces, projects and invitations.
+    interval: ${PURGE_INTERVAL:PT1H}
+    # Maximum rows deleted per batch transaction during purge.
+    batch-size: ${PURGE_BATCH_SIZE:10000}
+    # Days after expiry or revocation before unaccepted invitations are deleted.
+    invitation-retention-days: ${PURGE_INVITATION_RETENTION_DAYS:30}
   collector:
     file:
       # Comma-separated directories LOCAL_FILE sources may read; anything else is rejected.
@@ -138,14 +231,27 @@ faultlens:
     ssh:
       connect-timeout-ms: 5000
       retry-interval-seconds: 10
+      max-retry-interval-seconds: 300
+      # SSH sources may only connect to public addresses by default (SSRF guard).
+      # Set true for local development or on-prem private networks. Only workspaces with
+      # allow_host_sources get private targets then; all others stay limited to public addresses.
+      allow-private-targets: ${SSH_ALLOW_PRIVATE_TARGETS:false}
+  sources:
+    test-rate-limit-per-minute: ${SOURCE_TEST_RATE_LIMIT_PER_MINUTE:20}
   analyzer:
+    manual-trigger-rate-limit-per-hour-per-project: ${ANALYSIS_TRIGGER_RATE_LIMIT_PER_HOUR:30}
     ai:
       enabled: ${AI_ENABLED:false}
       openai-api-key: ${OPENAI_API_KEY:}
       model: gpt-4o-mini
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+  alarms:
+    # Maximum concurrent outgoing alarm sends per project so one project's alarm storm cannot
+    # starve other projects.
+    max-concurrent-sends-per-project: ${ALARM_MAX_CONCURRENT_SENDS_PER_PROJECT:20}
   notifications:
+    test-rate-limit-per-hour: ${NOTIFICATION_TEST_RATE_LIMIT_PER_HOUR:10}
     mail-from: ${SMTP_FROM:FaultLens <faultlens@localhost>}
     # Link to the dashboard in e-mails / webhook payloads.
     app-url: ${APP_URL:http://localhost:3000}

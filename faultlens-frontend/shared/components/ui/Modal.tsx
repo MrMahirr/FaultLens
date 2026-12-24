@@ -5,7 +5,9 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { lockScroll } from "@/shared/lib/scrollLock";
 import { cn } from "@/shared/lib/utils";
+import { useCompanionOwns } from "@/shared/hooks/useCompanionOwns";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 
@@ -17,7 +19,11 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  /** Optional help trigger rendered beside the title, outside the heading. */
+  help?: ReactNode;
   description?: string;
+  /** Id of further content that describes the dialog (e.g. the effects list of a confirmation). */
+  describedBy?: string;
   size?: ModalSize;
   showCloseButton?: boolean;
   closeOnBackdrop?: boolean;
@@ -47,7 +53,9 @@ function Modal({
   isOpen,
   onClose,
   title,
+  help,
   description,
+  describedBy,
   size = "md",
   showCloseButton = true,
   closeOnBackdrop = true,
@@ -64,24 +72,24 @@ function Modal({
   const titleId = useId();
   const descriptionId = useId();
 
-  useFocusTrap(modalRef, isOpen, initialFocus);
+  const isTop = useFocusTrap(modalRef, isOpen, initialFocus);
+  const companionId = useCompanionOwns(isTop);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (closeOnEsc && e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
+      if (!closeOnEsc || e.key !== "Escape" || e.defaultPrevented || !isTop()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
     };
     document.addEventListener("keydown", onKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockScroll();
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
     };
-  }, [isOpen, closeOnEsc, onClose]);
+  }, [isOpen, closeOnEsc, onClose, isTop]);
 
   if (!isClient) return null;
 
@@ -104,8 +112,12 @@ function Modal({
             ref={modalRef}
             role={role}
             aria-modal="true"
+            aria-owns={companionId}
             aria-labelledby={title ? titleId : undefined}
-            aria-describedby={description ? descriptionId : undefined}
+            aria-describedby={
+              [description ? descriptionId : null, describedBy ?? null].filter(Boolean).join(" ") ||
+              undefined
+            }
             tabIndex={-1}
             initial={{ opacity: 0, y: 4, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -117,13 +129,18 @@ function Modal({
               className,
             )}
           >
-            {(title || showCloseButton) && (
+            {(title || help || showCloseButton) && (
               <div className="modal-h">
                 <div className="min-w-0">
-                  {title && (
-                    <h2 id={titleId} className="h2">
-                      {title}
-                    </h2>
+                  {(title || help) && (
+                    <div className="flex items-center gap-1.5">
+                      {title && (
+                        <h2 id={titleId} className="h2">
+                          {title}
+                        </h2>
+                      )}
+                      {help}
+                    </div>
                   )}
                   {description && (
                     <p id={descriptionId} className="small t3 mt-1">

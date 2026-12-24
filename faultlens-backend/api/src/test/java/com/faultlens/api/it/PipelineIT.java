@@ -7,14 +7,11 @@ import com.faultlens.analyzer.model.Analysis;
 import com.faultlens.analyzer.repository.AnalysisRepository;
 import com.faultlens.api.model.Alarm;
 import com.faultlens.api.model.AlarmStatus;
-import com.faultlens.api.repository.AlarmRepository;
 import com.faultlens.collector.kafka.LogEventProducer;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.Severity;
 import com.faultlens.processor.model.LogEntry;
 import com.faultlens.processor.model.LogGroup;
-import com.faultlens.processor.repository.LogEntryRepository;
-import com.faultlens.processor.repository.LogGroupRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -36,13 +33,7 @@ class PipelineIT extends AbstractIntegrationTest {
     @Autowired
     private LogEventProducer producer;
     @Autowired
-    private LogEntryRepository entryRepository;
-    @Autowired
-    private LogGroupRepository groupRepository;
-    @Autowired
     private AnalysisRepository analysisRepository;
-    @Autowired
-    private AlarmRepository alarmRepository;
 
     @Test
     void javaStackTraceFlowsFromRawTopicToAlarm() throws Exception {
@@ -52,8 +43,9 @@ class PipelineIT extends AbstractIntegrationTest {
                 java.lang.NullPointerException: Cannot invoke "String.length()" because "name" is null
                 \tat com.example.orders.%s.handle(OrderService.java:42)
                 \tat com.example.orders.OrderController.create(OrderController.java:17)""".formatted(marker);
+        ProjectSource source = createProjectSource();
 
-        producer.send(LogEventDto.builder()
+        producer.send(fromSource(source, LogEventDto.builder()
                 .id(UUID.randomUUID().toString())
                 .source("it")
                 .namespace("it")
@@ -64,11 +56,11 @@ class PipelineIT extends AbstractIntegrationTest {
                 .rawLine(trace)
                 .timestamp(Instant.now())
                 .labels(Map.of("stream", "stderr"))
-                .build()).get(10, TimeUnit.SECONDS);
+                .build())).get(10, TimeUnit.SECONDS);
 
         // 1. processor: entry + group persisted
         LogEntry entry = await().atMost(PIPELINE_TIMEOUT).until(
-                () -> entryRepository.findAll().stream()
+                () -> allRows(LogEntry.class).stream()
                         .filter(e -> e.getStackTrace() != null && e.getStackTrace().contains(marker))
                         .findFirst().orElse(null),
                 found -> found != null);
@@ -77,13 +69,14 @@ class PipelineIT extends AbstractIntegrationTest {
         assertThat(entry.getPodName()).isEqualTo("orders-" + marker);
         assertThat(entry.getGroupId()).isNotNull();
 
-        LogGroup group = groupRepository.findById(entry.getGroupId()).orElseThrow();
+        LogGroup group = row(LogGroup.class, entry.getGroupId()).orElseThrow();
         assertThat(group.getCount()).isEqualTo(1L);
         assertThat(group.getSeverity()).isEqualTo(Severity.ERROR);
 
         // 2. analyzer: rule-based NPE analysis for this group
         Analysis analysis = await().atMost(PIPELINE_TIMEOUT).until(
-                () -> analysisRepository.findFirstByLogGroupIdOrderByAnalyzedAtDesc(group.getId()).orElse(null),
+                () -> inSourceScope(source, () -> analysisRepository.findFirstByProjectIdAndLogGroupIdOrderByAnalyzedAtDesc(
+                        source.scope().projectId(), group.getId()).orElse(null)),
                 found -> found != null);
         assertThat(analysis.getEngineType()).isEqualTo("RULE_BASED");
         assertThat(analysis.getLogEntryId()).isEqualTo(entry.getId());
@@ -94,7 +87,7 @@ class PipelineIT extends AbstractIntegrationTest {
         // 3. api: alarm raised from the log-analysis event (confidence 0.9 > 0.8 → CRITICAL)
         String groupTag = "Grup ID: " + group.getId() + ")";
         Alarm alarm = await().atMost(PIPELINE_TIMEOUT).until(
-                () -> alarmRepository.findAll().stream()
+                () -> allRows(Alarm.class).stream()
                         .filter(a -> a.getMessage() != null && a.getMessage().contains(groupTag))
                         .findFirst().orElse(null),
                 found -> found != null);

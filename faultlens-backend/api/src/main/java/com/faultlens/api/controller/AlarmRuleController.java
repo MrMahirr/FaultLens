@@ -7,6 +7,7 @@ import com.faultlens.common.dto.ApiResponse;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.List;
+import com.faultlens.api.security.Actor;
 import com.faultlens.api.security.Roles;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -47,7 +48,7 @@ public class AlarmRuleController {
     public ResponseEntity<ApiResponse<AlarmRuleResponse>> create(@Valid @RequestBody AlarmRuleRequest request,
                                                                  Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok(service.create(request, principal == null ? null : principal.getName())));
+                .body(ApiResponse.ok(service.create(request, Actor.of(principal))));
     }
 
     @PreAuthorize(Roles.CAN_EDIT)

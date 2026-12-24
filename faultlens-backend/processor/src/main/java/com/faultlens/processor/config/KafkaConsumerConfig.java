@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
-import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
@@ -19,7 +18,6 @@ import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
-import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
@@ -58,13 +56,16 @@ public class KafkaConsumerConfig {
     }
 
     /**
-     * Creates producer factory for raw log DLQ messages.
+     * Creates producer factory for raw log DLQ messages. Only the DLQ template uses it; the short
+     * {@code max.block.ms} keeps a send from blocking the poll thread for the 60 s default while
+     * topic metadata is missing.
      */
     @Bean
     public ProducerFactory<String, LogEventDto> processorLogEventProducerFactory(KafkaProperties kafkaProperties) {
         Map<String, Object> props = new HashMap<>(kafkaProperties.buildProducerProperties());
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
+        props.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5_000);
         return new DefaultKafkaProducerFactory<>(props);
     }
 
@@ -78,25 +79,26 @@ public class KafkaConsumerConfig {
     }
 
     /**
-     * Sends failed raw log records to log-raw-dlq after retries are exhausted.
+     * Redelivers failed batch listeners indefinitely; the listener commits successful project parts itself.
      */
     @Bean
-    public DefaultErrorHandler logEventErrorHandler(
-            @Qualifier("processorLogEventKafkaTemplate") KafkaTemplate<String, LogEventDto> kafkaTemplate) {
-        DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
-                kafkaTemplate,
-                (record, exception) -> new TopicPartition("log-raw-dlq", 0));
-        return new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 2L));
+    public DefaultErrorHandler logEventErrorHandler() {
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler(
+                new FixedBackOff(1000L, FixedBackOff.UNLIMITED_ATTEMPTS));
+        errorHandler.setClassifications(Map.of(), true);
+        return errorHandler;
     }
 
     /**
-     * Creates producer factory for error log DTOs.
+     * Creates producer factory for error log DTOs. Only logEntryKafkaTemplate uses it; the short
+     * {@code max.block.ms} bounds how long a send blocks the caller while topic metadata is missing.
      */
     @Bean
     public ProducerFactory<String, LogEntryDto> logEntryProducerFactory(KafkaProperties kafkaProperties) {
         Map<String, Object> props = new HashMap<>(kafkaProperties.buildProducerProperties());
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
+        props.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5_000);
         return new DefaultKafkaProducerFactory<>(props);
     }
 

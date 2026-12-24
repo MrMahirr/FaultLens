@@ -54,8 +54,8 @@ class ApiKeyIT extends AbstractIntegrationTest {
         Created key = createKey(List.of("deployments:write"), null);
 
         for (String[] call : new String[][] {
-                {"GET", "/api/v1/deployments"}, {"GET", "/api/v1/logs"}, {"GET", "/api/v1/users"},
-                {"GET", "/api/v1/api-keys"}, {"GET", "/api/v1/settings/system"}}) {
+                {"GET", "/api/v1/deployments"}, {"GET", "/api/v1/logs"}, {"GET", "/api/v1/platform/users"},
+                {"GET", "/api/v1/api-keys"}, {"GET", "/api/v1/platform/settings"}}) {
             ResponseEntity<JsonNode> denied = exchange(HttpMethod.valueOf(call[0]), call[1], key.token(), null);
             assertThat(denied.getStatusCode()).as("%s %s", call[0], call[1]).isEqualTo(HttpStatus.FORBIDDEN);
             assertThat(denied.getBody().at("/error/code").asText()).isEqualTo("API_KEY_SCOPE");

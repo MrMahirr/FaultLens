@@ -2,6 +2,7 @@ package com.faultlens.processor.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -19,5 +20,16 @@ class MessageNormalizerTest {
     })
     void replacesVariablePartsWithPlaceholders(String input, String expected) {
         assertThat(MessageNormalizer.normalize(input)).isEqualTo(expected);
+    }
+
+    @Test
+    void normalizesTrailingHyphenAndLongLocalPartEmails() {
+        assertThat(MessageNormalizer.normalize("joe@example.com- end"))
+                .isEqualTo("<email>- end");
+
+        String longLocal = "bounces-1234+" + "a".repeat(87);
+        assertThat(longLocal).hasSize(100);
+        assertThat(MessageNormalizer.normalize("bounce from " + longLocal + "@mail.example.com failed"))
+                .isEqualTo("bounce from <email> failed");
     }
 }

@@ -13,6 +13,162 @@
     "bearerAuth" : [ ]
   } ],
   "paths" : {
+    "/api/v1/account/delete" : {
+      "post" : {
+        "operationId" : "accountDelete",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDeleteAccountResponse"
+                }
+              }
+            },
+            "description" : "Deletion confirmation e-mail sent (passwordless account)"
+          },
+          "204" : {
+            "description" : "Account deleted immediately (password verified)"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-deletion-controller" ]
+      }
+    },
+    "/api/v1/account/delete/confirm" : {
+      "post" : {
+        "operationId" : "accountConfirmDelete",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmDeleteAccountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-deletion-controller" ]
+      }
+    },
+    "/api/v1/account/identities" : {
+      "get" : {
+        "operationId" : "accountIdentityList",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAccountIdentitiesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-identity-controller" ]
+      }
+    },
+    "/api/v1/account/identities/google" : {
+      "delete" : {
+        "operationId" : "accountIdentityUnlinkGoogle",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-identity-controller" ]
+      },
+      "post" : {
+        "operationId" : "accountIdentityStartGoogleLink",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LinkGoogleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLinkGoogleResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-identity-controller" ]
+      }
+    },
     "/api/v1/alarms" : {
       "get" : {
         "operationId" : "alarmList",
@@ -52,6 +208,8 @@
             "maximum" : 200,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -86,6 +244,9 @@
     "/api/v1/alarms/rules" : {
       "get" : {
         "operationId" : "alarmRuleList",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/ProjectForUsers"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -117,6 +278,9 @@
       },
       "post" : {
         "operationId" : "alarmRuleCreate",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -163,6 +327,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -191,6 +357,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -231,6 +399,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -278,6 +448,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -315,6 +487,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -344,6 +518,9 @@
     "/api/v1/alarms/stats" : {
       "get" : {
         "operationId" : "alarmStats",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/ProjectForUsers"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -385,6 +562,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -415,6 +594,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -452,6 +633,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -489,6 +672,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -542,6 +727,8 @@
             "format" : "int32",
             "default" : 50
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -579,6 +766,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -616,6 +805,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -645,6 +836,9 @@
     "/api/v1/api-keys" : {
       "get" : {
         "operationId" : "apiKeyList",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -671,6 +865,9 @@
       },
       "post" : {
         "operationId" : "apiKeyCreate",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -717,6 +914,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -734,6 +933,273 @@
           }
         },
         "tags" : [ "api-key-controller" ]
+      }
+    },
+    "/api/v1/auth/config" : {
+      "get" : {
+        "operationId" : "accountConfig",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAuthConfigResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/change/cancel" : {
+      "post" : {
+        "operationId" : "accountCancelEmailChange",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCancelEmailChangeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/change/confirm" : {
+      "post" : {
+        "operationId" : "accountConfirmEmailChange",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseConfirmEmailChangeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/change/preview" : {
+      "post" : {
+        "operationId" : "accountPreviewEmailChange",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseEmailChangePreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/confirm" : {
+      "post" : {
+        "operationId" : "accountConfirmEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseConfirmEmailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/pending" : {
+      "delete" : {
+        "operationId" : "accountCancelPendingEmail",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/email/verification" : {
+      "post" : {
+        "operationId" : "accountRequestEmailVerification",
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseEmailConfirmationAcceptedResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/forgot-password" : {
+      "post" : {
+        "operationId" : "accountForgotPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseForgotPasswordAcceptedResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
       }
     },
     "/api/v1/auth/login" : {
@@ -841,6 +1307,34 @@
         "tags" : [ "auth-controller" ]
       }
     },
+    "/api/v1/auth/password/setup" : {
+      "post" : {
+        "operationId" : "accountRequestPasswordSetup",
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePasswordSetupAcceptedResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
     "/api/v1/auth/profile" : {
       "get" : {
         "operationId" : "authGetProfile",
@@ -941,6 +1435,179 @@
         "tags" : [ "auth-controller" ]
       }
     },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "operationId" : "accountRegister",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRegistrationAcceptedResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/resend-verification" : {
+      "post" : {
+        "operationId" : "accountResendVerification",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResendVerificationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRegistrationAcceptedResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/reset-password" : {
+      "post" : {
+        "operationId" : "accountResetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmPasswordResetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseResetPasswordResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/v1/auth/sessions/revoke-all" : {
+      "post" : {
+        "operationId" : "authRevokeAllSessions",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/v1/auth/verify-email" : {
+      "post" : {
+        "operationId" : "accountVerifyEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
     "/api/v1/deployments" : {
       "get" : {
         "operationId" : "deploymentList",
@@ -979,6 +1646,8 @@
             "maximum" : 200,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -1006,6 +1675,9 @@
       },
       "post" : {
         "operationId" : "deploymentCreate",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/ProjectForUsers"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1105,6 +1777,120 @@
         "tags" : [ "ingest-controller" ]
       }
     },
+    "/api/v1/invitations/accept" : {
+      "post" : {
+        "operationId" : "invitationAccept",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InvitationTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "invitation-controller" ]
+      }
+    },
+    "/api/v1/invitations/preview" : {
+      "post" : {
+        "operationId" : "invitationPreview",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InvitationTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInvitationPreviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "invitation-controller" ]
+      }
+    },
+    "/api/v1/invitations/register" : {
+      "post" : {
+        "operationId" : "invitationRegister",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterInvitedRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "invitation-controller" ]
+      }
+    },
     "/api/v1/logs" : {
       "get" : {
         "operationId" : "logList",
@@ -1168,6 +1954,8 @@
             "maximum" : 1000,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1210,6 +1998,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -1288,6 +2078,8 @@
             "maximum" : 1000,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1322,6 +2114,9 @@
     "/api/v1/logs/groups/assignees" : {
       "get" : {
         "operationId" : "logGroupAssignees",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/ProjectForUsers"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -1363,6 +2158,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1403,6 +2200,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1450,6 +2249,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1497,6 +2298,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1537,6 +2340,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1592,6 +2397,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -1628,6 +2435,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1696,6 +2505,8 @@
             "maximum" : 1000,
             "minimum" : 1
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1738,6 +2549,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1780,6 +2593,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -1827,6 +2642,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -1865,6 +2682,8 @@
             "format" : "int32",
             "default" : 60
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1907,6 +2726,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -1971,6 +2792,8 @@
             "maximum" : 200,
             "minimum" : 0
           }
+        }, {
+          "$ref" : "#/components/parameters/ProjectForUsers"
         } ],
         "responses" : {
           "200" : {
@@ -2000,6 +2823,368 @@
           "apiKey" : [ "logs:read" ]
         } ],
         "tags" : [ "log-controller" ]
+      }
+    },
+    "/api/v1/platform/settings" : {
+      "get" : {
+        "operationId" : "platformSettingsGet",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSystemSettingsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "platform-settings-controller" ]
+      },
+      "put" : {
+        "operationId" : "platformSettingsUpdate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateSystemSettingsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSystemSettingsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "platform-settings-controller" ]
+      }
+    },
+    "/api/v1/platform/users" : {
+      "get" : {
+        "operationId" : "platformUserList",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListUserResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "platform-user-controller" ]
+      },
+      "post" : {
+        "operationId" : "platformUserCreate",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateUserRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "platform-user-controller" ]
+      }
+    },
+    "/api/v1/platform/users/{id}" : {
+      "delete" : {
+        "operationId" : "platformUserDelete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "platform-user-controller" ]
+      }
+    },
+    "/api/v1/platform/users/{id}/reset-password" : {
+      "post" : {
+        "operationId" : "platformUserResetPassword",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "platform-user-controller" ]
+      }
+    },
+    "/api/v1/platform/users/{id}/role" : {
+      "put" : {
+        "operationId" : "platformUserChangeRole",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateRoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "platform-user-controller" ]
+      }
+    },
+    "/api/v1/projects/{id}" : {
+      "delete" : {
+        "operationId" : "projectDelete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "confirm_name",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "project-controller" ]
+      },
+      "patch" : {
+        "operationId" : "projectUpdate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProjectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceProjectResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "project-controller" ]
+      }
+    },
+    "/api/v1/settings/language" : {
+      "get" : {
+        "operationId" : "settingsGetDefaultLanguage",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDefaultLanguageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "settings-controller" ]
       }
     },
     "/api/v1/settings/notifications" : {
@@ -2198,73 +3383,12 @@
         "tags" : [ "notification-test-controller" ]
       }
     },
-    "/api/v1/settings/system" : {
-      "get" : {
-        "operationId" : "settingsGetSystemSettings",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseSystemSettingsResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "default" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
-          }
-        },
-        "tags" : [ "settings-controller" ]
-      },
-      "put" : {
-        "operationId" : "settingsUpdateSystemSettings",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/UpdateSystemSettingsRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseSystemSettingsResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "default" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
-          }
-        },
-        "tags" : [ "settings-controller" ]
-      }
-    },
     "/api/v1/sources" : {
       "get" : {
         "operationId" : "sourceList",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -2291,6 +3415,9 @@
       },
       "post" : {
         "operationId" : "sourceCreate",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2329,6 +3456,9 @@
     "/api/v1/sources/test-config" : {
       "post" : {
         "operationId" : "sourceTestConfig",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/Project"
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2375,6 +3505,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "204" : {
@@ -2403,6 +3535,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "requestBody" : {
           "content" : {
@@ -2450,6 +3584,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -2487,6 +3623,8 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
         "responses" : {
           "200" : {
@@ -2524,7 +3662,18 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "$ref" : "#/components/parameters/Project"
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LogSourceUpdateRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -2550,15 +3699,15 @@
         "tags" : [ "source-controller" ]
       }
     },
-    "/api/v1/users" : {
+    "/api/v1/workspaces" : {
       "get" : {
-        "operationId" : "userList",
+        "operationId" : "workspaceList",
         "responses" : {
           "200" : {
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseListUserResponse"
+                  "$ref" : "#/components/schemas/ApiResponseListWorkspaceResponse"
                 }
               }
             },
@@ -2575,15 +3724,15 @@
             "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
           }
         },
-        "tags" : [ "user-controller" ]
+        "tags" : [ "workspace-controller" ]
       },
       "post" : {
-        "operationId" : "userCreate",
+        "operationId" : "workspaceCreate",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/CreateUserRequest"
+                "$ref" : "#/components/schemas/CreateWorkspaceRequest"
               }
             }
           },
@@ -2594,7 +3743,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceResponse"
                 }
               }
             },
@@ -2611,15 +3760,252 @@
             "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
           }
         },
-        "tags" : [ "user-controller" ]
+        "tags" : [ "workspace-controller" ]
       }
     },
-    "/api/v1/users/{id}" : {
+    "/api/v1/workspaces/deleted" : {
+      "get" : {
+        "operationId" : "workspaceListDeleted",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListDeletedWorkspaceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}" : {
       "delete" : {
-        "operationId" : "userDelete",
+        "operationId" : "workspaceDelete",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "confirm_name",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
+      },
+      "patch" : {
+        "operationId" : "workspaceUpdate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateWorkspaceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/convert-to-company" : {
+      "post" : {
+        "operationId" : "workspaceConvertToCompany",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/invitations" : {
+      "get" : {
+        "operationId" : "workspaceInvitationList",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListInvitationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-invitation-controller" ]
+      },
+      "post" : {
+        "operationId" : "workspaceInvitationCreate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateInvitationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInvitationResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-invitation-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/invitations/{invitationId}" : {
+      "delete" : {
+        "operationId" : "workspaceInvitationRevoke",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "invitationId",
           "required" : true,
           "schema" : {
             "type" : "integer",
@@ -2641,12 +4027,12 @@
             "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
           }
         },
-        "tags" : [ "user-controller" ]
+        "tags" : [ "workspace-invitation-controller" ]
       }
     },
-    "/api/v1/users/{id}/reset-password" : {
+    "/api/v1/workspaces/{id}/invitations/{invitationId}/resend" : {
       "post" : {
-        "operationId" : "userResetPassword",
+        "operationId" : "workspaceInvitationResend",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2655,23 +4041,21 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "in" : "path",
+          "name" : "invitationId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ResetPasswordRequest"
-              }
-            }
-          },
-          "required" : true
-        },
         "responses" : {
           "200" : {
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                  "$ref" : "#/components/schemas/ApiResponseInvitationResponse"
                 }
               }
             },
@@ -2688,12 +4072,12 @@
             "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
           }
         },
-        "tags" : [ "user-controller" ]
+        "tags" : [ "workspace-invitation-controller" ]
       }
     },
-    "/api/v1/users/{id}/role" : {
-      "put" : {
-        "operationId" : "userChangeRole",
+    "/api/v1/workspaces/{id}/members" : {
+      "get" : {
+        "operationId" : "workspaceMemberList",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2703,22 +4087,12 @@
             "format" : "int64"
           }
         } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/UpdateRoleRequest"
-              }
-            }
-          },
-          "required" : true
-        },
         "responses" : {
           "200" : {
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                  "$ref" : "#/components/schemas/ApiResponseListWorkspaceMemberResponse"
                 }
               }
             },
@@ -2735,7 +4109,354 @@
             "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
           }
         },
-        "tags" : [ "user-controller" ]
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/members/{userId}" : {
+      "delete" : {
+        "operationId" : "workspaceMemberRemove",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      },
+      "patch" : {
+        "operationId" : "workspaceMemberUpdate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateMemberRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceMemberResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/members/{userId}/reset-password" : {
+      "post" : {
+        "operationId" : "workspaceMemberResetPassword",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetMemberPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/projects" : {
+      "post" : {
+        "operationId" : "workspaceCreateProject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceProjectResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/restore" : {
+      "post" : {
+        "operationId" : "workspaceRestore",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/staff" : {
+      "post" : {
+        "operationId" : "workspaceMemberCreateStaff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateStaffRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceMemberResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/transfer-ownership" : {
+      "post" : {
+        "operationId" : "workspaceMemberTransferOwnership",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransferOwnershipRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-member-controller" ]
+      }
+    },
+    "/api/v1/workspaces/{id}/usage" : {
+      "get" : {
+        "operationId" : "workspaceUsage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseWorkspaceUsageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description" : "Error: the status says what failed, `error.code` why (e.g. NOT_FOUND, API_KEY_SCOPE, INVALID_API_KEY)"
+          }
+        },
+        "tags" : [ "workspace-controller" ]
       }
     },
     "/v1/logs" : {
@@ -2795,7 +4516,45 @@
     }
   },
   "components" : {
+    "parameters" : {
+      "Project" : {
+        "description" : "Project to work on. 400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access.",
+        "in" : "header",
+        "name" : "X-FaultLens-Project",
+        "required" : true,
+        "schema" : {
+          "type" : "integer",
+          "format" : "int64",
+          "minimum" : 1
+        }
+      },
+      "ProjectForUsers" : {
+        "description" : "Project to work on. Required with a user token (400 PROJECT_REQUIRED without it, 404 PROJECT_NOT_FOUND without access); ignored with an API key, which belongs to one project.",
+        "in" : "header",
+        "name" : "X-FaultLens-Project",
+        "required" : false,
+        "schema" : {
+          "type" : "integer",
+          "format" : "int64",
+          "minimum" : 1
+        }
+      }
+    },
     "schemas" : {
+      "AccountIdentitiesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "has_password" : {
+            "type" : "boolean"
+          },
+          "identities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LinkedIdentityDto"
+            }
+          }
+        }
+      },
       "AlarmDto" : {
         "type" : "object",
         "properties" : {
@@ -2808,6 +4567,9 @@
             "format" : "int64"
           },
           "message" : {
+            "type" : "string"
+          },
+          "message_en" : {
             "type" : "string"
           },
           "resolved_at" : {
@@ -2917,6 +4679,9 @@
           "created_by" : {
             "type" : "string"
           },
+          "created_by_deleted" : {
+            "type" : "boolean"
+          },
           "enabled" : {
             "type" : "boolean"
           },
@@ -2929,6 +4694,9 @@
           },
           "pattern" : {
             "type" : "string"
+          },
+          "pattern_unsupported" : {
+            "type" : "boolean"
           },
           "severity" : {
             "type" : "string",
@@ -3012,11 +4780,17 @@
           "root_cause" : {
             "type" : "string"
           },
+          "root_cause_en" : {
+            "type" : "string"
+          },
           "source_id" : {
             "type" : "integer",
             "format" : "int64"
           },
           "suggestion" : {
+            "type" : "string"
+          },
+          "suggestion_en" : {
             "type" : "string"
           }
         }
@@ -3033,6 +4807,9 @@
           },
           "created_by" : {
             "type" : "string"
+          },
+          "created_by_deleted" : {
+            "type" : "boolean"
           },
           "display_key" : {
             "type" : "string"
@@ -3068,6 +4845,24 @@
           "source_id" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "ApiResponseAccountIdentitiesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AccountIdentitiesResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -3143,11 +4938,83 @@
           }
         }
       },
+      "ApiResponseAuthConfigResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AuthConfigResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseCancelEmailChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CancelEmailChangeResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseClearedResponse" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ClearedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseConfirmEmailChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ConfirmEmailChangeResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseConfirmEmailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ConfirmEmailResponse"
           },
           "message" : {
             "type" : "string"
@@ -3197,11 +5064,155 @@
           }
         }
       },
+      "ApiResponseDefaultLanguageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DefaultLanguageResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseDeleteAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DeleteAccountResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseDeploymentDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/DeploymentDto"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseEmailChangePreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/EmailChangePreviewResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseEmailConfirmationAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/EmailConfirmationAcceptedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseForgotPasswordAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ForgotPasswordAcceptedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseInvitationPreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/InvitationPreviewResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseInvitationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/InvitationResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseLinkGoogleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/LinkGoogleResponse"
           },
           "message" : {
             "type" : "string"
@@ -3264,6 +5275,48 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AssignableUser"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseListDeletedWorkspaceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DeletedWorkspaceResponse"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseListInvitationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InvitationResponse"
             }
           },
           "message" : {
@@ -3348,6 +5401,48 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/UserResponse"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseListWorkspaceMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkspaceMemberResponse"
+            }
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseListWorkspaceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkspaceResponse"
             }
           },
           "message" : {
@@ -3604,6 +5699,24 @@
           }
         }
       },
+      "ApiResponsePasswordSetupAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PasswordSetupAcceptedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseProfileResponse" : {
         "type" : "object",
         "properties" : {
@@ -3627,6 +5740,42 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ProfileUpdateResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseRegistrationAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/RegistrationAcceptedResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseResetPasswordResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ResetPasswordResponse"
           },
           "message" : {
             "type" : "string"
@@ -3712,6 +5861,78 @@
           }
         }
       },
+      "ApiResponseWorkspaceMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/WorkspaceMemberResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseWorkspaceProjectResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/WorkspaceProjectResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseWorkspaceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/WorkspaceResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseWorkspaceUsageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/WorkspaceUsageResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "AssignRequest" : {
         "type" : "object",
         "properties" : {
@@ -3726,6 +5947,32 @@
         "type" : "object",
         "properties" : {
           "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AuthConfigResponse" : {
+        "type" : "object",
+        "properties" : {
+          "google_enabled" : {
+            "type" : "boolean"
+          },
+          "password_reset_enabled" : {
+            "type" : "boolean"
+          },
+          "registration_enabled" : {
+            "type" : "boolean"
+          },
+          "workspace_restore_days" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "CancelEmailChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
             "type" : "string"
           }
         }
@@ -3764,11 +6011,77 @@
         },
         "required" : [ "body" ]
       },
+      "ConfirmDeleteAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "token" ]
+      },
+      "ConfirmEmailChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ConfirmEmailRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "token" ]
+      },
+      "ConfirmEmailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ConfirmPasswordResetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "new_password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "new_password", "token" ]
+      },
       "ConnectionTestResponse" : {
         "type" : "object",
         "properties" : {
           "connected" : {
             "type" : "boolean"
+          },
+          "error_code" : {
+            "type" : "string"
+          },
+          "error_message" : {
+            "type" : "string"
+          },
+          "host_key_fingerprint" : {
+            "type" : "string"
+          },
+          "host_key_type" : {
+            "type" : "string"
           }
         }
       },
@@ -3801,6 +6114,87 @@
         },
         "required" : [ "name", "scopes" ]
       },
+      "CreateInvitationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "locale" : {
+            "type" : "string",
+            "maxLength" : 8,
+            "minLength" : 0
+          },
+          "project_roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectRoleAssignment"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "ADMIN|MEMBER"
+          }
+        },
+        "required" : [ "email", "role" ]
+      },
+      "CreateProjectRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "slug" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "CreateStaffRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "project_roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectRoleAssignment"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "ADMIN|MEMBER"
+          },
+          "temporary_password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
+          "username" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "role", "temporary_password", "username" ]
+      },
       "CreateUserRequest" : {
         "type" : "object",
         "properties" : {
@@ -3822,11 +6216,28 @@
           },
           "username" : {
             "type" : "string",
-            "maxLength" : 100,
-            "minLength" : 0
+            "maxLength" : 50,
+            "minLength" : 3,
+            "pattern" : "^[a-z0-9][a-z0-9._-]{2,49}$"
           }
         },
         "required" : [ "password", "role", "username" ]
+      },
+      "CreateWorkspaceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "slug" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
       },
       "CreatedApiKeyResponse" : {
         "type" : "object",
@@ -3836,6 +6247,59 @@
           },
           "token" : {
             "type" : "string"
+          }
+        }
+      },
+      "DefaultLanguageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "language" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DeleteAccountRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        }
+      },
+      "DeleteAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DeletedWorkspaceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "deleted_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "purge_after" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COMPANY", "PERSONAL" ]
           }
         }
       },
@@ -3872,18 +6336,52 @@
         },
         "required" : [ "deployed_at", "service_name" ]
       },
+      "EmailChangePreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "new_email_masked" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EmailConfirmationAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
       "ErrorBody" : {
         "type" : "object",
         "properties" : {
           "code" : {
             "type" : "string"
           },
+          "details" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "message" : {
+            "type" : "string"
+          },
+          "suggestion" : {
             "type" : "string"
           },
           "timestamp" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "workspaces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkspaceRef"
+            }
           }
         }
       },
@@ -3897,6 +6395,26 @@
             "type" : "boolean"
           }
         }
+      },
+      "ForgotPasswordAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ForgotPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email" ]
       },
       "GroupStatusUpdateRequest" : {
         "type" : "object",
@@ -3957,6 +6475,120 @@
           }
         },
         "required" : [ "message" ]
+      },
+      "InvitationPreviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "account_exists" : {
+            "type" : "boolean"
+          },
+          "email_masked" : {
+            "type" : "string"
+          },
+          "expires_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "inviter_username" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ]
+          },
+          "workspace_name" : {
+            "type" : "string"
+          },
+          "workspace_type" : {
+            "type" : "string",
+            "enum" : [ "COMPANY", "PERSONAL" ]
+          }
+        }
+      },
+      "InvitationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "expires_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "invited_by" : {
+            "type" : "string"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "project_roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectRoleAssignment"
+            }
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "EXPIRED", "INVITER_REMOVED" ]
+          }
+        }
+      },
+      "InvitationTokenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "token" ]
+      },
+      "LinkGoogleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "password" ]
+      },
+      "LinkGoogleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "authorize_url" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LinkedIdentityDto" : {
+        "type" : "object",
+        "properties" : {
+          "created_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string"
+          }
+        }
       },
       "LogContextDto" : {
         "type" : "object",
@@ -4052,6 +6684,9 @@
           "author" : {
             "type" : "string"
           },
+          "author_deleted" : {
+            "type" : "boolean"
+          },
           "body" : {
             "type" : "string"
           },
@@ -4082,6 +6717,9 @@
           },
           "assignee" : {
             "type" : "string"
+          },
+          "assignee_deleted" : {
+            "type" : "boolean"
           },
           "count" : {
             "type" : "integer",
@@ -4132,6 +6770,9 @@
           "resolved_by" : {
             "type" : "string"
           },
+          "resolved_by_deleted" : {
+            "type" : "boolean"
+          },
           "severity" : {
             "type" : "string",
             "enum" : [ "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL" ]
@@ -4152,8 +6793,14 @@
           "actor" : {
             "type" : "string"
           },
+          "actor_deleted" : {
+            "type" : "boolean"
+          },
           "assignee" : {
             "type" : "string"
+          },
+          "assignee_deleted" : {
+            "type" : "boolean"
           },
           "created_at" : {
             "type" : "string",
@@ -4308,6 +6955,9 @@
           "email_enabled" : {
             "type" : "boolean"
           },
+          "email_verified" : {
+            "type" : "boolean"
+          },
           "mobile_enabled" : {
             "type" : "boolean"
           },
@@ -4320,11 +6970,17 @@
           "slack_webhook" : {
             "type" : "string"
           },
+          "slack_webhook_unreadable" : {
+            "type" : "boolean"
+          },
           "webhook_enabled" : {
             "type" : "boolean"
           },
           "webhook_url" : {
             "type" : "string"
+          },
+          "webhook_url_unreadable" : {
+            "type" : "boolean"
           }
         }
       },
@@ -4337,6 +6993,9 @@
               "$ref" : "#/components/schemas/AlarmDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4346,11 +7005,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -4364,6 +7023,9 @@
               "$ref" : "#/components/schemas/AnalysisResultDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4373,11 +7035,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -4391,6 +7053,9 @@
               "$ref" : "#/components/schemas/DeploymentDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4400,11 +7065,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -4418,6 +7083,9 @@
               "$ref" : "#/components/schemas/LogEntryDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4427,11 +7095,11 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           }
         }
@@ -4445,6 +7113,9 @@
               "$ref" : "#/components/schemas/LogGroupDto"
             }
           },
+          "has_next" : {
+            "type" : "boolean"
+          },
           "page" : {
             "type" : "integer",
             "format" : "int32"
@@ -4454,12 +7125,20 @@
             "format" : "int32"
           },
           "total_elements" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "total_pages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
+          }
+        }
+      },
+      "PasswordSetupAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
           }
         }
       },
@@ -4467,6 +7146,18 @@
         "type" : "object",
         "properties" : {
           "email" : {
+            "type" : "string"
+          },
+          "email_pending" : {
+            "type" : "string"
+          },
+          "email_verified" : {
+            "type" : "boolean"
+          },
+          "has_password" : {
+            "type" : "boolean"
+          },
+          "locale" : {
             "type" : "string"
           },
           "role" : {
@@ -4483,9 +7174,21 @@
           "email" : {
             "type" : "string"
           },
+          "email_pending" : {
+            "type" : "string"
+          },
+          "email_verified" : {
+            "type" : "boolean"
+          },
           "expires_at" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "has_password" : {
+            "type" : "boolean"
+          },
+          "locale" : {
+            "type" : "string"
           },
           "role" : {
             "type" : "string"
@@ -4498,6 +7201,180 @@
           }
         }
       },
+      "ProjectRoleAssignment" : {
+        "type" : "object",
+        "properties" : {
+          "project_id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "role" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "EDITOR|VIEWER"
+          }
+        },
+        "required" : [ "project_id", "role" ]
+      },
+      "QuotaLimitsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "daily_lines" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "members" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "projects" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "sources" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }
+      },
+      "QuotaLimitsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "daily_lines" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "members" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "projects" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sources" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "QuotasRequest" : {
+        "type" : "object",
+        "properties" : {
+          "company" : {
+            "$ref" : "#/components/schemas/QuotaLimitsRequest"
+          },
+          "personal" : {
+            "$ref" : "#/components/schemas/QuotaLimitsRequest"
+          }
+        }
+      },
+      "QuotasResponse" : {
+        "type" : "object",
+        "properties" : {
+          "company" : {
+            "$ref" : "#/components/schemas/QuotaLimitsResponse"
+          },
+          "personal" : {
+            "$ref" : "#/components/schemas/QuotaLimitsResponse"
+          }
+        }
+      },
+      "RegisterInvitedRequest" : {
+        "type" : "object",
+        "properties" : {
+          "locale" : {
+            "type" : "string",
+            "maxLength" : 8,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
+          "username" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "password", "token", "username" ]
+      },
+      "RegisterRequest" : {
+        "type" : "object",
+        "properties" : {
+          "account_type" : {
+            "type" : "string",
+            "enum" : [ "COMPANY", "PERSONAL" ]
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "locale" : {
+            "type" : "string",
+            "maxLength" : 8,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "username" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "workspace_name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "account_type", "email", "password", "username" ]
+      },
+      "RegistrationAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ResendVerificationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email" ]
+      },
+      "ResetMemberPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "temporary_password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "temporary_password" ]
+      },
       "ResetPasswordRequest" : {
         "type" : "object",
         "properties" : {
@@ -4508,6 +7385,14 @@
           }
         },
         "required" : [ "password" ]
+      },
+      "ResetPasswordResponse" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          }
+        }
       },
       "SlackTestRequest" : {
         "type" : "object",
@@ -4532,6 +7417,9 @@
           "log_retention_days" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "quotas" : {
+            "$ref" : "#/components/schemas/QuotasResponse"
           }
         }
       },
@@ -4547,6 +7435,33 @@
           },
           "token" : {
             "type" : "string"
+          }
+        }
+      },
+      "TransferOwnershipRequest" : {
+        "type" : "object",
+        "properties" : {
+          "user_id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "user_id" ]
+      },
+      "UpdateMemberRequest" : {
+        "type" : "object",
+        "properties" : {
+          "project_roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectRoleAssignment"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "role" : {
+            "type" : "string",
+            "pattern" : "ADMIN|MEMBER"
           }
         }
       },
@@ -4583,15 +7498,44 @@
       "UpdateProfileRequest" : {
         "type" : "object",
         "properties" : {
+          "current_password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
           "email" : {
-            "type" : "string"
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "locale" : {
+            "type" : "string",
+            "maxLength" : 8,
+            "minLength" : 0
           },
           "username" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 100,
+            "minLength" : 0
           }
-        },
-        "required" : [ "username" ]
+        }
+      },
+      "UpdateProjectRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : ".*\\S.*"
+          },
+          "slug" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }
       },
       "UpdateRoleRequest" : {
         "type" : "object",
@@ -4620,9 +7564,41 @@
             "format" : "int32",
             "maximum" : 3650,
             "minimum" : 0
+          },
+          "quotas" : {
+            "$ref" : "#/components/schemas/QuotasRequest"
           }
         },
         "required" : [ "default_engine", "language", "log_retention_days" ]
+      },
+      "UpdateWorkspaceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : ".*\\S.*"
+          },
+          "slug" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }
+      },
+      "Usage" : {
+        "type" : "object",
+        "properties" : {
+          "limit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "used" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
       },
       "UserResponse" : {
         "type" : "object",
@@ -4649,11 +7625,153 @@
           }
         }
       },
+      "VerifyEmailRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          },
+          "token" : {
+            "type" : "string",
+            "maxLength" : 256,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "password", "token" ]
+      },
       "WebhookTestRequest" : {
         "type" : "object",
         "properties" : {
           "webhook_url" : {
             "type" : "string"
+          }
+        }
+      },
+      "WorkspaceMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "joined_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "managed" : {
+            "type" : "boolean"
+          },
+          "must_change_password" : {
+            "type" : "boolean"
+          },
+          "pending_email" : {
+            "type" : "string"
+          },
+          "project_roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProjectRoleAssignment"
+            }
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ]
+          },
+          "user_id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "WorkspaceProjectResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        }
+      },
+      "WorkspaceRef" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        }
+      },
+      "WorkspaceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "allow_host_sources" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "managed" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "projects" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkspaceProjectResponse"
+            }
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ]
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COMPANY", "PERSONAL" ]
+          }
+        }
+      },
+      "WorkspaceUsageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "daily_lines" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "members" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "projects" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "resets_at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sources" : {
+            "$ref" : "#/components/schemas/Usage"
+          },
+          "unlimited" : {
+            "type" : "boolean"
           }
         }
       }

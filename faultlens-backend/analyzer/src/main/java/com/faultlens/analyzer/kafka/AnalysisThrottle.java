@@ -7,7 +7,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * At most one automatic analysis per log group per hour, across all instances.
+ * At most one automatic analysis per project and log group per hour, across all instances.
  *
  * <p>The database check in {@link LogErrorConsumer} ("analysed in the last hour?") is a
  * check-then-act: two consumers handling errors of the same group at the same time both pass it
@@ -26,12 +26,15 @@ public class AnalysisThrottle {
     /**
      * True if this caller may analyse the group now (and claims the window).
      */
-    public boolean tryAcquire(Long groupId) {
+    public boolean tryAcquire(long projectId, Long groupId) {
         if (groupId == null) {
+            // Without a group there is nothing to deduplicate on; a shared key would mute unrelated
+            // events of the whole project.
             return true;
         }
         try {
-            return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(KEY_PREFIX + groupId, "1", WINDOW));
+            return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(
+                    KEY_PREFIX + "project:" + projectId + ":group:" + groupId, "1", WINDOW));
         } catch (RuntimeException ex) {
             log.warn("Analysis throttle unavailable (Redis); relying on the database check", ex);
             return true;

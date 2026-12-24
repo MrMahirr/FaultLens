@@ -8,18 +8,16 @@ import com.faultlens.api.repository.AlarmRepository;
 import com.faultlens.common.dto.PagedResponse;
 import com.faultlens.common.exception.FaultLensException;
 import com.faultlens.common.exception.ResourceNotFoundException;
-import jakarta.persistence.criteria.Predicate;
+import com.faultlens.common.tenant.TenantContext;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import com.faultlens.common.enums.Severity;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +32,7 @@ public class AlarmService {
      * Lists alarms newest first, optionally filtered by status and severity.
      */
     public PagedResponse<AlarmDto> list(AlarmStatus status, String severity, int page, int size) {
-        Page<Alarm> result = alarmRepository.findAll(filter(status, severity),
+        Page<Alarm> result = alarmRepository.search(TenantContext.requireProjectId(), status, parseSeverity(severity),
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "triggeredAt")));
         return PagedResponse.<AlarmDto>builder()
                 .content(result.getContent().stream().map(this::mapToDto).toList())
@@ -42,6 +40,7 @@ public class AlarmService {
                 .size(result.getSize())
                 .totalElements(result.getTotalElements())
                 .totalPages(result.getTotalPages())
+                .hasNext(result.hasNext())
                 .build();
     }
 
@@ -49,11 +48,12 @@ public class AlarmService {
      * Counts alarms per state, independent of list pagination.
      */
     public AlarmStatsDto stats() {
+        long projectId = TenantContext.requireProjectId();
         return new AlarmStatsDto(
-                alarmRepository.countByStatus(AlarmStatus.ACTIVE),
-                alarmRepository.countByStatus(AlarmStatus.ACKNOWLEDGED),
-                alarmRepository.countByStatus(AlarmStatus.RESOLVED),
-                alarmRepository.countByStatusInAndSeverity(
+                alarmRepository.countByProjectIdAndStatus(projectId, AlarmStatus.ACTIVE),
+                alarmRepository.countByProjectIdAndStatus(projectId, AlarmStatus.ACKNOWLEDGED),
+                alarmRepository.countByProjectIdAndStatus(projectId, AlarmStatus.RESOLVED),
+                alarmRepository.countByProjectIdAndStatusInAndSeverity(projectId,
                         List.of(AlarmStatus.ACTIVE, AlarmStatus.ACKNOWLEDGED), Severity.CRITICAL));
     }
 
@@ -91,28 +91,26 @@ public class AlarmService {
      */
     @Transactional
     public void deleteAlarm(Long id) {
-        alarmRepository.delete(find(id));
+        if (alarmRepository.deleteByIdAndProjectId(id, TenantContext.requireProjectId()) == 0) {
+            throw notFound(id);
+        }
     }
 
+    /** An alarm of another project is as unknown as one that does not exist. */
     private Alarm find(Long id) {
-        return alarmRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Alarm not found: " + id));
+        return alarmRepository.findByIdAndProjectId(id, TenantContext.requireProjectId())
+                .orElseThrow(() -> notFound(id));
     }
 
-    private static Specification<Alarm> filter(AlarmStatus status, String severity) {
-        return (root, query, cb) -> {
-            List<Predicate> predicates = new ArrayList<>();
-            if (status != null) {
-                predicates.add(cb.equal(root.get("status"), status));
-            }
-            if (severity != null && !severity.isBlank()) {
-                predicates.add(cb.equal(root.get("severity"), parseSeverity(severity)));
-            }
-            return cb.and(predicates.toArray(Predicate[]::new));
-        };
+    private static ResourceNotFoundException notFound(Long id) {
+        return new ResourceNotFoundException("Alarm not found: " + id);
     }
 
+    /** Null for "any". */
     private static Severity parseSeverity(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         try {
             return Severity.valueOf(value.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
@@ -130,6 +128,7 @@ public class AlarmService {
                 .alarmRuleId(alarm.getAlarmRuleId())
                 .status(alarm.getStatus())
                 .message(alarm.getMessage())
+                .messageEn(alarm.getMessageEn())
                 .triggeredAt(alarm.getTriggeredAt())
                 .resolvedAt(alarm.getResolvedAt())
                 .build();

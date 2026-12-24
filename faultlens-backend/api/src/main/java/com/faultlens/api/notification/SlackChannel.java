@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 /** Each opted-in user's Slack incoming webhook. */
 @Component
 @RequiredArgsConstructor
-public class SlackChannel implements NotificationChannel {
+public class SlackChannel implements PersonalChannel {
     private final SlackNotificationService slack;
 
     @Override
@@ -26,6 +26,6 @@ public class SlackChannel implements NotificationChannel {
     @Override
     public boolean send(Notification notification, Recipient recipient) {
         return slack.sendNotification(recipient.settings().getSlackWebhook(),
-                notification.title() + "\n" + notification.message());
+                notification.title().in(recipient.locale()) + "\n" + notification.message().in(recipient.locale()));
     }
 }

@@ -17,6 +17,9 @@
 /out/
 /build
 /coverage
+/playwright-report/
+/test-results/
+/e2e/help/.out/
 *.tsbuildinfo
 
 # ====================================================================

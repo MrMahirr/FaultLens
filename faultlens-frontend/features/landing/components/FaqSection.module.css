@@ -1,0 +1,84 @@
+.list {
+  border-top: 1px solid var(--line);
+}
+
+.item {
+  border-bottom: 1px solid var(--line);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 44px;
+  padding: 20px 0;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-gabarito), var(--font);
+  font-size: clamp(19px, 2vw, 22px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--fg);
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  color: var(--fg-2);
+}
+
+.icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  color: var(--fg-3);
+}
+
+.icon::before,
+.icon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+
+/* Vertical bar rotates flat and fades out when open, turning + into −. */
+.icon::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.item[open] .icon {
+  color: var(--fg);
+}
+
+.item[open] .icon::after {
+  transform: translate(-50%, -50%) rotate(0deg);
+  opacity: 0;
+}
+
+.answer {
+  margin: 0;
+  padding-bottom: 24px;
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 62ch;
+  color: var(--fg-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-motion="off"])) .icon::after {
+    transition:
+      transform var(--t-2) var(--ease),
+      opacity var(--t-2) var(--ease);
+  }
+}

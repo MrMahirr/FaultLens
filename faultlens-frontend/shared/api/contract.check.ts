@@ -41,6 +41,20 @@ import type {
   AlarmStats,
   AlarmStatus,
 } from "@/features/alarms/types/alarm.types";
+import type {
+  CreateInvitationInput,
+  CreateStaffInput,
+  Invitation,
+  InvitationPreview,
+  InvitationStatus,
+  InvitationTokenInput,
+  ProjectRoleAssignment,
+  RegisterInvitedInput,
+  ResetMemberPasswordInput,
+  TransferOwnershipInput,
+  UpdateMemberInput,
+  WorkspaceMember,
+} from "@/features/members/types/member.types";
 import type { AnalysisResultDto } from "@/features/analyses/types/analysis.types";
 import type {
   ApiKey,
@@ -48,15 +62,44 @@ import type {
   CreatedApiKey,
 } from "@/features/apiKeys/types/apiKey.types";
 import type { DeploymentDto } from "@/features/deployments/types/deployment.types";
-import type { LogSourceDto } from "@/features/sources/types/source.types";
+import type { ConnectionTestResponse, LogSourceDto } from "@/features/sources/types/source.types";
 import type { CreateUserInput, ManagedUser } from "@/features/users/types/user.types";
 import type { Role } from "@/features/auth/hooks/useCan";
 import type {
+  AuthConfigResponse,
+  CancelEmailChangeResponse,
   ChangePasswordRequest,
+  EmailChangePreviewResponse,
+  ForgotPasswordAcceptedResponse,
+  ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
+  RegisterRequest,
+  RegistrationAcceptedResponse,
+  ResendVerificationRequest,
+  ResetPasswordRequest,
+  ResetPasswordResponse,
+  VerifyEmailRequest,
 } from "@/features/auth/api/authApi";
-import type { SystemSettingsDto } from "@/features/settings/api/useSystemSettings";
+import type { DefaultLanguageDto } from "@/features/settings/api/useDefaultLanguage";
+import type {
+  NotificationSettingsResponseDto,
+  NotificationState,
+} from "@/features/settings/hooks/useNotificationSettings";
+import type { SystemSettingsDto } from "@/features/platform/api/usePlatformSettings";
+import type {
+  CreateProjectInput,
+  CreateWorkspaceInput,
+  DeletedWorkspace,
+  UpdateProjectInput,
+  UpdateWorkspaceInput,
+  Workspace,
+  WorkspaceProject,
+  WorkspaceRole,
+  WorkspaceType,
+  WorkspaceUsage,
+  UsageMeter,
+} from "@/features/workspaces/types/workspace.types";
 
 /* ── Helpers ───────────────────────────────────────────────── */
 
@@ -92,6 +135,7 @@ export type FieldChecks = [
   // Error envelope (every operation's `default` response): getApiErrorCode reads error.code.
   Expect<SameKeys<ApiError, "ErrorEnvelope">>,
   Expect<SameKeys<ApiError["error"], "ErrorBody">>,
+  Expect<SameKeys<NonNullable<ApiError["error"]["workspaces"]>[number], "WorkspaceRef">>,
   // Logs
   Expect<SameKeys<LogEntryDto, "LogEntryDto">>,
   Expect<SameKeys<LogGroupDto, "LogGroupDto">>,
@@ -110,17 +154,52 @@ export type FieldChecks = [
   Expect<SameKeys<AnalysisResultDto, "AnalysisResultDto">>,
   Expect<SameKeys<DeploymentDto, "DeploymentDto">>,
   Expect<SameKeys<LogSourceDto, "LogSourceDto">>,
+  Expect<SameKeys<ConnectionTestResponse, "ConnectionTestResponse">>,
   // API keys
   Expect<SameKeys<ApiKey, "ApiKeyResponse">>,
   Expect<SameKeys<CreateApiKeyInput, "CreateApiKeyRequest">>,
   Expect<SameKeys<CreatedApiKey, "CreatedApiKeyResponse">>,
-  // Users, auth, settings
+  // Users, auth, settings, workspaces
   Expect<SameKeys<ManagedUser, "UserResponse">>,
   Expect<SameKeys<CreateUserInput, "CreateUserRequest">>,
   Expect<SameKeys<LoginRequest, "LoginRequest">>,
   Expect<SameKeys<LoginResponse, "TokenResponse">>,
   Expect<SameKeys<ChangePasswordRequest, "ChangePasswordRequest">>,
+  Expect<SameKeys<AuthConfigResponse, "AuthConfigResponse">>,
+  Expect<SameKeys<RegisterRequest, "RegisterRequest">>,
+  Expect<SameKeys<RegistrationAcceptedResponse, "RegistrationAcceptedResponse">>,
+  Expect<SameKeys<VerifyEmailRequest, "VerifyEmailRequest">>,
+  Expect<SameKeys<ResendVerificationRequest, "ResendVerificationRequest">>,
+  Expect<SameKeys<ForgotPasswordRequest, "ForgotPasswordRequest">>,
+  Expect<SameKeys<ForgotPasswordAcceptedResponse, "ForgotPasswordAcceptedResponse">>,
+  Expect<SameKeys<ResetPasswordRequest, "ConfirmPasswordResetRequest">>,
+  Expect<SameKeys<ResetPasswordResponse, "ResetPasswordResponse">>,
+  Expect<SameKeys<EmailChangePreviewResponse, "EmailChangePreviewResponse">>,
+  Expect<SameKeys<CancelEmailChangeResponse, "CancelEmailChangeResponse">>,
   Expect<SameKeys<SystemSettingsDto, "SystemSettingsResponse">>,
+  Expect<SameKeys<Workspace, "WorkspaceResponse">>,
+  Expect<SameKeys<DeletedWorkspace, "DeletedWorkspaceResponse">>,
+  Expect<SameKeys<WorkspaceProject, "WorkspaceProjectResponse">>,
+  Expect<SameKeys<WorkspaceUsage, "WorkspaceUsageResponse">>,
+  Expect<SameKeys<UsageMeter, "Usage">>,
+  Expect<SameKeys<CreateWorkspaceInput, "CreateWorkspaceRequest">>,
+  Expect<SameKeys<UpdateWorkspaceInput, "UpdateWorkspaceRequest">>,
+  Expect<SameKeys<CreateProjectInput, "CreateProjectRequest">>,
+  Expect<SameKeys<UpdateProjectInput, "UpdateProjectRequest">>,
+  Expect<SameKeys<DefaultLanguageDto, "DefaultLanguageResponse">>,
+  Expect<SameKeys<NotificationSettingsResponseDto, "NotificationSettingsResponse">>,
+  Expect<SameKeys<NotificationState, "UpdateNotificationRequest">>,
+  Expect<SameKeys<WorkspaceMember, "WorkspaceMemberResponse">>,
+  Expect<SameKeys<ProjectRoleAssignment, "ProjectRoleAssignment">>,
+  Expect<SameKeys<CreateStaffInput, "CreateStaffRequest">>,
+  Expect<SameKeys<UpdateMemberInput, "UpdateMemberRequest">>,
+  Expect<SameKeys<ResetMemberPasswordInput, "ResetMemberPasswordRequest">>,
+  Expect<SameKeys<TransferOwnershipInput, "TransferOwnershipRequest">>,
+  Expect<SameKeys<Invitation, "InvitationResponse">>,
+  Expect<SameKeys<CreateInvitationInput, "CreateInvitationRequest">>,
+  Expect<SameKeys<InvitationTokenInput, "InvitationTokenRequest">>,
+  Expect<SameKeys<InvitationPreview, "InvitationPreviewResponse">>,
+  Expect<SameKeys<RegisterInvitedInput, "RegisterInvitedRequest">>,
 ];
 
 /* ── Enum values ───────────────────────────────────────────── */
@@ -134,6 +213,13 @@ export type EnumChecks = [
   Expect<SameValues<`${LogGroupEventType}`, ApiField<"LogGroupEventDto", "type">>>,
   Expect<SameValues<`${AlarmRuleType}`, ApiField<"AlarmRuleResponse", "type">>>,
   Expect<SameValues<`${AlarmChannel}`, Item<ApiField<"AlarmRuleResponse", "channels">>>>,
+  Expect<SameValues<WorkspaceType, ApiField<"WorkspaceResponse", "type">>>,
+  Expect<SameValues<WorkspaceType, ApiField<"DeletedWorkspaceResponse", "type">>>,
+  Expect<SameValues<WorkspaceRole, ApiField<"WorkspaceResponse", "role">>>,
+  Expect<SameValues<WorkspaceRole, ApiField<"WorkspaceMemberResponse", "role">>>,
+  Expect<SameValues<WorkspaceRole, ApiField<"InvitationResponse", "role">>>,
+  Expect<SameValues<InvitationStatus, ApiField<"InvitationResponse", "status">>>,
+  Expect<SameValues<WorkspaceType, ApiField<"InvitationPreviewResponse", "workspaceType">>>,
 ];
 
 /**

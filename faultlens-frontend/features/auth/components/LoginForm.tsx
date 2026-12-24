@@ -1,22 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { motion } from "framer-motion";
 import { AlertTriangle, LogIn } from "lucide-react";
 import { Input } from "@/shared/components/ui/Input";
 import { PasswordInput } from "@/shared/components/ui/PasswordInput";
 import { Button } from "@/shared/components/ui/Button";
 import { useValidationMessage } from "@/shared/hooks/useValidationMessage";
+import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
+import { useAuthConfig } from "@/features/auth/api/useAuthConfig";
 import { useLoginMutation } from "@/features/auth/api/useAuthMutation";
+import { AuthDivider } from "@/features/auth/components/AuthDivider";
+import { GoogleButton } from "@/features/auth/components/GoogleButton";
+import { afterSignInPath } from "@/features/auth/lib/pendingInvite";
 
 /* ── Validation Schema (messages are "validation" keys) ────── */
 
 const loginSchema = z.object({
-  username: z.string().min(1, "usernameRequired"),
+  username: z.string().trim().min(1, "identifierRequired"),
   password: z.string().min(6, "passwordMin6"),
 });
 
@@ -31,8 +38,10 @@ const LOCK_SECONDS = 30;
 function LoginForm() {
   const t = useTranslations("auth.login");
   const v = useValidationMessage();
+  const motionAllowed = useMotionAllowed();
   const router = useRouter();
   const loginMutation = useLoginMutation();
+  const { data: authConfig } = useAuthConfig();
   const [failures, setFailures] = useState(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -66,7 +75,9 @@ function LoginForm() {
     if (locked) return;
     loginMutation.mutate(data, {
       onSuccess: (response) => {
-        router.push(response.mustChangePassword ? "/change-password" : "/dashboard");
+        router.push(
+          response.mustChangePassword ? "/change-password" : afterSignInPath("/dashboard"),
+        );
       },
       onError: () => {
         const next = failures + 1;
@@ -112,6 +123,15 @@ function LoginForm() {
         </div>
       )}
 
+      {loginMutation.isError && !locked && (
+        <p className="xs t3">
+          {t("newHere")}{" "}
+          <Link href="/verify-email" className="link">
+            {t("resendLink")}
+          </Link>
+        </p>
+      )}
+
       <Button
         type="submit"
         variant="primary"
@@ -124,7 +144,36 @@ function LoginForm() {
         {t("submit")}
       </Button>
 
-      <p className="xs t3 text-center">{t("forgot")}</p>
+      {authConfig?.googleEnabled && (
+        <motion.div
+          className="stack gap-3"
+          initial={motionAllowed ? { opacity: 0, y: 4 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={motionAllowed ? { duration: 0.18, ease: [0.2, 0, 0, 1] } : { duration: 0 }}
+        >
+          <AuthDivider />
+          <GoogleButton disabled={loginMutation.isPending} />
+        </motion.div>
+      )}
+
+      <p className="xs t3 text-center">
+        {authConfig?.passwordResetEnabled ? (
+          <Link href="/forgot-password" className="link">
+            {t("forgotLink")}
+          </Link>
+        ) : (
+          t("forgot")
+        )}
+      </p>
+
+      {authConfig?.registrationEnabled && (
+        <p className="xs t3 text-center pt-2 border-t border-[var(--line)]">
+          {t("noAccount")}{" "}
+          <Link href="/register" className="link">
+            {t("registerLink")}
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

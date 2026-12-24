@@ -1,16 +1,5 @@
 {
   "settings": {
-    "title": "Settings",
-    "subtitle": "Your personal preferences and the system configuration.",
-    "sections": "Settings sections",
-    "tabs": {
-      "appearance": "Appearance",
-      "account": "Account",
-      "notifications": "Notifications",
-      "system": "System",
-      "users": "Users",
-      "apiKeys": "API keys"
-    },
     "unsaved": "You have unsaved changes",
     "discard": "Discard",
     "saveChanges": "Save changes",
@@ -18,12 +7,6 @@
       "title": "Appearance",
       "subtitle": "Theme, language and motion preferences are stored in this browser.",
       "theme": "Theme",
-      "themes": {
-        "system": "System",
-        "dark": "Dark",
-        "light": "Light"
-      },
-      "systemResolved": "Currently: {theme}",
       "language": "Interface language",
       "languageHint": "Your choice applies to you only; admins set the system default.",
       "motion": "Animations",
@@ -33,14 +16,46 @@
     },
     "account": {
       "title": "Account",
-      "subtitle": "Your profile and password.",
+      "subtitle": "Your profile, language preference, security settings and account controls.",
       "profile": "Personal details",
       "username": "Username",
       "email": "Email address",
+      "emailVerified": "Verified",
+      "emailUnverified": "Unverified",
+      "emailUnverifiedHint": "Self-service password reset links are only sent to verified e-mail addresses.",
+      "sendVerificationEmail": "Send verification e-mail",
+      "sendingVerification": "Sending…",
+      "verificationSent": "Verification e-mail sent. Check your inbox.",
+      "verificationDisabled": "E-mail delivery is not configured on this server.",
+      "verificationRateLimited": "Too many verification e-mails requested. Please try again later.",
+      "verificationFailed": "Could not send the verification e-mail.",
+      "emailChangePassword": "Current password",
+      "emailChangePasswordHint": "Enter your current password to change your e-mail address. Your current address stays active until the new one is verified.",
+      "emailChangePasswordRequired": "Current password is required to change your e-mail address.",
+      "emailChangeInvalidPassword": "The current password is incorrect.",
+      "emailChangeLocked": "Too many incorrect password attempts. Please try again later.",
+      "emailChangePasswordless": "Set a password before changing your e-mail address.",
+      "emailChangePasswordlessLink": "Set a password",
+      "emailChangeRequested": "Verification link sent to {email}.",
+      "emailPendingMessage": "A verification link was sent to {email}; your current address stays active until confirmed.",
+      "emailPendingCancel": "Cancel",
+      "emailPendingCancelled": "Pending e-mail change cancelled.",
+      "emailPendingCancelFailed": "Could not cancel the pending e-mail change.",
+      "emailTaken": "This e-mail address is already used by another account.",
+      "usernameTaken": "This username is already taken.",
+      "usernameReserved": "This username is reserved for the system.",
+      "usernameInvalid": "Use 3–50 characters, starting with a lowercase letter or digit (a-z, 0-9, ., _, -).",
       "saveProfile": "Save details",
       "profileSaved": "Profile saved.",
       "profileFailed": "The profile could not be updated.",
-      "security": "Security",
+      "language": {
+        "title": "Language preference",
+        "subtitle": "Used for the interface and account e-mails.",
+        "label": "Language",
+        "saved": "Language preference updated.",
+        "failed": "Could not save your language preference."
+      },
+      "security": "Password",
       "currentPassword": "Current password",
       "newPassword": "New password",
       "confirmPassword": "New password (again)",
@@ -48,7 +63,96 @@
       "passwordMismatch": "The passwords do not match",
       "savePassword": "Update password",
       "passwordSaved": "Password updated.",
-      "passwordFailed": "The password could not be changed."
+      "passwordFailed": "The password could not be changed.",
+      "passwordSetup": {
+        "description": "This account was created with an external sign-in provider and has no local password yet. Setting a password lets you sign in with e-mail, change your e-mail address, or disconnect Google.",
+        "button": "Set a password",
+        "sending": "Sending…",
+        "sent": "A password setup link was sent to your e-mail. Check your inbox.",
+        "alreadySet": "A password is already set on this account.",
+        "rateLimited": "Too many attempts. Please try again later.",
+        "rateLimitedRetryAfter": "Too many attempts. Try again in {seconds} s.",
+        "disabled": "Password setup e-mails are disabled on this server.",
+        "emailNotVerified": "A verified e-mail address is required to set a password.",
+        "failed": "Could not send the password setup link."
+      },
+      "identities": {
+        "title": "Connected accounts",
+        "subtitle": "External sign-in providers linked to your account.",
+        "google": "Google",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "connectGoogle": "Connect Google",
+        "disconnect": "Disconnect",
+        "googleDisabled": "Google sign-in is not enabled on this server.",
+        "loadFailed": "Could not load connected accounts.",
+        "linkedToast": "Your Google account is now connected.",
+        "unlinkedToast": "Google account disconnected.",
+        "unlinkTitle": "Disconnect Google?",
+        "unlinkDescription": "You will no longer be able to sign in with Google, but you can keep signing in with your username/e-mail and password.",
+        "unlinkConfirm": "Disconnect",
+        "unlinkPasswordRequired": "Set a password before disconnecting Google.",
+        "unlinkPasswordRequiredLink": "Set a password",
+        "unlinkFailed": "Could not disconnect Google.",
+        "linkModal": {
+          "title": "Connect your Google account",
+          "description": "Verify your current password to continue; you will then be redirected to Google to approve the connection.",
+          "passwordLabel": "Current password",
+          "submit": "Continue",
+          "redirecting": "Redirecting to Google…",
+          "wrongPassword": "Incorrect password. Please try again.",
+          "locked": "Too many incorrect attempts. Please try again later.",
+          "lockedRetryAfter": "Too many incorrect attempts. Try again in {seconds} s.",
+          "alreadyLinked": "A Google account is already linked to your account.",
+          "managed": "Company-managed accounts cannot connect Google.",
+          "disabled": "Google sign-in is disabled on this server.",
+          "failed": "Could not start the Google connection."
+        }
+      },
+      "sessions": {
+        "title": "Sessions",
+        "subtitle": "End every active session across all browsers and devices.",
+        "description": "This signs you out on every other device as well as this one.",
+        "revokeAll": "Sign out everywhere",
+        "confirmTitle": "Sign out everywhere?",
+        "confirmDescription": "Every device — including this one — will be signed out and you will need to sign in again.",
+        "confirmButton": "Sign out everywhere",
+        "failed": "Could not revoke sessions. Please try again."
+      },
+      "dangerZone": {
+        "title": "Danger zone",
+        "subtitle": "Permanent, irreversible account actions.",
+        "deleteTitle": "Delete account",
+        "deleteDescription": "Your account is anonymized, all sessions and connected identities are removed, and workspaces where you are the only member are deleted too. This cannot be undone.",
+        "deleteButton": "Delete account",
+        "modal": {
+          "title": "Permanently delete your account",
+          "description": "This cannot be undone. Workspaces where you are the only member and their projects become inaccessible; past comments and events will appear as “Deleted user”.",
+          "usernameLabel": "Type your username to confirm: {username}",
+          "usernamePlaceholder": "{username}",
+          "passwordLabel": "Current password",
+          "passwordlessNote": "Because your account has no local password, continuing will send a single-use confirmation link to your verified e-mail address.",
+          "confirmButton": "Permanently delete account",
+          "confirmPasswordlessButton": "Send confirmation link",
+          "confirmationSentTitle": "Confirmation link sent to your e-mail",
+          "confirmationSentDescription": "Your account will not be deleted until you open the link in the e-mail and confirm. The link expires in 30 minutes.",
+          "wrongPassword": "Incorrect password. Please try again.",
+          "managed": "This account is managed by your company. Ask your workspace administrator to remove it.",
+          "ownershipRequiredTitle": "Transfer workspace ownership first",
+          "ownershipRequiredDescription": "You are the sole owner of the following workspaces that have other members. Transfer ownership to another member before deleting your account:",
+          "workspaceSettingsLink": "Open settings",
+          "locked": "Too many incorrect attempts. Please try again later.",
+          "lockedRetryAfter": "Too many incorrect attempts. Try again in {seconds} s.",
+          "emailNotVerified": "A verified e-mail address is required to send a deletion confirmation link.",
+          "emailDisabled": "E-mail delivery is not configured on this server.",
+          "failed": "Account deletion could not be completed. Please try again.",
+          "defaultWorkspaceOwner": "You own your default workspace and it has no other member. Add a member and hand the ownership over before deleting your account.",
+          "lastPlatformAdmin": "This account is the platform's last administrator. Grant platform admin rights to another user before deleting it.",
+          "superOwnerProtected": "A super owner cannot delete their own account."
+        }
+      },
+      "emailChangeRateLimited": "Too many e-mail change attempts. Please try again later.",
+      "emailChangeRateLimitedRetryAfter": "Too many e-mail change attempts. Try again in {seconds} s."
     },
     "notifications": {
       "title": "Notification preferences",
@@ -62,6 +166,7 @@
         "noSmtp": "SMTP is not configured on the server, so no emails are sent. Ask your admin to set <code>SMTP_HOST</code> and the related settings.",
         "target": "Alarms are sent to <b>{email}</b>.",
         "noAddress": "Your profile has no email address. <link>Add one in account settings</link>.",
+        "unverified": "Alarms are not sent to <b>{email}</b> because it is not verified. <link>Verify it in account settings</link>.",
         "test": "Send test email",
         "testSent": "Test email sent.",
         "testFailed": "The email could not be sent."
@@ -71,6 +176,7 @@
         "description": "Posts errors and warnings to the chosen channel as they happen.",
         "url": "Slack webhook URL",
         "urlHint": "Stored encrypted.",
+        "removeUnreadable": "Remove stored Slack webhook URL",
         "test": "Send test message",
         "testSent": "Test message sent to the Slack channel.",
         "testFailed": "The test message could not be sent."
@@ -80,9 +186,16 @@
         "description": "POSTs alarms as JSON to your own system (https).",
         "url": "Webhook URL",
         "urlHint": "Must be a public https:// address. Body: <code>{body}</code>",
+        "removeUnreadable": "Remove stored webhook URL",
         "test": "Send test request",
         "testSent": "Webhook test request sent.",
         "testFailed": "The webhook request failed."
+      },
+      "unreadable": {
+        "warning": "The stored address can no longer be read; enter it again or remove it.",
+        "remove": "Remove",
+        "removed": "Stored webhook address removed.",
+        "removeFailed": "Could not remove the stored address."
       },
       "push": {
         "title": "Browser notifications",
@@ -95,6 +208,17 @@
       "mobile": {
         "title": "Mobile notifications",
         "description": "Sends push notifications to the mobile app."
+      },
+      "testErrors": {
+        "INVALID_SLACK_WEBHOOK": "Invalid Slack webhook URL. It must look like https://hooks.slack.com/services/…",
+        "SLACK_DELIVERY_FAILED": "The test message could not be sent. Check the webhook URL.",
+        "MAIL_NOT_CONFIGURED": "SMTP is not configured on the server (SMTP_HOST). Ask your administrator.",
+        "EMAIL_MISSING": "Your profile has no email address. Add one in account settings.",
+        "EMAIL_NOT_VERIFIED": "Your email address is not verified yet. Verify it in account settings.",
+        "EMAIL_DELIVERY_FAILED": "The email could not be sent. Check the server's SMTP settings.",
+        "INVALID_WEBHOOK_URL": "The webhook URL must be an https:// address on a public server.",
+        "WEBHOOK_DELIVERY_FAILED": "The webhook request failed (no 2xx answer).",
+        "RATE_LIMITED": "Too many test requests. Try again later."
       },
       "urlRequired": "Enter a webhook URL first."
     },
@@ -118,7 +242,28 @@
       "aiOffSelected": "Although AI is selected, analyses run on the rule-based engine.",
       "aiPrivacy": "With AI selected, error messages and stack traces are sent to OpenAI (USA) for analysis. Logs that may contain personal data can require explicit consent under KVKK/GDPR.",
       "language": "Default language",
-      "languageHint": "Users who have not picked a language see the interface in this one."
+      "languageHint": "Users who have not picked a language see the interface in this one.",
+      "limits": {
+        "title": "Limits per workspace",
+        "hint": "What one workspace may hold, by type. Lowering a limit deletes nothing: what exists stays, and only new additions are refused until usage is below the limit.",
+        "dailyLinesHint": "Every started 4 KB of a log entry counts as one line.",
+        "kinds": {
+          "personal": "Personal workspaces",
+          "company": "Company workspaces"
+        },
+        "fields": {
+          "dailyLines": "Log lines per day",
+          "projects": "Projects",
+          "members": "Members (with open invitations)",
+          "sources": "Sources"
+        },
+        "errors": {
+          "required": "Enter a number.",
+          "whole": "Enter a whole number.",
+          "min": "It must be at least 1.",
+          "max": "This value is too large."
+        }
+      }
     },
     "users": {
       "title": "Users",
@@ -140,7 +285,7 @@
       "resetConfirm": "Reset",
       "delete": "Delete",
       "deleteTitle": "Delete “{user}”?",
-      "deleteDescription": "The user and their notification settings are deleted permanently.",
+      "deleteDescription": "The account is anonymized and all its sessions end. Workspaces where this user is the only member are deleted together with all their projects. If they are the only owner of a workspace that has other members, the deletion is blocked until ownership is handed over.",
       "deleteConfirm": "Delete user",
       "newUser": "New user",
       "username": "Username",
@@ -167,74 +312,10 @@
         "reset": "Password reset; the user changes it at first sign-in.",
         "resetFailed": "The password could not be reset.",
         "deleted": "User deleted.",
-        "deleteFailed": "The user could not be deleted."
+        "deleteFailed": "The user could not be deleted.",
+        "soleOwner": "This user is the only owner of: {workspaces}. Hand the ownership over before deleting.",
+        "superOwnerProtected": "The account of a super owner cannot be changed, reset or deleted by anyone else."
       }
-    },
-    "apiKeys": {
-      "title": "API keys",
-      "subtitle": "Scoped keys for CI and integrations. A key can only call the endpoints of the scopes it was given.",
-      "create": "New key",
-      "empty": "No API keys yet.",
-      "emptyHint": "Create a key with the deployments:write scope to record deployments from CI.",
-      "list": "API keys",
-      "columns": {
-        "name": "Name",
-        "key": "Key",
-        "scopes": "Scopes",
-        "lastUsed": "Last used",
-        "status": "Status",
-        "actions": "Actions"
-      },
-      "never": "Never used",
-      "active": "Active",
-      "revoked": "Revoked",
-      "expired": "Expired",
-      "expires": "Expires {date}",
-      "noExpiry": "No expiry",
-      "revoke": "Revoke",
-      "revokeTitle": "Revoke “{name}”?",
-      "revokeDescription": "CI jobs and integrations using this key start getting 401 right away. This cannot be undone.",
-      "revokeConfirm": "Revoke key",
-      "form": {
-        "title": "New API key",
-        "name": "Name",
-        "namePlaceholder": "e.g. github-actions-prod",
-        "scopes": "Scopes",
-        "expiry": "Validity",
-        "expiryOptions": {
-          "30": "30 days",
-          "90": "90 days",
-          "365": "1 year",
-          "never": "No expiry"
-        },
-        "submit": "Create key",
-        "scopeRequired": "Pick at least one scope",
-        "source": "Source",
-        "sourceHint": "Logs pushed with a logs:ingest key are stored under this HTTP source.",
-        "chooseSource": "Choose an HTTP source",
-        "noHttpSources": "Add an HTTP / OTLP source on the Sources page first.",
-        "sourceRequired": "Pick a source for logs:ingest"
-      },
-      "scopeHelp": {
-        "deployments:write": "Record deployments from CI (POST /deployments)",
-        "logs:ingest": "Send logs from applications (HTTP / OTLP)",
-        "logs:read": "Read logs",
-        "alarms:read": "Read alarms"
-      },
-      "created": {
-        "title": "Key created",
-        "warning": "Copy this key now. For security it is never shown again; if it is lost, revoke it and create a new one.",
-        "copy": "Copy",
-        "copied": "Key copied",
-        "usage": "Usage",
-        "done": "I copied it, close"
-      },
-      "toast": {
-        "createFailed": "The key could not be created.",
-        "revoked": "Key revoked.",
-        "revokeFailed": "The key could not be revoked."
-      },
-      "sourceLabel": "Source: {name}"
     }
   }
 }

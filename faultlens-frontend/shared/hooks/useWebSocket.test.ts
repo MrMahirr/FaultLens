@@ -156,4 +156,35 @@ describe("useWebSocket", () => {
     unmount();
     expect(second.closed).toBe(true);
   });
+
+  it("appends ?project={id} to the socket URL and reconnects when projectId changes", () => {
+    const { rerender } = renderHook(
+      ({ projectId }) => useWebSocket({ url: URL, token: "jwt-abc", projectId }),
+      { initialProps: { projectId: 11 as number | null } },
+    );
+
+    const first = FakeWebSocket.last();
+    expect(first.url).toBe(`${URL}?project=11`);
+    expect(first.protocols).toEqual(["bearer", "jwt-abc"]);
+
+    rerender({ projectId: 22 });
+
+    expect(first.closed).toBe(true);
+    expect(FakeWebSocket.last().url).toBe(`${URL}?project=22`);
+  });
+
+  it("does not connect when projectId is explicitly null", () => {
+    renderHook(() => useWebSocket({ url: URL, token: "t", projectId: null }));
+
+    expect(FakeWebSocket.instances).toHaveLength(0);
+  });
+
+  it("does not retry when the server closes for lost project access (4403)", () => {
+    renderHook(() => useWebSocket({ url: URL, token: "t", projectId: 11 }));
+
+    act(() => FakeWebSocket.last().serverClose(4403));
+    act(() => vi.advanceTimersByTime(60_000));
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
 });

@@ -126,6 +126,25 @@ class KubernetesAdapterTest {
         assertThat(events).extracting(LogEventDto::getMessage).containsExactly("new");
     }
 
+    /** Regression: the old run took the new start for its own and polled on beside it. */
+    @Test
+    void aNewStartDoesNotReviveAStoppedRun() throws Exception {
+        expectPods(pod("orders-1", "orders", "node-a"));
+        expectLog("orders-1", Instant.EPOCH.toString(), T1 + " first\n");
+        expectLog("orders-1", T1, T1 + " first\n");
+        start(source(null));
+        await().atMost(WAIT).until(() -> !events.isEmpty());
+        Thread old = streamer;
+        adapter.stopStreaming("7");
+        start(source(Instant.parse(T1)));
+
+        old.join(TimeUnit.SECONDS.toMillis(5));
+
+        assertThat(old.isAlive()).isFalse();
+        Thread.sleep(1500);
+        assertThat(streamer.isAlive()).as("the old run's cleanup did not end the new one").isTrue();
+    }
+
     @Test
     void newLinesFiltersByTimestampAndKeepsLinesWithoutOne() {
         Instant since = Instant.parse(T1);

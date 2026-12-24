@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="supported-color-schemes" content="light dark" />
+  <title>FaultLens — Yeni e-posta adresinizi onaylayın</title>
+  <style>
+    :root { color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) {
+      .fl-bg { background-color: #0b0f17 !important; }
+      .fl-card { background-color: #131924 !important; border-color: #243044 !important; }
+      .fl-border { border-color: #243044 !important; }
+      .fl-text { color: #e5e7eb !important; }
+      .fl-muted { color: #9ca3af !important; }
+      .fl-code-box { background-color: #0d121b !important; border-color: #243044 !important; color: #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="fl-bg" style="margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;-webkit-font-smoothing:antialiased;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
+    FaultLens hesabınız için yeni e-posta adresinizi onaylayın. Bağlantı 24 saat geçerlidir.
+  </div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fl-bg" style="background-color:#f4f5f7;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fl-card" style="max-width:560px;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
+          <tr>
+            <td class="fl-border" style="padding:20px 28px;border-bottom:1px solid #e5e7eb;">
+              <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#2563eb;">FaultLens</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <h1 class="fl-text" style="margin:0 0 12px 0;font-size:20px;line-height:1.35;font-weight:600;color:#111827;">Yeni e-posta adresinizi onaylayın</h1>
+              <p class="fl-text" style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#374151;">
+                Merhaba <strong th:text="${username}">kullanici</strong>,
+              </p>
+              <p class="fl-text" style="margin:0 0 24px 0;font-size:14px;line-height:1.6;color:#374151;">
+                Bu adresi FaultLens hesabınızın yeni e-posta adresi olarak onaylamak için aşağıdaki düğmeye tıklayın. Siz onaylayana kadar önceki adresiniz etkin kalmaya devam eder.
+              </p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;">
+                <tr>
+                  <td align="center" style="border-radius:8px;background-color:#2563eb;">
+                    <a th:href="${link}" href="#" style="display:inline-block;padding:12px 24px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">Yeni e-postayı onayla</a>
+                  </td>
+                </tr>
+              </table>
+              <p class="fl-muted" style="margin:0 0 8px 0;font-size:12px;line-height:1.5;color:#6b7280;">
+                Düğme çalışmıyorsa aşağıdaki bağlantıyı tarayıcınıza kopyalayın:
+              </p>
+              <p class="fl-code-box" style="margin:0 0 20px 0;padding:10px 12px;background-color:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;line-height:1.5;word-break:break-all;color:#374151;" th:text="${link}">https://localhost:3000/confirm-email-change</p>
+              <p class="fl-muted" style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">
+                Bu bağlantı tek kullanımlıktır ve 24 saat boyunca geçerlidir. Bu değişikliği siz talep etmediyseniz bu e-postayı yok sayabilirsiniz.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td class="fl-border" style="padding:16px 28px;border-top:1px solid #e5e7eb;">
+              <p class="fl-muted" style="margin:0;font-size:11px;line-height:1.5;color:#9ca3af;">
+                Bu otomatik bir FaultLens güvenlik bildirimidir. Lütfen yanıtlamayın.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

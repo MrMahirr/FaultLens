@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { MessageSquare } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
 import { useConfirm } from "@/shared/components/ui/ConfirmDialog";
+import { UserAttribution } from "@/shared/components/ui/UserAttribution";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { useCan } from "@/features/auth/hooks/useCan";
@@ -81,12 +82,17 @@ export function GroupComments({ groupId }: { groupId: number }) {
 
       <ol className="m-0 p-0 list-none stack gap-3">
         {(comments ?? []).map((comment) => {
-          const mine = comment.author === me;
+          const mine = !comment.authorDeleted && comment.author !== null && comment.author === me;
           const isEditing = editing?.id === comment.id;
           return (
             <li key={comment.id} className="stack gap-1">
               <p className="xs t3 m-0 row gap-1">
-                <span className="font-medium t2">{comment.author}</span>·
+                <UserAttribution
+                  username={comment.author}
+                  deleted={comment.authorDeleted}
+                  className="font-medium t2"
+                />
+                ·
                 <time dateTime={comment.createdAt} title={dates.dateTime(comment.createdAt)}>
                   {dates.relative(comment.createdAt)}
                 </time>

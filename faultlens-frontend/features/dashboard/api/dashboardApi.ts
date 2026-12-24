@@ -28,7 +28,8 @@ export const DashboardApi = {
     const groupsPage = groupsRes.data?.data || {};
     const analysesList = analysesRes.data?.data?.content || analysesRes.data?.data || [];
 
-    // "Bağlı" means the collector is streaming it right now, not merely enabled.
+    // Pulled sources are "CONNECTED" while the collector is streaming them; HTTP / OTLP sources
+    // are "CONNECTED" whenever enabled (whether or not any log has arrived yet).
     const activeSources = sourcesList.filter(
       (s: LogSourceDto) => s.status === ConnectionStatus.CONNECTED,
     ).length;

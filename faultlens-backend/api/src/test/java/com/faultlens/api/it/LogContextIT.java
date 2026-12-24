@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,8 +21,7 @@ import tools.jackson.databind.JsonNode;
  * context index is valid and used.
  */
 class LogContextIT extends AbstractIntegrationTest {
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
 
     private final Instant base = Instant.now().minus(Duration.ofMinutes(30)).truncatedTo(ChronoUnit.SECONDS);
 
@@ -83,29 +81,20 @@ class LogContextIT extends AbstractIntegrationTest {
                 """, Boolean.class)).isTrue();
         long source = source();
         long id = insert(source, "pod-plan", base, "plan");
-        String explain = """
-                EXPLAIN SELECT * FROM log_entries
-                 WHERE source_id = %d AND pod_name = 'pod-plan' AND (timestamp, id) < ('%s'::timestamptz, %d)
+        // As the application runs it: through the view, with its role (P11 / 8). The question is whether
+        // the index can serve the query (scale: see the P10 2.3 benchmark in the vault).
+        String plan = planAsApplication("""
+                INSERT INTO log_entries (workspace_id, project_id, source_id, severity, message, pod_name, timestamp)
+                SELECT 1, 1, %d, 'INFO', 'noise', 'pod-' || i %% 50, '%s'::timestamptz - i * interval '1 second'
+                  FROM generate_series(1, 3000) i
+                """.formatted(source, base), """
+                SELECT * FROM log_entries_scoped
+                 WHERE project_id = 1 AND source_id = %d AND pod_name = 'pod-plan' AND (timestamp, id) < ('%s'::timestamptz, %d)
                    AND timestamp >= '%s'::timestamptz
                  ORDER BY timestamp DESC, id DESC LIMIT 51
-                """.formatted(source, base, id, base.minus(Duration.ofHours(1)));
-        // A test table is tiny, where a sequential scan is cheaper; the question is whether the
-        // index can serve the query (scale: see the P10 2.3 benchmark in the vault).
-        String plan = jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<String>) connection -> {
-            try (var statement = connection.createStatement()) {
-                statement.execute("SET enable_seqscan = off");
-                StringBuilder lines = new StringBuilder();
-                try (var rs = statement.executeQuery(explain)) {
-                    while (rs.next()) {
-                        lines.append(rs.getString(1)).append('\n');
-                    }
-                } finally {
-                    statement.execute("RESET enable_seqscan");
-                }
-                return lines.toString();
-            }
-        });
-        assertThat(plan).contains("context").contains("Index");
+                """.formatted(source, base, id, base.minus(Duration.ofHours(1))));
+        // By its columns: in partitions created later the index has a generated name.
+        assertThat(plan).contains("Index Cond: ((source_id = " + source + ") AND ((pod_name)::text = 'pod-plan'::text) AND (ROW(");
     }
 
     @Test
@@ -132,15 +121,16 @@ class LogContextIT extends AbstractIntegrationTest {
 
     private long source() {
         return jdbc.queryForObject("""
-                INSERT INTO log_sources (name, type, config, enabled) VALUES (?, 'DOCKER', '{}'::jsonb, false)
+                INSERT INTO log_sources (workspace_id, project_id, name, type, config, enabled)
+                VALUES (1, 1, ?, 'DOCKER', '{}'::jsonb, false)
                 RETURNING id
                 """, Long.class, "context-it-" + UUID.randomUUID());
     }
 
     private long insert(long source, String pod, Instant timestamp, String message) {
         return jdbc.queryForObject("""
-                INSERT INTO log_entries (source_id, severity, message, pod_name, timestamp)
-                VALUES (?, 'INFO', ?, ?, ?) RETURNING id
+                INSERT INTO log_entries (workspace_id, project_id, source_id, severity, message, pod_name, timestamp)
+                VALUES (1, 1, ?, 'INFO', ?, ?, ?) RETURNING id
                 """, Long.class, source, message, pod, Timestamp.from(timestamp));
     }
 }

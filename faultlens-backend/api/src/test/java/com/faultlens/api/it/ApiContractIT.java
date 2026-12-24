@@ -41,40 +41,63 @@ class ApiContractIT extends AbstractIntegrationTest {
     static final Set<String> ENVELOPE = Set.of("success", "data", "message", "timestamp");
     static final Set<String> ERROR_ENVELOPE = Set.of("success", "error");
     static final Set<String> ERROR_BODY = Set.of("code", "message", "timestamp");
-    static final Set<String> PAGE = Set.of("content", "page", "size", "total_elements", "total_pages");
+    static final Set<String> PAGE = Set.of("content", "page", "size", "total_elements", "total_pages", "has_next");
 
     static final Set<String> ALARM = Set.of("id", "rule_id", "rule_name", "source_id", "severity", "status",
-            "message", "triggered_at", "resolved_at", "alarm_rule_id");
+            "message", "message_en", "triggered_at", "resolved_at", "alarm_rule_id");
     static final Set<String> ALARM_STATS = Set.of("active", "acknowledged", "resolved", "open_critical");
     static final Set<String> LOG_ENTRY = Set.of("id", "source_id", "group_id", "severity", "message",
             "parsed_message", "stack_trace", "namespace", "pod_name", "container_name", "service_name", "cluster",
             "timestamp");
     static final Set<String> LOG_GROUP = Set.of("id", "fingerprint", "first_message", "severity", "count",
-            "first_seen_at", "last_seen_at", "source_id", "status", "resolved_at", "resolved_by", "ignore_until",
-            "regressed_at", "regression_count", "assignee", "assigned_at", "merged_into_id", "merged_at");
-    static final Set<String> LOG_GROUP_EVENT = Set.of("id", "type", "actor", "from_status", "ignore_until",
-            "regression_count", "assignee", "related_group_id", "created_at");
+            "first_seen_at", "last_seen_at", "source_id", "status", "resolved_at", "resolved_by",
+            "resolved_by_deleted", "ignore_until",
+            "regressed_at", "regression_count", "assignee", "assignee_deleted", "assigned_at", "merged_into_id",
+            "merged_at");
+    static final Set<String> LOG_GROUP_EVENT = Set.of("id", "type", "actor", "actor_deleted", "from_status",
+            "ignore_until", "regression_count", "assignee", "assignee_deleted", "related_group_id", "created_at");
     static final Set<String> LOG_CONTEXT = Set.of("anchor_id", "entries", "has_more_before", "has_more_after",
             "window_minutes");
-    static final Set<String> LOG_GROUP_COMMENT = Set.of("id", "group_id", "author", "body", "created_at", "edited_at");
+    static final Set<String> LOG_GROUP_COMMENT = Set.of("id", "group_id", "author", "author_deleted", "body",
+            "created_at", "edited_at");
     static final Set<String> LOG_STATS = Set.of("TRACE", "DEBUG", "INFO", "WARN", "ERROR", "CRITICAL", "total");
     static final Set<String> ANALYSIS = Set.of("id", "log_group_id", "log_entry_id", "source_id", "root_cause",
-            "suggestion", "affected_deployment", "confidence_score", "engine_type", "analyzed_at");
+            "suggestion", "affected_deployment", "confidence_score", "engine_type", "analyzed_at", "root_cause_en",
+            "suggestion_en");
     static final Set<String> DEPLOYMENT = Set.of("id", "service_name", "version", "environment", "deployed_at",
             "deployed_by", "status", "notes");
     static final Set<String> SOURCE = Set.of("id", "name", "type", "config", "enabled", "created_at", "status",
             "last_seen_at", "health", "last_error", "last_error_at", "collector_instance");
     static final Set<String> NOTIFICATION_SETTINGS = Set.of("email_enabled", "slack_enabled", "slack_webhook",
-            "webhook_enabled", "webhook_url", "push_enabled", "mobile_enabled", "email", "email_available");
-    static final Set<String> SYSTEM_SETTINGS = Set.of("log_retention_days", "default_engine", "language", "ai_available");
-    static final Set<String> PROFILE = Set.of("username", "email", "role");
+            "slack_webhook_unreadable", "webhook_enabled", "webhook_url", "webhook_url_unreadable",
+            "push_enabled", "mobile_enabled", "email", "email_verified", "email_available");
+    static final Set<String> DEFAULT_LANGUAGE = Set.of("language");
+    static final Set<String> SYSTEM_SETTINGS = Set.of("log_retention_days", "default_engine", "language", "ai_available",
+            "quotas");
+    static final Set<String> PROFILE = Set.of("username", "email", "role", "email_verified",
+            "locale", "has_password", "email_pending");
     static final Set<String> TOKEN = Set.of("token", "expires_at", "must_change_password");
-    static final Set<String> PROFILE_UPDATE = Set.of("username", "email", "role", "token", "expires_at");
+    static final Set<String> PROFILE_UPDATE = Set.of("username", "email", "role", "email_verified",
+            "locale", "has_password", "email_pending", "token", "expires_at");
+    static final Set<String> AUTH_CONFIG = Set.of(
+            "registration_enabled", "google_enabled", "password_reset_enabled", "workspace_restore_days");
+    static final Set<String> REGISTRATION_ACCEPTED = Set.of("status");
+    static final Set<String> EMAIL_CONFIRMATION_ACCEPTED = Set.of("status");
+    static final Set<String> CONFIRM_EMAIL = Set.of("status");
+    static final Set<String> CONFIRM_EMAIL_CHANGE = Set.of("status");
+    static final Set<String> FORGOT_PASSWORD_ACCEPTED = Set.of("status");
+    static final Set<String> PASSWORD_SETUP_ACCEPTED = Set.of("status");
+    static final Set<String> RESET_PASSWORD = Set.of("status");
+    static final Set<String> DELETE_ACCOUNT_RESPONSE = Set.of("status");
+    static final Set<String> ACCOUNT_IDENTITIES = Set.of("identities", "has_password");
+    static final Set<String> LINKED_IDENTITY = Set.of("provider", "email", "created_at");
+    static final Set<String> LINK_GOOGLE = Set.of("authorize_url");
 
     @Autowired
     private LogEventProducer producer;
 
     private String token;
+    private ProjectSource source;
 
     /** Runs one error log through the pipeline so every list endpoint has at least one row. */
     @BeforeAll
@@ -82,7 +105,8 @@ class ApiContractIT extends AbstractIntegrationTest {
         token = adminToken();
         String marker = "ApiContractIT" + UUID.randomUUID().toString().replace("-", "");
         String trace = "java.lang.IllegalStateException: contract\n\tat com.example." + marker + ".run(X.java:1)";
-        producer.send(LogEventDto.builder()
+        source = createProjectSource();
+        producer.send(fromSource(source, LogEventDto.builder()
                         .id(UUID.randomUUID().toString())
                         .source("it")
                         .serviceName("orders")
@@ -90,7 +114,7 @@ class ApiContractIT extends AbstractIntegrationTest {
                         .message(trace)
                         .rawLine(trace)
                         .timestamp(Instant.now())
-                        .build())
+                        .build()))
                 .get(10, TimeUnit.SECONDS);
         await().atMost(Duration.ofSeconds(60)).until(() -> items(get("/api/v1/alarms", token)).stream()
                 .anyMatch(alarm -> alarm.at("/message").asText().contains("Grup ID:")) && items(get("/api/v1/logs", token))
@@ -153,8 +177,11 @@ class ApiContractIT extends AbstractIntegrationTest {
     @Test
     void settingsAndProfile() {
         assertObject(get("/api/v1/settings/notifications", token), NOTIFICATION_SETTINGS);
-        assertObject(get("/api/v1/settings/system", token), SYSTEM_SETTINGS);
+        assertObject(get("/api/v1/platform/settings", token), SYSTEM_SETTINGS);
+        assertObject(get("/api/v1/settings/language", token), DEFAULT_LANGUAGE);
+        assertObject(get("/api/v1/auth/config", null), AUTH_CONFIG);
         assertObject(get("/api/v1/auth/profile", token), PROFILE);
+        assertObject(get("/api/v1/account/identities", token), ACCOUNT_IDENTITIES);
         assertObject(login("admin", ADMIN_PASSWORD), TOKEN);
         // Same username (other ITs share the admin token); a rename is covered by AuthServiceTest.
         String email = get("/api/v1/auth/profile", token).getBody().at("/data/email").asText();

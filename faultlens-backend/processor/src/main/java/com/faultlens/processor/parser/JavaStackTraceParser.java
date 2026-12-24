@@ -3,6 +3,7 @@ package com.faultlens.processor.parser;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.Severity;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
@@ -10,9 +11,9 @@ import org.springframework.stereotype.Component;
 public class JavaStackTraceParser implements LogParser {
     /** A fully qualified exception class at the start of a line, optionally after "Exception in thread". */
     private static final Pattern EXCEPTION_HEADER = Pattern.compile(
-            "(?m)^(?:Exception in thread \"[^\"]*\" )?(?:[a-zA-Z_$][\\w$]*\\.)+[A-Z][\\w$]*(?:Exception|Error|Throwable)(?::|$)");
+            "(?m)^(?:Exception in thread \"[^\"]*+\" )?(?:[a-zA-Z_$][\\w$]*+\\.)++[A-Z][\\w$]*(?:Exception|Error|Throwable)(?::|$)");
     /** A stack frame line: {@code at com.example.Foo.bar(Foo.java:42)}. */
-    private static final Pattern STACK_FRAME = Pattern.compile("(?m)^\\s*at [\\w$.<>]+\\(");
+    private static final Pattern STACK_FRAME = Pattern.compile("(?m)^[ \\t]*+at [\\w$.<>]++\\(");
 
     /**
      * Detects a real Java stack trace: an exception header, a stack frame or "Caused by:".
@@ -20,10 +21,21 @@ public class JavaStackTraceParser implements LogParser {
      */
     @Override
     public boolean supports(LogEventDto event) {
-        String text = (event.getRawLine() == null ? "" : event.getRawLine()) + "\n"
-                + (event.getMessage() == null ? "" : event.getMessage());
+        String rawLine = event.getRawLine();
+        String message = event.getMessage();
+        if (matchesStackTrace(rawLine)) {
+            return true;
+        }
+        return !Objects.equals(rawLine, message) && matchesStackTrace(message);
+    }
+
+    private static boolean matchesStackTrace(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
         return EXCEPTION_HEADER.matcher(text).find()
                 || STACK_FRAME.matcher(text).find()
+                || text.startsWith("Caused by: ")
                 || text.contains("\nCaused by: ");
     }
 

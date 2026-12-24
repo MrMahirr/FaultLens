@@ -26,12 +26,12 @@ class GroupingConcurrencyIT extends AbstractIntegrationTest {
     @Autowired
     private LogProcessorService processor;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = ownerJdbc();
 
     @Test
     void parallelBatchesWithOverlappingGroupsNeitherDeadlockNorLoseEntries() throws Exception {
         String run = UUID.randomUUID().toString().substring(0, 8);
+        ProjectSource source = createProjectSource();
         int threads = 6;
         int batchesPerThread = 15;
         int batchSize = 100;
@@ -56,7 +56,8 @@ class GroupingConcurrencyIT extends AbstractIntegrationTest {
                                 .build());
                     }
                     Collections.shuffle(batch, random); // groups touched in a different order per batch
-                    stored += processor.processBatch(batch).size();
+                    stored += inSourceScope(source, () -> processor.processBatchAttempt(
+                            batch.stream().map(event -> fromSource(source, event)).toList()).entries().size());
                 }
                 return stored;
             }));

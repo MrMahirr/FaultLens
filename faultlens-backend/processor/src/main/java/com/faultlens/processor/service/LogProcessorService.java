@@ -3,20 +3,30 @@ package com.faultlens.processor.service;
 import com.faultlens.common.dto.LogEntryDto;
 import com.faultlens.common.dto.LogEventDto;
 import com.faultlens.common.enums.Severity;
+import com.faultlens.common.tenant.TenantContext;
+import com.faultlens.common.text.LogTextSanitizer;
+import com.faultlens.common.text.LogTimestamps;
 import com.faultlens.processor.classifier.SeverityClassifier;
 import com.faultlens.processor.event.LogProcessedEvent;
 import com.faultlens.processor.model.LogEntry;
 import com.faultlens.processor.parser.ParsedLog;
 import com.faultlens.processor.parser.PatternRegistry;
 import com.faultlens.processor.repository.LogEntryRepository;
+import io.micrometer.core.instrument.Metrics;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.Ordered;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @Transactional
@@ -26,52 +36,63 @@ public class LogProcessorService {
     private final LogGroupingService groupingService;
     private final LogEntryRepository entryRepository;
     private final ApplicationEventPublisher eventPublisher;
-
-    private final org.springframework.kafka.core.KafkaTemplate<String, LogEventDto> dlqTemplate;
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LogProcessorService.class);
+    private static final Logger log = LoggerFactory.getLogger(LogProcessorService.class);
 
     public LogProcessorService(
             PatternRegistry patternRegistry,
             SeverityClassifier severityClassifier,
             LogGroupingService groupingService,
             LogEntryRepository entryRepository,
-            ApplicationEventPublisher eventPublisher,
-            @Qualifier("processorLogEventKafkaTemplate") org.springframework.kafka.core.KafkaTemplate<String, LogEventDto> dlqTemplate) {
+            ApplicationEventPublisher eventPublisher) {
         this.patternRegistry = patternRegistry;
         this.severityClassifier = severityClassifier;
         this.groupingService = groupingService;
         this.entryRepository = entryRepository;
         this.eventPublisher = eventPublisher;
-        this.dlqTemplate = dlqTemplate;
+    }
+
+    /** Processes one project attempt and returns parse failures for post-commit DLQ handling. */
+    public BatchResult processBatchAttempt(List<LogEventDto> events) {
+        return processBatchAttempt(events, null);
     }
 
     /**
-     * Parses, groups, persists and forwards a raw log event.
+     * Processes a project attempt and records its committed result before other after-commit
+     * callbacks run, so a listener failure cannot make the caller retry already committed rows.
      */
-    public LogEntryDto process(LogEventDto event) {
-        List<LogEntryDto> results = processBatch(List.of(event));
-        return results.isEmpty() ? null : results.getFirst();
-    }
+    public BatchResult processBatchAttempt(List<LogEventDto> events, AttemptCompletion completion) {
+        TenantContext.requireProjectId();
+        if (completion != null && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public int getOrder() {
+                    return Ordered.HIGHEST_PRECEDENCE;
+                }
 
-    /**
-     * Parses, groups, persists and forwards a batch of raw log events.
-     */
-    public List<LogEntryDto> processBatch(List<LogEventDto> events) {
-        // 1. Parse and classify (pure code; a bad event goes to the DLQ without touching the DB,
-        //    so it cannot abort the batch's transaction).
+                @Override
+                public void afterCommit() {
+                    completion.markCommitted();
+                }
+            });
+        }
+        // Parse and classify first; malformed events are returned to the caller for post-commit DLQ delivery.
         List<PendingLogEntry> pendingEntries = new ArrayList<>();
+        List<LogEventDto> invalidEvents = new ArrayList<>();
         for (LogEventDto event : events) {
             try {
                 pendingEntries.add(toPendingEntry(event));
-            } catch (Exception ex) {
-                log.error("Failed to process event, sending to DLQ: {}", event, ex);
-                dlqTemplate.send("log-raw-dlq", event);
-                io.micrometer.core.instrument.Metrics.counter("faultlens.logs.dlq").increment();
+            } catch (Exception | StackOverflowError ex) {
+                log.error("Failed to parse event id={} source={} project={} ({}); marking it for post-commit DLQ delivery",
+                        event == null ? null : event.getId(),
+                        event == null ? null : event.getSource(),
+                        event == null ? null : event.getProjectId(),
+                        describeFailure(ex));
+                invalidEvents.add(event);
             }
         }
 
         if (pendingEntries.isEmpty()) {
-            return List.of();
+            return completeAttempt(new BatchResult(List.of(), invalidEvents), completion);
         }
 
         // 2. One upsert per distinct group, in a deadlock-free order.
@@ -108,31 +129,43 @@ public class LogProcessorService {
         // Publish event so listeners can dispatch (e.g. Kafka, WebSocket) after commit
         eventPublisher.publishEvent(new LogProcessedEvent(toErrorQueue, toPublish, grouping.mutedGroupIds()));
 
-        return dtos;
+        return completeAttempt(new BatchResult(dtos, invalidEvents), completion);
+    }
+
+    private static BatchResult completeAttempt(BatchResult result, AttemptCompletion completion) {
+        if (completion != null) {
+            completion.setResult(result);
+        }
+        return result;
     }
 
     /** {@code faultlens_logs_ingested_total{source,severity}} (P08), one increment per pair per batch. */
     private static void countIngested(List<LogEntry> entries) {
-        Map<String, Map<Severity, Long>> counts = new java.util.HashMap<>();
+        Map<String, Map<Severity, Long>> counts = new HashMap<>();
         for (LogEntry entry : entries) {
             counts.computeIfAbsent(entry.getSourceId() == null ? "none" : entry.getSourceId().toString(),
-                            key -> new java.util.EnumMap<>(Severity.class))
+                            key -> new EnumMap<>(Severity.class))
                     .merge(entry.getSeverity(), 1L, Long::sum);
         }
         counts.forEach((source, bySeverity) -> bySeverity.forEach((severity, count) ->
-                io.micrometer.core.instrument.Metrics.counter("faultlens.logs.ingested",
+                Metrics.counter("faultlens.logs.ingested",
                         "source", source, "severity", severity.name()).increment(count)));
     }
 
     private PendingLogEntry toPendingEntry(LogEventDto event) {
+        // Strip NUL bytes and bound VARCHAR(255) metadata fields for every path (SSH, file,
+        // Docker, Kubernetes, HTTP/OTLP ingest, and any pre-existing Kafka records).
+        LogTextSanitizer.sanitizeEvent(event);
         ParsedLog parsed = patternRegistry.selectParser(event).parse(event);
         Severity severity = severityClassifier.classify(event, parsed);
-        Instant timestamp = event.getTimestamp() == null ? Instant.now() : event.getTimestamp();
+        Instant timestamp = LogTimestamps.normalize(event.getTimestamp());
         Long sourceId = extractSourceId(event);
-        LogGroupingService.GroupCandidate candidate = new LogGroupingService.GroupCandidate(
-                parsed.parsedMessage(), parsed.stackTrace(), severity, sourceId, timestamp);
         String fingerprint = groupingService.fingerprint(parsed.parsedMessage(), parsed.stackTrace(), severity);
+        LogGroupingService.GroupCandidate candidate = new LogGroupingService.GroupCandidate(
+                parsed.parsedMessage(), parsed.stackTrace(), severity, sourceId, timestamp, fingerprint);
         LogEntry entry = LogEntry.builder()
+                .workspaceId(TenantContext.current().workspaceId())
+                .projectId(TenantContext.requireProjectId())
                 .sourceId(sourceId)
                 .severity(severity)
                 .message(parsed.parsedMessage() == null ? event.getMessage() : parsed.parsedMessage())
@@ -170,6 +203,37 @@ public class LogProcessorService {
                 .build();
     }
 
+    private static final int MAX_FAILURE_MESSAGE_CHARS = 200;
+    private static final int MAX_FAILURE_FRAMES = 4;
+
+    static String describeFailure(Throwable ex) {
+        StringBuilder out = new StringBuilder(ex.getClass().getSimpleName());
+        String message = ex.getMessage();
+        if (message != null && !message.isBlank()) {
+            out.append(": ");
+            if (message.length() <= MAX_FAILURE_MESSAGE_CHARS) {
+                out.append(message);
+            } else {
+                out.append(message, 0, MAX_FAILURE_MESSAGE_CHARS).append("...");
+            }
+        }
+        StackTraceElement[] frames = ex.getStackTrace();
+        if (frames != null && frames.length > 0) {
+            int count = Math.min(frames.length, MAX_FAILURE_FRAMES);
+            out.append(" [");
+            for (int i = 0; i < count; i++) {
+                if (i > 0) {
+                    out.append(", ");
+                }
+                StackTraceElement frame = frames[i];
+                out.append(frame.getClassName()).append('.').append(frame.getMethodName())
+                        .append(':').append(frame.getLineNumber());
+            }
+            out.append(']');
+        }
+        return out.toString();
+    }
+
     private Long extractSourceId(LogEventDto event) {
         if (event.getLabels() == null || !event.getLabels().containsKey("sourceId")) {
             return null;
@@ -183,5 +247,29 @@ public class LogProcessorService {
 
     private record PendingLogEntry(LogEventDto event, ParsedLog parsed, LogEntry entry,
                                    LogGroupingService.GroupCandidate candidate, String fingerprint) {
+    }
+
+    public record BatchResult(List<LogEntryDto> entries, List<LogEventDto> invalidEvents) {
+    }
+
+    public static final class AttemptCompletion {
+        private BatchResult result;
+        private boolean committed;
+
+        public BatchResult result() {
+            return result;
+        }
+
+        public boolean committed() {
+            return committed;
+        }
+
+        private void setResult(BatchResult result) {
+            this.result = result;
+        }
+
+        private void markCommitted() {
+            committed = true;
+        }
     }
 }

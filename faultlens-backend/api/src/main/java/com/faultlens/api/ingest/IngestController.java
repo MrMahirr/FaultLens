@@ -2,6 +2,7 @@ package com.faultlens.api.ingest;
 
 import com.faultlens.api.security.ApiKeyAuthFilter;
 import com.faultlens.common.dto.ApiResponse;
+import com.faultlens.common.tenant.TenantContext;
 import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -9,7 +10,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,14 +41,19 @@ public class IngestController {
     private final IngestService service;
     private final JsonLogDecoder jsonDecoder;
     private final OtlpLogDecoder otlpDecoder;
-    private final int maxBodyBytes;
+    private final IngestBodyReader bodyReader;
+    private final long maxExpandedBytes;
+    private final IngestSlots slots;
 
     public IngestController(IngestService service, JsonLogDecoder jsonDecoder, OtlpLogDecoder otlpDecoder,
-                            @Value("${faultlens.ingest.max-body-bytes:5242880}") int maxBodyBytes) {
+                            IngestSlots slots, IngestBodyReader bodyReader,
+                            @Value("${faultlens.ingest.max-expanded-bytes:33554432}") long maxExpandedBytes) {
         this.service = service;
         this.jsonDecoder = jsonDecoder;
         this.otlpDecoder = otlpDecoder;
-        this.maxBodyBytes = maxBodyBytes;
+        this.bodyReader = bodyReader;
+        this.maxExpandedBytes = maxExpandedBytes;
+        this.slots = slots;
     }
 
     @PostMapping(path = "/api/v1/ingest/logs", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -58,9 +63,15 @@ public class IngestController {
             schema = @Schema(implementation = IngestLogRequest.class)))
     @ResponseStatus(HttpStatus.ACCEPTED)
     public ResponseEntity<ApiResponse<Map<String, Integer>>> ingestJson(HttpServletRequest request) throws IOException {
-        List<PushedLog> records = jsonDecoder.decode(readBody(request));
-        int accepted = service.ingest(sourceOf(request), records, "json");
-        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.ok(Map.of("accepted", accepted)));
+        IngestBodyReader.RawBody raw = bodyReader.read(request); // before the slot: a slow upload must not hold one
+        try (IngestSlots.Slot slot = acquireSlot()) {
+            byte[] body = bodyReader.unpack(raw, "INVALID_JSON"); // inside the slot: waiting requests stay compact
+            raw = null;
+            List<PushedLog> records = jsonDecoder.decode(body);
+            body = null;
+            int accepted = service.ingest(sourceOf(request), records, "json", new ExpansionBudget(maxExpandedBytes));
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.ok(Map.of("accepted", accepted)));
+        }
     }
 
     // One OTLP operation with two encodings: both handlers share the id (OpenApiConfig).
@@ -69,7 +80,15 @@ public class IngestController {
             content = @Content(mediaType = "application/x-protobuf", schema = @Schema(type = "string", format = "binary")))
     @PostMapping(path = "/v1/logs", consumes = "application/x-protobuf", produces = "application/x-protobuf")
     public ResponseEntity<byte[]> ingestOtlpProtobuf(HttpServletRequest request) throws IOException {
-        service.ingest(sourceOf(request), otlpDecoder.decodeProtobuf(readBody(request)), "otlp");
+        IngestBodyReader.RawBody raw = bodyReader.read(request);
+        try (IngestSlots.Slot slot = acquireSlot()) {
+            byte[] body = bodyReader.unpack(raw, "INVALID_OTLP");
+            raw = null;
+            ExpansionBudget budget = new ExpansionBudget(maxExpandedBytes);
+            List<PushedLog> records = otlpDecoder.decodeProtobuf(body, budget);
+            body = null;
+            service.ingest(sourceOf(request), records, "otlp", budget);
+        }
         return ResponseEntity.ok().contentType(PROTOBUF)
                 .body(ExportLogsServiceResponse.getDefaultInstance().toByteArray());
     }
@@ -81,31 +100,24 @@ public class IngestController {
                     description = "OTLP/HTTP JSON (resourceLogs[].scopeLogs[].logRecords[]), see opentelemetry-proto")))
     @PostMapping(path = "/v1/logs", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> ingestOtlpJson(HttpServletRequest request) throws IOException {
-        service.ingest(sourceOf(request), otlpDecoder.decodeJson(readBody(request)), "otlp");
+        IngestBodyReader.RawBody raw = bodyReader.read(request);
+        try (IngestSlots.Slot slot = acquireSlot()) {
+            byte[] body = bodyReader.unpack(raw, "INVALID_OTLP");
+            raw = null;
+            ExpansionBudget budget = new ExpansionBudget(maxExpandedBytes);
+            List<PushedLog> records = otlpDecoder.decodeJson(body, budget);
+            body = null;
+            service.ingest(sourceOf(request), records, "otlp", budget);
+        }
         return ResponseEntity.ok(Map.of()); // ExportLogsServiceResponse with no partial_success
+    }
+
+    /** A slot of the workspace of the API key (its filter set the tenant context). */
+    private IngestSlots.Slot acquireSlot() {
+        return slots.acquire(TenantContext.requireProjectScope().workspaceId());
     }
 
     private static Long sourceOf(HttpServletRequest request) {
         return request.getAttribute(ApiKeyAuthFilter.SOURCE_ATTRIBUTE) instanceof Long id ? id : null;
-    }
-
-    /** Reads at most {@code maxBodyBytes}; larger bodies (declared or streamed) are 413. */
-    private byte[] readBody(HttpServletRequest request) throws IOException {
-        long declared = request.getContentLengthLong();
-        if (declared > maxBodyBytes) {
-            throw tooLarge();
-        }
-        try (InputStream in = request.getInputStream()) {
-            byte[] body = in.readNBytes(maxBodyBytes + 1);
-            if (body.length > maxBodyBytes) {
-                throw tooLarge();
-            }
-            return body;
-        }
-    }
-
-    private IngestRejectedException tooLarge() {
-        return new IngestRejectedException(HttpStatus.CONTENT_TOO_LARGE, "PAYLOAD_TOO_LARGE",
-                "Request body is larger than " + maxBodyBytes + " bytes");
     }
 }

@@ -1,105 +1,150 @@
 {
   "landing": {
     "meta": {
-      "title": "FaultLens — Find the root cause in minutes"
+      "title": "FaultLens: See the real error in your logs"
+    },
+    "notices": {
+      "accountDeleted": "Your account has been deleted. Thank you for using FaultLens.",
+      "dismiss": "Dismiss notice"
     },
     "nav": {
       "label": "Page sections",
-      "features": "Features",
-      "how": "How it works",
+      "story": "Example incident",
+      "sources": "Sources",
       "security": "Security",
+      "faq": "Questions",
       "login": "Sign in",
-      "start": "Get started",
+      "register": "Create account",
       "skip": "Skip to content"
     },
     "hero": {
-      "eyebrow": "Real-time log analysis",
-      "titleA": "Find the root cause",
-      "titleB": "in minutes,",
-      "titleC": "not hours.",
-      "lead": "FaultLens streams Kubernetes, Docker, SSH and CI/CD logs into one feed, groups identical errors, links them to deploys and suggests the root cause.",
+      "title": "See the real error inside thousands of log lines.",
+      "lead": "FaultLens gathers the logs from your servers in one place, merges repeated errors and tells you in plain sentences what probably went wrong.",
       "cta": "Get started",
-      "cta2": "How it works",
-      "metaLive": "Live stream",
-      "metaSetup": "~5 min setup",
-      "metaHost": "Self-hosted",
-      "mockAi": "AI root cause",
-      "mockCause": "v2.14.0 cut the connection pool from 50 to 10. Restore HIKARI_MAX_POOL=50.",
-      "pause": "Pause the live preview",
-      "play": "Play the live preview"
+      "cta2": "Follow an example",
+      "hint": "Move the lens over the lines.",
+      "found": "The real error",
+      "pause": "Stop the lens",
+      "play": "Move the lens"
     },
-    "sources": {
-      "label": "Supported sources",
-      "title": "SOURCES"
-    },
-    "features": {
-      "eyebrow": "Features",
-      "title": "See the signal, not the noise.",
-      "grouping": {
-        "title": "Smart grouping",
-        "body": "Thousands of lines with the same stack trace collapse into one group; multi-line events are joined."
+    "story": {
+      "title": "Let’s follow one error together",
+      "lead": "An example night: the payment service starts failing at 02:14. This is what happens in FaultLens, in order.",
+      "lines": {
+        "title": "Lines start pouring in",
+        "body": "The payment service writes 1,284 lines in a minute. Reading them one by one would take until morning.",
+        "counter": "lines in the last minute"
+      },
+      "group": {
+        "title": "Repeated errors merge",
+        "body": "Lines that repeat each other come together under one heading. You now look at 3 errors instead of 1,284 lines.",
+        "times": "{count} times",
+        "new": "New"
       },
       "deploy": {
-        "title": "Deploy correlation",
-        "body": "See which version started each error group, so rollback calls are obvious."
+        "title": "You see when it started",
+        "body": "The error began two minutes after version 2.14.0 was released. The previous version never had it.",
+        "chart": "Errors per minute",
+        "release": "v2.14.0 released"
       },
-      "rca": {
-        "title": "Root-cause analysis",
-        "body": "Rule-based engine or AI, with a confidence score and a concrete fix."
-      },
-      "alerts": {
-        "title": "Flexible alerts",
-        "body": "Threshold, regex pattern or new group, with cooldowns to keep it quiet."
+      "cause": {
+        "title": "The likely cause and a fix are written down",
+        "body": "You read what changed and what you can do. The confidence score next to it shows how solid the guess is.",
+        "causeLabel": "Likely cause",
+        "causeText": "The new version cut the number of database connections from 50 to 10. Payments time out while waiting for a free one.",
+        "fixLabel": "Suggestion",
+        "fixText": "Set the number of connections back to 50, or return to the previous version.",
+        "confidence": "Confidence"
       },
       "notify": {
-        "title": "Notify anywhere",
-        "body": "In-app, Slack, email, signed webhooks, browser and mobile."
-      },
-      "rbac": {
-        "title": "Role-based access",
-        "body": "ADMIN, EDITOR, VIEWER: clear on who can change what."
+        "title": "Your team knows",
+        "body": "The alert appears in the app, in Slack, by email or at your own webhook address. Someone takes it, fixes it and closes it.",
+        "alert": "New error in the payment service",
+        "inApp": "In the app",
+        "email": "Email",
+        "sent": "Sent",
+        "taken": "Deniz took it"
       }
     },
-    "how": {
-      "eyebrow": "How it works",
-      "title": "Set up in three steps.",
-      "connect": {
-        "title": "Connect a source",
-        "body": "A Kubernetes namespace, a Docker container or an SSH file path."
+    "sources": {
+      "title": "Reads your logs where they already are",
+      "lead": "Pick one to see what connecting it takes. Most need no change to your application’s code.",
+      "label": "Log sources",
+      "needs": "What you need",
+      "docker": {
+        "name": "Docker",
+        "body": "Reads every line a running container writes, live.",
+        "needs": "The container’s name",
+        "example": "orders-api"
       },
-      "watch": {
-        "title": "Group and watch",
-        "body": "Logs stream live, errors are grouped and the dashboard builds an hourly heatmap."
+      "kubernetes": {
+        "name": "Kubernetes",
+        "body": "Follows the logs of the pods in the namespace you choose.",
+        "needs": "The namespace",
+        "example": "prod"
       },
-      "analyze": {
-        "title": "Analyze and notify",
-        "body": "A rule fires an alert; the root cause and fix reach your team."
-      }
+      "ssh": {
+        "name": "SSH",
+        "body": "Connects securely to a remote server and reads a file or a container there.",
+        "needs": "Server address, user and private key",
+        "example": "deploy@10.0.4.12:/var/log/orders.log"
+      },
+      "file": {
+        "name": "File",
+        "body": "Follows a log file on the machine where FaultLens is installed.",
+        "needs": "The path of the file",
+        "example": "/var/log/orders/app.log"
+      },
+      "http": {
+        "name": "HTTP and OpenTelemetry",
+        "body": "Applications that cannot be reached from outside send their logs themselves.",
+        "needs": "An API key and a single request",
+        "example": "POST /api/v1/ingest/logs"
+      },
+      "note": "Docker, Kubernetes and file sources need an administrator to allow them for the workspace."
     },
     "security": {
-      "eyebrow": "Security",
-      "title": "Your logs, your data.",
-      "body": "FaultLens runs on your infrastructure. AI analysis is optional and only sends data with your explicit consent.",
-      "sessions": {
-        "title": "Short-lived sessions",
-        "body": "Access tokens last 15 min and live in memory only; the refresh token rotates in an HttpOnly cookie."
-      },
+      "title": "Your logs stay with you",
+      "lead": "FaultLens runs on your own server. AI analysis is optional; unless you turn it on, no logs are sent to OpenAI.",
       "secrets": {
-        "title": "Encrypted secrets",
-        "body": "SSH keys, Slack and webhook URLs are stored encrypted and never shown again."
+        "title": "Your keys are encrypted",
+        "body": "SSH keys, Slack and webhook addresses are stored encrypted and never shown on screen again."
       },
-      "rbac": {
-        "title": "Role-based access",
-        "body": "Deletion and system settings are ADMIN-only; every destructive action asks first."
+      "roles": {
+        "title": "People see only what is theirs",
+        "body": "Teams and projects are kept apart. You decide who can look and who can change things."
       },
       "retention": {
-        "title": "Retention control",
-        "body": "From 7 to 120 days or forever; old logs are deleted nightly."
+        "title": "You decide how long logs are kept",
+        "body": "Choose between 7 and 120 days, or keep them forever. Expired logs are deleted every night."
+      }
+    },
+    "faq": {
+      "title": "Good questions",
+      "log": {
+        "q": "What is a log?",
+        "a": "It is the diary a program keeps while it runs. Every event, such as “payment received” or “database unreachable”, is written as one line. When something breaks, the answer is usually in those lines."
+      },
+      "code": {
+        "q": "Do I have to change my application’s code?",
+        "a": "Not for Docker, Kubernetes, SSH and file sources: FaultLens reads those logs itself. Only if you want to send logs over HTTP do you add a small request to your application."
+      },
+      "ai": {
+        "q": "Do I have to use AI?",
+        "a": "No. The analysis based on built-in rules is always on and sends none of your logs anywhere. You can turn on OpenAI support later if you want it."
+      },
+      "back": {
+        "q": "What if an error I fixed comes back?",
+        "a": "FaultLens recognises it, opens it again and, if you have set up a rule, lets you know."
+      },
+      "team": {
+        "q": "Can I use it with my team?",
+        "a": "Yes. You invite your teammates and choose which projects they can see. You can assign errors to each other and comment on them."
       }
     },
     "cta": {
-      "title": "Be ready for the next incident.",
-      "body": "Connect your first source and see your first error group in minutes.",
+      "title": "Ready to find your first error?",
+      "body": "Connect a source and let FaultLens gather the rest.",
       "button": "Get started"
     },
     "footer": {

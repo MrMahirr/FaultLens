@@ -11,6 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataAccessException;
@@ -29,6 +30,8 @@ import org.springframework.stereotype.Service;
  * </ul>
  * Safe with several instances: a concurrent create is reported and ignored, and each DROP
  * waits at most {@value #LOCK_TIMEOUT} for its lock, otherwise it is retried the next night.
+ *
+ * <p>Deliberately without a project (P11 / 7): a partition holds the entries of one day of all projects.
  */
 @Slf4j
 @Service
@@ -49,7 +52,7 @@ public class LogPartitionMaintenance {
     private final Clock clock;
 
     @Autowired
-    public LogPartitionMaintenance(JdbcTemplate jdbc) {
+    public LogPartitionMaintenance(@Qualifier("maintenance") JdbcTemplate jdbc) {
         this(jdbc, Clock.systemUTC());
     }
 

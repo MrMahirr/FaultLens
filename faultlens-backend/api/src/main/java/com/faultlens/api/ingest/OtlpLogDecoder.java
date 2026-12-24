@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -41,16 +42,21 @@ public class OtlpLogDecoder {
     static final String STACKTRACE = "exception.stacktrace";
     static final String EXCEPTION_TYPE = "exception.type";
     static final String EXCEPTION_MESSAGE = "exception.message";
+    /** Charged for each attribute entry a record gets its own copy of (map entries of two maps). */
+    static final int ENTRY_BYTES = 64;
 
     private final ObjectMapper objectMapper;
+    private final int maxRecords;
 
-    public OtlpLogDecoder(ObjectMapper objectMapper) {
+    public OtlpLogDecoder(ObjectMapper objectMapper,
+                          @Value("${faultlens.ingest.max-records:5000}") int maxRecords) {
         this.objectMapper = objectMapper;
+        this.maxRecords = maxRecords;
     }
 
     /* ── protobuf ─────────────────────────────────────────────── */
 
-    public List<PushedLog> decodeProtobuf(byte[] body) {
+    List<PushedLog> decodeProtobuf(byte[] body, ExpansionBudget budget) {
         ExportLogsServiceRequest request;
         try {
             request = ExportLogsServiceRequest.parseFrom(body);
@@ -62,11 +68,12 @@ public class OtlpLogDecoder {
             Map<String, String> resource = protoAttributes(resourceLogs.getResource().getAttributesList());
             for (ScopeLogs scopeLogs : resourceLogs.getScopeLogsList()) {
                 for (LogRecord record : scopeLogs.getLogRecordsList()) {
+                    admit(out.size(), resource.size() + record.getAttributesCount(), budget);
                     Map<String, String> attributes = new LinkedHashMap<>(resource);
                     attributes.putAll(protoAttributes(record.getAttributesList()));
                     long nanos = record.getTimeUnixNano() != 0 ? record.getTimeUnixNano() : record.getObservedTimeUnixNano();
                     out.add(toPushedLog(nanos, record.getSeverityNumberValue(), record.getSeverityText(),
-                            record.hasBody() ? render(record.getBody()) : null, attributes));
+                            record.hasBody() ? render(record.getBody()) : null, attributes, budget));
                 }
             }
         }
@@ -105,13 +112,17 @@ public class OtlpLogDecoder {
      * OTLP JSON: lowerCamelCase fields, 64-bit integers as strings, enums as numbers
      * (snake_case names are accepted as well).
      */
-    public List<PushedLog> decodeJson(byte[] body) {
-        JsonNode root;
+    List<PushedLog> decodeJson(byte[] body, ExpansionBudget budget) {
         try {
-            root = objectMapper.readTree(body);
+            return mapJson(objectMapper.readTree(body), budget);
         } catch (JacksonException ex) {
-            throw new IngestRejectedException(HttpStatus.BAD_REQUEST, "INVALID_OTLP", "Body is not valid JSON");
+            // Also thrown by the node accessors, e.g. an object where a text belongs.
+            throw new IngestRejectedException(HttpStatus.BAD_REQUEST, "INVALID_OTLP",
+                    "Body is not valid OTLP JSON");
         }
+    }
+
+    private List<PushedLog> mapJson(JsonNode root, ExpansionBudget budget) {
         List<PushedLog> out = new ArrayList<>();
         for (JsonNode resourceLogs : array(root, "resourceLogs", "resource_logs")) {
             JsonNode resourceNode = resourceLogs.get("resource");
@@ -120,14 +131,17 @@ public class OtlpLogDecoder {
             scopes.addAll(array(resourceLogs, "instrumentationLibraryLogs")); // pre-1.0 exporters
             for (JsonNode scopeLogs : scopes) {
                 for (JsonNode record : array(scopeLogs, "logRecords", "log_records")) {
+                    JsonNode own = record.get("attributes");
+                    admit(out.size(), resource.size() + (own == null ? 0 : own.size()), budget);
                     Map<String, String> attributes = new LinkedHashMap<>(resource);
-                    attributes.putAll(jsonAttributes(record.get("attributes")));
+                    attributes.putAll(jsonAttributes(own));
                     long nanos = longField(record, "timeUnixNano", "time_unix_nano");
                     if (nanos == 0) {
                         nanos = longField(record, "observedTimeUnixNano", "observed_time_unix_nano");
                     }
                     out.add(toPushedLog(nanos, (int) longField(record, "severityNumber", "severity_number"),
-                            textField(record, "severityText", "severity_text"), renderJson(record.get("body")), attributes));
+                            textField(record, "severityText", "severity_text"), renderJson(record.get("body")), attributes,
+                            budget));
                 }
             }
         }
@@ -212,7 +226,12 @@ public class OtlpLogDecoder {
         JsonNode kvlist = value.has("kvlistValue") ? value.get("kvlistValue") : value.get("kvlist_value");
         if (kvlist != null) {
             List<String> items = new ArrayList<>();
-            array(kvlist, "values").forEach(kv -> items.add(kv.get("key").asString() + "=" + renderJson(kv.get("value"))));
+            array(kvlist, "values").forEach(kv -> {
+                JsonNode key = kv.get("key");
+                if (key != null) {
+                    items.add(key.asString() + "=" + renderJson(kv.get("value")));
+                }
+            });
             return "{" + String.join(", ", items) + "}";
         }
         return null;
@@ -220,8 +239,16 @@ public class OtlpLogDecoder {
 
     /* ── shared mapping ───────────────────────────────────────── */
 
+    /** Refuses a record over the limits before anything is copied for it. */
+    private void admit(int mapped, int entries, ExpansionBudget budget) {
+        if (mapped >= maxRecords) {
+            throw IngestRejectedException.tooManyRecords(maxRecords);
+        }
+        budget.charge((long) entries * ENTRY_BYTES);
+    }
+
     static PushedLog toPushedLog(long timeUnixNano, int severityNumber, String severityText, String body,
-                                 Map<String, String> attributes) {
+                                 Map<String, String> attributes, ExpansionBudget budget) {
         Map<String, String> labels = new LinkedHashMap<>(attributes);
         String service = labels.remove(SERVICE);
         String namespace = labels.remove(NAMESPACE);
@@ -236,8 +263,14 @@ public class OtlpLogDecoder {
         String message = body;
         if (message == null || message.isBlank()) {
             // A record that only carries an exception (common for logger.error(msg, ex) bridges).
-            message = exceptionType == null ? exceptionMessage
-                    : exceptionMessage == null ? exceptionType : exceptionType + ": " + exceptionMessage;
+            if (exceptionType == null) {
+                message = exceptionMessage;
+            } else if (exceptionMessage == null) {
+                message = exceptionType;
+            } else {
+                budget.charge(exceptionType.length() + 2L + exceptionMessage.length());
+                message = exceptionType + ": " + exceptionMessage;
+            }
         }
 
         Instant timestamp = timeUnixNano <= 0 ? null

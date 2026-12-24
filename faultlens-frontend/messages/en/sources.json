@@ -17,7 +17,7 @@
     },
     "typeDescriptions": {
       "KUBERNETES": "Follow pod logs in a cluster",
-      "SSH": "Follow a log file on a remote server",
+      "SSH": "Follow a log file or Docker container on a remote server",
       "DOCKER": "Follow container logs",
       "LOCAL_FILE": "Follow a log file on this machine",
       "HTTP": "Your application sends its logs (JSON or OpenTelemetry)"
@@ -28,6 +28,7 @@
       "DISCONNECTED": "Disconnected"
     },
     "actions": "Source actions",
+    "edit": "Edit",
     "enable": "Enable",
     "disable": "Disable",
     "delete": "Delete",
@@ -48,12 +49,15 @@
       "enabled": "Source enabled.",
       "disabled": "Source disabled.",
       "updateFailed": "The source could not be updated.",
+      "updated": "Source updated.",
       "deleted": "Source deleted.",
       "deleteFailed": "The source could not be deleted.",
       "connectFailed": "Could not connect",
       "testOk": "Connection successful.",
       "saveFailed": "The source could not be saved.",
-      "saved": "Source added."
+      "saved": "Source added.",
+      "hostKeyUnverified": "Host key is not confirmed yet. Edit the source to test and confirm its fingerprint.",
+      "hostKeyMismatch": "Host key mismatch! Edit the source to verify the server fingerprint."
     },
     "detail": {
       "title": "Source details",
@@ -67,6 +71,7 @@
     },
     "wizard": {
       "title": "New source",
+      "editTitle": "Edit source",
       "step": "Step {step}",
       "steps": {
         "1": "Type",
@@ -81,7 +86,7 @@
       "host": "Host (IP:Port)",
       "username": "Username",
       "password": "Password",
-      "passwordHint": "Stored encrypted and never shown again.",
+      "passwordHint": "Masked in responses and never shown again.",
       "logFilePath": "Log file path",
       "container": "Container ID or name",
       "dockerHost": "Docker host (optional)",
@@ -97,14 +102,66 @@
       "testOk": "Connection successful",
       "testFailed": "Connection failed",
       "save": "Save",
-      "saveHint": "Test the connection before saving."
+      "saveHint": "Test the connection before saving.",
+      "ssh": {
+        "host": "Host (IP or domain)",
+        "port": "Port",
+        "authMethod": "Authentication method",
+        "authPassword": "Password",
+        "authPrivateKey": "Private key",
+        "privateKey": "Private key (PEM / OpenSSH)",
+        "privateKeyPlaceholder": "-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----",
+        "privateKeyHint": "Paste ed25519, RSA or ECDSA private key content. File paths are not allowed.",
+        "passphrase": "Key passphrase (optional)",
+        "passphrasePlaceholder": "Leave empty if key is unencrypted",
+        "passphraseHint": "Only needed if the private key is encrypted.",
+        "keepStoredPlaceholder": "leave empty to keep",
+        "keepStoredPasswordHint": "Stored password is kept unless you enter a new one.",
+        "keepStoredKeyPlaceholder": "leave empty to keep the stored private key",
+        "keepStoredKeyHint": "Stored private key is masked and kept unless you paste a new key.",
+        "keepStoredPassphraseHint": "Stored passphrase is kept unless you enter a new one.",
+        "storedKeyKept": "Stored key kept",
+        "replacingStoredKey": "Replacing key",
+        "keepStoredKeyAction": "Keep stored key",
+        "readMode": "Log source mode",
+        "modeFile": "Log file",
+        "modeDocker": "Docker container",
+        "filePathHint": "Absolute path using [A-Za-z0-9._/*-], no '..'. Glob '*' is allowed.",
+        "containerId": "Container ID or name",
+        "containerIdHint": "SSH user must be allowed to run docker logs (e.g. member of the docker group).",
+        "hostKeyTitle": "Verify server host key",
+        "hostKeyMismatchTitle": "Server host key mismatch",
+        "hostKeyMismatchWarning": "The server presented a different host key than expected. This may indicate a man-in-the-middle attack or a reinstalled server.",
+        "expectedFingerprint": "Expected",
+        "serverFingerprint": "Server SHA-256 fingerprint",
+        "verifyCommandHint": "Verify on the server with:",
+        "confirmFingerprint": "I verified this fingerprint",
+        "confirmNewFingerprint": "I verified this new fingerprint",
+        "confirmBeforeAuthHint": "Confirm the server fingerprint above before authenticating.",
+        "testAuthAfterConfirmHint": "Fingerprint confirmed. Test authentication against the verified host.",
+        "confirmBeforeSaveHint": "Confirm the server host key fingerprint before saving.",
+        "verifyAndTestAuth": "Verify & test login",
+        "errors": {
+          "required": "This field is required.",
+          "invalidHost": "Enter a valid hostname or IP address.",
+          "invalidPort": "Port must be between 1 and 65535.",
+          "invalidUsername": "Username contains invalid characters.",
+          "invalidPrivateKey": "Paste PEM or OpenSSH private key content (-----BEGIN ... -----END ...), not a file path.",
+          "invalidFilePath": "Must be an absolute path with only A-Z, a-z, 0-9, ., _, /, *, - and no '..'.",
+          "invalidContainerId": "Must start with a letter or digit and contain only letters, digits, '_', '.', '-'.",
+          "authFailed": "SSH authentication failed. Check username, private key/passphrase, or password.",
+          "invalidKey": "Could not load the private key. Check key format and passphrase.",
+          "connectionFailed": "Could not connect to the SSH server. Check host, port, and firewall."
+        }
+      },
+      "limitedTypes": "Other source types are not available in this workspace."
     },
     "ingest": {
       "title": "Send your logs",
       "intro": "This source is not collected; your application sends its logs to FaultLens. That needs an API key with the logs:ingest scope, bound to this source.",
       "createKey": "Create ingest key",
       "creating": "Creating key…",
-      "adminRequired": "An admin has to create the key: Settings → API keys → logs:ingest scope and this source.",
+      "adminRequired": "An admin has to create the key: Sidebar → API keys → logs:ingest scope and this source.",
       "keyCreated": "The key is bound to this source. Copy it now; it is never shown again.",
       "jsonTitle": "JSON (curl)",
       "otelTitle": "OpenTelemetry Collector",
@@ -113,6 +170,21 @@
       "done": "Done",
       "endpoint": "Endpoint"
     },
-    "ingestUrl": "Ingest endpoint"
+    "ingestUrl": "Ingest endpoint",
+    "subtitleLimited": "The SSH and HTTP sources logs are collected from.",
+    "errors": {
+      "SOURCE_TYPE_NOT_ALLOWED": "This source type is not available in this workspace.",
+      "SSH_TARGET_NOT_ALLOWED": "This SSH address was not found or is not allowed. Check the address; private network addresses cannot be used here.",
+      "SOURCE_CHANGED": "The source was changed by someone else in the meantime; nothing was saved. Refresh the page and try again.",
+      "QUOTA_EXCEEDED": "This workspace has reached its source limit. Delete a source you no longer need, or ask the platform administrator to raise the limit."
+    },
+    "blocked": {
+      "title": "Not available in this workspace.",
+      "body": "This source type cannot run here, so nothing is collected. You can disable or delete it."
+    },
+    "quotaPaused": {
+      "title": "Daily log lines used up.",
+      "body": "Nothing is collected until the quota resets after 00:00 UTC; it then continues by itself."
+    }
   }
 }

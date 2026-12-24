@@ -63,11 +63,51 @@ class OpenApiContractIT extends AbstractIntegrationTest {
             Map.entry("LogSourceDto", ApiContractIT.SOURCE),
             Map.entry("NotificationSettingsResponse", ApiContractIT.NOTIFICATION_SETTINGS),
             Map.entry("SystemSettingsResponse", ApiContractIT.SYSTEM_SETTINGS),
+            Map.entry("DefaultLanguageResponse", ApiContractIT.DEFAULT_LANGUAGE),
             Map.entry("ProfileResponse", ApiContractIT.PROFILE),
             Map.entry("TokenResponse", ApiContractIT.TOKEN),
             Map.entry("ProfileUpdateResponse", ApiContractIT.PROFILE_UPDATE),
+            Map.entry("AuthConfigResponse", ApiContractIT.AUTH_CONFIG),
+            Map.entry("RegistrationAcceptedResponse", ApiContractIT.REGISTRATION_ACCEPTED),
+            Map.entry("EmailConfirmationAcceptedResponse", ApiContractIT.EMAIL_CONFIRMATION_ACCEPTED),
+            Map.entry("ConfirmEmailResponse", ApiContractIT.CONFIRM_EMAIL),
+            Map.entry("ConfirmEmailChangeResponse", ApiContractIT.CONFIRM_EMAIL_CHANGE),
+            Map.entry("ForgotPasswordAcceptedResponse", ApiContractIT.FORGOT_PASSWORD_ACCEPTED),
+            Map.entry("PasswordSetupAcceptedResponse", ApiContractIT.PASSWORD_SETUP_ACCEPTED),
+            Map.entry("ResetPasswordResponse", ApiContractIT.RESET_PASSWORD),
+            Map.entry("DeleteAccountResponse", ApiContractIT.DELETE_ACCOUNT_RESPONSE),
+            Map.entry("AccountIdentitiesResponse", ApiContractIT.ACCOUNT_IDENTITIES),
+            Map.entry("LinkedIdentityDto", ApiContractIT.LINKED_IDENTITY),
+            Map.entry("LinkGoogleResponse", ApiContractIT.LINK_GOOGLE),
             Map.entry("ErrorEnvelope", ApiContractIT.ERROR_ENVELOPE),
-            Map.entry("ErrorBody", ApiContractIT.ERROR_BODY));
+            // Same as the wire, plus the suggestion that only a SLUG_TAKEN answer carries, the details of
+            // SOLE_OWNER / OWNERSHIP_TRANSFER_REQUIRED and the workspaces of OWNERSHIP_TRANSFER_REQUIRED.
+            Map.entry("ErrorBody", Set.of("code", "message", "timestamp", "suggestion", "details", "workspaces")),
+            Map.entry("WorkspaceRef", Set.of("slug", "name")),
+            Map.entry("EmailChangePreviewResponse", Set.of("username", "new_email_masked")),
+            Map.entry("CancelEmailChangeResponse", Set.of("status")),
+            // P11 / 18, 23: WorkspaceMemberIT reads these on the wire.
+            Map.entry("WorkspaceMemberResponse", Set.of("user_id", "username", "email", "pending_email", "role",
+                    "managed", "must_change_password", "joined_at", "project_roles")),
+            Map.entry("ProjectRoleAssignment", Set.of("project_id", "role")),
+            Map.entry("CreateStaffRequest", Set.of("username", "email", "role", "project_roles", "temporary_password")),
+            Map.entry("UpdateMemberRequest", Set.of("role", "project_roles")),
+            Map.entry("ResetMemberPasswordRequest", Set.of("temporary_password")),
+            Map.entry("TransferOwnershipRequest", Set.of("user_id")),
+            // P11 / 19: InvitationIT reads these on the wire; no answer has a token.
+            Map.entry("CreateInvitationRequest", Set.of("email", "role", "project_roles", "locale")),
+            Map.entry("InvitationResponse", Set.of("id", "email", "role", "project_roles", "locale", "status",
+                    "invited_by", "created_at", "expires_at")),
+            Map.entry("InvitationTokenRequest", Set.of("token")),
+            Map.entry("InvitationPreviewResponse", Set.of("workspace_name", "workspace_type", "inviter_username",
+                    "email_masked", "role", "expires_at", "account_exists")),
+            Map.entry("RegisterInvitedRequest", Set.of("token", "username", "password", "locale")),
+            // P11 / 22: WorkspaceUsageIT reads these on the wire.
+            Map.entry("WorkspaceUsageResponse", Set.of("unlimited", "resets_at", "daily_lines", "projects",
+                    "members", "sources")),
+            Map.entry("Usage", Set.of("used", "limit")),
+            // P11 / 23: WorkspaceDeletionIT reads this on the wire.
+            Map.entry("DeletedWorkspaceResponse", Set.of("id", "slug", "name", "type", "deleted_at", "purge_after")));
 
     @Test
     void schemasUseTheWireFieldNames() throws IOException {
@@ -144,20 +184,40 @@ class OpenApiContractIT extends AbstractIntegrationTest {
      * ResponseEntity; @ResponseStatus on the handler is what makes the document say so (the real
      * status is pinned by the endpoint ITs).
      */
-    private static final Map<String, String> SUCCESS_STATUS = Map.ofEntries(
-            Map.entry("alarmRuleCreate", "201"),
-            Map.entry("apiKeyCreate", "201"),
-            Map.entry("sourceCreate", "201"),
-            Map.entry("userCreate", "201"),
-            Map.entry("logAddGroupComment", "201"),
-            Map.entry("ingestJson", "202"),
-            Map.entry("alarmDelete", "204"),
-            Map.entry("alarmRuleDelete", "204"),
-            Map.entry("apiKeyRevoke", "204"),
-            Map.entry("authLogout", "204"),
-            Map.entry("logDeleteGroupComment", "204"),
-            Map.entry("sourceDelete", "204"),
-            Map.entry("userDelete", "204"));
+    private static final Map<String, List<String>> SUCCESS_STATUS = Map.ofEntries(
+            Map.entry("alarmRuleCreate", List.of("201")),
+            Map.entry("apiKeyCreate", List.of("201")),
+            Map.entry("sourceCreate", List.of("201")),
+            Map.entry("platformUserCreate", List.of("201")),
+            Map.entry("workspaceCreate", List.of("201")),
+            Map.entry("workspaceCreateProject", List.of("201")),
+            Map.entry("logAddGroupComment", List.of("201")),
+            Map.entry("ingestJson", List.of("202")),
+            Map.entry("accountRegister", List.of("202")),
+            Map.entry("accountResendVerification", List.of("202")),
+            Map.entry("accountRequestEmailVerification", List.of("202")),
+            Map.entry("accountForgotPassword", List.of("202")),
+            Map.entry("accountRequestPasswordSetup", List.of("202")),
+            Map.entry("accountDelete", List.of("202", "204")),
+            Map.entry("alarmDelete", List.of("204")),
+            Map.entry("alarmRuleDelete", List.of("204")),
+            Map.entry("apiKeyRevoke", List.of("204")),
+            Map.entry("authLogout", List.of("204")),
+            Map.entry("authRevokeAllSessions", List.of("204")),
+            Map.entry("accountCancelPendingEmail", List.of("204")),
+            Map.entry("accountConfirmDelete", List.of("204")),
+            Map.entry("accountIdentityUnlinkGoogle", List.of("204")),
+            Map.entry("logDeleteGroupComment", List.of("204")),
+            Map.entry("sourceDelete", List.of("204")),
+            Map.entry("platformUserDelete", List.of("204")),
+            Map.entry("projectDelete", List.of("204")),
+            Map.entry("workspaceDelete", List.of("204")),
+            Map.entry("workspaceMemberCreateStaff", List.of("201")),
+            Map.entry("workspaceMemberRemove", List.of("204")),
+            Map.entry("workspaceMemberResetPassword", List.of("204")),
+            Map.entry("workspaceMemberTransferOwnership", List.of("204")),
+            Map.entry("workspaceInvitationCreate", List.of("201")),
+            Map.entry("workspaceInvitationRevoke", List.of("204")));
 
     @Test
     void documentsTheRealSuccessStatus() throws IOException {
@@ -173,7 +233,7 @@ class OpenApiContractIT extends AbstractIntegrationTest {
         }));
         successCodes.forEach((operationId, codes) -> assertThat(codes)
                 .as("success responses of %s", operationId)
-                .containsExactly(SUCCESS_STATUS.getOrDefault(operationId, "200")));
+                .containsExactlyInAnyOrderElementsOf(SUCCESS_STATUS.getOrDefault(operationId, List.of("200"))));
     }
 
     @Test
@@ -191,6 +251,35 @@ class OpenApiContractIT extends AbstractIntegrationTest {
                 .isEqualTo("[{\"bearerAuth\":[]},{\"apiKey\":[\"alarms:read\"]}]");
         // Others: the document-wide user token.
         assertThat(paths.at("/~1api~1v1~1sources/get/security").isMissingNode()).isTrue();
+    }
+
+    /** Written out here rather than taken from the production list, like the paths in the base class. */
+    private static final List<String> WITHOUT_PROJECT = List.of(
+            "/api/v1/auth/", "/api/v1/account/", "/api/v1/platform", "/api/v1/settings", "/api/v1/workspaces", "/api/v1/projects",
+            "/api/v1/invitations/", "/api/v1/ingest/", "/v1/logs");
+
+    @Test
+    void documentsTheProjectHeaderWhereItIsNeededAndOnlyThere() throws IOException {
+        JsonNode document = document();
+        JsonNode parameters = document.at("/components/parameters");
+        assertThat(parameters.at("/Project/name").asText()).isEqualTo("X-FaultLens-Project");
+        assertThat(parameters.at("/Project/required").asBoolean()).isTrue();
+        // A key brings its own project, so here the schema cannot demand the header.
+        assertThat(parameters.at("/ProjectForUsers/name").asText()).isEqualTo("X-FaultLens-Project");
+        assertThat(parameters.at("/ProjectForUsers/required").asBoolean(false)).isFalse();
+
+        document.at("/paths").propertyStream().forEach(path -> path.getValue().forEach(operation -> {
+            List<String> refs = operation.at("/parameters").valueStream()
+                    .map(parameter -> parameter.at("/$ref").asText(""))
+                    .filter(ref -> ref.startsWith("#/components/parameters/Project")).toList();
+            boolean acceptsKeys = operation.at("/security").toString().contains("apiKey");
+            if (WITHOUT_PROJECT.stream().anyMatch(path.getKey()::startsWith)) {
+                assertThat(refs).as(path.getKey()).isEmpty();
+            } else {
+                assertThat(refs).as(path.getKey()).containsExactly(
+                        "#/components/parameters/" + (acceptsKeys ? "ProjectForUsers" : "Project"));
+            }
+        }));
     }
 
     @Test

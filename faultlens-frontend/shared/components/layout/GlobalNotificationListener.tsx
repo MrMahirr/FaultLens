@@ -5,9 +5,11 @@ import toast from "react-hot-toast";
 import Link from "next/link";
 import { AlertTriangle, UserRound, X } from "lucide-react";
 import { useIsClient } from "@/shared/hooks/useIsClient";
+import { useLocalizedText } from "@/shared/hooks/useLocalizedText";
 import { useWebSocket } from "@/shared/hooks/useWebSocket";
 import { Endpoints } from "@/shared/api/endpoints";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { useOptionalProject, useProjectPath } from "@/features/workspaces/hooks/useProject";
 import { useUIStore } from "@/shared/store/ui.store";
 
 /** In-app alarm broadcast sent over /ws/logs (InAppNotificationService). */
@@ -15,6 +17,9 @@ interface AlarmSocketMessage {
   type?: string;
   title?: string;
   message?: string;
+  /** English of the two, on alarm broadcasts (raw socket JSON, not camel-cased). */
+  title_en?: string;
+  message_en?: string;
   /** GROUP_ASSIGNED only (raw socket JSON, not camel-cased). */
   group_id?: number;
   assigned_by?: string;
@@ -48,8 +53,12 @@ function playNotificationSound() {
 export function GlobalNotificationListener() {
   const t = useTranslations("shell");
   const tGroups = useTranslations("logs.groups");
+  const localize = useLocalizedText();
   const mounted = useIsClient();
   const token = useAuthStore((state) => state.token);
+  const activeProject = useOptionalProject();
+  const projectId = activeProject?.project.id ?? null;
+  const projectPath = useProjectPath();
 
   /** "A log group was assigned to you" (P10 / 2.2), sent only to the assignee's sessions. */
   const showAssigned = (data: AlarmSocketMessage) => {
@@ -71,7 +80,7 @@ export function GlobalNotificationListener() {
             )}
             {data.group_id && (
               <Link
-                href={`/logs/groups/${data.group_id}`}
+                href={projectPath(`/logs/groups/${data.group_id}`)}
                 className="btn btn-sm mt-2"
                 onClick={() => toast.dismiss(item.id)}
               >
@@ -101,6 +110,8 @@ export function GlobalNotificationListener() {
     }
     if (data?.type !== "ALARM") return;
     playNotificationSound();
+    const title = localize(data.title, data.title_en) || t("alarmToastTitle");
+    const message = localize(data.message, data.message_en) || t("alarmToastFallback");
     const reduced = useUIStore.getState().motion === "off";
     toast.custom(
       (item) => (
@@ -115,8 +126,8 @@ export function GlobalNotificationListener() {
         >
           <AlertTriangle size={16} className="text-critical mt-0.5 shrink-0" aria-hidden="true" />
           <div className="flex-1 min-w-0">
-            <p className="small font-medium">{data.title || t("alarmToastTitle")}</p>
-            <p className="xs t2 mt-0.5 break-words">{data.message || t("alarmToastFallback")}</p>
+            <p className="small font-medium">{title}</p>
+            <p className="xs t2 mt-0.5 break-words">{message}</p>
           </div>
           <button
             type="button"
@@ -132,9 +143,12 @@ export function GlobalNotificationListener() {
     );
   };
 
+  // Outside a project (settings) the socket is the user's own channel: the server delivers only
+  // notifications addressed to this user there, never a project's logs or alarms.
   useWebSocket({
     url: Endpoints.WS.LOGS,
     token,
+    projectId: projectId ?? undefined,
     onMessage: handleMessage,
     enabled: mounted && !!token,
   });

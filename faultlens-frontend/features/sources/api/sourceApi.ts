@@ -1,7 +1,7 @@
 import { apiClient } from "@/shared/api/client";
 import { Endpoints } from "@/shared/api/endpoints";
 import { HttpMethod } from "@/shared/api/methods";
-import type { LogSourceDto } from "@/features/sources/types/source.types";
+import type { ConnectionTestResponse, LogSourceDto } from "@/features/sources/types/source.types";
 
 export const SourceApi = {
   getSources: async (): Promise<LogSourceDto[]> => {
@@ -12,33 +12,40 @@ export const SourceApi = {
     return response.data.data;
   },
 
-  testConnection: async (id: number): Promise<{ success: boolean; message: string }> => {
+  testConnection: async (
+    id: number,
+    override?: Partial<LogSourceDto>,
+  ): Promise<ConnectionTestResponse> => {
     const response = await apiClient({
       method: HttpMethod.POST,
       url: Endpoints.SOURCES.TEST(id),
+      ...(override ? { data: override } : {}),
     });
-    const isConnected = response.data.data?.connected;
-    if (isConnected === false) throw new Error("connection test failed"); // UI shows its own translated text
-    return { success: true, message: "connected" };
+    return (response.data.data ?? { connected: false }) as ConnectionTestResponse;
   },
 
-  testConfig: async (
-    data: Partial<LogSourceDto>,
-  ): Promise<{ success: boolean; message: string }> => {
+  testConfig: async (data: Partial<LogSourceDto>): Promise<ConnectionTestResponse> => {
     const response = await apiClient({
       method: HttpMethod.POST,
       url: Endpoints.SOURCES.TEST_CONFIG,
       data,
     });
-    const isConnected = response.data.data?.connected;
-    if (isConnected === false) throw new Error("connection test failed"); // UI shows its own translated text
-    return { success: true, message: "connected" };
+    return (response.data.data ?? { connected: false }) as ConnectionTestResponse;
   },
 
   createSource: async (data: Partial<LogSourceDto>): Promise<LogSourceDto> => {
     const response = await apiClient({
       method: HttpMethod.POST,
       url: Endpoints.SOURCES.CREATE,
+      data,
+    });
+    return response.data.data;
+  },
+
+  updateSource: async (id: number, data: Partial<LogSourceDto>): Promise<LogSourceDto> => {
+    const response = await apiClient({
+      method: HttpMethod.PUT,
+      url: Endpoints.SOURCES.DETAIL(id),
       data,
     });
     return response.data.data;

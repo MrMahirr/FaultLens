@@ -5,10 +5,10 @@ import com.faultlens.api.service.InAppNotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** WebSocket broadcast to every open dashboard. */
+/** WebSocket message to every open dashboard of the alarm's project. */
 @Component
 @RequiredArgsConstructor
-public class InAppChannel implements NotificationChannel {
+public class InAppChannel implements ProjectChannel {
     private final InAppNotificationService inApp;
 
     @Override
@@ -17,18 +17,8 @@ public class InAppChannel implements NotificationChannel {
     }
 
     @Override
-    public boolean isBroadcast() {
-        return true;
-    }
-
-    @Override
-    public boolean accepts(Recipient recipient) {
-        return true;
-    }
-
-    @Override
-    public boolean send(Notification notification, Recipient recipient) {
-        inApp.broadcastAlarm(notification.title(), notification.message());
+    public boolean send(long projectId, Notification notification) {
+        inApp.broadcastAlarm(projectId, notification.title(), notification.message());
         return true;
     }
 }
