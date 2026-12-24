@@ -170,11 +170,13 @@ class LogSearchIT extends AbstractIntegrationTest {
         while (scans.find()) {
             usedIndexes.add(scans.group(1));
         }
-        assertThat(usedIndexes).isNotEmpty();
+        // Only the log partition's indexes: the view also looks up `projects`, and that table's
+        // statistics decide whether its index (V51) shows up as a bitmap scan too.
         java.util.List<String> definitions = usedIndexes.stream()
-                .map(name -> ownerJdbc().queryForObject(
-                        "select indexdef from pg_indexes where indexname = ?", String.class, name))
+                .flatMap(name -> ownerJdbc().queryForList("select indexdef from pg_indexes"
+                        + " where indexname = ? and tablename = 'log_entries_20010203'", String.class, name).stream())
                 .toList();
+        assertThat(definitions).isNotEmpty();
         assertThat(definitions).allSatisfy(def -> assertThat(def)
                 .contains("USING gin").contains("gin_trgm_ops").contains("project_id"));
         assertThat(definitions).anyMatch(def -> def.contains("lower(message)"));
