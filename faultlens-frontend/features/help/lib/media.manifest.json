@@ -690,315 +690,53 @@
       "beyaz": {
         "chapters": [
           {
-            "startMs": 786,
+            "startMs": 770,
             "step": "read"
           },
           {
-            "startMs": 9204,
+            "startMs": 9152,
             "step": "ack"
           },
           {
-            "startMs": 16371,
+            "startMs": 16257,
             "step": "fix"
           },
           {
-            "startMs": 25487,
+            "startMs": 24521,
             "step": "resolve"
           }
         ],
-        "durationMs": 33920,
+        "durationMs": 32960,
         "height": 600,
         "kind": "video",
-        "poster": "/help/alarm-triage.en.beyaz.webp?v=db5d59918f",
-        "src": "/help/alarm-triage.en.beyaz.mp4?v=4af560fd3d",
+        "poster": "/help/alarm-triage.en.beyaz.webp?v=0d8b9099cd",
+        "src": "/help/alarm-triage.en.beyaz.mp4?v=d07cff2c77",
         "width": 960
       },
       "fistik": {
         "chapters": [
           {
-            "startMs": 785,
+            "startMs": 767,
             "step": "read"
           },
           {
-            "startMs": 9222,
+            "startMs": 9169,
             "step": "ack"
           },
           {
-            "startMs": 16405,
+            "startMs": 16307,
             "step": "fix"
           },
           {
-            "startMs": 25456,
+            "startMs": 25301,
             "step": "resolve"
           }
         ],
-        "durationMs": 33920,
+        "durationMs": 33800,
         "height": 600,
         "kind": "video",
-        "poster": "/help/alarm-triage.en.fistik.webp?v=71678f7352",
-        "src": "/help/alarm-triage.en.fistik.mp4?v=22b5d107cd",
-        "width": 960
-      },
-      "gece-denizi": {
-        "chapters": [
-          {
-            "startMs": 773,
-            "step": "read"
-          },
-          {
-            "startMs": 9155,
-            "step": "ack"
-          },
-          {
-            "startMs": 16310,
-            "step": "fix"
-          },
-          {
-            "startMs": 25377,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33840,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.en.gece-denizi.webp?v=d20ff2096d",
-        "src": "/help/alarm-triage.en.gece-denizi.mp4?v=d55441606a",
-        "width": 960
-      },
-      "limonata": {
-        "chapters": [
-          {
-            "startMs": 791,
-            "step": "read"
-          },
-          {
-            "startMs": 9240,
-            "step": "ack"
-          },
-          {
-            "startMs": 16389,
-            "step": "fix"
-          },
-          {
-            "startMs": 25536,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 34000,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.en.limonata.webp?v=0593521592",
-        "src": "/help/alarm-triage.en.limonata.mp4?v=ce95de233c",
-        "width": 960
-      },
-      "orman": {
-        "chapters": [
-          {
-            "startMs": 784,
-            "step": "read"
-          },
-          {
-            "startMs": 9199,
-            "step": "ack"
-          },
-          {
-            "startMs": 16386,
-            "step": "fix"
-          },
-          {
-            "startMs": 24752,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33200,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.en.orman.webp?v=c0b445c141",
-        "src": "/help/alarm-triage.en.orman.mp4?v=d6cfa1735a",
-        "width": 960
-      },
-      "pamuk-seker": {
-        "chapters": [
-          {
-            "startMs": 781,
-            "step": "read"
-          },
-          {
-            "startMs": 9195,
-            "step": "ack"
-          },
-          {
-            "startMs": 16382,
-            "step": "fix"
-          },
-          {
-            "startMs": 25418,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33880,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.en.pamuk-seker.webp?v=2e6da492f9",
-        "src": "/help/alarm-triage.en.pamuk-seker.mp4?v=649fbdb84d",
-        "width": 960
-      },
-      "sahil": {
-        "chapters": [
-          {
-            "startMs": 775,
-            "step": "read"
-          },
-          {
-            "startMs": 9172,
-            "step": "ack"
-          },
-          {
-            "startMs": 16325,
-            "step": "fix"
-          },
-          {
-            "startMs": 25442,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33880,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.en.sahil.webp?v=3636277751",
-        "src": "/help/alarm-triage.en.sahil.mp4?v=3f4b00a4d3",
-        "width": 960
-      },
-      "siyah": {
-        "chapters": [
-          {
-            "startMs": 782,
-            "step": "read"
-          },
-          {
-            "startMs": 9200,
-            "step": "ack"
-          },
-          {
-            "startMs": 16387,
-            "step": "fix"
-          },
-          {
-            "startMs": 25430,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33880,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.en.siyah.webp?v=9996847b2d",
-        "src": "/help/alarm-triage.en.siyah.mp4?v=848b1ff1e4",
-        "width": 960
-      },
-      "visne": {
-        "chapters": [
-          {
-            "startMs": 790,
-            "step": "read"
-          },
-          {
-            "startMs": 9207,
-            "step": "ack"
-          },
-          {
-            "startMs": 16409,
-            "step": "fix"
-          },
-          {
-            "startMs": 25357,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33840,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.en.visne.webp?v=8bf26f0079",
-        "src": "/help/alarm-triage.en.visne.mp4?v=861034b24a",
-        "width": 960
-      },
-      "yaban-mersini": {
-        "chapters": [
-          {
-            "startMs": 789,
-            "step": "read"
-          },
-          {
-            "startMs": 9200,
-            "step": "ack"
-          },
-          {
-            "startMs": 16590,
-            "step": "fix"
-          },
-          {
-            "startMs": 25653,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 34080,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.en.yaban-mersini.webp?v=b189faddd8",
-        "src": "/help/alarm-triage.en.yaban-mersini.mp4?v=d9e46b8e35",
-        "width": 960
-      }
-    },
-    "tr": {
-      "beyaz": {
-        "chapters": [
-          {
-            "startMs": 812,
-            "step": "read"
-          },
-          {
-            "startMs": 9247,
-            "step": "ack"
-          },
-          {
-            "startMs": 16448,
-            "step": "fix"
-          },
-          {
-            "startMs": 25045,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33520,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.tr.beyaz.webp?v=70433d1131",
-        "src": "/help/alarm-triage.tr.beyaz.mp4?v=61d9d4061d",
-        "width": 960
-      },
-      "fistik": {
-        "chapters": [
-          {
-            "startMs": 787,
-            "step": "read"
-          },
-          {
-            "startMs": 9187,
-            "step": "ack"
-          },
-          {
-            "startMs": 16321,
-            "step": "fix"
-          },
-          {
-            "startMs": 25387,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33840,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.tr.fistik.webp?v=fe27f36d72",
-        "src": "/help/alarm-triage.tr.fistik.mp4?v=bc639c424a",
+        "poster": "/help/alarm-triage.en.fistik.webp?v=b04b50003c",
+        "src": "/help/alarm-triage.en.fistik.mp4?v=2d622ea686",
         "width": 960
       },
       "gece-denizi": {
@@ -1008,81 +746,395 @@
             "step": "read"
           },
           {
-            "startMs": 9183,
+            "startMs": 9169,
             "step": "ack"
           },
           {
-            "startMs": 16373,
+            "startMs": 16301,
             "step": "fix"
           },
           {
-            "startMs": 25492,
+            "startMs": 25287,
             "step": "resolve"
           }
         ],
-        "durationMs": 33960,
+        "durationMs": 33720,
         "height": 600,
         "kind": "video",
-        "poster": "/help/alarm-triage.tr.gece-denizi.webp?v=9f827c6841",
-        "src": "/help/alarm-triage.tr.gece-denizi.mp4?v=c7bd367e6b",
+        "poster": "/help/alarm-triage.en.gece-denizi.webp?v=3515ede810",
+        "src": "/help/alarm-triage.en.gece-denizi.mp4?v=b0a759dcde",
         "width": 960
       },
       "limonata": {
         "chapters": [
           {
-            "startMs": 782,
+            "startMs": 788,
             "step": "read"
           },
           {
-            "startMs": 9205,
+            "startMs": 9140,
             "step": "ack"
           },
           {
-            "startMs": 16348,
+            "startMs": 16274,
             "step": "fix"
           },
           {
-            "startMs": 24985,
+            "startMs": 25288,
             "step": "resolve"
           }
         ],
-        "durationMs": 33440,
+        "durationMs": 33760,
         "height": 600,
         "kind": "video",
-        "poster": "/help/alarm-triage.tr.limonata.webp?v=337a3d0c09",
-        "src": "/help/alarm-triage.tr.limonata.mp4?v=52483c6562",
+        "poster": "/help/alarm-triage.en.limonata.webp?v=8ac7ceaf5e",
+        "src": "/help/alarm-triage.en.limonata.mp4?v=c3553e9654",
         "width": 960
       },
       "orman": {
         "chapters": [
           {
-            "startMs": 776,
+            "startMs": 787,
             "step": "read"
           },
           {
-            "startMs": 9194,
+            "startMs": 9170,
             "step": "ack"
           },
           {
-            "startMs": 16378,
+            "startMs": 16289,
             "step": "fix"
           },
           {
-            "startMs": 25460,
+            "startMs": 25221,
             "step": "resolve"
           }
         ],
-        "durationMs": 33920,
+        "durationMs": 33680,
         "height": 600,
         "kind": "video",
-        "poster": "/help/alarm-triage.tr.orman.webp?v=0278efc583",
-        "src": "/help/alarm-triage.tr.orman.mp4?v=0a70f33848",
+        "poster": "/help/alarm-triage.en.orman.webp?v=abfd5a1078",
+        "src": "/help/alarm-triage.en.orman.mp4?v=c0f637d2f3",
         "width": 960
       },
       "pamuk-seker": {
         "chapters": [
           {
-            "startMs": 782,
+            "startMs": 787,
+            "step": "read"
+          },
+          {
+            "startMs": 9189,
+            "step": "ack"
+          },
+          {
+            "startMs": 16288,
+            "step": "fix"
+          },
+          {
+            "startMs": 25251,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.en.pamuk-seker.webp?v=7f8c0f97a7",
+        "src": "/help/alarm-triage.en.pamuk-seker.mp4?v=0644c5b745",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 778,
+            "step": "read"
+          },
+          {
+            "startMs": 9164,
+            "step": "ack"
+          },
+          {
+            "startMs": 16261,
+            "step": "fix"
+          },
+          {
+            "startMs": 25209,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33640,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.en.sahil.webp?v=19ace6e721",
+        "src": "/help/alarm-triage.en.sahil.mp4?v=ebd27d504f",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 784,
+            "step": "read"
+          },
+          {
+            "startMs": 9166,
+            "step": "ack"
+          },
+          {
+            "startMs": 16281,
+            "step": "fix"
+          },
+          {
+            "startMs": 24596,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33040,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.en.siyah.webp?v=c60269d289",
+        "src": "/help/alarm-triage.en.siyah.mp4?v=1023c93eb3",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 760,
+            "step": "read"
+          },
+          {
+            "startMs": 9165,
+            "step": "ack"
+          },
+          {
+            "startMs": 16312,
+            "step": "fix"
+          },
+          {
+            "startMs": 25281,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33760,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.en.visne.webp?v=3de6aa9fb4",
+        "src": "/help/alarm-triage.en.visne.mp4?v=9201425c64",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 788,
+            "step": "read"
+          },
+          {
+            "startMs": 9172,
+            "step": "ack"
+          },
+          {
+            "startMs": 16274,
+            "step": "fix"
+          },
+          {
+            "startMs": 25227,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33640,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.en.yaban-mersini.webp?v=c76533c0a6",
+        "src": "/help/alarm-triage.en.yaban-mersini.mp4?v=56e6af35d8",
+        "width": 960
+      }
+    },
+    "tr": {
+      "beyaz": {
+        "chapters": [
+          {
+            "startMs": 795,
+            "step": "read"
+          },
+          {
+            "startMs": 9216,
+            "step": "ack"
+          },
+          {
+            "startMs": 16398,
+            "step": "fix"
+          },
+          {
+            "startMs": 25380,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33840,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.tr.beyaz.webp?v=9db100e321",
+        "src": "/help/alarm-triage.tr.beyaz.mp4?v=feac6976b1",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "read"
+          },
+          {
+            "startMs": 9175,
+            "step": "ack"
+          },
+          {
+            "startMs": 16290,
+            "step": "fix"
+          },
+          {
+            "startMs": 25254,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33680,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.tr.fistik.webp?v=6d79f477bf",
+        "src": "/help/alarm-triage.tr.fistik.mp4?v=af3ff2092a",
+        "width": 960
+      },
+      "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 783,
+            "step": "read"
+          },
+          {
+            "startMs": 9166,
+            "step": "ack"
+          },
+          {
+            "startMs": 16303,
+            "step": "fix"
+          },
+          {
+            "startMs": 24583,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33000,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.tr.gece-denizi.webp?v=8cf33e79b9",
+        "src": "/help/alarm-triage.tr.gece-denizi.mp4?v=793b2efefd",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 783,
+            "step": "read"
+          },
+          {
+            "startMs": 9167,
+            "step": "ack"
+          },
+          {
+            "startMs": 16268,
+            "step": "fix"
+          },
+          {
+            "startMs": 25183,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33680,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.tr.limonata.webp?v=abdbfdb1ca",
+        "src": "/help/alarm-triage.tr.limonata.mp4?v=6db08994e6",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 785,
+            "step": "read"
+          },
+          {
+            "startMs": 9204,
+            "step": "ack"
+          },
+          {
+            "startMs": 16368,
+            "step": "fix"
+          },
+          {
+            "startMs": 25283,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33760,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.tr.orman.webp?v=52e53afb94",
+        "src": "/help/alarm-triage.tr.orman.mp4?v=bcb8ed80c3",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 772,
+            "step": "read"
+          },
+          {
+            "startMs": 9172,
+            "step": "ack"
+          },
+          {
+            "startMs": 16303,
+            "step": "fix"
+          },
+          {
+            "startMs": 25274,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33720,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.tr.pamuk-seker.webp?v=962e68168d",
+        "src": "/help/alarm-triage.tr.pamuk-seker.mp4?v=bdf65981fa",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 797,
+            "step": "read"
+          },
+          {
+            "startMs": 9220,
+            "step": "ack"
+          },
+          {
+            "startMs": 16381,
+            "step": "fix"
+          },
+          {
+            "startMs": 25349,
+            "step": "resolve"
+          }
+        ],
+        "durationMs": 33760,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/alarm-triage.tr.sahil.webp?v=61db3d3a9d",
+        "src": "/help/alarm-triage.tr.sahil.mp4?v=39b63306c0",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 786,
             "step": "read"
           },
           {
@@ -1090,123 +1142,71 @@
             "step": "ack"
           },
           {
-            "startMs": 16371,
+            "startMs": 16353,
             "step": "fix"
           },
           {
-            "startMs": 25465,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33920,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.tr.pamuk-seker.webp?v=6c359b4991",
-        "src": "/help/alarm-triage.tr.pamuk-seker.mp4?v=f99a7eec36",
-        "width": 960
-      },
-      "sahil": {
-        "chapters": [
-          {
-            "startMs": 799,
-            "step": "read"
-          },
-          {
-            "startMs": 9227,
-            "step": "ack"
-          },
-          {
-            "startMs": 16392,
-            "step": "fix"
-          },
-          {
-            "startMs": 25491,
-            "step": "resolve"
-          }
-        ],
-        "durationMs": 33960,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/alarm-triage.tr.sahil.webp?v=48caa554ca",
-        "src": "/help/alarm-triage.tr.sahil.mp4?v=ffb5ab56ca",
-        "width": 960
-      },
-      "siyah": {
-        "chapters": [
-          {
-            "startMs": 789,
-            "step": "read"
-          },
-          {
-            "startMs": 9192,
-            "step": "ack"
-          },
-          {
-            "startMs": 16341,
-            "step": "fix"
-          },
-          {
-            "startMs": 25445,
+            "startMs": 25399,
             "step": "resolve"
           }
         ],
         "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/alarm-triage.tr.siyah.webp?v=d7bd9c426a",
-        "src": "/help/alarm-triage.tr.siyah.mp4?v=0fb84d2d77",
+        "poster": "/help/alarm-triage.tr.siyah.webp?v=b117ceccde",
+        "src": "/help/alarm-triage.tr.siyah.mp4?v=e11993c3f0",
         "width": 960
       },
       "visne": {
         "chapters": [
           {
-            "startMs": 780,
+            "startMs": 790,
             "step": "read"
           },
           {
-            "startMs": 9214,
+            "startMs": 9176,
             "step": "ack"
           },
           {
-            "startMs": 16348,
+            "startMs": 16309,
             "step": "fix"
           },
           {
-            "startMs": 24732,
+            "startMs": 25261,
             "step": "resolve"
           }
         ],
-        "durationMs": 33200,
+        "durationMs": 33680,
         "height": 600,
         "kind": "video",
-        "poster": "/help/alarm-triage.tr.visne.webp?v=a596a0717c",
-        "src": "/help/alarm-triage.tr.visne.mp4?v=fb0296ca96",
+        "poster": "/help/alarm-triage.tr.visne.webp?v=c6019a88b8",
+        "src": "/help/alarm-triage.tr.visne.mp4?v=b87c700b46",
         "width": 960
       },
       "yaban-mersini": {
         "chapters": [
           {
-            "startMs": 807,
+            "startMs": 793,
             "step": "read"
           },
           {
-            "startMs": 9272,
+            "startMs": 9213,
             "step": "ack"
           },
           {
-            "startMs": 16442,
+            "startMs": 16425,
             "step": "fix"
           },
           {
-            "startMs": 25580,
+            "startMs": 25456,
             "step": "resolve"
           }
         ],
-        "durationMs": 34040,
+        "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/alarm-triage.tr.yaban-mersini.webp?v=49ca42f5b2",
-        "src": "/help/alarm-triage.tr.yaban-mersini.mp4?v=a690fef596",
+        "poster": "/help/alarm-triage.tr.yaban-mersini.webp?v=6a153a31e2",
+        "src": "/help/alarm-triage.tr.yaban-mersini.mp4?v=e4b9b49466",
         "width": 960
       }
     }
@@ -1216,70 +1216,70 @@
       "beyaz": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.beyaz.webp?v=2cbfa37bf0",
+        "src": "/help/analyses.en.beyaz.webp?v=e388895a3e",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "fistik": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.fistik.webp?v=cc18526385",
+        "src": "/help/analyses.en.fistik.webp?v=a3f225a083",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "gece-denizi": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.gece-denizi.webp?v=ca18aace58",
+        "src": "/help/analyses.en.gece-denizi.webp?v=7e69ad5554",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "limonata": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.limonata.webp?v=9cf006eaf5",
+        "src": "/help/analyses.en.limonata.webp?v=7579954be6",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "orman": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.orman.webp?v=c22c2db46d",
+        "src": "/help/analyses.en.orman.webp?v=dfb57573a7",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "pamuk-seker": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.pamuk-seker.webp?v=c2ec03c9d5",
+        "src": "/help/analyses.en.pamuk-seker.webp?v=201f733785",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "sahil": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.sahil.webp?v=0b09637fbd",
+        "src": "/help/analyses.en.sahil.webp?v=e01d029325",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "siyah": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.siyah.webp?v=43ab6e8351",
+        "src": "/help/analyses.en.siyah.webp?v=190180cd32",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "visne": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.visne.webp?v=10f7180ecb",
+        "src": "/help/analyses.en.visne.webp?v=c2c675cc02",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "yaban-mersini": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.en.yaban-mersini.webp?v=894a560ba6",
+        "src": "/help/analyses.en.yaban-mersini.webp?v=0e56b31ccb",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       }
@@ -1288,70 +1288,70 @@
       "beyaz": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.beyaz.webp?v=9ee9898d99",
+        "src": "/help/analyses.tr.beyaz.webp?v=8a116c2e1d",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "fistik": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.fistik.webp?v=210d424bf2",
+        "src": "/help/analyses.tr.fistik.webp?v=7cd46c4018",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "gece-denizi": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.gece-denizi.webp?v=9d5713ccf7",
+        "src": "/help/analyses.tr.gece-denizi.webp?v=fa3726c36c",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "limonata": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.limonata.webp?v=ce98c49c9e",
+        "src": "/help/analyses.tr.limonata.webp?v=6cc745726a",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "orman": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.orman.webp?v=94a064b464",
+        "src": "/help/analyses.tr.orman.webp?v=1e7e9d8f7e",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "pamuk-seker": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.pamuk-seker.webp?v=795f383d65",
+        "src": "/help/analyses.tr.pamuk-seker.webp?v=cd2ce1e60a",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "sahil": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.sahil.webp?v=f1b918c1b3",
+        "src": "/help/analyses.tr.sahil.webp?v=6bcf65b677",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "siyah": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.siyah.webp?v=b644d8b32c",
+        "src": "/help/analyses.tr.siyah.webp?v=1f636a55c2",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "visne": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.visne.webp?v=4f50347cb6",
+        "src": "/help/analyses.tr.visne.webp?v=90e0235d9d",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       },
       "yaban-mersini": {
         "height": 600,
         "kind": "image",
-        "src": "/help/analyses.tr.yaban-mersini.webp?v=dabbe99e5b",
+        "src": "/help/analyses.tr.yaban-mersini.webp?v=d873d60e44",
         "steps": ["what", "confidence", "suggestion", "again"],
         "width": 960
       }
@@ -1968,70 +1968,70 @@
       "beyaz": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.beyaz.webp?v=e60e73da85",
+        "src": "/help/dashboard.en.beyaz.webp?v=0d73c5aacd",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "fistik": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.fistik.webp?v=dda31ff97e",
+        "src": "/help/dashboard.en.fistik.webp?v=4de26fbc7e",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "gece-denizi": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.gece-denizi.webp?v=63c9c131ce",
+        "src": "/help/dashboard.en.gece-denizi.webp?v=13e815749e",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "limonata": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.limonata.webp?v=9f003baa10",
+        "src": "/help/dashboard.en.limonata.webp?v=4e1653d53a",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "orman": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.orman.webp?v=cc37fe4343",
+        "src": "/help/dashboard.en.orman.webp?v=ed3a7aff76",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "pamuk-seker": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.pamuk-seker.webp?v=dfd0a5dfda",
+        "src": "/help/dashboard.en.pamuk-seker.webp?v=de277021f0",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "sahil": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.sahil.webp?v=8e9985067d",
+        "src": "/help/dashboard.en.sahil.webp?v=8fc6274eb0",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "siyah": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.siyah.webp?v=3c490308a4",
+        "src": "/help/dashboard.en.siyah.webp?v=7dd733b991",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "visne": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.visne.webp?v=5dae7f596c",
+        "src": "/help/dashboard.en.visne.webp?v=35e806cce9",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "yaban-mersini": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.en.yaban-mersini.webp?v=7d16a67c9a",
+        "src": "/help/dashboard.en.yaban-mersini.webp?v=0500897425",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       }
@@ -2040,70 +2040,70 @@
       "beyaz": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.beyaz.webp?v=6cb3ca16fb",
+        "src": "/help/dashboard.tr.beyaz.webp?v=db7b85664f",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "fistik": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.fistik.webp?v=018e2ae5d2",
+        "src": "/help/dashboard.tr.fistik.webp?v=bd39d645a8",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "gece-denizi": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.gece-denizi.webp?v=670753061a",
+        "src": "/help/dashboard.tr.gece-denizi.webp?v=a3f5893338",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "limonata": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.limonata.webp?v=636fc46007",
+        "src": "/help/dashboard.tr.limonata.webp?v=e63082f75d",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "orman": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.orman.webp?v=a11b51a11c",
+        "src": "/help/dashboard.tr.orman.webp?v=9eab1f0582",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "pamuk-seker": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.pamuk-seker.webp?v=750e375518",
+        "src": "/help/dashboard.tr.pamuk-seker.webp?v=2eb1fe22b8",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "sahil": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.sahil.webp?v=e9e2db4f3f",
+        "src": "/help/dashboard.tr.sahil.webp?v=aa47b89367",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "siyah": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.siyah.webp?v=de5d6fe6a7",
+        "src": "/help/dashboard.tr.siyah.webp?v=e7d4ea32fe",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "visne": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.visne.webp?v=034200a386",
+        "src": "/help/dashboard.tr.visne.webp?v=7f9f3838f6",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       },
       "yaban-mersini": {
         "height": 900,
         "kind": "image",
-        "src": "/help/dashboard.tr.yaban-mersini.webp?v=4765ea42fe",
+        "src": "/help/dashboard.tr.yaban-mersini.webp?v=114aaf8a35",
         "steps": ["stats", "severity", "feed", "health"],
         "width": 1440
       }
@@ -2640,261 +2640,261 @@
       "beyaz": {
         "chapters": [
           {
-            "startMs": 792,
+            "startMs": 772,
             "step": "when"
           },
           {
-            "startMs": 9646,
+            "startMs": 8124,
             "step": "pick"
           },
           {
-            "startMs": 18409,
+            "startMs": 16886,
             "step": "confirm"
           },
           {
-            "startMs": 25144,
+            "startMs": 23589,
             "step": "undo"
           }
         ],
-        "durationMs": 34760,
+        "durationMs": 33160,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.beyaz.webp?v=fba3727f6c",
-        "src": "/help/group-merge.en.beyaz.mp4?v=594fe134e9",
+        "poster": "/help/group-merge.en.beyaz.webp?v=ccb257ac8c",
+        "src": "/help/group-merge.en.beyaz.mp4?v=ababb058d8",
         "width": 960
       },
       "fistik": {
         "chapters": [
           {
-            "startMs": 775,
+            "startMs": 780,
             "step": "when"
           },
           {
-            "startMs": 9592,
+            "startMs": 9578,
             "step": "pick"
           },
           {
-            "startMs": 18357,
+            "startMs": 18343,
             "step": "confirm"
           },
           {
-            "startMs": 25131,
+            "startMs": 25030,
             "step": "undo"
           }
         ],
-        "durationMs": 34800,
+        "durationMs": 34640,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.fistik.webp?v=64ecb19ba4",
-        "src": "/help/group-merge.en.fistik.mp4?v=b4d25741c0",
+        "poster": "/help/group-merge.en.fistik.webp?v=ae59fbc759",
+        "src": "/help/group-merge.en.fistik.mp4?v=2434f123f1",
         "width": 960
       },
       "gece-denizi": {
         "chapters": [
           {
-            "startMs": 792,
+            "startMs": 779,
             "step": "when"
           },
           {
-            "startMs": 8912,
+            "startMs": 8829,
             "step": "pick"
           },
           {
-            "startMs": 17674,
+            "startMs": 17595,
             "step": "confirm"
           },
           {
-            "startMs": 24447,
+            "startMs": 24329,
             "step": "undo"
           }
         ],
-        "durationMs": 34080,
+        "durationMs": 33960,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.gece-denizi.webp?v=8d51f476ad",
-        "src": "/help/group-merge.en.gece-denizi.mp4?v=c21788cb58",
+        "poster": "/help/group-merge.en.gece-denizi.webp?v=a841526aca",
+        "src": "/help/group-merge.en.gece-denizi.mp4?v=98b870183e",
         "width": 960
       },
       "limonata": {
         "chapters": [
           {
-            "startMs": 793,
+            "startMs": 781,
             "step": "when"
           },
           {
-            "startMs": 9672,
+            "startMs": 8794,
             "step": "pick"
           },
           {
-            "startMs": 18441,
+            "startMs": 17548,
             "step": "confirm"
           },
           {
-            "startMs": 25174,
+            "startMs": 24248,
             "step": "undo"
           }
         ],
-        "durationMs": 34840,
+        "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.limonata.webp?v=6ef15ac4eb",
-        "src": "/help/group-merge.en.limonata.mp4?v=7906ca19c6",
+        "poster": "/help/group-merge.en.limonata.webp?v=9df17a08c1",
+        "src": "/help/group-merge.en.limonata.mp4?v=3e685b6741",
         "width": 960
       },
       "orman": {
         "chapters": [
           {
-            "startMs": 788,
+            "startMs": 769,
             "step": "when"
           },
           {
-            "startMs": 8954,
+            "startMs": 9577,
             "step": "pick"
           },
           {
-            "startMs": 17720,
+            "startMs": 18336,
             "step": "confirm"
           },
           {
-            "startMs": 24473,
+            "startMs": 25056,
             "step": "undo"
           }
         ],
-        "durationMs": 34120,
+        "durationMs": 34680,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.orman.webp?v=1bfcba51ed",
-        "src": "/help/group-merge.en.orman.mp4?v=d3fd5b1a78",
+        "poster": "/help/group-merge.en.orman.webp?v=660686e259",
+        "src": "/help/group-merge.en.orman.mp4?v=0042d87974",
         "width": 960
       },
       "pamuk-seker": {
         "chapters": [
           {
-            "startMs": 786,
+            "startMs": 773,
             "step": "when"
           },
           {
-            "startMs": 9155,
+            "startMs": 8776,
             "step": "pick"
           },
           {
-            "startMs": 17918,
+            "startMs": 17540,
             "step": "confirm"
           },
           {
-            "startMs": 24618,
+            "startMs": 24275,
             "step": "undo"
           }
         ],
-        "durationMs": 34280,
+        "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.pamuk-seker.webp?v=baee0e71b0",
-        "src": "/help/group-merge.en.pamuk-seker.mp4?v=9bb3aa6932",
+        "poster": "/help/group-merge.en.pamuk-seker.webp?v=da0bcf5218",
+        "src": "/help/group-merge.en.pamuk-seker.mp4?v=17ff5e8337",
         "width": 960
       },
       "sahil": {
         "chapters": [
           {
-            "startMs": 798,
+            "startMs": 773,
             "step": "when"
           },
           {
-            "startMs": 9648,
+            "startMs": 8774,
             "step": "pick"
           },
           {
-            "startMs": 18412,
+            "startMs": 17541,
             "step": "confirm"
           },
           {
-            "startMs": 25147,
+            "startMs": 24259,
             "step": "undo"
           }
         ],
-        "durationMs": 34880,
+        "durationMs": 33840,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.sahil.webp?v=6cac3c5a15",
-        "src": "/help/group-merge.en.sahil.mp4?v=8df331510b",
+        "poster": "/help/group-merge.en.sahil.webp?v=c120c8ec3e",
+        "src": "/help/group-merge.en.sahil.mp4?v=eb63fa4cf0",
         "width": 960
       },
       "siyah": {
         "chapters": [
           {
-            "startMs": 786,
+            "startMs": 782,
             "step": "when"
           },
           {
-            "startMs": 9617,
+            "startMs": 9581,
             "step": "pick"
           },
           {
-            "startMs": 18404,
+            "startMs": 18347,
             "step": "confirm"
           },
           {
-            "startMs": 25188,
+            "startMs": 25080,
             "step": "undo"
           }
         ],
-        "durationMs": 34800,
+        "durationMs": 34720,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.siyah.webp?v=b4d0038194",
-        "src": "/help/group-merge.en.siyah.mp4?v=82c9fbc6e1",
+        "poster": "/help/group-merge.en.siyah.webp?v=37952eab15",
+        "src": "/help/group-merge.en.siyah.mp4?v=a7f26950a6",
         "width": 960
       },
       "visne": {
         "chapters": [
           {
-            "startMs": 785,
+            "startMs": 778,
             "step": "when"
           },
           {
-            "startMs": 9116,
+            "startMs": 8792,
             "step": "pick"
           },
           {
-            "startMs": 17882,
+            "startMs": 17545,
             "step": "confirm"
           },
           {
-            "startMs": 24665,
+            "startMs": 24278,
             "step": "undo"
           }
         ],
-        "durationMs": 34320,
+        "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.visne.webp?v=868026cb88",
-        "src": "/help/group-merge.en.visne.mp4?v=4f5fc56049",
+        "poster": "/help/group-merge.en.visne.webp?v=9bdcb6c806",
+        "src": "/help/group-merge.en.visne.mp4?v=c71fc22e5a",
         "width": 960
       },
       "yaban-mersini": {
         "chapters": [
           {
-            "startMs": 772,
+            "startMs": 784,
             "step": "when"
           },
           {
-            "startMs": 9692,
+            "startMs": 8147,
             "step": "pick"
           },
           {
-            "startMs": 18473,
+            "startMs": 16912,
             "step": "confirm"
           },
           {
-            "startMs": 25220,
+            "startMs": 23630,
             "step": "undo"
           }
         ],
-        "durationMs": 34840,
+        "durationMs": 33240,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.en.yaban-mersini.webp?v=be0e453a4a",
-        "src": "/help/group-merge.en.yaban-mersini.mp4?v=3a6bd5aefd",
+        "poster": "/help/group-merge.en.yaban-mersini.webp?v=bacb7bb679",
+        "src": "/help/group-merge.en.yaban-mersini.mp4?v=3dbb8fd891",
         "width": 960
       }
     },
@@ -2902,261 +2902,261 @@
       "beyaz": {
         "chapters": [
           {
-            "startMs": 799,
+            "startMs": 784,
             "step": "when"
           },
           {
-            "startMs": 9234,
+            "startMs": 9536,
             "step": "pick"
           },
           {
-            "startMs": 18004,
+            "startMs": 18298,
             "step": "confirm"
           },
           {
-            "startMs": 24749,
+            "startMs": 25036,
             "step": "undo"
           }
         ],
-        "durationMs": 34400,
+        "durationMs": 34600,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.beyaz.webp?v=f4260e3c84",
-        "src": "/help/group-merge.tr.beyaz.mp4?v=0d9d7208ca",
+        "poster": "/help/group-merge.tr.beyaz.webp?v=d9739aaa96",
+        "src": "/help/group-merge.tr.beyaz.mp4?v=899204a78f",
         "width": 960
       },
       "fistik": {
         "chapters": [
           {
-            "startMs": 790,
+            "startMs": 783,
             "step": "when"
           },
           {
-            "startMs": 8242,
+            "startMs": 8852,
             "step": "pick"
           },
           {
-            "startMs": 17006,
+            "startMs": 17632,
             "step": "confirm"
           },
           {
-            "startMs": 23724,
+            "startMs": 24353,
             "step": "undo"
           }
         ],
-        "durationMs": 33320,
+        "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.fistik.webp?v=86df8c2645",
-        "src": "/help/group-merge.tr.fistik.mp4?v=96acea6d66",
+        "poster": "/help/group-merge.tr.fistik.webp?v=7f3c422d17",
+        "src": "/help/group-merge.tr.fistik.mp4?v=bcc8443629",
         "width": 960
       },
       "gece-denizi": {
         "chapters": [
           {
-            "startMs": 780,
+            "startMs": 790,
             "step": "when"
           },
           {
-            "startMs": 9614,
+            "startMs": 9609,
             "step": "pick"
           },
           {
-            "startMs": 18379,
+            "startMs": 18374,
             "step": "confirm"
           },
           {
-            "startMs": 25152,
+            "startMs": 25092,
             "step": "undo"
           }
         ],
-        "durationMs": 34760,
+        "durationMs": 34640,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.gece-denizi.webp?v=0776dbb13f",
-        "src": "/help/group-merge.tr.gece-denizi.mp4?v=ea743f824c",
+        "poster": "/help/group-merge.tr.gece-denizi.webp?v=7f4cc1d758",
+        "src": "/help/group-merge.tr.gece-denizi.mp4?v=39f7d6deec",
         "width": 960
       },
       "limonata": {
         "chapters": [
           {
-            "startMs": 780,
+            "startMs": 781,
             "step": "when"
           },
           {
-            "startMs": 9128,
+            "startMs": 8764,
             "step": "pick"
           },
           {
-            "startMs": 17891,
+            "startMs": 17516,
             "step": "confirm"
           },
           {
-            "startMs": 24630,
+            "startMs": 24236,
             "step": "undo"
           }
         ],
-        "durationMs": 34320,
+        "durationMs": 33760,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.limonata.webp?v=76cc596162",
-        "src": "/help/group-merge.tr.limonata.mp4?v=c4906f0f39",
+        "poster": "/help/group-merge.tr.limonata.webp?v=ff9a56eca7",
+        "src": "/help/group-merge.tr.limonata.mp4?v=404d589729",
         "width": 960
       },
       "orman": {
         "chapters": [
           {
-            "startMs": 782,
+            "startMs": 789,
             "step": "when"
           },
           {
-            "startMs": 9616,
+            "startMs": 9605,
             "step": "pick"
           },
           {
-            "startMs": 18380,
+            "startMs": 18371,
             "step": "confirm"
           },
           {
-            "startMs": 25130,
+            "startMs": 25101,
             "step": "undo"
           }
         ],
-        "durationMs": 34760,
+        "durationMs": 34680,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.orman.webp?v=bdcc91ea93",
-        "src": "/help/group-merge.tr.orman.mp4?v=047beb8e22",
+        "poster": "/help/group-merge.tr.orman.webp?v=e0386df0f0",
+        "src": "/help/group-merge.tr.orman.mp4?v=57362aaf38",
         "width": 960
       },
       "pamuk-seker": {
         "chapters": [
           {
-            "startMs": 791,
+            "startMs": 800,
             "step": "when"
           },
           {
-            "startMs": 9663,
+            "startMs": 9596,
             "step": "pick"
           },
           {
-            "startMs": 18443,
+            "startMs": 18363,
             "step": "confirm"
           },
           {
-            "startMs": 25193,
+            "startMs": 25097,
             "step": "undo"
           }
         ],
-        "durationMs": 34880,
+        "durationMs": 34680,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.pamuk-seker.webp?v=9345583757",
-        "src": "/help/group-merge.tr.pamuk-seker.mp4?v=980abd6ae2",
+        "poster": "/help/group-merge.tr.pamuk-seker.webp?v=d41b222d77",
+        "src": "/help/group-merge.tr.pamuk-seker.mp4?v=2f026854fe",
         "width": 960
       },
       "sahil": {
         "chapters": [
           {
-            "startMs": 801,
+            "startMs": 787,
             "step": "when"
           },
           {
-            "startMs": 9665,
+            "startMs": 9555,
             "step": "pick"
           },
           {
-            "startMs": 18429,
+            "startMs": 18322,
             "step": "confirm"
           },
           {
-            "startMs": 25200,
+            "startMs": 25041,
             "step": "undo"
           }
         ],
-        "durationMs": 34840,
+        "durationMs": 34600,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.sahil.webp?v=81fc776df9",
-        "src": "/help/group-merge.tr.sahil.mp4?v=65431fbff6",
+        "poster": "/help/group-merge.tr.sahil.webp?v=3af10c031b",
+        "src": "/help/group-merge.tr.sahil.mp4?v=34fa723a5b",
         "width": 960
       },
       "siyah": {
+        "chapters": [
+          {
+            "startMs": 792,
+            "step": "when"
+          },
+          {
+            "startMs": 8095,
+            "step": "pick"
+          },
+          {
+            "startMs": 16856,
+            "step": "confirm"
+          },
+          {
+            "startMs": 23595,
+            "step": "undo"
+          }
+        ],
+        "durationMs": 33160,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/group-merge.tr.siyah.webp?v=fbd09c0e94",
+        "src": "/help/group-merge.tr.siyah.mp4?v=c6674a0827",
+        "width": 960
+      },
+      "visne": {
         "chapters": [
           {
             "startMs": 799,
             "step": "when"
           },
           {
-            "startMs": 9015,
+            "startMs": 9565,
             "step": "pick"
           },
           {
-            "startMs": 17809,
+            "startMs": 18332,
             "step": "confirm"
           },
           {
-            "startMs": 24617,
+            "startMs": 25097,
             "step": "undo"
           }
         ],
-        "durationMs": 34240,
+        "durationMs": 34640,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.siyah.webp?v=0ddf3b07a6",
-        "src": "/help/group-merge.tr.siyah.mp4?v=f174671580",
-        "width": 960
-      },
-      "visne": {
-        "chapters": [
-          {
-            "startMs": 790,
-            "step": "when"
-          },
-          {
-            "startMs": 9626,
-            "step": "pick"
-          },
-          {
-            "startMs": 18390,
-            "step": "confirm"
-          },
-          {
-            "startMs": 25151,
-            "step": "undo"
-          }
-        ],
-        "durationMs": 34760,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/group-merge.tr.visne.webp?v=57bcb36d58",
-        "src": "/help/group-merge.tr.visne.mp4?v=d50ed8da06",
+        "poster": "/help/group-merge.tr.visne.webp?v=7a6f633414",
+        "src": "/help/group-merge.tr.visne.mp4?v=85bb092997",
         "width": 960
       },
       "yaban-mersini": {
         "chapters": [
           {
-            "startMs": 801,
+            "startMs": 797,
             "step": "when"
           },
           {
-            "startMs": 9016,
+            "startMs": 9596,
             "step": "pick"
           },
           {
-            "startMs": 17784,
+            "startMs": 18359,
             "step": "confirm"
           },
           {
-            "startMs": 24552,
+            "startMs": 25129,
             "step": "undo"
           }
         ],
-        "durationMs": 34160,
+        "durationMs": 34680,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-merge.tr.yaban-mersini.webp?v=a50d27e19e",
-        "src": "/help/group-merge.tr.yaban-mersini.mp4?v=73a6e322db",
+        "poster": "/help/group-merge.tr.yaban-mersini.webp?v=a3745cbc73",
+        "src": "/help/group-merge.tr.yaban-mersini.mp4?v=cce78e9416",
         "width": 960
       }
     }
@@ -3166,261 +3166,261 @@
       "beyaz": {
         "chapters": [
           {
-            "startMs": 783,
+            "startMs": 784,
             "step": "what"
           },
           {
-            "startMs": 9181,
+            "startMs": 9101,
             "step": "assign"
           },
           {
-            "startMs": 17231,
+            "startMs": 17135,
             "step": "resolve"
           },
           {
-            "startMs": 25786,
+            "startMs": 25387,
             "step": "ignore"
           }
         ],
-        "durationMs": 35080,
+        "durationMs": 34600,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.en.beyaz.webp?v=f2f74f8116",
-        "src": "/help/group-triage.en.beyaz.mp4?v=0f31501e4a",
+        "poster": "/help/group-triage.en.beyaz.webp?v=86cb4b8c49",
+        "src": "/help/group-triage.en.beyaz.mp4?v=821985293d",
         "width": 960
       },
       "fistik": {
         "chapters": [
           {
-            "startMs": 772,
+            "startMs": 776,
             "step": "what"
           },
           {
-            "startMs": 8355,
+            "startMs": 8407,
             "step": "assign"
           },
           {
-            "startMs": 16409,
+            "startMs": 16443,
             "step": "resolve"
           },
           {
-            "startMs": 24671,
+            "startMs": 24659,
             "step": "ignore"
           }
         ],
-        "durationMs": 33920,
+        "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.en.fistik.webp?v=a997007a66",
-        "src": "/help/group-triage.en.fistik.mp4?v=fdcf18f611",
+        "poster": "/help/group-triage.en.fistik.webp?v=22f1eddf83",
+        "src": "/help/group-triage.en.fistik.mp4?v=a9f8911eb7",
         "width": 960
       },
       "gece-denizi": {
         "chapters": [
           {
-            "startMs": 775,
+            "startMs": 770,
             "step": "what"
           },
           {
-            "startMs": 8457,
+            "startMs": 8402,
             "step": "assign"
           },
           {
-            "startMs": 16458,
+            "startMs": 16437,
             "step": "resolve"
           },
           {
-            "startMs": 25524,
+            "startMs": 24603,
             "step": "ignore"
           }
         ],
-        "durationMs": 34800,
+        "durationMs": 33840,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.en.gece-denizi.webp?v=8d6be72b2b",
-        "src": "/help/group-triage.en.gece-denizi.mp4?v=f7ac249262",
+        "poster": "/help/group-triage.en.gece-denizi.webp?v=52092d830d",
+        "src": "/help/group-triage.en.gece-denizi.mp4?v=1a2ed5eec4",
         "width": 960
       },
       "limonata": {
         "chapters": [
           {
-            "startMs": 791,
+            "startMs": 769,
             "step": "what"
           },
           {
-            "startMs": 8454,
+            "startMs": 8339,
             "step": "assign"
           },
           {
-            "startMs": 16442,
+            "startMs": 16388,
             "step": "resolve"
           },
           {
-            "startMs": 24758,
+            "startMs": 24655,
             "step": "ignore"
           }
         ],
-        "durationMs": 34000,
+        "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.en.limonata.webp?v=cb1ac2dae7",
-        "src": "/help/group-triage.en.limonata.mp4?v=0735b5dd85",
+        "poster": "/help/group-triage.en.limonata.webp?v=1d60a17eb1",
+        "src": "/help/group-triage.en.limonata.mp4?v=fe98750435",
         "width": 960
       },
       "orman": {
-        "chapters": [
-          {
-            "startMs": 774,
-            "step": "what"
-          },
-          {
-            "startMs": 8441,
-            "step": "assign"
-          },
-          {
-            "startMs": 16442,
-            "step": "resolve"
-          },
-          {
-            "startMs": 24745,
-            "step": "ignore"
-          }
-        ],
-        "durationMs": 33960,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/group-triage.en.orman.webp?v=8aa4d03201",
-        "src": "/help/group-triage.en.orman.mp4?v=8da5a0b9cc",
-        "width": 960
-      },
-      "pamuk-seker": {
-        "chapters": [
-          {
-            "startMs": 788,
-            "step": "what"
-          },
-          {
-            "startMs": 9193,
-            "step": "assign"
-          },
-          {
-            "startMs": 17254,
-            "step": "resolve"
-          },
-          {
-            "startMs": 25555,
-            "step": "ignore"
-          }
-        ],
-        "durationMs": 34840,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/group-triage.en.pamuk-seker.webp?v=6866ec7da0",
-        "src": "/help/group-triage.en.pamuk-seker.mp4?v=f1b8d30915",
-        "width": 960
-      },
-      "sahil": {
-        "chapters": [
-          {
-            "startMs": 780,
-            "step": "what"
-          },
-          {
-            "startMs": 7930,
-            "step": "assign"
-          },
-          {
-            "startMs": 15949,
-            "step": "resolve"
-          },
-          {
-            "startMs": 24266,
-            "step": "ignore"
-          }
-        ],
-        "durationMs": 33520,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/group-triage.en.sahil.webp?v=706f56cf99",
-        "src": "/help/group-triage.en.sahil.mp4?v=2cf1229eb3",
-        "width": 960
-      },
-      "siyah": {
-        "chapters": [
-          {
-            "startMs": 780,
-            "step": "what"
-          },
-          {
-            "startMs": 9147,
-            "step": "assign"
-          },
-          {
-            "startMs": 17195,
-            "step": "resolve"
-          },
-          {
-            "startMs": 25512,
-            "step": "ignore"
-          }
-        ],
-        "durationMs": 34760,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/group-triage.en.siyah.webp?v=1475e7e9a3",
-        "src": "/help/group-triage.en.siyah.mp4?v=84e2a52c2e",
-        "width": 960
-      },
-      "visne": {
         "chapters": [
           {
             "startMs": 784,
             "step": "what"
           },
           {
-            "startMs": 9163,
+            "startMs": 8418,
             "step": "assign"
           },
           {
-            "startMs": 17196,
+            "startMs": 16466,
             "step": "resolve"
           },
           {
-            "startMs": 25480,
+            "startMs": 24652,
             "step": "ignore"
           }
         ],
-        "durationMs": 34760,
+        "durationMs": 33920,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.en.visne.webp?v=dde1b0ccdf",
-        "src": "/help/group-triage.en.visne.mp4?v=7ad0852c5f",
+        "poster": "/help/group-triage.en.orman.webp?v=9d901f19cd",
+        "src": "/help/group-triage.en.orman.mp4?v=f9961e5294",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 776,
+            "step": "what"
+          },
+          {
+            "startMs": 8409,
+            "step": "assign"
+          },
+          {
+            "startMs": 16426,
+            "step": "resolve"
+          },
+          {
+            "startMs": 24610,
+            "step": "ignore"
+          }
+        ],
+        "durationMs": 33840,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/group-triage.en.pamuk-seker.webp?v=6c87aab940",
+        "src": "/help/group-triage.en.pamuk-seker.mp4?v=5b2112a097",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 802,
+            "step": "what"
+          },
+          {
+            "startMs": 8410,
+            "step": "assign"
+          },
+          {
+            "startMs": 16396,
+            "step": "resolve"
+          },
+          {
+            "startMs": 24662,
+            "step": "ignore"
+          }
+        ],
+        "durationMs": 33880,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/group-triage.en.sahil.webp?v=7ca93522f8",
+        "src": "/help/group-triage.en.sahil.mp4?v=4d185b1a41",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 777,
+            "step": "what"
+          },
+          {
+            "startMs": 9092,
+            "step": "assign"
+          },
+          {
+            "startMs": 17109,
+            "step": "resolve"
+          },
+          {
+            "startMs": 25345,
+            "step": "ignore"
+          }
+        ],
+        "durationMs": 34640,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/group-triage.en.siyah.webp?v=1fed21ebcf",
+        "src": "/help/group-triage.en.siyah.mp4?v=1544fb3897",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 782,
+            "step": "what"
+          },
+          {
+            "startMs": 8380,
+            "step": "assign"
+          },
+          {
+            "startMs": 16418,
+            "step": "resolve"
+          },
+          {
+            "startMs": 24619,
+            "step": "ignore"
+          }
+        ],
+        "durationMs": 33880,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/group-triage.en.visne.webp?v=ad17e26d92",
+        "src": "/help/group-triage.en.visne.mp4?v=c52c24296b",
         "width": 960
       },
       "yaban-mersini": {
         "chapters": [
           {
-            "startMs": 772,
+            "startMs": 778,
             "step": "what"
           },
           {
-            "startMs": 8440,
+            "startMs": 9109,
             "step": "assign"
           },
           {
-            "startMs": 16487,
+            "startMs": 17131,
             "step": "resolve"
           },
           {
-            "startMs": 24791,
+            "startMs": 25395,
             "step": "ignore"
           }
         ],
-        "durationMs": 34040,
+        "durationMs": 34640,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.en.yaban-mersini.webp?v=44ce559af7",
-        "src": "/help/group-triage.en.yaban-mersini.mp4?v=4d1c0a53d1",
+        "poster": "/help/group-triage.en.yaban-mersini.webp?v=6c2b602bf4",
+        "src": "/help/group-triage.en.yaban-mersini.mp4?v=c8a53f83f5",
         "width": 960
       }
     },
@@ -3428,261 +3428,261 @@
       "beyaz": {
         "chapters": [
           {
-            "startMs": 817,
+            "startMs": 790,
             "step": "what"
           },
           {
-            "startMs": 8782,
+            "startMs": 7753,
             "step": "assign"
           },
           {
-            "startMs": 16803,
+            "startMs": 15786,
             "step": "resolve"
           },
           {
-            "startMs": 26232,
+            "startMs": 24285,
             "step": "ignore"
           }
         ],
-        "durationMs": 35480,
+        "durationMs": 33560,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.beyaz.webp?v=55ac661f9a",
-        "src": "/help/group-triage.tr.beyaz.mp4?v=8a31fcaee7",
+        "poster": "/help/group-triage.tr.beyaz.webp?v=29215122a5",
+        "src": "/help/group-triage.tr.beyaz.mp4?v=fb379c0522",
         "width": 960
       },
       "fistik": {
         "chapters": [
           {
-            "startMs": 775,
+            "startMs": 778,
             "step": "what"
           },
           {
-            "startMs": 9188,
+            "startMs": 8426,
             "step": "assign"
           },
           {
-            "startMs": 17223,
+            "startMs": 16465,
             "step": "resolve"
           },
           {
-            "startMs": 25574,
+            "startMs": 24760,
             "step": "ignore"
           }
         ],
-        "durationMs": 34840,
+        "durationMs": 34000,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.fistik.webp?v=afb445fbcc",
-        "src": "/help/group-triage.tr.fistik.mp4?v=9dbb6647b8",
+        "poster": "/help/group-triage.tr.fistik.webp?v=cf05c15bbb",
+        "src": "/help/group-triage.tr.fistik.mp4?v=9cd1b7b5e8",
         "width": 960
       },
       "gece-denizi": {
         "chapters": [
           {
-            "startMs": 782,
+            "startMs": 783,
             "step": "what"
           },
           {
-            "startMs": 9179,
+            "startMs": 9114,
             "step": "assign"
           },
           {
-            "startMs": 17215,
+            "startMs": 17148,
             "step": "resolve"
           },
           {
-            "startMs": 25631,
+            "startMs": 25664,
             "step": "ignore"
           }
         ],
         "durationMs": 34880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.gece-denizi.webp?v=9944eabd9d",
-        "src": "/help/group-triage.tr.gece-denizi.mp4?v=149f6e6098",
+        "poster": "/help/group-triage.tr.gece-denizi.webp?v=fac4d3903a",
+        "src": "/help/group-triage.tr.gece-denizi.mp4?v=560063e7cf",
         "width": 960
       },
       "limonata": {
         "chapters": [
           {
-            "startMs": 793,
+            "startMs": 779,
             "step": "what"
           },
           {
-            "startMs": 8440,
+            "startMs": 8395,
             "step": "assign"
           },
           {
-            "startMs": 16474,
+            "startMs": 16431,
             "step": "resolve"
           },
           {
-            "startMs": 24832,
+            "startMs": 24634,
             "step": "ignore"
           }
         ],
-        "durationMs": 34120,
+        "durationMs": 33880,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.limonata.webp?v=74e8099378",
-        "src": "/help/group-triage.tr.limonata.mp4?v=fee32a1d67",
+        "poster": "/help/group-triage.tr.limonata.webp?v=af6ab34e05",
+        "src": "/help/group-triage.tr.limonata.mp4?v=8c53ec8b23",
         "width": 960
       },
       "orman": {
         "chapters": [
           {
-            "startMs": 802,
+            "startMs": 786,
             "step": "what"
           },
           {
-            "startMs": 9214,
+            "startMs": 8480,
             "step": "assign"
           },
           {
-            "startMs": 17250,
+            "startMs": 16514,
             "step": "resolve"
           },
           {
-            "startMs": 25549,
+            "startMs": 25049,
             "step": "ignore"
           }
         ],
-        "durationMs": 34800,
+        "durationMs": 34280,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.orman.webp?v=db782dd7e3",
-        "src": "/help/group-triage.tr.orman.mp4?v=ab86484d48",
+        "poster": "/help/group-triage.tr.orman.webp?v=8ffa80807a",
+        "src": "/help/group-triage.tr.orman.mp4?v=0c28242b69",
         "width": 960
       },
       "pamuk-seker": {
         "chapters": [
           {
-            "startMs": 797,
+            "startMs": 786,
             "step": "what"
           },
           {
-            "startMs": 9193,
+            "startMs": 8435,
             "step": "assign"
           },
           {
-            "startMs": 17193,
+            "startMs": 16472,
             "step": "resolve"
           },
           {
-            "startMs": 25529,
+            "startMs": 24701,
             "step": "ignore"
           }
         ],
-        "durationMs": 34760,
+        "durationMs": 33920,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.pamuk-seker.webp?v=34afa30979",
-        "src": "/help/group-triage.tr.pamuk-seker.mp4?v=d839181273",
+        "poster": "/help/group-triage.tr.pamuk-seker.webp?v=57529028f5",
+        "src": "/help/group-triage.tr.pamuk-seker.mp4?v=e7c25b3440",
         "width": 960
       },
       "sahil": {
         "chapters": [
           {
-            "startMs": 800,
+            "startMs": 798,
             "step": "what"
           },
           {
-            "startMs": 8730,
+            "startMs": 8431,
             "step": "assign"
           },
           {
-            "startMs": 16781,
+            "startMs": 16444,
             "step": "resolve"
           },
           {
-            "startMs": 25765,
+            "startMs": 24613,
             "step": "ignore"
           }
         ],
-        "durationMs": 35040,
+        "durationMs": 33840,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.sahil.webp?v=a146bdd82f",
-        "src": "/help/group-triage.tr.sahil.mp4?v=0f8dcaa1d0",
+        "poster": "/help/group-triage.tr.sahil.webp?v=7b37b7eee3",
+        "src": "/help/group-triage.tr.sahil.mp4?v=0a7ab04022",
         "width": 960
       },
       "siyah": {
-        "chapters": [
-          {
-            "startMs": 791,
-            "step": "what"
-          },
-          {
-            "startMs": 9223,
-            "step": "assign"
-          },
-          {
-            "startMs": 17292,
-            "step": "resolve"
-          },
-          {
-            "startMs": 26028,
-            "step": "ignore"
-          }
-        ],
-        "durationMs": 35280,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/group-triage.tr.siyah.webp?v=449ff6117c",
-        "src": "/help/group-triage.tr.siyah.mp4?v=a7cfffa0f1",
-        "width": 960
-      },
-      "visne": {
         "chapters": [
           {
             "startMs": 790,
             "step": "what"
           },
           {
-            "startMs": 8538,
+            "startMs": 9153,
             "step": "assign"
           },
           {
-            "startMs": 16575,
+            "startMs": 17189,
             "step": "resolve"
           },
           {
-            "startMs": 25890,
+            "startMs": 25409,
             "step": "ignore"
           }
         ],
-        "durationMs": 35160,
+        "durationMs": 34640,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.visne.webp?v=15ef2356e3",
-        "src": "/help/group-triage.tr.visne.mp4?v=6c2a0a79ca",
+        "poster": "/help/group-triage.tr.siyah.webp?v=f1afb28746",
+        "src": "/help/group-triage.tr.siyah.mp4?v=5e4b1c1d3c",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 773,
+            "step": "what"
+          },
+          {
+            "startMs": 9119,
+            "step": "assign"
+          },
+          {
+            "startMs": 17155,
+            "step": "resolve"
+          },
+          {
+            "startMs": 25407,
+            "step": "ignore"
+          }
+        ],
+        "durationMs": 34640,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/group-triage.tr.visne.webp?v=7d4d158005",
+        "src": "/help/group-triage.tr.visne.mp4?v=0447600908",
         "width": 960
       },
       "yaban-mersini": {
         "chapters": [
           {
-            "startMs": 805,
+            "startMs": 798,
             "step": "what"
           },
           {
-            "startMs": 8703,
+            "startMs": 8429,
             "step": "assign"
           },
           {
-            "startMs": 16756,
+            "startMs": 16465,
             "step": "resolve"
           },
           {
-            "startMs": 25672,
+            "startMs": 24964,
             "step": "ignore"
           }
         ],
-        "durationMs": 34960,
+        "durationMs": 34200,
         "height": 600,
         "kind": "video",
-        "poster": "/help/group-triage.tr.yaban-mersini.webp?v=50e2d0d870",
-        "src": "/help/group-triage.tr.yaban-mersini.mp4?v=20eebcc827",
+        "poster": "/help/group-triage.tr.yaban-mersini.webp?v=49af8aaac2",
+        "src": "/help/group-triage.tr.yaban-mersini.mp4?v=eb296aecf8",
         "width": 960
       }
     }
@@ -3692,111 +3692,7 @@
       "beyaz": {
         "chapters": [
           {
-            "startMs": 793,
-            "step": "text"
-          },
-          {
-            "startMs": 7270,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14971,
-            "step": "detail"
-          },
-          {
-            "startMs": 22924,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32520,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.en.beyaz.webp?v=11781d9fa3",
-        "src": "/help/logs-search.en.beyaz.mp4?v=847a0397cb",
-        "width": 960
-      },
-      "fistik": {
-        "chapters": [
-          {
-            "startMs": 784,
-            "step": "text"
-          },
-          {
-            "startMs": 7266,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14901,
-            "step": "detail"
-          },
-          {
-            "startMs": 22817,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32400,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.en.fistik.webp?v=6df484e66c",
-        "src": "/help/logs-search.en.fistik.mp4?v=9e9c15889d",
-        "width": 960
-      },
-      "gece-denizi": {
-        "chapters": [
-          {
-            "startMs": 787,
-            "step": "text"
-          },
-          {
-            "startMs": 7283,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14984,
-            "step": "detail"
-          },
-          {
-            "startMs": 22933,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32520,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.en.gece-denizi.webp?v=28d2b5266b",
-        "src": "/help/logs-search.en.gece-denizi.mp4?v=62247e940b",
-        "width": 960
-      },
-      "limonata": {
-        "chapters": [
-          {
-            "startMs": 789,
-            "step": "text"
-          },
-          {
-            "startMs": 7284,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14973,
-            "step": "detail"
-          },
-          {
-            "startMs": 22888,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32480,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.en.limonata.webp?v=5aae2ac7d1",
-        "src": "/help/logs-search.en.limonata.mp4?v=9ee8d3e3e2",
-        "width": 960
-      },
-      "orman": {
-        "chapters": [
-          {
-            "startMs": 773,
+            "startMs": 792,
             "step": "text"
           },
           {
@@ -3804,7 +3700,7 @@
             "step": "narrow"
           },
           {
-            "startMs": 14907,
+            "startMs": 14905,
             "step": "detail"
           },
           {
@@ -3815,44 +3711,44 @@
         "durationMs": 32400,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.en.orman.webp?v=07a271aefa",
-        "src": "/help/logs-search.en.orman.mp4?v=705f198099",
+        "poster": "/help/logs-search.en.beyaz.webp?v=3b11a771c7",
+        "src": "/help/logs-search.en.beyaz.mp4?v=2adfc90661",
         "width": 960
       },
-      "pamuk-seker": {
+      "fistik": {
         "chapters": [
           {
-            "startMs": 786,
+            "startMs": 772,
             "step": "text"
           },
           {
-            "startMs": 7270,
+            "startMs": 7223,
             "step": "narrow"
           },
           {
-            "startMs": 14905,
+            "startMs": 14872,
             "step": "detail"
           },
           {
-            "startMs": 22854,
+            "startMs": 22760,
             "step": "live"
           }
         ],
-        "durationMs": 32440,
+        "durationMs": 32320,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.en.pamuk-seker.webp?v=57f8c1e3c1",
-        "src": "/help/logs-search.en.pamuk-seker.mp4?v=537fb81fca",
+        "poster": "/help/logs-search.en.fistik.webp?v=6bbc6c30a1",
+        "src": "/help/logs-search.en.fistik.mp4?v=f75740a77a",
         "width": 960
       },
-      "sahil": {
+      "gece-denizi": {
         "chapters": [
           {
-            "startMs": 773,
+            "startMs": 792,
             "step": "text"
           },
           {
-            "startMs": 7220,
+            "startMs": 7274,
             "step": "narrow"
           },
           {
@@ -3860,93 +3756,197 @@
             "step": "detail"
           },
           {
-            "startMs": 22791,
+            "startMs": 22806,
             "step": "live"
           }
         ],
-        "durationMs": 32400,
+        "durationMs": 32360,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.en.sahil.webp?v=699357e5e5",
-        "src": "/help/logs-search.en.sahil.mp4?v=0177e7ef45",
+        "poster": "/help/logs-search.en.gece-denizi.webp?v=cdba76a29b",
+        "src": "/help/logs-search.en.gece-denizi.mp4?v=d28d56d727",
         "width": 960
       },
-      "siyah": {
+      "limonata": {
         "chapters": [
           {
-            "startMs": 799,
+            "startMs": 765,
             "step": "text"
           },
           {
-            "startMs": 7294,
+            "startMs": 7215,
             "step": "narrow"
           },
           {
-            "startMs": 14995,
+            "startMs": 14833,
             "step": "detail"
           },
           {
-            "startMs": 22963,
+            "startMs": 22718,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32280,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.en.limonata.webp?v=93d69b3a97",
+        "src": "/help/logs-search.en.limonata.mp4?v=2bdf2aef2a",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 778,
+            "step": "text"
+          },
+          {
+            "startMs": 7246,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14878,
+            "step": "detail"
+          },
+          {
+            "startMs": 22794,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32360,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.en.orman.webp?v=770fb627f4",
+        "src": "/help/logs-search.en.orman.mp4?v=c767e82e06",
+        "width": 960
+      },
+      "pamuk-seker": {
+        "chapters": [
+          {
+            "startMs": 795,
+            "step": "text"
+          },
+          {
+            "startMs": 7259,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14875,
+            "step": "detail"
+          },
+          {
+            "startMs": 22747,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32320,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.en.pamuk-seker.webp?v=87fc0d1fe2",
+        "src": "/help/logs-search.en.pamuk-seker.mp4?v=e62e2a33b4",
+        "width": 960
+      },
+      "sahil": {
+        "chapters": [
+          {
+            "startMs": 766,
+            "step": "text"
+          },
+          {
+            "startMs": 7216,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14847,
+            "step": "detail"
+          },
+          {
+            "startMs": 23001,
             "step": "live"
           }
         ],
         "durationMs": 32560,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.en.siyah.webp?v=e2102ce5c5",
-        "src": "/help/logs-search.en.siyah.mp4?v=5245ea4ac7",
+        "poster": "/help/logs-search.en.sahil.webp?v=682dac0e0f",
+        "src": "/help/logs-search.en.sahil.mp4?v=ba3da6ccb7",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 776,
+            "step": "text"
+          },
+          {
+            "startMs": 7240,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14874,
+            "step": "detail"
+          },
+          {
+            "startMs": 22773,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32320,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.en.siyah.webp?v=8828d8f61e",
+        "src": "/help/logs-search.en.siyah.mp4?v=4e9a559462",
         "width": 960
       },
       "visne": {
         "chapters": [
           {
-            "startMs": 774,
+            "startMs": 784,
             "step": "text"
           },
           {
-            "startMs": 7237,
+            "startMs": 7249,
             "step": "narrow"
           },
           {
-            "startMs": 14922,
+            "startMs": 14830,
             "step": "detail"
           },
           {
-            "startMs": 22821,
+            "startMs": 22731,
             "step": "live"
           }
         ],
-        "durationMs": 32440,
+        "durationMs": 32320,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.en.visne.webp?v=77ddb5f1ae",
-        "src": "/help/logs-search.en.visne.mp4?v=df3e725241",
+        "poster": "/help/logs-search.en.visne.webp?v=96407fdaf2",
+        "src": "/help/logs-search.en.visne.mp4?v=f8e141c9c4",
         "width": 960
       },
       "yaban-mersini": {
         "chapters": [
           {
-            "startMs": 793,
+            "startMs": 780,
             "step": "text"
           },
           {
-            "startMs": 7275,
+            "startMs": 7228,
             "step": "narrow"
           },
           {
-            "startMs": 14961,
+            "startMs": 14862,
             "step": "detail"
           },
           {
-            "startMs": 22881,
+            "startMs": 22781,
             "step": "live"
           }
         ],
-        "durationMs": 32480,
+        "durationMs": 32320,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.en.yaban-mersini.webp?v=7c132d22e4",
-        "src": "/help/logs-search.en.yaban-mersini.mp4?v=2fd5a479e5",
+        "poster": "/help/logs-search.en.yaban-mersini.webp?v=14c1bdf3d6",
+        "src": "/help/logs-search.en.yaban-mersini.mp4?v=a21d4d156d",
         "width": 960
       }
     },
@@ -3954,37 +3954,11 @@
       "beyaz": {
         "chapters": [
           {
-            "startMs": 814,
-            "step": "text"
-          },
-          {
-            "startMs": 7295,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14929,
-            "step": "detail"
-          },
-          {
-            "startMs": 22913,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32480,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.tr.beyaz.webp?v=1aa2402bc5",
-        "src": "/help/logs-search.tr.beyaz.mp4?v=2def4dc484",
-        "width": 960
-      },
-      "fistik": {
-        "chapters": [
-          {
             "startMs": 794,
             "step": "text"
           },
           {
-            "startMs": 7271,
+            "startMs": 7275,
             "step": "narrow"
           },
           {
@@ -3992,47 +3966,229 @@
             "step": "detail"
           },
           {
-            "startMs": 22895,
+            "startMs": 22841,
             "step": "live"
           }
         ],
-        "durationMs": 32480,
+        "durationMs": 32440,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.tr.fistik.webp?v=3de2e5616d",
-        "src": "/help/logs-search.tr.fistik.mp4?v=6ec9137159",
+        "poster": "/help/logs-search.tr.beyaz.webp?v=37f8614b7e",
+        "src": "/help/logs-search.tr.beyaz.mp4?v=f681033d3d",
+        "width": 960
+      },
+      "fistik": {
+        "chapters": [
+          {
+            "startMs": 774,
+            "step": "text"
+          },
+          {
+            "startMs": 7225,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14859,
+            "step": "detail"
+          },
+          {
+            "startMs": 22761,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32320,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.tr.fistik.webp?v=75f96340dd",
+        "src": "/help/logs-search.tr.fistik.mp4?v=87b6807e89",
         "width": 960
       },
       "gece-denizi": {
+        "chapters": [
+          {
+            "startMs": 776,
+            "step": "text"
+          },
+          {
+            "startMs": 7228,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14859,
+            "step": "detail"
+          },
+          {
+            "startMs": 22749,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32360,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.tr.gece-denizi.webp?v=b53c8bc2ab",
+        "src": "/help/logs-search.tr.gece-denizi.mp4?v=65a2a3e6ad",
+        "width": 960
+      },
+      "limonata": {
+        "chapters": [
+          {
+            "startMs": 778,
+            "step": "text"
+          },
+          {
+            "startMs": 7228,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14862,
+            "step": "detail"
+          },
+          {
+            "startMs": 22732,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32280,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.tr.limonata.webp?v=9556585575",
+        "src": "/help/logs-search.tr.limonata.mp4?v=ef06c1d250",
+        "width": 960
+      },
+      "orman": {
+        "chapters": [
+          {
+            "startMs": 776,
+            "step": "text"
+          },
+          {
+            "startMs": 7259,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14858,
+            "step": "detail"
+          },
+          {
+            "startMs": 22792,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32360,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.tr.orman.webp?v=a996e55d3d",
+        "src": "/help/logs-search.tr.orman.mp4?v=3c9e5eeb57",
+        "width": 960
+      },
+      "pamuk-seker": {
         "chapters": [
           {
             "startMs": 780,
             "step": "text"
           },
           {
-            "startMs": 7261,
+            "startMs": 7249,
             "step": "narrow"
           },
           {
-            "startMs": 14931,
+            "startMs": 14910,
             "step": "detail"
           },
           {
-            "startMs": 22918,
+            "startMs": 22796,
             "step": "live"
           }
         ],
-        "durationMs": 32480,
+        "durationMs": 32360,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.tr.gece-denizi.webp?v=21adf00480",
-        "src": "/help/logs-search.tr.gece-denizi.mp4?v=d66ca074b7",
+        "poster": "/help/logs-search.tr.pamuk-seker.webp?v=403b3e9ab8",
+        "src": "/help/logs-search.tr.pamuk-seker.mp4?v=991090e63c",
         "width": 960
       },
-      "limonata": {
+      "sahil": {
         "chapters": [
           {
-            "startMs": 779,
+            "startMs": 782,
+            "step": "text"
+          },
+          {
+            "startMs": 7235,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14900,
+            "step": "detail"
+          },
+          {
+            "startMs": 22805,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32400,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.tr.sahil.webp?v=b19762e273",
+        "src": "/help/logs-search.tr.sahil.mp4?v=7f25fd568d",
+        "width": 960
+      },
+      "siyah": {
+        "chapters": [
+          {
+            "startMs": 794,
+            "step": "text"
+          },
+          {
+            "startMs": 7276,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14944,
+            "step": "detail"
+          },
+          {
+            "startMs": 22860,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32440,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.tr.siyah.webp?v=1e5172da75",
+        "src": "/help/logs-search.tr.siyah.mp4?v=a151ccd307",
+        "width": 960
+      },
+      "visne": {
+        "chapters": [
+          {
+            "startMs": 778,
+            "step": "text"
+          },
+          {
+            "startMs": 7241,
+            "step": "narrow"
+          },
+          {
+            "startMs": 14873,
+            "step": "detail"
+          },
+          {
+            "startMs": 22745,
+            "step": "live"
+          }
+        ],
+        "durationMs": 32320,
+        "height": 600,
+        "kind": "video",
+        "poster": "/help/logs-search.tr.visne.webp?v=078f11a300",
+        "src": "/help/logs-search.tr.visne.mp4?v=b48e7254d3",
+        "width": 960
+      },
+      "yaban-mersini": {
+        "chapters": [
+          {
+            "startMs": 780,
             "step": "text"
           },
           {
@@ -4040,175 +4196,19 @@
             "step": "narrow"
           },
           {
-            "startMs": 14930,
+            "startMs": 14875,
             "step": "detail"
           },
           {
-            "startMs": 22922,
+            "startMs": 22763,
             "step": "live"
           }
         ],
-        "durationMs": 32520,
+        "durationMs": 32360,
         "height": 600,
         "kind": "video",
-        "poster": "/help/logs-search.tr.limonata.webp?v=e37fd6faef",
-        "src": "/help/logs-search.tr.limonata.mp4?v=2f476d03a9",
-        "width": 960
-      },
-      "orman": {
-        "chapters": [
-          {
-            "startMs": 791,
-            "step": "text"
-          },
-          {
-            "startMs": 7269,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14956,
-            "step": "detail"
-          },
-          {
-            "startMs": 22892,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32480,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.tr.orman.webp?v=d1089d44f4",
-        "src": "/help/logs-search.tr.orman.mp4?v=9045e7ba85",
-        "width": 960
-      },
-      "pamuk-seker": {
-        "chapters": [
-          {
-            "startMs": 788,
-            "step": "text"
-          },
-          {
-            "startMs": 7236,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14903,
-            "step": "detail"
-          },
-          {
-            "startMs": 22721,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32320,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.tr.pamuk-seker.webp?v=7ee6759107",
-        "src": "/help/logs-search.tr.pamuk-seker.mp4?v=5b1df1c7f0",
-        "width": 960
-      },
-      "sahil": {
-        "chapters": [
-          {
-            "startMs": 812,
-            "step": "text"
-          },
-          {
-            "startMs": 7292,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14908,
-            "step": "detail"
-          },
-          {
-            "startMs": 22853,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32480,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.tr.sahil.webp?v=e534a89cd2",
-        "src": "/help/logs-search.tr.sahil.mp4?v=b2c3010c6e",
-        "width": 960
-      },
-      "siyah": {
-        "chapters": [
-          {
-            "startMs": 814,
-            "step": "text"
-          },
-          {
-            "startMs": 7294,
-            "step": "narrow"
-          },
-          {
-            "startMs": 15012,
-            "step": "detail"
-          },
-          {
-            "startMs": 22947,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32520,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.tr.siyah.webp?v=71db3b7d19",
-        "src": "/help/logs-search.tr.siyah.mp4?v=3b34cb2288",
-        "width": 960
-      },
-      "visne": {
-        "chapters": [
-          {
-            "startMs": 786,
-            "step": "text"
-          },
-          {
-            "startMs": 7268,
-            "step": "narrow"
-          },
-          {
-            "startMs": 14899,
-            "step": "detail"
-          },
-          {
-            "startMs": 22821,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32400,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.tr.visne.webp?v=3bb5cb8c36",
-        "src": "/help/logs-search.tr.visne.mp4?v=5aee42c61e",
-        "width": 960
-      },
-      "yaban-mersini": {
-        "chapters": [
-          {
-            "startMs": 816,
-            "step": "text"
-          },
-          {
-            "startMs": 7311,
-            "step": "narrow"
-          },
-          {
-            "startMs": 15011,
-            "step": "detail"
-          },
-          {
-            "startMs": 22874,
-            "step": "live"
-          }
-        ],
-        "durationMs": 32480,
-        "height": 600,
-        "kind": "video",
-        "poster": "/help/logs-search.tr.yaban-mersini.webp?v=c669fb8814",
-        "src": "/help/logs-search.tr.yaban-mersini.mp4?v=9cb917b83e",
+        "poster": "/help/logs-search.tr.yaban-mersini.webp?v=7f606ca64b",
+        "src": "/help/logs-search.tr.yaban-mersini.mp4?v=975ac0d97a",
         "width": 960
       }
     }
