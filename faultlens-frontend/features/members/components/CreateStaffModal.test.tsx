@@ -381,7 +381,7 @@ describe("CreateStaffModal", () => {
     expect(bodies[0].project_roles).toEqual([{ project_id: 101, role: "EDITOR" }]);
   });
 
-  it("shows the staff-create help button on the form, not the password step", async () => {
+  it("keeps the staff-create help button on both the form and the password step", async () => {
     server.use(
       http.post(`${API}/workspaces/10/staff`, () =>
         HttpResponse.json(ok(memberWire({ user_id: 9, username: "staff.new" })), { status: 201 }),
@@ -392,12 +392,23 @@ describe("CreateStaffModal", () => {
 
     const helpLabel = `Yardım: ${MESSAGES.tr.help.topics["staff-create"].title}`;
     const dialog = screen.getByRole("dialog", { name: "Personel hesabı ekle" });
-    expect(within(dialog).getByRole("button", { name: helpLabel })).toBeInTheDocument();
+    const helpButton = within(dialog).getByRole("button", { name: helpLabel });
+    expect(helpButton).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/Kullanıcı adı/), "staff.new");
+    await user.click(helpButton);
+    const helpPanel = screen.getByRole("dialog", {
+      name: MESSAGES.tr.help.topics["staff-create"].title,
+    });
+    expect(helpPanel).toBeInTheDocument();
+
+    await user.type(within(dialog).getByRole("textbox", { name: /Kullanıcı adı/ }), "staff.new");
     await user.click(screen.getByRole("button", { name: "Hesabı aç" }));
     await screen.findByTestId("temporary-password");
 
-    expect(screen.queryByRole("button", { name: helpLabel })).not.toBeInTheDocument();
+    const readyDialog = screen.getByRole("dialog", { name: "staff.new için hesap hazır" });
+    expect(within(readyDialog).getByRole("button", { name: helpLabel })).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: MESSAGES.tr.help.topics["staff-create"].title }),
+    ).toBe(helpPanel);
   });
 });

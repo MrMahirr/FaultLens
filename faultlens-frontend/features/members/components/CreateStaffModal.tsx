@@ -141,7 +141,7 @@ export function CreateStaffModal({ workspace, isOpen, onClose }: CreateStaffModa
       isOpen={isOpen}
       onClose={create.isPending ? () => {} : close}
       title={created ? tPassword("readyTitle", { name: created.username }) : t("title")}
-      help={created ? undefined : <HelpButton topic="staff-create" />}
+      help={<HelpButton topic="staff-create" />}
       description={created ? undefined : t("description")}
       size="lg"
       // The password is shown once: only the button below closes the screen it is on.

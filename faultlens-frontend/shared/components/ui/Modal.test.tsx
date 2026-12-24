@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@/test/rtl";
 import userEvent from "@testing-library/user-event";
 import { useCallback, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { registerCompanion } from "@/shared/lib/companion";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
 
@@ -259,6 +260,65 @@ describe("Modal", () => {
     );
 
     expect(screen.getByRole("button", { name: "Yardım" })).toHaveFocus();
+  });
+
+  it("sets aria-owns reactively on the topmost open modal while a companion is registered", () => {
+    const companion = document.createElement("div");
+    companion.id = "help-panel-test";
+    document.body.appendChild(companion);
+
+    try {
+      const { rerender } = render(
+        <Modal isOpen onClose={() => {}} title="Dış">
+          dış
+        </Modal>,
+      );
+
+      const outer = screen.getByRole("dialog", { name: "Dış" });
+      expect(outer).not.toHaveAttribute("aria-owns");
+
+      let unregister: (() => void) | undefined;
+      act(() => {
+        unregister = registerCompanion(companion);
+      });
+      expect(outer).toHaveAttribute("aria-owns", "help-panel-test");
+
+      // Opening a second modal moves aria-owns to the topmost one only.
+      rerender(
+        <>
+          <Modal isOpen onClose={() => {}} title="Dış">
+            dış
+          </Modal>
+          <Modal isOpen onClose={() => {}} title="İç">
+            iç
+          </Modal>
+        </>,
+      );
+
+      const inner = screen.getByRole("dialog", { name: "İç" });
+      expect(inner).toHaveAttribute("aria-owns", "help-panel-test");
+      expect(outer).not.toHaveAttribute("aria-owns");
+
+      // Closing the inner modal returns aria-owns to the outer one.
+      rerender(
+        <>
+          <Modal isOpen onClose={() => {}} title="Dış">
+            dış
+          </Modal>
+          <Modal isOpen={false} onClose={() => {}} title="İç">
+            iç
+          </Modal>
+        </>,
+      );
+      expect(outer).toHaveAttribute("aria-owns", "help-panel-test");
+
+      act(() => {
+        unregister?.();
+      });
+      expect(outer).not.toHaveAttribute("aria-owns");
+    } finally {
+      companion.remove();
+    }
   });
 });
 

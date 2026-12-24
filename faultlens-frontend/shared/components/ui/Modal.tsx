@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { lockScroll } from "@/shared/lib/scrollLock";
 import { cn } from "@/shared/lib/utils";
+import { useCompanionOwns } from "@/shared/hooks/useCompanionOwns";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 
@@ -72,6 +73,7 @@ function Modal({
   const descriptionId = useId();
 
   const isTop = useFocusTrap(modalRef, isOpen, initialFocus);
+  const companionId = useCompanionOwns(isTop);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -110,6 +112,7 @@ function Modal({
             ref={modalRef}
             role={role}
             aria-modal="true"
+            aria-owns={companionId}
             aria-labelledby={title ? titleId : undefined}
             aria-describedby={
               [description ? descriptionId : null, describedBy ?? null].filter(Boolean).join(" ") ||

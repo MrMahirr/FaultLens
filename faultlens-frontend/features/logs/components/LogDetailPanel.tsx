@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { X, ExternalLink } from "lucide-react";
 import { SeverityBadge } from "@/shared/components/ui/SeverityBadge";
+import { useCompanionOwns } from "@/shared/hooks/useCompanionOwns";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useDateFormat } from "@/shared/hooks/useDateFormat";
@@ -43,6 +44,7 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
 
   const active = Boolean(log) && isClient;
   const isTop = useFocusTrap(panelRef, active);
+  const companionId = useCompanionOwns(isTop);
 
   useEffect(() => {
     if (!active) return;
@@ -72,7 +74,7 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
 
   return createPortal(
     <motion.div
-      className="fixed inset-0 z-50 flex justify-end"
+      className="log-drawer fixed inset-0 z-50 flex justify-end"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -89,6 +91,7 @@ function LogDetailPanel({ log, onClose, onSelect }: LogDetailPanelProps) {
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        aria-owns={companionId}
         aria-labelledby={titleId}
         tabIndex={-1}
         initial={{ x: 24, opacity: 0 }}

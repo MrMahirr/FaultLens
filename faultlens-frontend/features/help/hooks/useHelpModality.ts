@@ -4,9 +4,9 @@ import { useState, useSyncExternalStore } from "react";
 import { subscribeLayers, trackNewLayers } from "@/shared/lib/layers";
 
 /**
- * Whether the help panel runs modal. A non-modal panel lying under a dialog that was opened after
- * it must not turn modal (the viewport shrank), or it would jump above that dialog and take its
- * focus; it turns modal once the dialog is gone.
+ * Whether the help panel runs modal. A docked panel beside a dialog that opened after it must not
+ * turn modal if the viewport shrinks below desktop width (taking the dialog's focus and covering
+ * it); it stays non-modal behind the dialog until that dialog closes, then turns modal.
  */
 export function useHelpModality(requested: boolean): boolean {
   const [hasNewLayer] = useState(trackNewLayers);

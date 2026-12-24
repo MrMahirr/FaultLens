@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { describe, expect, it } from "vitest";
+import { registerCompanion } from "@/shared/lib/companion";
 import { fireEvent, render, screen } from "@/test/rtl";
 import { useFocusTrap } from "./useFocusTrap";
 
@@ -87,5 +88,106 @@ describe("useFocusTrap with a video", () => {
 
     expect(fireEvent.keyDown(video, { key: "Tab" })).toBe(true);
     expect(fireEvent.keyDown(video, { key: "Tab", shiftKey: true })).toBe(true);
+  });
+});
+
+describe("useFocusTrap with a companion panel", () => {
+  function TrapWithCompanion({
+    companionFirst = false,
+    withCompanion = true,
+  }: {
+    companionFirst?: boolean;
+    withCompanion?: boolean;
+  }) {
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const companionRef = useRef<HTMLDivElement>(null);
+    useFocusTrap(dialogRef, true);
+
+    useEffect(() => {
+      if (!withCompanion || !companionRef.current) return;
+      return registerCompanion(companionRef.current);
+    }, [withCompanion]);
+
+    const dialog = (
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Dialog" tabIndex={-1}>
+        <button type="button">Dialog first</button>
+        <button type="button">Dialog last</button>
+      </div>
+    );
+
+    const companion = withCompanion ? (
+      <div ref={companionRef} id="companion-panel" role="dialog" aria-label="Help" tabIndex={-1}>
+        <h2 tabIndex={-1}>Help heading</h2>
+        <button type="button">Help first</button>
+        <button type="button">Help last</button>
+      </div>
+    ) : null;
+
+    return (
+      <>
+        <button type="button">Page behind</button>
+        {companionFirst ? (
+          <>
+            {companion}
+            {dialog}
+          </>
+        ) : (
+          <>
+            {dialog}
+            {companion}
+          </>
+        )}
+      </>
+    );
+  }
+
+  it.each([false, true])(
+    "cycles Tab and Shift+Tab across dialog and companion (companionFirst=%s)",
+    async (companionFirst) => {
+      const user = userEvent.setup();
+      render(<TrapWithCompanion companionFirst={companionFirst} />);
+
+      expect(button("Dialog first")).toHaveFocus();
+
+      await user.tab();
+      expect(button("Dialog last")).toHaveFocus();
+      await user.tab();
+      expect(button("Help first")).toHaveFocus();
+      await user.tab();
+      expect(button("Help last")).toHaveFocus();
+      await user.tab();
+      expect(button("Dialog first")).toHaveFocus();
+
+      await user.tab({ shift: true });
+      expect(button("Help last")).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(button("Help first")).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(button("Dialog last")).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(button("Dialog first")).toHaveFocus();
+
+      // Non-tabbable heading inside companion moves into the companion or back into the dialog.
+      screen.getByRole("heading", { name: "Help heading" }).focus();
+      await user.tab();
+      expect(button("Help first")).toHaveFocus();
+
+      screen.getByRole("heading", { name: "Help heading" }).focus();
+      await user.tab({ shift: true });
+      expect(button("Dialog last")).toHaveFocus();
+    },
+  );
+
+  it("wraps only within the dialog when no companion is registered", async () => {
+    const user = userEvent.setup();
+    render(<TrapWithCompanion withCompanion={false} />);
+
+    expect(button("Dialog first")).toHaveFocus();
+    await user.tab();
+    expect(button("Dialog last")).toHaveFocus();
+    await user.tab();
+    expect(button("Dialog first")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(button("Dialog last")).toHaveFocus();
   });
 });

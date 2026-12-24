@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type SyntheticEvent,
 } from "react";
@@ -14,15 +15,22 @@ import { Info, X } from "lucide-react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
 import { useCan, type Permission } from "@/features/auth/hooks/useCan";
 import { useOptionalProject } from "@/features/workspaces/providers/ProjectProvider";
-import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
+import { focusInside, useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
+import { registerCompanion } from "@/shared/lib/companion";
+import { getTopLayerElement, hasOpenLayer } from "@/shared/lib/layers";
 import { lockScroll } from "@/shared/lib/scrollLock";
 import { sharedEffect } from "@/shared/lib/sharedEffect";
 import { useUIStore } from "@/shared/store/ui.store";
 import { useHelpModality } from "../hooks/useHelpModality";
 import { useHelpPlayback } from "../hooks/useHelpPlayback";
 import { useHelpTopic } from "../hooks/useHelpTopic";
+import {
+  getDockedPanelServerSnapshot,
+  getDockedPanelSnapshot,
+  subscribeDockedPanel,
+} from "../lib/dockedPanel";
 import { helpMedia } from "../lib/media";
 import { HELP_TOPICS } from "../lib/topics";
 import type { HelpTopicId } from "../types/help.types";
@@ -62,6 +70,13 @@ function stopPortalEvent(event: SyntheticEvent) {
 
 function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelProps) {
   const modal = useHelpModality(requestedModal);
+  const isDocked = !modal && !requestedModal;
+  const docked = useSyncExternalStore(
+    subscribeDockedPanel,
+    getDockedPanelSnapshot,
+    getDockedPanelServerSnapshot,
+  );
+  const effectiveOverride = isDocked ? docked.topicOverride : null;
   const t = useTranslations("help.ui");
   const locale = useLocale();
   const theme = useUIStore((state) => state.theme);
@@ -69,13 +84,21 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
   const motionAllowed = useMotionAllowed();
 
   const [prevTopic, setPrevTopic] = useState(topic);
-  const [currentTopic, setCurrentTopic] = useState(topic);
-  const [navigationCount, setNavigationCount] = useState(0);
-
+  const [baseTopic, setBaseTopic] = useState(topic);
   if (topic !== prevTopic) {
     setPrevTopic(topic);
-    setCurrentTopic(topic);
+    setBaseTopic(topic);
   }
+
+  const [prevOverride, setPrevOverride] = useState(effectiveOverride);
+  const [overrideTopic, setOverrideTopic] = useState(effectiveOverride);
+  if (effectiveOverride !== prevOverride) {
+    setPrevOverride(effectiveOverride);
+    setOverrideTopic(effectiveOverride);
+  }
+
+  const currentTopic = overrideTopic ?? baseTopic;
+  const [navigationCount, setNavigationCount] = useState(0);
 
   const topicMeta = HELP_TOPICS[currentTopic];
   const topicText = useHelpTopic(currentTopic);
@@ -92,6 +115,7 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
   const modalRef = useRef(modal);
   const shouldRestoreOnUnmountRef = useRef(false);
 
+  const panelId = useId();
   const titleId = useId();
   const relatedHeadingId = useId();
 
@@ -113,16 +137,26 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
 
   const isTop = useFocusTrap(panelRef, modal);
 
-  // Before paint, so the panel never shows on top of the page it is about to move aside.
-  useLayoutEffect(() => (modal ? undefined : dockPage()), [modal]);
+  // Before paint, so the panel never shows on top of the page or dialog it moves aside.
+  useLayoutEffect(() => (isDocked ? dockPage() : undefined), [isDocked]);
+
+  // Expose the docked panel to open dialog focus traps (Tab cycle) and `aria-owns`.
+  useLayoutEffect(() => {
+    if (!isDocked || !panelRef.current) return;
+    return registerCompanion(panelRef.current);
+  }, [isDocked]);
 
   // Declared after `useFocusTrap` so it runs last on unmount, keeping focus on the help trigger
-  // even when `modal` switched while the panel was open.
+  // when safe or moving it into an open dialog rather than to the page behind it.
   useEffect(
     () => () => {
+      if (!shouldRestoreOnUnmountRef.current) return;
       const opener = openerRef.current;
-      if (shouldRestoreOnUnmountRef.current && opener && document.contains(opener)) {
+      const topLayer = getTopLayerElement();
+      if (opener && document.contains(opener) && (!topLayer || topLayer.contains(opener))) {
         opener.focus({ preventScroll: true });
+      } else if (topLayer && document.contains(topLayer)) {
+        focusInside(topLayer);
       }
     },
     [],
@@ -166,7 +200,11 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
   }, [navigationCount]);
 
   const handleSelectRelated = (nextTopic: HelpTopicId) => {
-    setCurrentTopic(nextTopic);
+    if (effectiveOverride !== null) {
+      setOverrideTopic(nextTopic);
+    } else {
+      setBaseTopic(nextTopic);
+    }
     setNavigationCount((count) => count + 1);
   };
 
@@ -181,8 +219,8 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
       event.stopPropagation();
       return;
     }
-    // Let Tab reach document in modal mode so `useFocusTrap` can wrap keyboard focus.
-    if (modal && event.key === "Tab") return;
+    // Let Tab reach document when modal or while a dialog trap is active so `useFocusTrap` wraps it.
+    if (event.key === "Tab" && (modal || hasOpenLayer())) return;
     event.stopPropagation();
   };
 
@@ -191,14 +229,18 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
 
   return createPortal(
     <div
+      onMouseDown={stopPortalEvent}
       onClick={stopPortalEvent}
       onSubmit={stopPortalEvent}
       onKeyDown={handlePortalKeyDown}
-      // Modal: above .scrim (60) and below HelpHint (75); non-modal: above Topbar (30), below 60.
+      // Modal: above .scrim (60) and below HelpHint (75). Docked: above .scrim (60) and the log
+      // drawer (50) at >= 1024 px, still z-50 below that or while held non-modal under a dialog.
       className={
         modal
           ? "fixed inset-0 z-[65] flex justify-end"
-          : "pointer-events-none fixed inset-0 z-50 flex justify-end"
+          : isDocked
+            ? "pointer-events-none fixed inset-0 z-50 lg:z-[65] flex justify-end"
+            : "pointer-events-none fixed inset-0 z-50 flex justify-end"
       }
     >
       {modal && (
@@ -212,6 +254,7 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
 
       <div
         ref={panelRef}
+        id={panelId}
         role="dialog"
         aria-modal={modal ? "true" : undefined}
         aria-labelledby={titleId}
@@ -298,7 +341,7 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
 
 /**
  * Right-hand contextual help drawer portaled to `document.body`.
- * Runs modal when opened over another modal or below desktop width, and non-modal otherwise.
+ * Runs docked beside the page (and beside open dialogs) at desktop width, and modal below it.
  */
 export function HelpPanel(props: HelpPanelProps) {
   const isClient = useIsClient();

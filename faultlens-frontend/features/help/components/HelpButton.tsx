@@ -16,7 +16,15 @@ import { useTranslations } from "next-intl";
 import { DESKTOP_QUERY } from "@/shared/hooks/useMediaQuery";
 import { cn } from "@/shared/lib/utils";
 import { useHelpTopic } from "../hooks/useHelpTopic";
-import { claimDockedPanel } from "../lib/dockedPanel";
+import {
+  claimDockedPanel,
+  closeDockedPanel,
+  getDockedPanelServerSnapshot,
+  getDockedPanelSnapshot,
+  pushDockedTopicOverride,
+  subscribeDockedPanel,
+  type DockedTopicOverride,
+} from "../lib/dockedPanel";
 import type { HelpTopicId } from "../types/help.types";
 import { HelpHint } from "./HelpHint";
 import { HelpPanel } from "./HelpPanel";
@@ -37,8 +45,8 @@ function getDesktopSnapshot(): boolean {
 }
 
 /** Holds the single docked-panel slot while a non-modal panel is mounted (client-only). */
-function DockedPanelLease({ onClose }: { onClose: () => void }) {
-  useLayoutEffect(() => claimDockedPanel(onClose), [onClose]);
+function DockedPanelLease({ owner, onClose }: { owner: string; onClose: () => void }) {
+  useLayoutEffect(() => claimDockedPanel(owner, onClose), [owner, onClose]);
   return null;
 }
 
@@ -54,15 +62,46 @@ export interface HelpButtonProps {
 export function HelpButton({ topic, className }: HelpButtonProps) {
   const t = useTranslations("help.ui");
   const topicText = useHelpTopic(topic);
+  const buttonId = useId();
   const descriptionId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const topicRef = useRef(topic);
+  const overrideRef = useRef<DockedTopicOverride | null>(null);
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ignoreFocusRef = useRef(false);
 
   const [hintOpen, setHintOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [insideModal, setInsideModal] = useState(false);
+
+  const docked = useSyncExternalStore(
+    subscribeDockedPanel,
+    getDockedPanelSnapshot,
+    getDockedPanelServerSnapshot,
+  );
+
+  // Follow the `topic` prop in place if this button is overriding an open docked panel.
+  useLayoutEffect(() => {
+    topicRef.current = topic;
+    overrideRef.current?.update(topic);
+  }, [topic]);
+
+  // A HelpButton mounted inside a dialog overrides any open docked panel's topic while mounted.
+  useLayoutEffect(() => {
+    if (!buttonRef.current?.closest('[aria-modal="true"]')) return;
+    const handle = pushDockedTopicOverride(buttonId, topicRef.current);
+    overrideRef.current = handle;
+    return () => {
+      handle.release();
+      if (overrideRef.current === handle) {
+        overrideRef.current = null;
+      }
+    };
+  }, [buttonId]);
+
+  const controllingExternalDocked =
+    docked.owner !== null && docked.owner !== buttonId && docked.overrideOwner === buttonId;
+  const expanded = panelOpen || controllingExternalDocked;
 
   const subscribeDesktop = useCallback(
     (onChange: () => void) => {
@@ -116,14 +155,14 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
   }, [panelOpen]);
 
   const scheduleOpen = useCallback(() => {
-    if (panelOpen) return;
+    if (expanded) return;
     clearCloseTimer();
     if (hintOpen || openTimerRef.current !== null) return;
     openTimerRef.current = setTimeout(() => {
       openTimerRef.current = null;
       setHintOpen(true);
     }, OPEN_DELAY_MS);
-  }, [panelOpen, hintOpen, clearCloseTimer]);
+  }, [expanded, hintOpen, clearCloseTimer]);
 
   const scheduleClose = useCallback(() => {
     clearOpenTimer();
@@ -218,11 +257,21 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
       buttonRef.current?.focus({ preventScroll: true });
     }
     closeHintNow();
-    setInsideModal(Boolean(buttonRef.current?.closest('[aria-modal="true"]')));
     setPanelOpen(true);
   };
 
   const onClick = () => {
+    if (controllingExternalDocked) {
+      closeHintNow();
+      // Keep focus on the clicked dialog button so the closing external panel leaves it there.
+      if (document.activeElement !== buttonRef.current) {
+        ignoreFocusRef.current = true;
+        buttonRef.current?.focus({ preventScroll: true });
+        ignoreFocusRef.current = false;
+      }
+      closeDockedPanel();
+      return;
+    }
     if (!panelOpen) {
       openPanel();
     } else {
@@ -231,7 +280,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
     }
   };
 
-  const modal = insideModal || !isDesktop;
+  const modal = !isDesktop;
 
   return (
     <>
@@ -241,7 +290,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
         data-autofocus-skip=""
         aria-label={t("buttonLabel", { topic: topicText.title })}
         aria-haspopup="dialog"
-        aria-expanded={panelOpen}
+        aria-expanded={expanded}
         aria-describedby={descriptionId}
         onPointerDown={onButtonPointerDown}
         onPointerEnter={onButtonPointerEnter}
@@ -271,7 +320,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
         {topicText.summary}
       </span>
 
-      {hintOpen && (
+      {hintOpen && !expanded && (
         <HelpHint
           anchorRef={buttonRef}
           summary={topicText.summary}
@@ -282,7 +331,7 @@ export function HelpButton({ topic, className }: HelpButtonProps) {
       )}
 
       {panelOpen && <HelpPanel topic={topic} onClose={closePanel} modal={modal} />}
-      {panelOpen && !modal && <DockedPanelLease onClose={dismissPanel} />}
+      {panelOpen && !modal && <DockedPanelLease owner={buttonId} onClose={dismissPanel} />}
     </>
   );
 }

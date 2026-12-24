@@ -100,12 +100,61 @@ test.describe("Contextual help", () => {
     await form.getByRole("button", { name: helpButtonName("alarm-rule") }).click();
     const helpDialog = page.getByRole("dialog", { name: EN.help.topics["alarm-rule"].title });
     await expect(helpDialog).toBeVisible();
-    await expect(helpDialog).toHaveAttribute("aria-modal", "true");
+    await expect(helpDialog).not.toHaveAttribute("aria-modal");
 
     await page.keyboard.press("Escape");
     await expect(helpDialog).toBeHidden();
     await expect(form).toBeVisible();
     await expect(nameInput).toHaveValue(ruleName);
+  });
+
+  test("keeps docked help usable beside new rule dialog and restores topic on Escape", async ({
+    page,
+    api,
+  }) => {
+    const user = await signInFreshUser(page, api, "helpdock");
+    const ruleName = "Database connection spike";
+    const { chapters } = alarmRuleVideoEntry();
+    const step3 = chapters[2];
+    const steps = EN.help.topics["alarm-rule"].steps as Record<string, { title: string }>;
+    const step3Title = steps[step3.step].title;
+
+    await page.goto(alarmsPath(user));
+    await page.getByRole("button", { name: helpButtonName("alarm-triage") }).click();
+
+    const pagePanel = page.getByRole("dialog", { name: EN.help.topics["alarm-triage"].title });
+    await expect(pagePanel).toBeVisible();
+
+    await page.getByRole("button", { name: EN.alarms.newRule }).click();
+    const form = page.getByRole("dialog", { name: EN.alarms.form.title });
+    await expect(form).toBeVisible();
+
+    const rulePanel = page.getByRole("dialog", { name: EN.help.topics["alarm-rule"].title });
+    await expect(rulePanel).toBeVisible();
+    await expect(rulePanel).not.toHaveAttribute("aria-modal");
+
+    const [formBox, panelBox] = await Promise.all([form.boundingBox(), rulePanel.boundingBox()]);
+    expect(formBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(formBox!.x + formBox!.width).toBeLessThanOrEqual(panelBox!.x);
+
+    const step3Button = rulePanel.getByRole("button", { name: playStepName(step3Title) });
+    await step3Button.click();
+
+    const video = rulePanel.locator("video");
+    const startSec = step3.startMs / 1000;
+    const readPlayingTime = () =>
+      video.evaluate((el: HTMLVideoElement) => (!el.paused && !el.ended ? el.currentTime : -1));
+    await expect.poll(readPlayingTime).toBeGreaterThan(startSec);
+    await expect(step3Button).toHaveAttribute("aria-current", "step");
+
+    const nameInput = form.getByLabel(EN.alarms.form.name);
+    await nameInput.fill(ruleName);
+    await expect(nameInput).toHaveValue(ruleName);
+
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+    await expect(pagePanel).toBeVisible();
   });
 
   test("opens on Enter, keeps Tab usable, and returns focus on Escape", async ({ page, api }) => {

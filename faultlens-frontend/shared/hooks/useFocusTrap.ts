@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { getCompanion } from "@/shared/lib/companion";
 import { isTopLayer, pushLayer, removeLayer, type LayerToken } from "@/shared/lib/layers";
 
 const FOCUSABLE = [
@@ -17,6 +18,13 @@ function focusables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
     (el) => !el.hasAttribute("inert") && el.getAttribute("aria-hidden") !== "true",
   );
+}
+
+/** Moves focus to the first non-skipped focusable inside `root`, falling back to `root`. */
+export function focusInside(root: HTMLElement): void {
+  const items = focusables(root);
+  const target = items.find((el) => !el.hasAttribute("data-autofocus-skip")) ?? items[0] ?? root;
+  target.focus({ preventScroll: true });
 }
 
 /** The first of `items` (in document order) that comes after `from`. */
@@ -82,15 +90,17 @@ export function useFocusTrap(
   // Layer registration depends only on `active` so re-renders with new callbacks keep the order.
   useEffect(() => {
     if (!active) return;
-    const token = pushLayer();
+    const token: LayerToken = Symbol("layer");
+    // Set before `pushLayer` notifies subscribers so `isTop()` is already accurate inside them.
     layerRef.current = token;
+    pushLayer(ref.current, token);
     return () => {
-      removeLayer(token);
       if (layerRef.current === token) {
         layerRef.current = null;
       }
+      removeLayer(token);
     };
-  }, [active]);
+  }, [active, ref]);
 
   const isTop = useCallback(() => layerRef.current !== null && isTopLayer(layerRef.current), []);
 
@@ -108,36 +118,58 @@ export function useFocusTrap(
     // first focusable (usually the close button).
     const alreadyInside = root.contains(document.activeElement) && document.activeElement !== root;
     if (!alreadyInside) {
-      const items = focusables(root);
-      const defaultTarget =
-        items.find((el) => !el.hasAttribute("data-autofocus-skip")) ?? items[0] ?? root;
-      const target = initialFocus?.current ?? defaultTarget;
-      target.focus({ preventScroll: true });
+      if (initialFocus?.current) {
+        initialFocus.current.focus({ preventScroll: true });
+      } else {
+        focusInside(root);
+      }
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Tab" || !isTop()) return;
-      const items = focusables(root);
-      if (items.length === 0) {
+      const rawCompanion = getCompanion();
+      const companion =
+        rawCompanion &&
+        rawCompanion !== root &&
+        !root.contains(rawCompanion) &&
+        document.contains(rawCompanion)
+          ? rawCompanion
+          : null;
+      const dialogItems = focusables(root);
+      const companionItems = companion ? focusables(companion) : [];
+      if (dialogItems.length === 0 && companionItems.length === 0) {
         e.preventDefault();
         root.focus();
         return;
       }
-      const first = items[0];
-      const last = items[items.length - 1];
+
       const current = document.activeElement as HTMLElement | null;
+      const inDialog = Boolean(current && root.contains(current));
+      const inCompanion = Boolean(current && companion?.contains(current));
       let target: HTMLElement | undefined;
-      if (!current || !root.contains(current)) {
-        target = e.shiftKey ? last : first;
-      } else if (!items.includes(current)) {
-        // The container or a heading with tabIndex -1: the browser's own Tab from there could
-        // leave the dialog, so the target is picked here.
-        target = e.shiftKey
-          ? (previousInDocument(items, current) ?? last)
-          : (nextInDocument(items, current) ?? first);
-      } else if (current === (e.shiftKey ? first : last)) {
-        target = e.shiftKey ? last : first;
+
+      if (!current || (!inDialog && !inCompanion)) {
+        const all = [...dialogItems, ...companionItems];
+        target = e.shiftKey ? all[all.length - 1] : all[0];
+      } else {
+        const localItems = inCompanion ? companionItems : dialogItems;
+        const otherItems = inCompanion ? dialogItems : companionItems;
+        const nextAcross = otherItems[0] ?? localItems[0];
+        const prevAcross = otherItems[otherItems.length - 1] ?? localItems[localItems.length - 1];
+
+        if (!localItems.includes(current)) {
+          // The container or a heading with tabIndex -1: the browser's own Tab from there could
+          // leave the dialog, so the target is picked here.
+          target = e.shiftKey
+            ? (previousInDocument(localItems, current) ?? prevAcross)
+            : (nextInDocument(localItems, current) ?? nextAcross);
+        } else if (e.shiftKey && current === localItems[0]) {
+          target = prevAcross;
+        } else if (!e.shiftKey && current === localItems[localItems.length - 1]) {
+          target = nextAcross;
+        }
       }
+
       if (target) {
         e.preventDefault();
         target.focus();

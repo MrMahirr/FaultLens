@@ -160,6 +160,18 @@
 :root {
   --help-panel-w: 480px;
 }
+@media (min-width: 1024px) {
+  /* Specificity (0,3,0) stays above .scrim and .scrim.center defined later in this file. */
+  :root[data-help-docked] .scrim {
+    padding-right: calc(var(--help-panel-w) + 16px);
+  }
+  :root[data-help-docked] .log-drawer {
+    padding-right: var(--help-panel-w);
+  }
+  :root[data-help-docked] .log-drawer > [role="dialog"] {
+    max-width: 100%;
+  }
+}
 @media (min-width: 1280px) {
   :root[data-help-docked] .shell-content {
     padding-right: var(--help-panel-w);

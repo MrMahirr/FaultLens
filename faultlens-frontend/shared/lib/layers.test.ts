@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  getTopLayerElement,
+  hasOpenLayer,
   isTopLayer,
   pushLayer,
   removeLayer,
@@ -80,5 +82,26 @@ describe("layers", () => {
     unsubscribe();
     removeLayer(pushLayer());
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports open state and the topmost layer element", () => {
+    expect(hasOpenLayer()).toBe(false);
+    expect(getTopLayerElement()).toBeNull();
+
+    const outerEl = document.createElement("div");
+    const innerEl = document.createElement("div");
+    const outer = pushLayer(outerEl);
+    expect(hasOpenLayer()).toBe(true);
+    expect(getTopLayerElement()).toBe(outerEl);
+
+    const inner = pushLayer(innerEl);
+    expect(getTopLayerElement()).toBe(innerEl);
+
+    removeLayer(inner);
+    expect(getTopLayerElement()).toBe(outerEl);
+
+    removeLayer(outer);
+    expect(hasOpenLayer()).toBe(false);
+    expect(getTopLayerElement()).toBeNull();
   });
 });

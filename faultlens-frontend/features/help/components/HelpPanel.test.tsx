@@ -125,6 +125,7 @@ describe("HelpPanel", () => {
     expect(document.body).toContainElement(dialog);
     expect(container).not.toContainElement(dialog);
     expect(dialog.parentElement?.className).toContain("z-50");
+    expect(dialog.parentElement?.className).toContain("lg:z-[65]");
     expect(document.body.style.overflow).not.toBe("hidden");
 
     // Focus moved inside the panel on open.
@@ -194,7 +195,7 @@ describe("HelpPanel", () => {
     expect(outsideCloseBtn).toHaveFocus();
   });
 
-  it("opens modal in CreateRuleModal and preserves typed input on Escape", async () => {
+  it("opens docked beside CreateRuleModal on desktop and keeps input on Escape", async () => {
     const user = userEvent.setup();
     const onModalClose = vi.fn();
     server.use(http.get(`${API}/sources`, () => HttpResponse.json(ok([]))));
@@ -212,19 +213,61 @@ describe("HelpPanel", () => {
     await user.click(helpButton);
 
     const helpDialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
-    expect(helpDialog).toHaveAttribute("aria-modal", "true");
-    expect(helpDialog.parentElement?.className).toContain("z-[65]");
+    expect(helpDialog).not.toHaveAttribute("aria-modal");
+    expect(helpDialog.parentElement?.className).toContain("lg:z-[65]");
+    expect(modalDialog).toHaveAttribute("aria-owns", helpDialog.id);
     expect(document.body.style.overflow).toBe("hidden");
+
+    // Clicking inside the docked panel must not close CreateRuleModal.
+    const problemButton = within(helpDialog).getByRole("button", {
+      name: ALARM_RULE_TEXT.problems["no-alarm"].question,
+    });
+    await user.click(problemButton);
+    expect(onModalClose).not.toHaveBeenCalled();
 
     // First Escape closes only the help panel; CreateRuleModal stays open with "abc".
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
     expect(onModalClose).not.toHaveBeenCalled();
+    expect(modalDialog).not.toHaveAttribute("aria-owns");
     expect(screen.getByRole("dialog", { name: MESSAGES.tr.alarms.form.title })).toBeInTheDocument();
     expect(nameInput).toHaveValue("abc");
     expect(helpButton).toHaveFocus();
 
     // Second Escape now closes CreateRuleModal.
+    await user.keyboard("{Escape}");
+    expect(onModalClose).toHaveBeenCalledOnce();
+  });
+
+  it("opens modal over CreateRuleModal below 1024 px and keeps input on Escape", async () => {
+    const user = userEvent.setup();
+    const onModalClose = vi.fn();
+    mockDesktopMedia(false);
+    server.use(http.get(`${API}/sources`, () => HttpResponse.json(ok([]))));
+
+    renderWithQuery(<CreateRuleModal isOpen onClose={onModalClose} />);
+
+    const modalDialog = screen.getByRole("dialog", { name: MESSAGES.tr.alarms.form.title });
+    const nameInput = within(modalDialog).getByLabelText(MESSAGES.tr.alarms.form.name);
+    await user.type(nameInput, "abc");
+
+    const helpButton = within(modalDialog).getByRole("button", {
+      name: "Yardım: Alarm kuralı oluşturma",
+    });
+    await user.click(helpButton);
+
+    const helpDialog = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(helpDialog).toHaveAttribute("aria-modal", "true");
+    expect(helpDialog.parentElement?.className).toContain("z-[65]");
+    expect(modalDialog).not.toHaveAttribute("aria-owns");
+    expect(document.documentElement.hasAttribute("data-help-docked")).toBe(false);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(onModalClose).not.toHaveBeenCalled();
+    expect(nameInput).toHaveValue("abc");
+    expect(helpButton).toHaveFocus();
+
     await user.keyboard("{Escape}");
     expect(onModalClose).toHaveBeenCalledOnce();
   });
@@ -264,6 +307,7 @@ describe("HelpPanel", () => {
     });
     expect(dialog).not.toHaveAttribute("aria-modal");
     expect(dialog.parentElement?.className).toContain("z-50");
+    expect(dialog.parentElement?.className).toContain("lg:z-[65]");
     expect(document.body.style.overflow).toBe("");
 
     await user.click(closeBtn);
@@ -554,8 +598,11 @@ describe("HelpPanel", () => {
     await user.click(screen.getByRole("button", { name: "Yardım: Alarm kuralı oluşturma" }));
     const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
     await user.click(screen.getByRole("button", { name: "Pencere aç" }));
+    const modal = screen.getByRole("dialog", { name: "Üstteki pencere" });
     const input = screen.getByLabelText("Kural adı");
     expect(input).toHaveFocus();
+    expect(modal).toHaveAttribute("aria-owns", panel.id);
+    expect(panel.parentElement?.className).toContain("lg:z-[65]");
 
     act(() => {
       viewport.setDesktop(false);
@@ -563,6 +610,8 @@ describe("HelpPanel", () => {
 
     expect(panel).not.toHaveAttribute("aria-modal");
     expect(panel.parentElement?.className).toContain("z-50");
+    expect(panel.parentElement?.className).not.toContain("z-[65]");
+    expect(modal).not.toHaveAttribute("aria-owns");
     expect(input).toHaveFocus();
 
     // Once the dialog is gone the narrow screen gets the modal panel after all.
@@ -1104,6 +1153,54 @@ describe("HelpPanel media and step sync", () => {
     );
     expect(screen.queryByText(MESSAGES.tr.help.ui.videoFailed)).not.toBeInTheDocument();
   });
+
+  it("keeps a playing video running when a dialog mounts with the same topic", async () => {
+    const user = userEvent.setup();
+    mockManifest["alarm-rule"] = { tr: { sahil: makeVideoEntry("tr", "sahil") } };
+
+    function PageWithSameTopicDialog() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <HelpButton topic="alarm-rule" />
+          <button type="button" onClick={() => setOpen(true)}>
+            Pencere aç
+          </button>
+          <Modal
+            isOpen={open}
+            onClose={() => setOpen(false)}
+            title="Aynı konu penceresi"
+            help={<HelpButton topic="alarm-rule" />}
+          >
+            <input aria-label="Ad" autoFocus />
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<PageWithSameTopicDialog />);
+    await user.click(screen.getByRole("button", { name: `Yardım: ${ALARM_RULE_TEXT.title}` }));
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const video = panel.querySelector("video")!;
+    fireEvent.play(video);
+    video.currentTime = 10;
+    fireEvent.timeUpdate(video);
+    expect(stepButton("type")).toHaveAttribute("aria-current", "step");
+    mediaStub.load.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Pencere aç" }));
+    expect(screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title })).toBe(panel);
+    expect(panel.querySelector("video")).toBe(video);
+    expect(mediaStub.load).not.toHaveBeenCalled();
+    expect(stepButton("type")).toHaveAttribute("aria-current", "step");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Aynı konu penceresi" })).not.toBeInTheDocument(),
+    );
+    expect(panel.querySelector("video")).toBe(video);
+    expect(stepButton("type")).toHaveAttribute("aria-current", "step");
+  });
 });
 
 describe("HelpPanel page docking", () => {
@@ -1219,7 +1316,7 @@ describe("HelpPanel page docking", () => {
     expect(docked()).toBe(false);
   });
 
-  it("keeps a docked panel open while a dialog's own modal help opens and closes", async () => {
+  it("overrides the docked panel for a dialog HelpButton and lets it toggle", async () => {
     const user = userEvent.setup();
     mockDesktopMedia(true);
     const triageTopic = MESSAGES.tr.help.topics["alarm-triage"];
@@ -1238,7 +1335,7 @@ describe("HelpPanel page docking", () => {
             title="Ev sahibi pencere"
             help={<HelpButton topic="alarm-rule" />}
           >
-            <p>İçerik</p>
+            <input aria-label="Kural adı" autoFocus />
           </Modal>
         </div>
       );
@@ -1247,43 +1344,236 @@ describe("HelpPanel page docking", () => {
     render(<PageWithDialogHelp />);
     const pageHelpButton = screen.getByRole("button", { name: `Yardım: ${triageTopic.title}` });
     await user.click(pageHelpButton);
-    expect(screen.getByRole("dialog", { name: triageTopic.title })).toBeInTheDocument();
+    const panel = screen.getByRole("dialog", { name: triageTopic.title });
     expect(docked()).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: "Pencere aç" }));
+    const openDialogButton = screen.getByRole("button", { name: "Pencere aç" });
+    await user.click(openDialogButton);
+
     const modalDialog = screen.getByRole("dialog", { name: "Ev sahibi pencere" });
+    const nameInput = within(modalDialog).getByLabelText("Kural adı");
     const modalHelpButton = within(modalDialog).getByRole("button", {
       name: `Yardım: ${ALARM_RULE_TEXT.title}`,
     });
 
-    await user.click(modalHelpButton);
-    const innerHelp = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
-    expect(innerHelp).toHaveAttribute("aria-modal", "true");
-    expect(screen.getByRole("dialog", { name: triageTopic.title })).toBeInTheDocument();
-    expect(pageHelpButton).toHaveAttribute("aria-expanded", "true");
+    // Same panel element switches topic without remounting or stealing focus from the dialog.
+    expect(screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title })).toBe(panel);
+    expect(panel).not.toHaveAttribute("aria-modal");
+    expect(nameInput).toHaveFocus();
+    expect(modalDialog).toHaveAttribute("aria-owns", panel.id);
+    expect(modalHelpButton).toHaveAttribute("aria-expanded", "true");
     expect(docked()).toBe(true);
 
-    // Closing the modal help returns focus inside the host dialog and keeps the docked panel.
-    await user.keyboard("{Escape}");
+    // Clicking the dialog's HelpButton closes the docked panel and keeps focus on the clicked button.
+    await user.click(modalHelpButton);
     expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
     expect(modalHelpButton).toHaveFocus();
-    expect(screen.getByRole("dialog", { name: triageTopic.title })).toBeInTheDocument();
-    expect(pageHelpButton).toHaveAttribute("aria-expanded", "true");
+    expect(modalHelpButton).toHaveAttribute("aria-expanded", "false");
+    expect(pageHelpButton).toHaveAttribute("aria-expanded", "false");
+    expect(modalDialog).not.toHaveAttribute("aria-owns");
+    expect(docked()).toBe(false);
+
+    // Clicking it again opens its own docked panel beside the dialog, which closes with the dialog.
+    await user.click(modalHelpButton);
+    const ownPanel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(ownPanel).not.toHaveAttribute("aria-modal");
+    expect(modalDialog).toHaveAttribute("aria-owns", ownPanel.id);
+    expect(modalHelpButton).toHaveAttribute("aria-expanded", "true");
     expect(docked()).toBe(true);
 
-    // Closing the host dialog still leaves the docked panel open until closed itself.
+    nameInput.focus();
     await user.keyboard("{Escape}");
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Ev sahibi pencere" })).not.toBeInTheDocument(),
     );
-    const dockedDialog = screen.getByRole("dialog", { name: triageTopic.title });
-    expect(dockedDialog).toBeInTheDocument();
-    expect(docked()).toBe(true);
-
-    const closeBtn = within(dockedDialog).getByRole("button", { name: MESSAGES.tr.help.ui.close });
-    await user.click(closeBtn);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(openDialogButton).toHaveFocus();
     expect(docked()).toBe(false);
+  });
+
+  it("stacks nested overrides, follows wizard steps, and restores on Escape", async () => {
+    const user = userEvent.setup();
+    mockDesktopMedia(true);
+    const triageTopic = MESSAGES.tr.help.topics["alarm-triage"];
+    const sourceChoose = MESSAGES.tr.help.topics["source-choose"];
+    const sourceHttp = MESSAGES.tr.help.topics["source-http"];
+    const apiKey = MESSAGES.tr.help.topics["api-key"];
+
+    function WizardAndNestedDialogs() {
+      const [outerOpen, setOuterOpen] = useState(false);
+      const [innerOpen, setInnerOpen] = useState(false);
+      const [step, setStep] = useState<"source-choose" | "source-http">("source-choose");
+      return (
+        <div>
+          <HelpButton topic="alarm-triage" />
+          <button type="button" onClick={() => setOuterOpen(true)}>
+            Sihirbazı aç
+          </button>
+          <Modal
+            isOpen={outerOpen}
+            onClose={() => setOuterOpen(false)}
+            title="Kaynak sihirbazı"
+            help={<HelpButton topic={step} />}
+          >
+            <button type="button" onClick={() => setStep("source-http")}>
+              Sonraki adım
+            </button>
+            <button type="button" onClick={() => setInnerOpen(true)}>
+              Anahtar penceresi
+            </button>
+          </Modal>
+          <Modal
+            isOpen={innerOpen}
+            onClose={() => setInnerOpen(false)}
+            title="Anahtar ekle"
+            help={<HelpButton topic="api-key" />}
+          >
+            <input aria-label="Anahtar adı" autoFocus />
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<WizardAndNestedDialogs />);
+    await user.click(screen.getByRole("button", { name: `Yardım: ${triageTopic.title}` }));
+    const panel = screen.getByRole("dialog", { name: triageTopic.title });
+
+    const opener = screen.getByRole("button", { name: "Sihirbazı aç" });
+    await user.click(opener);
+    const outerDialog = screen.getByRole("dialog", { name: "Kaynak sihirbazı" });
+    expect(screen.getByRole("dialog", { name: sourceChoose.title })).toBe(panel);
+    expect(outerDialog).toHaveAttribute("aria-owns", panel.id);
+
+    // Updating the dialog HelpButton's topic prop updates the panel without stealing focus.
+    const nextStepBtn = within(outerDialog).getByRole("button", { name: "Sonraki adım" });
+    await user.click(nextStepBtn);
+    expect(screen.getByRole("dialog", { name: sourceHttp.title })).toBe(panel);
+    expect(nextStepBtn).toHaveFocus();
+
+    // Nested dialog override wins and takes aria-owns.
+    await user.click(within(outerDialog).getByRole("button", { name: "Anahtar penceresi" }));
+    const innerDialog = screen.getByRole("dialog", { name: "Anahtar ekle" });
+    expect(screen.getByRole("dialog", { name: apiKey.title })).toBe(panel);
+    expect(innerDialog).toHaveAttribute("aria-owns", panel.id);
+    expect(outerDialog).not.toHaveAttribute("aria-owns");
+    expect(within(innerDialog).getByLabelText("Anahtar adı")).toHaveFocus();
+
+    // Escape in inner dialog closes only inner dialog and restores outer dialog's topic & aria-owns.
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Anahtar ekle" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("dialog", { name: sourceHttp.title })).toBe(panel);
+    expect(outerDialog).toHaveAttribute("aria-owns", panel.id);
+
+    // Escape in outer dialog closes only it; panel stays open with page topic and no focus theft.
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Kaynak sihirbazı" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("dialog", { name: triageTopic.title })).toBe(panel);
+    expect(opener).toHaveFocus();
+  });
+
+  it("applies an override when the dialog button mounts before the panel is claimed", () => {
+    mockDesktopMedia(true);
+    const triageTopic = MESSAGES.tr.help.topics["alarm-triage"];
+
+    render(
+      <div>
+        <HelpButton topic="alarm-triage" />
+        <Modal
+          isOpen
+          onClose={() => {}}
+          title="Açık pencere"
+          help={<HelpButton topic="alarm-rule" />}
+        >
+          içerik
+        </Modal>
+      </div>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Açık pencere" });
+    const dialogHelpButton = within(dialog).getByRole("button", {
+      name: `Yardım: ${ALARM_RULE_TEXT.title}`,
+    });
+    expect(dialogHelpButton).toHaveAttribute("aria-expanded", "false");
+
+    const pageHelpButton = screen.getByRole("button", { name: `Yardım: ${triageTopic.title}` });
+    fireEvent.click(pageHelpButton);
+
+    expect(screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title })).toBeInTheDocument();
+    expect(dialogHelpButton).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("keeps topic for plain dialogs, loops Tab, and keeps Esc focus in dialog", async () => {
+    const user = userEvent.setup();
+    mockDesktopMedia(true);
+
+    function PageWithPlainDialog() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button">Sayfa düğmesi</button>
+          <HelpButton topic="alarm-rule" />
+          <button type="button" onClick={() => setOpen(true)}>
+            Düz pencere aç
+          </button>
+          <Modal isOpen={open} onClose={() => setOpen(false)} title="Düz pencere">
+            <input aria-label="Not" autoFocus />
+            <button type="button">Kaydet</button>
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<PageWithPlainDialog />);
+    const pageHelpButton = screen.getByRole("button", { name: `Yardım: ${ALARM_RULE_TEXT.title}` });
+    await user.click(pageHelpButton);
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+
+    await user.click(screen.getByRole("button", { name: "Düz pencere aç" }));
+    const dialog = screen.getByRole("dialog", { name: "Düz pencere" });
+    const noteInput = within(dialog).getByLabelText("Not");
+    const saveButton = within(dialog).getByRole("button", { name: "Kaydet" });
+    const dialogClose = within(dialog).getByRole("button", { name: "Kapat" });
+    const panelClose = within(panel).getByRole("button", { name: MESSAGES.tr.help.ui.close });
+    const panelProblem = within(panel).getByRole("button", {
+      name: ALARM_RULE_TEXT.problems["no-alarm"].question,
+    });
+
+    // Topic stays unchanged and dialog owns the companion panel.
+    expect(screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title })).toBe(panel);
+    expect(dialog).toHaveAttribute("aria-owns", panel.id);
+    expect(noteInput).toHaveFocus();
+    await user.type(noteInput, "taslak");
+
+    // Tab runs dialog -> panel -> dialog, and Shift+Tab reverses, never visiting the page behind.
+    await user.tab();
+    expect(saveButton).toHaveFocus();
+    await user.tab();
+    expect(panelClose).toHaveFocus();
+    await user.tab();
+    expect(panelProblem).toHaveFocus();
+    await user.tab();
+    expect(dialogClose).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(panelProblem).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(panelClose).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(saveButton).toHaveFocus();
+
+    // Escape while focus is inside the panel closes only help and moves focus into the open dialog,
+    // never back to the page's HelpButton behind the dialog.
+    panelClose.focus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(noteInput).toHaveValue("taslak");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(pageHelpButton).not.toHaveFocus();
   });
 
   it("unregisters a docked panel when resizing turns it modal and re-registers it", async () => {
