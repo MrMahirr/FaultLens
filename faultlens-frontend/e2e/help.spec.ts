@@ -54,6 +54,18 @@ function logsPath(user: ProvisionedUser): string {
   return `/w/${ws}/p/${project}/logs`;
 }
 
+function logGroupPath(user: ProvisionedUser, groupId: number): string {
+  const ws = encodeURIComponent(user.workspace.slug);
+  const project = encodeURIComponent(user.project.slug);
+  return `/w/${ws}/p/${project}/logs/groups/${groupId}`;
+}
+
+function sourcesPath(user: ProvisionedUser): string {
+  const ws = encodeURIComponent(user.workspace.slug);
+  const project = encodeURIComponent(user.project.slug);
+  return `/w/${ws}/p/${project}/sources`;
+}
+
 test.describe("Contextual help", () => {
   test("plays step 3 from the manifest chapter and marks it active", async ({ page, api }) => {
     const user = await signInFreshUser(page, api, "helpstep");
@@ -108,9 +120,18 @@ test.describe("Contextual help", () => {
     await expect(helpDialog).toBeVisible();
     await expect(helpDialog).not.toHaveAttribute("aria-modal");
 
+    // Focus the name field, then move focus into the help panel: Escape returns to the name field.
+    await nameInput.click();
+    await expect(nameInput).toBeFocused();
+
+    const helpClose = helpDialog.getByRole("button", { name: EN.help.ui.close });
+    await helpClose.focus();
+    await expect(helpClose).toBeFocused();
+
     await page.keyboard.press("Escape");
     await expect(helpDialog).toBeHidden();
     await expect(form).toBeVisible();
+    await expect(nameInput).toBeFocused();
     await expect(nameInput).toHaveValue(ruleName);
   });
 
@@ -207,6 +228,120 @@ test.describe("Contextual help", () => {
         );
       })
       .toBe(true);
+  });
+
+  test("keeps Sources, group detail and settings content usable beside page help at 1024x700", async ({
+    page,
+    api,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    const user = await signInFreshUser(page, api, "helpsrc");
+
+    await page.goto(sourcesPath(user));
+    await page.getByRole("button", { name: helpButtonName("source-choose") }).click();
+
+    const helpPanel = page.getByRole("dialog", { name: EN.help.topics["source-choose"].title });
+    await expect(helpPanel).toBeVisible();
+    await expect(helpPanel).not.toHaveAttribute("aria-modal");
+
+    const newSourceButton = page.getByRole("button", { name: EN.sources.add });
+    await expect(newSourceButton).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const [buttonBox, panelBox] = await Promise.all([
+          newSourceButton.boundingBox(),
+          helpPanel.boundingBox(),
+        ]);
+        if (!buttonBox || !panelBox) return false;
+        return (
+          buttonBox.width > 0 &&
+          panelBox.width > 0 &&
+          buttonBox.x >= 0 &&
+          buttonBox.x + buttonBox.width <= panelBox.x &&
+          panelBox.x + panelBox.width <= 1024
+        );
+      })
+      .toBe(true);
+
+    const panelOverflows = await helpPanel.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(panelOverflows).toBe(false);
+
+    await newSourceButton.click();
+    const wizard = page.getByRole("dialog", { name: EN.sources.wizard.title });
+    await expect(wizard).toBeVisible();
+    await expect(helpPanel).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const [wizardBox, panelBox] = await Promise.all([
+          wizard.boundingBox(),
+          helpPanel.boundingBox(),
+        ]);
+        if (!wizardBox || !panelBox) return false;
+        return (
+          wizardBox.width > 0 &&
+          panelBox.width > 0 &&
+          wizardBox.x >= 0 &&
+          wizardBox.x + wizardBox.width <= panelBox.x &&
+          panelBox.x + panelBox.width <= 1024
+        );
+      })
+      .toBe(true);
+
+    // Group detail with help docked: container layout stacks so recent logs stay usable.
+    const message = "Inventory reserve timeout while confirming order";
+    const source = await api.createHttpSource(user.token, user.project.id, "inventory");
+    const key = await api.createIngestApiKey(user.token, user.project.id, source.id, "inventory");
+    await api.ingestLog(key.token, message, "inventory");
+    const group = await api.waitForLogGroup(user.token, user.project.id, message);
+
+    await page.goto(logGroupPath(user, group.id));
+    await page.getByRole("button", { name: helpButtonName("group-triage") }).click();
+
+    const groupHelpPanel = page.getByRole("dialog", {
+      name: EN.help.topics["group-triage"].title,
+    });
+    await expect(groupHelpPanel).toBeVisible();
+    await expect(groupHelpPanel).not.toHaveAttribute("aria-modal");
+
+    const recentLogsCard = page.getByRole("region", { name: EN.logs.groups.detail.recent });
+    const viewAllLink = recentLogsCard.getByRole("link", { name: EN.logs.groups.detail.viewAll });
+    await expect(recentLogsCard).toBeVisible();
+    await expect(viewAllLink).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const [cardBox, linkBox, panelBox] = await Promise.all([
+          recentLogsCard.boundingBox(),
+          viewAllLink.boundingBox(),
+          groupHelpPanel.boundingBox(),
+        ]);
+        if (!cardBox || !linkBox || !panelBox) return false;
+        return (
+          cardBox.width >= 200 &&
+          cardBox.x >= 0 &&
+          cardBox.x + cardBox.width <= panelBox.x &&
+          linkBox.width > 0 &&
+          linkBox.height > 0 &&
+          linkBox.x >= cardBox.x &&
+          linkBox.x + linkBox.width <= cardBox.x + cardBox.width &&
+          linkBox.x + linkBox.width <= panelBox.x &&
+          panelBox.x + panelBox.width <= 1024
+        );
+      })
+      .toBe(true);
+
+    // Settings with help docked: the section navigation stacks above the cards instead of squeezing them.
+    await page.goto("/account?tab=notifications");
+    await page.getByRole("button", { name: helpButtonName("notify-email") }).click();
+    await expect(
+      page.getByRole("dialog", { name: EN.help.topics["notify-email"].title }),
+    ).toBeVisible();
+    const emailSection = page.getByRole("region", { name: EN.settings.notifications.email.title });
+    await expect
+      .poll(async () => (await emailSection.boundingBox())?.width ?? 0)
+      .toBeGreaterThanOrEqual(300);
   });
 
   test("opens on Enter, keeps Tab usable, and returns focus on Escape", async ({ page, api }) => {

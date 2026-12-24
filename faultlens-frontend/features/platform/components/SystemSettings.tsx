@@ -104,7 +104,7 @@ function SystemSettingsForm({ initial }: { initial: SystemSettingsDto }) {
   };
 
   return (
-    <div className="stack gap-4">
+    <div className="@container stack gap-4">
       <header className="between">
         <div>
           <h2 className="h2">{t("title")}</h2>
@@ -121,7 +121,7 @@ function SystemSettingsForm({ initial }: { initial: SystemSettingsDto }) {
         </Button>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
         <Section
           id="sys-retention"
           icon={<HardDrive size={15} />}
@@ -228,10 +228,10 @@ export function SystemSettings() {
 
   if (!data) {
     return (
-      <div className="stack" role="status">
+      <div className="@container stack" role="status">
         <span className="sr">{tCommon("loading")}</span>
         <div className="skel h-12 w-72" aria-hidden="true" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4" aria-hidden="true">
+        <div className="grid grid-cols-1 @md:grid-cols-2 gap-4" aria-hidden="true">
           <div className="skel h-36" />
           <div className="skel h-36" />
         </div>

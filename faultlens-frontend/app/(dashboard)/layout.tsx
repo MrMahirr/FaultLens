@@ -1,11 +1,14 @@
-"use client";
+import type { ReactNode } from "react";
+import { getHelpMessages } from "@/features/help/lib/helpMessages";
+import { HelpMessagesProvider } from "@/features/help/providers/HelpMessagesProvider";
+import { DashboardShell } from "@/shared/components/layout/DashboardShell";
 
-import { AuthGuard, AppShell } from "@/shared/components/layout/AppShell";
+export default async function DashboardLayout({ children }: { children: ReactNode }) {
+  const help = await getHelpMessages();
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthGuard>
-      <AppShell>{children}</AppShell>
-    </AuthGuard>
+    <HelpMessagesProvider help={help}>
+      <DashboardShell>{children}</DashboardShell>
+    </HelpMessagesProvider>
   );
 }

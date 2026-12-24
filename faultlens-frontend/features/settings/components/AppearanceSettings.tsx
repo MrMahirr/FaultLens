@@ -72,7 +72,7 @@ export function AppearanceSettings() {
   const setCompactMode = useUIStore((state) => state.setCompactMode);
 
   return (
-    <div className="stack gap-4">
+    <div className="@container stack gap-4">
       <header>
         <h2 className="h2">{t("title")}</h2>
         <p className="small t3 mt-1">{t("subtitle")}</p>
@@ -87,7 +87,7 @@ export function AppearanceSettings() {
             role="radiogroup"
             aria-labelledby="pref-theme"
             onKeyDown={segKeyDown(THEMES, theme, setTheme)}
-            className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2.5"
+            className="mt-3 grid grid-cols-2 @md:grid-cols-5 gap-2.5"
           >
             {THEMES.map((id) => {
               const selected = theme === id;

@@ -17,7 +17,7 @@ function AiSummaryWidget() {
 
   return (
     <section
-      className="card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+      className="card p-4 flex flex-col @xl:flex-row @xl:items-center justify-between gap-4"
       style={{ boxShadow: "inset 2px 0 0 var(--ai)" }}
       aria-labelledby="ai-summary-title"
     >

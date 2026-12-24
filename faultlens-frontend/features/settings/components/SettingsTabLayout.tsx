@@ -48,39 +48,45 @@ export function SettingsTabLayout({
     <>
       <PageHeader title={title} description={subtitle} />
 
-      <div className="flex flex-col md:flex-row gap-6">
-        <nav className="md:w-56 shrink-0" aria-label={sectionsLabel}>
-          <ul className="flex md:flex-col gap-0.5 overflow-x-auto m-0 p-0 list-none">
-            {tabs.map((tab) => (
-              <li key={tab.id}>
-                <Link
-                  href={`${basePath}?tab=${tab.id}`}
-                  replace
-                  scroll={false}
-                  className="nav whitespace-nowrap"
-                  aria-current={active.id === tab.id ? "page" : undefined}
-                >
-                  <span aria-hidden="true" className="inline-flex">
-                    {tab.icon}
-                  </span>
-                  {tab.label}
-                  {tab.adminBadge && (
-                    <span
-                      className="badge mono ol ml-auto text-[10px]"
-                      title={tCommon("adminOnly")}
-                    >
-                      ADMIN
+      <div className="@container">
+        <div className="flex flex-col @2xl:flex-row gap-6">
+          <nav className="@2xl:w-56 shrink-0" aria-label={sectionsLabel}>
+            <ul className="flex @2xl:flex-col gap-0.5 overflow-x-auto m-0 p-0 list-none">
+              {tabs.map((tab) => (
+                <li key={tab.id}>
+                  <Link
+                    href={`${basePath}?tab=${tab.id}`}
+                    replace
+                    scroll={false}
+                    className="nav whitespace-nowrap"
+                    aria-current={active.id === tab.id ? "page" : undefined}
+                  >
+                    <span aria-hidden="true" className="inline-flex">
+                      {tab.icon}
                     </span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+                    {tab.label}
+                    {tab.adminBadge && (
+                      <span
+                        className="badge mono ol ml-auto text-[10px]"
+                        title={tCommon("adminOnly")}
+                      >
+                        ADMIN
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-        <section className="flex-1 min-w-0 swA" key={active.id} aria-label={active.label}>
-          {active.content}
-        </section>
+          <section
+            className="flex-1 min-w-0 swA @container"
+            key={active.id}
+            aria-label={active.label}
+          >
+            {active.content}
+          </section>
+        </div>
       </div>
     </>
   );

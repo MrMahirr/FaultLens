@@ -109,8 +109,8 @@ export function PendingInvitations({ workspace }: { workspace: Workspace }) {
           action={{ label: t("actions.invite"), onClick: () => setInviteOpen(true) }}
         />
       ) : (
-        <div role="table" aria-label={t("invitations.label")}>
-          <div role="rowgroup" className="max-sm:sr-only">
+        <div role="table" className="@container" aria-label={t("invitations.label")}>
+          <div role="rowgroup" className="@max-xl:sr-only">
             <div role="row" className={cn("tr th", INVITATION_GRID, "min-h-[34px] py-0")}>
               <div role="columnheader">{t("invitations.columns.invitation")}</div>
               <div role="columnheader">{t("invitations.columns.role")}</div>

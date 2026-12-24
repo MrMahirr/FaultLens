@@ -20,8 +20,9 @@ interface MembersTableProps {
 }
 
 /**
- * The members as an ARIA table over a CSS grid: five columns from `sm`, and stacked cards below
- * (360 px), so it never scrolls sideways. Owners first, then admins, then members, by name.
+ * The members as an ARIA table over a CSS grid: five columns from `@xl` (576 px), and stacked
+ * cards below, so it never scrolls sideways even when help is docked. Owners first, then admins,
+ * then members, by name.
  */
 export function MembersTable({
   members,
@@ -35,22 +36,27 @@ export function MembersTable({
   const ownerCount = ownersOf(members);
 
   return (
-    <div role="table" aria-label={t("label")} aria-rowcount={members.length + 1}>
-      <div role="rowgroup" className="max-sm:sr-only">
+    <div
+      role="table"
+      className="@container"
+      aria-label={t("label")}
+      aria-rowcount={members.length + 1}
+    >
+      <div role="rowgroup" className="@max-xl:sr-only">
         <div role="row" className={cn("tr th", MEMBER_GRID, "min-h-[34px] py-0")}>
           <div role="columnheader" className="col-start-1">
             {t("columns.member")}
           </div>
-          <div role="columnheader" className="sm:col-start-2">
+          <div role="columnheader" className="@xl:col-start-2">
             {t("columns.role")}
           </div>
-          <div role="columnheader" className="sm:col-start-3">
+          <div role="columnheader" className="@xl:col-start-3">
             {t("columns.access")}
           </div>
-          <div role="columnheader" className="sm:col-start-4">
+          <div role="columnheader" className="@xl:col-start-4">
             {t("columns.status")}
           </div>
-          <div role="columnheader" className="sm:col-start-5 sr">
+          <div role="columnheader" className="@xl:col-start-5 sr">
             {t("columns.actions")}
           </div>
         </div>

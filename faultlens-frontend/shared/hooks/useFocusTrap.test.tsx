@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { describe, expect, it } from "vitest";
 import { registerCompanion } from "@/shared/lib/companion";
 import { fireEvent, render, screen } from "@/test/rtl";
-import { useFocusTrap } from "./useFocusTrap";
+import { restoreFocusInside, useFocusTrap } from "./useFocusTrap";
 
 function Trap() {
   const ref = useRef<HTMLDivElement>(null);
@@ -189,5 +189,109 @@ describe("useFocusTrap with a companion panel", () => {
     expect(button("Dialog first")).toHaveFocus();
     await user.tab({ shift: true });
     expect(button("Dialog last")).toHaveFocus();
+  });
+});
+
+describe("restoreFocusInside", () => {
+  function DialogHarness({
+    removeField = false,
+    disableField = false,
+    hideField = false,
+    displayNone = false,
+    inertField = false,
+  }: {
+    removeField?: boolean;
+    disableField?: boolean;
+    hideField?: boolean;
+    displayNone?: boolean;
+    inertField?: boolean;
+  }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useFocusTrap(ref, true);
+    return (
+      <>
+        <div ref={ref} role="dialog" aria-modal="true" aria-label="Tracked" tabIndex={-1}>
+          <button type="button" data-autofocus-skip="">
+            Help
+          </button>
+          <button type="button">Close</button>
+          {!removeField && (
+            <div
+              hidden={hideField}
+              inert={inertField}
+              style={displayNone ? { display: "none" } : undefined}
+            >
+              <input aria-label="Rule name" disabled={disableField} />
+            </div>
+          )}
+        </div>
+        <button type="button">Outside panel</button>
+      </>
+    );
+  }
+
+  it("keeps initial focus unchanged and restores the last focused element in the dialog", async () => {
+    const user = userEvent.setup();
+    render(<DialogHarness />);
+
+    // Initial focus still skips data-autofocus-skip and lands on Close.
+    expect(button("Close")).toHaveFocus();
+
+    const input = screen.getByLabelText("Rule name");
+    await user.click(input);
+    expect(input).toHaveFocus();
+
+    // Moving focus outside the modal preserves the last focused element inside it.
+    await user.click(button("Outside panel"));
+    expect(button("Outside panel")).toHaveFocus();
+
+    restoreFocusInside(screen.getByRole("dialog", { name: "Tracked" }));
+    expect(input).toHaveFocus();
+  });
+
+  it("restores a data-autofocus-skip trigger when that was last focused in the dialog", async () => {
+    const user = userEvent.setup();
+    render(<DialogHarness />);
+
+    const helpBtn = button("Help");
+    await user.click(helpBtn);
+    await user.click(button("Outside panel"));
+
+    restoreFocusInside(screen.getByRole("dialog", { name: "Tracked" }));
+    expect(helpBtn).toHaveFocus();
+  });
+
+  it.each([
+    ["removed", { removeField: true }],
+    ["disabled", { disableField: true }],
+    ["hidden via attribute", { hideField: true }],
+    ["hidden via display:none", { displayNone: true }],
+    ["inert", { inertField: true }],
+  ])("falls back to focusInside when the last focused element is %s", async (_label, props) => {
+    const user = userEvent.setup();
+    const { rerender } = render(<DialogHarness />);
+
+    await user.click(screen.getByLabelText("Rule name"));
+    await user.click(button("Outside panel"));
+
+    rerender(<DialogHarness {...props} />);
+
+    restoreFocusInside(screen.getByRole("dialog", { name: "Tracked" }));
+    expect(button("Close")).toHaveFocus();
+  });
+
+  it("does not overwrite the tracked field when the dialog container is focused", async () => {
+    const user = userEvent.setup();
+    render(<DialogHarness />);
+
+    const dialog = screen.getByRole("dialog", { name: "Tracked" });
+    const input = screen.getByLabelText("Rule name");
+
+    await user.click(input);
+    dialog.focus();
+    await user.click(button("Outside panel"));
+
+    restoreFocusInside(dialog);
+    expect(input).toHaveFocus();
   });
 });

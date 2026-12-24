@@ -730,6 +730,7 @@ describe("HelpPanel", () => {
     expect(modal).not.toHaveAttribute("aria-owns");
     expect(panel.contains(document.activeElement)).toBe(false);
     expect(modal.contains(document.activeElement)).toBe(true);
+    expect(within(modal).getByLabelText("Kural adı")).toHaveFocus();
 
     // Escape now closes the topmost dialog instead of the hidden panel behind it.
     await user.keyboard("{Escape}");
@@ -1727,5 +1728,172 @@ describe("HelpPanel page docking", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(screen.getByRole("dialog", { name: slackTopic.title })).toBeInTheDocument();
     expect(docked()).toBe(true);
+  });
+});
+
+describe("HelpPanel focus restoration into open dialogs", () => {
+  beforeEach(() => {
+    mockDesktopMedia(true);
+    signInAs("EDITOR");
+  });
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    document.body.style.overflow = "";
+    useAuthStore.setState({ token: null, user: null });
+  });
+
+  it("returns focus to the typed field after moving into the panel and pressing Escape", async () => {
+    const user = userEvent.setup();
+
+    function RuleDialogHarness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Modal
+          isOpen={open}
+          onClose={() => setOpen(false)}
+          title="Yeni kural"
+          help={<HelpButton topic="alarm-rule" />}
+        >
+          <input aria-label="Kural adı" />
+        </Modal>
+      );
+    }
+
+    render(<RuleDialogHarness />);
+    const dialog = screen.getByRole("dialog", { name: "Yeni kural" });
+    const nameInput = within(dialog).getByLabelText("Kural adı");
+    const helpBtn = within(dialog).getByRole("button", {
+      name: `Yardım: ${ALARM_RULE_TEXT.title}`,
+    });
+
+    await user.type(nameInput, "Ödeme hatası");
+    await user.click(helpBtn);
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+
+    // User resumes typing in the field, then moves into the panel and presses Escape.
+    await user.click(nameInput);
+    await user.type(nameInput, " 500");
+    expect(nameInput).toHaveFocus();
+
+    const panelClose = within(panel).getByRole("button", { name: MESSAGES.tr.help.ui.close });
+    panelClose.focus();
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(nameInput).toHaveFocus();
+    expect(nameInput).toHaveValue("Ödeme hatası 500");
+  });
+
+  it("returns focus to the dialog's help button when it was the last focused control", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Modal isOpen onClose={() => {}} title="Yeni kural" help={<HelpButton topic="alarm-rule" />}>
+        <input aria-label="Kural adı" />
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Yeni kural" });
+    const nameInput = within(dialog).getByLabelText("Kural adı");
+    const helpBtn = within(dialog).getByRole("button", {
+      name: `Yardım: ${ALARM_RULE_TEXT.title}`,
+    });
+
+    await user.type(nameInput, "Ödeme hatası");
+    await user.click(helpBtn);
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+
+    await user.click(
+      within(panel).getByRole("button", {
+        name: ALARM_RULE_TEXT.problems["no-alarm"].question,
+      }),
+    );
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(helpBtn).toHaveFocus();
+  });
+
+  it("falls back to default dialog focus when the last focused element is removed", async () => {
+    const user = userEvent.setup();
+
+    function RemovableFieldDialog() {
+      const [showField, setShowField] = useState(true);
+      return (
+        <div>
+          <HelpButton topic="alarm-rule" />
+          <Modal isOpen onClose={() => {}} title="Dinamik pencere">
+            {showField && <input aria-label="Geçici alan" />}
+          </Modal>
+          <button type="button" onClick={() => setShowField(false)}>
+            Dışarıdan kaldır
+          </button>
+        </div>
+      );
+    }
+
+    render(<RemovableFieldDialog />);
+    await user.click(screen.getByRole("button", { name: `Yardım: ${ALARM_RULE_TEXT.title}` }));
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    const dialog = screen.getByRole("dialog", { name: "Dinamik pencere" });
+    const closeBtn = within(dialog).getByRole("button", { name: "Kapat" });
+    const tempInput = within(dialog).getByLabelText("Geçici alan");
+
+    await user.click(tempInput);
+    expect(tempInput).toHaveFocus();
+
+    // Remove the field without focusing another element inside the dialog, then close help.
+    fireEvent.click(screen.getByRole("button", { name: "Dışarıdan kaldır" }));
+    expect(within(dialog).queryByLabelText("Geçici alan")).not.toBeInTheDocument();
+
+    within(panel).getByRole("button", { name: MESSAGES.tr.help.ui.close }).focus();
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(closeBtn).toHaveFocus();
+  });
+
+  it("returns focus to the last focused control inside a plain Modal", async () => {
+    const user = userEvent.setup();
+
+    function PageWithPlainModal() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <HelpButton topic="alarm-rule" />
+          <button type="button" onClick={() => setOpen(true)}>
+            Pencereyi aç
+          </button>
+          <Modal isOpen={open} onClose={() => setOpen(false)} title="Düz pencere">
+            <input aria-label="Not alanı" />
+            <button type="button">Taslağı kaydet</button>
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<PageWithPlainModal />);
+    await user.click(screen.getByRole("button", { name: `Yardım: ${ALARM_RULE_TEXT.title}` }));
+    const panel = screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title });
+
+    await user.click(screen.getByRole("button", { name: "Pencereyi aç" }));
+    const dialog = screen.getByRole("dialog", { name: "Düz pencere" });
+    const noteInput = within(dialog).getByLabelText("Not alanı");
+
+    await user.type(noteInput, "inceleme notu");
+    expect(noteInput).toHaveFocus();
+
+    await user.click(
+      within(panel).getByRole("button", {
+        name: ALARM_RULE_TEXT.problems["no-alarm"].question,
+      }),
+    );
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: ALARM_RULE_TEXT.title })).not.toBeInTheDocument();
+    expect(noteInput).toHaveFocus();
+    expect(noteInput).toHaveValue("inceleme notu");
   });
 });

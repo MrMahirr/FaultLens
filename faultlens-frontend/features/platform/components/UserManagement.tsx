@@ -245,7 +245,7 @@ export function UserManagement() {
   );
 
   return (
-    <div className="stack gap-6">
+    <div className="@container stack gap-6">
       <header>
         <h2 className="h2">{t("title")}</h2>
         <p className="small t3 mt-1">{t("subtitle")}</p>
@@ -261,7 +261,7 @@ export function UserManagement() {
 
       <form onSubmit={handleSubmit(onCreate)} className="card p-4 stack gap-4" noValidate>
         <h3 className="h3">{t("newUser")}</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
           <Input
             label={t("username")}
             autoComplete="off"

@@ -147,6 +147,8 @@
   gap: 20px;
   max-width: 1440px;
   width: 100%;
+  /* Pages inside the shell lay out by available content width (e.g. when help is docked). */
+  container-type: inline-size;
 }
 .page-head {
   display: flex;
@@ -155,12 +157,20 @@
   align-items: flex-end;
   justify-content: space-between;
 }
-/* The non-modal help panel sits beside the shell's content instead of over it, where there is
-   room for both. Padding, not margin: the shell transitions its margin, and layout must not. */
+/* The non-modal help panel sits beside the shell's content, dialogs and drawers from 1024 px up
+   (400 px at 1024–1279 px so the page still has room beside the sidebar, 480 px from 1280 px and
+   below 1024 px where the panel runs modal). Padding, not margin: the shell transitions its
+   margin, and layout must not. */
 :root {
   --help-panel-w: 480px;
 }
 @media (min-width: 1024px) {
+  :root {
+    --help-panel-w: 400px;
+  }
+  :root[data-help-docked] .shell-content {
+    padding-right: var(--help-panel-w);
+  }
   /* Specificity (0,3,0) stays above .scrim and .scrim.center defined later in this file. */
   :root[data-help-docked] .scrim {
     padding-right: calc(var(--help-panel-w) + 16px);
@@ -173,8 +183,8 @@
   }
 }
 @media (min-width: 1280px) {
-  :root[data-help-docked] .shell-content {
-    padding-right: var(--help-panel-w);
+  :root {
+    --help-panel-w: 480px;
   }
 }
 @media (max-width: 760px) {

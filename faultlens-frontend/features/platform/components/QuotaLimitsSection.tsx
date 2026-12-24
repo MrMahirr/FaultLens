@@ -26,7 +26,7 @@ export function QuotaLimitsSection({ draft, onChange, disabled }: QuotaLimitsSec
   const t = useTranslations("settings.system.limits");
 
   return (
-    <section className="card md:col-span-2" aria-labelledby="sys-limits">
+    <section className="card @md:col-span-2" aria-labelledby="sys-limits">
       <div className="panel-h">
         <h3 id="sys-limits" className="h3 row">
           <span className="t3 inline-flex" aria-hidden="true">
@@ -37,7 +37,7 @@ export function QuotaLimitsSection({ draft, onChange, disabled }: QuotaLimitsSec
       </div>
       <div className="p-4 stack gap-4">
         <p className="xs t3">{t("hint")}</p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 @md:grid-cols-2 gap-6">
           {QUOTA_KINDS.map((kind) => (
             <fieldset
               key={kind}

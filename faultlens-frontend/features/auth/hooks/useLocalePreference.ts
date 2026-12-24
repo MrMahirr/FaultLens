@@ -1,22 +1,31 @@
+"use client";
+
 import { useCallback, useState } from "react";
-import { createTranslator, useLocale } from "next-intl";
+import { useLocale } from "next-intl";
 import toast from "react-hot-toast";
 import { useChangeLocale } from "@/shared/lib/locale";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
-import { MESSAGES } from "@/messages";
+import trSettings from "@/messages/tr/settings.json";
+import enSettings from "@/messages/en/settings.json";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { useProfileQuery, useUpdateProfileMutation } from "@/features/auth/api/useProfile";
 
 export type LocaleSaveOutcome = "saved" | "failed";
 
+const OUTCOME_MESSAGES: Record<Locale, Record<LocaleSaveOutcome, string>> = {
+  tr: {
+    saved: trSettings.settings.account.language.saved,
+    failed: trSettings.settings.account.language.failed,
+  },
+  en: {
+    saved: enSettings.settings.account.language.saved,
+    failed: enSettings.settings.account.language.failed,
+  },
+};
+
 /** The language-preference feedback in `locale` (the toast must speak the language it announces). */
 function outcomeMessage(locale: Locale, outcome: LocaleSaveOutcome): string {
-  const t = createTranslator({
-    locale,
-    messages: MESSAGES[locale],
-    namespace: "settings.account.language",
-  });
-  return t(outcome);
+  return OUTCOME_MESSAGES[locale][outcome];
 }
 
 /**

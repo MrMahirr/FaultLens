@@ -43,7 +43,10 @@ export default function SourcesPage() {
       />
 
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" aria-busy="true">
+        <div
+          className="grid grid-cols-1 @xl:grid-cols-2 @min-[976px]:grid-cols-3 gap-4"
+          aria-busy="true"
+        >
           {Array.from({ length: 3 }, (_, i) => (
             <SkeletonCard key={i} />
           ))}
@@ -52,7 +55,7 @@ export default function SourcesPage() {
         <ErrorState error={error as Error} onRetry={() => void refetch()} />
       ) : sources && sources.length > 0 ? (
         <ul
-          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 m-0 p-0"
+          className="grid grid-cols-1 @xl:grid-cols-2 @min-[976px]:grid-cols-3 gap-4 m-0 p-0"
           aria-label={t("list")}
         >
           {sources.map((source, index) => (

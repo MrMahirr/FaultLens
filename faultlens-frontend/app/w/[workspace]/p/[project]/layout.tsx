@@ -1,30 +1,20 @@
-"use client";
+import type { ReactNode } from "react";
+import { getHelpMessages } from "@/features/help/lib/helpMessages";
+import { HelpMessagesProvider } from "@/features/help/providers/HelpMessagesProvider";
+import { ProjectShell } from "@/features/workspaces/components/ProjectShell";
 
-import { use, type ReactNode } from "react";
-import { AuthGuard, AppShell } from "@/shared/components/layout/AppShell";
-import { ProjectProvider } from "@/features/workspaces/providers/ProjectProvider";
-import { safeDecodeURIComponent } from "@/features/workspaces/hooks/projectPath";
-
-export default function ProjectLayout({
+export default async function ProjectLayout({
   params,
   children,
 }: {
   params: Promise<{ workspace: string; project: string }>;
   children: ReactNode;
 }) {
-  const { workspace, project } = use(params);
-  const workspaceSlug = safeDecodeURIComponent(workspace);
-  const projectSlug = safeDecodeURIComponent(project);
+  const help = await getHelpMessages();
 
   return (
-    <AuthGuard>
-      <ProjectProvider
-        workspaceSlug={workspaceSlug}
-        projectSlug={projectSlug}
-        renderFallback={(content) => <AppShell>{content}</AppShell>}
-      >
-        <AppShell>{children}</AppShell>
-      </ProjectProvider>
-    </AuthGuard>
+    <HelpMessagesProvider help={help}>
+      <ProjectShell params={params}>{children}</ProjectShell>
+    </HelpMessagesProvider>
   );
 }

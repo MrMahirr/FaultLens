@@ -172,7 +172,7 @@ function DeploymentsView() {
         </div>
       </section>
 
-      <div className="flex flex-col sm:flex-row gap-2" role="search" aria-label={t("search")}>
+      <div className="flex flex-col @xl:flex-row gap-2" role="search" aria-label={t("search")}>
         <label className="search grow max-w-md">
           <Search size={15} aria-hidden="true" />
           <span className="sr-only">{t("search")}</span>
@@ -188,10 +188,10 @@ function DeploymentsView() {
           value={envFilter ?? ""}
           options={[{ label: t("allEnvironments"), value: "" }, ...envOptions]}
           onChange={(v) => update({ env: v, page: undefined })}
-          className="sm:w-56 [&_.label]:sr-only"
+          className="@xl:w-56 [&_.label]:sr-only"
         />
         {data && (
-          <span className="xs t3 mono sm:ml-auto self-center" aria-live="polite">
+          <span className="xs t3 mono @xl:ml-auto self-center" aria-live="polite">
             {t("resultCount", { count: data.totalElements ?? deployments.length })}
           </span>
         )}
@@ -220,7 +220,7 @@ function DeploymentsView() {
                   aria-hidden="true"
                 />
 
-                <article className="card p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <article className="card p-4 flex flex-col @xl:flex-row @xl:items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="row mb-1">
                       <h3 className="h3 text-[15px]">{deployment.serviceName}</h3>
@@ -239,7 +239,7 @@ function DeploymentsView() {
                     )}
                   </div>
 
-                  <div className="flex flex-col items-start sm:items-end gap-2.5 shrink-0">
+                  <div className="flex flex-col items-start @xl:items-end gap-2.5 shrink-0">
                     <div className="row">
                       <Badge variant={STATUS_BADGE[deployment.status]} dot>
                         {t(`status.${deployment.status}`)}

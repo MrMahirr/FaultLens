@@ -36,7 +36,7 @@ export function ProjectsPanel({ workspace }: { workspace: Workspace }) {
   const defaultNoteId = useId();
 
   return (
-    <section className="card" aria-labelledby="ws-projects-title">
+    <section className="card @container" aria-labelledby="ws-projects-title">
       <div className="panel-h">
         <div className="flex items-center gap-1.5 min-w-0">
           <h2 id="ws-projects-title" className="h3 row">
@@ -88,7 +88,7 @@ export function ProjectsPanel({ workspace }: { workspace: Workspace }) {
                   <p className="small font-medium truncate">{project.name}</p>
                   <p className="mono xs t3 truncate">{project.slug}</p>
                 </div>
-                <span className="badge mono ol hidden sm:inline-flex">{tRoles(project.role)}</span>
+                <span className="badge mono ol hidden @xl:inline-flex">{tRoles(project.role)}</span>
 
                 <Link
                   href={buildProjectPath(workspace.slug, project.slug, "/dashboard")}

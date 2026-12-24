@@ -27,6 +27,43 @@ export function focusInside(root: HTMLElement): void {
   target.focus({ preventScroll: true });
 }
 
+function isHiddenOrInert(el: HTMLElement, root: HTMLElement): boolean {
+  for (let node: HTMLElement | null = el; node && node !== root; node = node.parentElement) {
+    if (node.hidden || node.hasAttribute("inert") || node.getAttribute("aria-hidden") === "true") {
+      return true;
+    }
+    const style = window.getComputedStyle(node);
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.visibility === "collapse"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isRestorableTarget(el: HTMLElement, root: HTMLElement): boolean {
+  if (!el.isConnected || !root.contains(el)) return false;
+  if (el.matches(':disabled, input[type="hidden"]')) return false;
+  if (isHiddenOrInert(el, root)) return false;
+  return true;
+}
+
+/**
+ * Moves focus back to the element that last held focus inside `root`, falling back to
+ * `focusInside(root)` when none was recorded or that element is gone, disabled, or hidden.
+ */
+export function restoreFocusInside(root: HTMLElement): void {
+  const saved = lastDialogFocus.get(root);
+  if (saved && isRestorableTarget(saved, root)) {
+    saved.focus({ preventScroll: true });
+    if (document.activeElement === saved) return;
+  }
+  focusInside(root);
+}
+
 /** The first of `items` (in document order) that comes after `from`. */
 function nextInDocument(items: HTMLElement[], from: Node): HTMLElement | undefined {
   return items.find((el) => from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -47,6 +84,8 @@ function previousInDocument(items: HTMLElement[], from: Node): HTMLElement | und
  * its own opener).
  */
 const focusOrigins = new WeakMap<Element, HTMLElement>();
+/** Last element that held focus inside each modal dialog, so companion panels can return to it. */
+const lastDialogFocus = new WeakMap<Element, HTMLElement>();
 let lastFocused: HTMLElement | null = null;
 let tracking = false;
 
@@ -59,8 +98,13 @@ function trackFocusOrigins() {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
       const dialog = target.closest('[aria-modal="true"]');
-      if (dialog && !focusOrigins.has(dialog) && lastFocused && !dialog.contains(lastFocused)) {
-        focusOrigins.set(dialog, lastFocused);
+      if (dialog) {
+        if (!focusOrigins.has(dialog) && lastFocused && !dialog.contains(lastFocused)) {
+          focusOrigins.set(dialog, lastFocused);
+        }
+        if (target !== dialog) {
+          lastDialogFocus.set(dialog, target);
+        }
       }
       lastFocused = target;
     },

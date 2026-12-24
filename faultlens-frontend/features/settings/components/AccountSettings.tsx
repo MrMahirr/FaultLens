@@ -56,13 +56,13 @@ export function AccountSettings() {
         };
 
   return (
-    <div className="stack gap-5">
+    <div className="@container stack gap-5">
       <header>
         <h2 className="h2">{t("title")}</h2>
         <p className="small t3 mt-1">{t("subtitle")}</p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-4 items-start">
         <motion.div {...cardMotion(0)} className="min-w-0">
           <AccountProfileCard
             profile={profile}

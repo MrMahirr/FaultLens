@@ -109,13 +109,13 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
   ];
 
   return (
-    <div className="stack gap-5 max-w-5xl">
+    <div className="@container stack gap-5 max-w-5xl">
       <Link href={projectPath("/logs/groups")} className="btn btn-ghost btn-sm w-fit -ml-2">
         <ArrowLeft size={14} aria-hidden="true" />
         {t("back")}
       </Link>
 
-      <header className="page-head flex-col sm:flex-row gap-3">
+      <header className="page-head flex-col items-start @xl:flex-row @xl:items-end gap-3">
         <div className="stack gap-2 min-w-0">
           <h1 className="h2 mono break-words">{group.firstMessage}</h1>
           <div className="row gap-2 flex-wrap">
@@ -152,7 +152,7 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
 
       <GroupAssignee group={group} />
 
-      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 m-0" aria-label={t("summary")}>
+      <dl className="grid grid-cols-2 @2xl:grid-cols-4 gap-3 m-0" aria-label={t("summary")}>
         {facts.map(([label, value]) => (
           <div key={label} className="card p-3">
             <dt className="eyebrow">{label}</dt>
@@ -161,7 +161,7 @@ export default function LogGroupPage({ params }: { params: Promise<{ id: string 
         ))}
       </dl>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-5 @min-[700px]:grid-cols-[minmax(0,1fr)_320px]">
         <section className="card overflow-hidden" aria-labelledby="group-recent">
           <div className="panel-h">
             <h2 id="group-recent" className="h3">

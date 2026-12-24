@@ -22,18 +22,18 @@ interface MemberRowProps {
   onAction: (action: MemberAction, member: WorkspaceMember) => void;
 }
 
-/** The grid of a row: stacked below `sm`, five columns from `sm` up (MembersTable shares it). */
+/** The grid of a row: stacked below `@xl`, five columns from `@xl` up (MembersTable shares it). */
 export const MEMBER_GRID =
   "grid items-center gap-x-3 gap-y-2 px-4 py-3 grid-cols-[minmax(0,1fr)_auto] " +
-  "sm:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_2.25rem]";
+  "@xl:grid-cols-[minmax(0,2.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_2.25rem]";
 
 function initials(name: string): string {
   return name.slice(0, 2).toUpperCase();
 }
 
-/** A label that only shows where the columns are gone (below `sm`), so a stacked cell is not anonymous. */
+/** A label that only shows where the columns are gone (below `@xl`), so a stacked cell is not anonymous. */
 function MobileLabel({ children }: { children: string }) {
-  return <span className="xs t3 sm:hidden mr-2">{children}</span>;
+  return <span className="xs t3 @xl:hidden mr-2">{children}</span>;
 }
 
 export function MemberRow({
@@ -75,7 +75,7 @@ export function MemberRow({
             {isSelf && <span className="ml-2 xs t3">{t("you")}</span>}
           </p>
           <p className="xs t3 truncate">{address}</p>
-          <p className="xs t4 truncate hidden md:block">
+          <p className="xs t4 truncate hidden @2xl:block">
             {t("joined", { date: dates.date(member.joinedAt) })}
           </p>
         </div>
@@ -83,7 +83,7 @@ export function MemberRow({
 
       <div
         role="cell"
-        className="max-sm:col-span-2 sm:col-start-2 sm:row-start-1 flex items-center"
+        className="@max-xl:col-span-2 @xl:col-start-2 @xl:row-start-1 flex items-center"
       >
         <MobileLabel>{t("columns.role")}</MobileLabel>
         <Badge mono variant={member.role === "OWNER" ? "accent" : "outline"}>
@@ -93,7 +93,7 @@ export function MemberRow({
 
       <div
         role="cell"
-        className="max-sm:col-span-2 sm:col-start-3 sm:row-start-1 flex items-center min-w-0"
+        className="@max-xl:col-span-2 @xl:col-start-3 @xl:row-start-1 flex items-center min-w-0"
       >
         <MobileLabel>{t("columns.access")}</MobileLabel>
         <span className="small t2 min-w-0 break-words">
@@ -107,7 +107,7 @@ export function MemberRow({
 
       <div
         role="cell"
-        className="max-sm:col-span-2 sm:col-start-4 sm:row-start-1 flex flex-wrap items-center gap-1.5"
+        className="@max-xl:col-span-2 @xl:col-start-4 @xl:row-start-1 flex flex-wrap items-center gap-1.5"
       >
         <MobileLabel>{t("columns.status")}</MobileLabel>
         {member.mustChangePassword ? (
@@ -122,7 +122,7 @@ export function MemberRow({
         {member.managed && <Badge variant="info">{t("managed")}</Badge>}
       </div>
 
-      <div role="cell" className="col-start-2 row-start-1 sm:col-start-5 flex justify-end">
+      <div role="cell" className="col-start-2 row-start-1 @xl:col-start-5 flex justify-end">
         <MemberRowMenu member={member} actions={actions} onAction={onAction} />
       </div>
     </div>

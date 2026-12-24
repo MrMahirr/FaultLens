@@ -51,7 +51,7 @@ export default function LogDetailPage({ params }: { params: Promise<{ id: string
   ];
 
   return (
-    <div className="stack gap-5 max-w-4xl">
+    <div className="@container stack gap-5 max-w-4xl">
       <Link href={projectPath("/logs")} className="btn btn-ghost btn-sm w-fit -ml-2">
         <ArrowLeft size={14} aria-hidden="true" />
         {t("back")}
@@ -74,7 +74,7 @@ export default function LogDetailPage({ params }: { params: Promise<{ id: string
         <p className="text-[15px] leading-relaxed break-words">{log.message}</p>
       </section>
 
-      <dl className="grid grid-cols-2 lg:grid-cols-5 gap-3 m-0">
+      <dl className="grid grid-cols-2 @2xl:grid-cols-5 gap-3 m-0">
         {facts.map(([label, value]) => (
           <div key={label} className="card p-3">
             <dt className="eyebrow">{label}</dt>

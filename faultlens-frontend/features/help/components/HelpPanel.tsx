@@ -15,7 +15,7 @@ import { Info, X } from "lucide-react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
 import { useCan, type Permission } from "@/features/auth/hooks/useCan";
 import { useOptionalProject } from "@/features/workspaces/providers/ProjectProvider";
-import { focusInside, useFocusTrap } from "@/shared/hooks/useFocusTrap";
+import { restoreFocusInside, useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
 import { registerCompanion } from "@/shared/lib/companion";
@@ -147,17 +147,19 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
     return registerCompanion(panelRef.current);
   }, [isDocked]);
 
-  // Declared after `useFocusTrap` so it runs last on unmount, keeping focus on the help trigger
-  // when safe or moving it into an open dialog rather than to the page behind it.
+  // Declared after `useFocusTrap` so it runs last on unmount, returning focus to the last focused
+  // element inside an open dialog or back to the help trigger when no dialog is open.
   useEffect(
     () => () => {
       if (!shouldRestoreOnUnmountRef.current) return;
-      const opener = openerRef.current;
       const topLayer = getTopLayerElement();
-      if (opener && document.contains(opener) && (!topLayer || topLayer.contains(opener))) {
+      if (topLayer && document.contains(topLayer)) {
+        restoreFocusInside(topLayer);
+        return;
+      }
+      const opener = openerRef.current;
+      if (opener && document.contains(opener)) {
         opener.focus({ preventScroll: true });
-      } else if (topLayer && document.contains(topLayer)) {
-        focusInside(topLayer);
       }
     },
     [],
@@ -172,14 +174,14 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
   }, [modal]);
 
   // When held non-modal under an open dialog below desktop width, move focus out of the
-  // now-covered panel into the topmost dialog.
+  // now-covered panel back into the topmost dialog.
   useEffect(() => {
     if (!isHeldUnderDialog) return;
     const root = panelRef.current;
     if (!root || !root.contains(document.activeElement)) return;
     const topLayer = getTopLayerElement();
     if (topLayer && document.contains(topLayer)) {
-      focusInside(topLayer);
+      restoreFocusInside(topLayer);
     }
   }, [isHeldUnderDialog]);
 
@@ -330,11 +332,11 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
                 {topicMeta.related.map((relatedId) => {
                   const relatedTitle = topicsMessages[relatedId]?.title ?? relatedId;
                   return (
-                    <li key={relatedId}>
+                    <li key={relatedId} className="max-w-full">
                       <button
                         type="button"
                         onClick={() => handleSelectRelated(relatedId)}
-                        className="btn btn-sm [@media(max-width:760px)]:min-h-[44px]"
+                        className="btn btn-sm h-auto min-h-[var(--h-sm)] max-w-full whitespace-normal py-1 text-left [@media(max-width:760px)]:min-h-[44px]"
                       >
                         {relatedTitle}
                       </button>

@@ -10,10 +10,10 @@ import type { WorkspaceProject } from "@/features/workspaces/types/workspace.typ
 import { ProjectAccessText } from "./ProjectAccessText";
 import type { Invitation, InvitationStatus } from "../types/member.types";
 
-/** Five columns' worth of room from `sm` up; stacked below it, like the members table. */
+/** Four columns from `@xl` (576 px) up; stacked below it, like the members table. */
 export const INVITATION_GRID =
   "grid items-center gap-x-3 gap-y-2 px-4 py-3 grid-cols-1 " +
-  "sm:grid-cols-[minmax(0,2.4fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_13rem]";
+  "@xl:grid-cols-[minmax(0,2.4fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_13rem]";
 
 const STATUS_VARIANT: Record<InvitationStatus, BadgeVariant> = {
   PENDING: "success",
@@ -94,7 +94,7 @@ export function InvitationRow({
         )}
       </div>
 
-      <div role="cell" className="row gap-1 sm:justify-end">
+      <div role="cell" className="row gap-1 @xl:justify-end">
         <Button
           variant={needsResend ? "secondary" : "ghost"}
           size="sm"
