@@ -58,8 +58,9 @@ services:
       - GOOGLE_CLIENT_ID=e2e-test-google-client-id
       - GOOGLE_CLIENT_SECRET=e2e-test-google-client-secret
       # Raise per-IP rate limits for localhost E2E runs and retries.
-      - AUTH_REGISTER_RATE_LIMIT_PER_IP=200
-      - AUTH_VERIFY_RATE_LIMIT_PER_IP=200
+      # A full help recording (pnpm help:record) registers one account per topic, language and theme.
+      - AUTH_REGISTER_RATE_LIMIT_PER_IP=2000
+      - AUTH_VERIFY_RATE_LIMIT_PER_IP=2000
       - AUTH_FORGOT_RATE_LIMIT_PER_IP=200
       - AUTH_RESET_RATE_LIMIT_PER_IP=200
       - AUTH_EMAIL_CONFIRM_RATE_LIMIT_PER_IP=200

@@ -4,12 +4,10 @@ import { answerChanged } from "../mocks";
 import { PUBLIC_API_ADDRESS, showPublicApiAddress } from "../publicAddress";
 import { recordHelp } from "../recorder";
 import { createDemoUser } from "./demo";
+import { SHOWN_API_KEY } from "./secrets";
 import { openSources, sourcesUi } from "./sources";
 
 const SOURCE_NAME: Record<Locale, string> = { tr: "Sipariş servisi", en: "Order service" };
-
-/** Stands in for the key on screen; the real one never leaves the test. */
-const SHOWN_KEY = "flk_example_key_not_a_real_one";
 
 let realKey = "";
 
@@ -23,7 +21,7 @@ recordHelp("source-http", {
     await mocks.on("POST", /\/api\/v1\/api-keys$/, (route) =>
       answerChanged<{ token: string }>(route, (created) => {
         realKey = created.token;
-        created.token = SHOWN_KEY;
+        created.token = SHOWN_API_KEY;
       }),
     );
   },
@@ -60,13 +58,13 @@ recordHelp("source-http", {
     await step("key", createKey);
     await createKey.click();
     const key = ui.dialog.locator('pre[aria-label="API key"]');
-    await expect(key).toHaveText(SHOWN_KEY);
+    await expect(key).toHaveText(SHOWN_API_KEY);
     await point(key);
     await pause(2_600);
 
     await step("send", curl);
     await expect(curl).toContainText(PUBLIC_API_ADDRESS);
-    await expect(curl).toContainText(SHOWN_KEY);
+    await expect(curl).toContainText(SHOWN_API_KEY);
     await expect(ui.dialog).not.toContainText(/localhost|127\.0\.0\.1/);
     // Do what the person would: send the record the example shows, with the real key.
     const shown = /-d '([\s\S]*)'/.exec(await curl.innerText());

@@ -7,14 +7,29 @@ const DEMO: Record<Locale, { workspace: string; project: string }> = {
   en: { workspace: "Demo Store", project: "Website" },
 };
 
+export interface DemoUserOptions {
+  /** Start of the username and of the address. */
+  prefix?: string;
+  accountType?: "PERSONAL" | "COMPANY";
+  /** Set where the address is visible on screen. */
+  emailDomain?: string;
+}
+
 /** A fresh account whose workspace and project names read well on screen in `locale`. */
-export async function createDemoUser(api: FaultLensApi, locale: Locale): Promise<ProvisionedUser> {
+export async function createDemoUser(
+  api: FaultLensApi,
+  locale: Locale,
+  { prefix = "demo", accountType, emailDomain }: DemoUserOptions = {},
+): Promise<ProvisionedUser> {
   const user = await api.registerAndVerifyUser({
-    prefix: "demo",
+    prefix,
+    accountType,
+    emailDomain,
     workspaceName: DEMO[locale].workspace,
     locale,
   });
   // The default project is named in Turkish for every language.
   const project = await api.renameProject(user.token, user.project.id, DEMO[locale].project);
-  return { ...user, project };
+  const projects = user.workspace.projects.map((p) => (p.id === project.id ? project : p));
+  return { ...user, project, workspace: { ...user.workspace, projects } };
 }

@@ -85,10 +85,12 @@ export class FaultLensApi {
     workspaceName?: string;
     password?: string;
     locale?: "en" | "tr";
+    /** For recordings, where the address is visible; defaults to the E2E domain. */
+    emailDomain?: string;
   }): Promise<ProvisionedUser> {
     const tag = uniqueTag(options.prefix);
     const username = tag;
-    const email = `${tag}@e2e.faultlens.test`;
+    const email = `${tag}@${options.emailDomain ?? "e2e.faultlens.test"}`;
     const password = options.password ?? "E2ePass!2026";
     const accountType = options.accountType ?? "PERSONAL";
     const workspaceName =
@@ -204,6 +206,33 @@ export class FaultLensApi {
     return expectOkJson<ApiProject>(res, "PATCH /projects/{id}");
   }
 
+  async createProject(token: string, workspaceId: number, name: string): Promise<ApiProject> {
+    const res = await this.request.post(`${this.apiUrl}/workspaces/${workspaceId}/projects`, {
+      headers: authHeaders(token),
+      data: { name },
+    });
+    return expectOkJson<ApiProject>(res, "POST /workspaces/{id}/projects");
+  }
+
+  async createDeployment(
+    token: string,
+    projectId: number,
+    input: { serviceName: string; version: string; deployedAt: Date; deployedBy: string },
+  ): Promise<{ id: number }> {
+    const res = await this.request.post(`${this.apiUrl}/deployments`, {
+      headers: authHeaders(token, projectId),
+      data: {
+        service_name: input.serviceName,
+        version: input.version,
+        environment: "PRODUCTION",
+        status: "SUCCESS",
+        deployed_at: input.deployedAt.toISOString(),
+        deployed_by: input.deployedBy,
+      },
+    });
+    return expectOkJson<{ id: number }>(res, "POST /deployments");
+  }
+
   async createHttpSource(
     token: string,
     projectId: number,
@@ -291,6 +320,19 @@ export class FaultLensApi {
         channels: ["IN_APP"],
         enabled: true,
       },
+    });
+    return expectOkJson<{ id: number; name: string }>(res, "POST /alarms/rules");
+  }
+
+  /** A NEW_GROUP or other rule with any of the fields the API takes. */
+  async createRule(
+    token: string,
+    projectId: number,
+    rule: { name: string; type: string; severity: string; channels: string[]; enabled: boolean },
+  ): Promise<{ id: number; name: string }> {
+    const res = await this.request.post(`${this.apiUrl}/alarms/rules`, {
+      headers: authHeaders(token, projectId),
+      data: rule,
     });
     return expectOkJson<{ id: number; name: string }>(res, "POST /alarms/rules");
   }

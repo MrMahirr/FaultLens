@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import type { ProvisionedUser } from "../../helpers/api";
 import { answerChanged, answerWith, type HelpMocks } from "../mocks";
 import type { Translator } from "../recorder";
+import { projectUrl } from "./shop";
 
 export function sourcesUi(page: Page, t: Translator) {
   const dialog = page.getByRole("dialog", { name: t("sources.wizard.title") });
@@ -23,7 +24,7 @@ export function sourcesUi(page: Page, t: Translator) {
 }
 
 export async function openSources(page: Page, user: ProvisionedUser, t: Translator): Promise<void> {
-  await page.goto(`/w/${user.workspace.slug}/p/${user.project.slug}/sources`);
+  await page.goto(projectUrl(user, "sources"));
   await expect(sourcesUi(page, t).add).toBeVisible();
 }
 
