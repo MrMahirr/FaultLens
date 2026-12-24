@@ -23,6 +23,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "cd .. && husky faultlens-frontend/.husky",
+    "brand:build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/brand/build.ts",
     "gen:api": "openapi-typescript ../contracts/openapi.json -o shared/api/schema.d.ts && prettier --write shared/api/schema.d.ts"
   },
   "dependencies": {
