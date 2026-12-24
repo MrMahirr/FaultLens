@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { MESSAGES } from "@/messages";
 import { API, ok, server } from "@/test/msw/server";
-import { renderWithQuery, signInAs } from "@/test/utils";
+import { renderInProject, renderWithQuery, signInAs } from "@/test/utils";
 import AlarmsPage from "./page";
 
 const originalMatchMedia = window.matchMedia;
@@ -34,6 +34,7 @@ describe("AlarmsPage", () => {
 
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
+    sessionStorage.clear();
     useAuthStore.setState({ token: null, user: null });
   });
 
@@ -64,14 +65,14 @@ describe("AlarmsPage", () => {
   it("shows the help button to a viewer without edit rights on both tabs", async () => {
     signInAs("VIEWER");
     const user = userEvent.setup();
-    renderWithQuery(<AlarmsPage />);
+    renderInProject(<AlarmsPage />, "VIEWER");
 
+    const triageTopic = MESSAGES.tr.help.topics["alarm-triage"];
+    const helpButton = await screen.findByRole("button", { name: `Yardım: ${triageTopic.title}` });
     expect(
       screen.queryByRole("button", { name: MESSAGES.tr.alarms.newRule }),
     ).not.toBeInTheDocument();
 
-    const triageTopic = MESSAGES.tr.help.topics["alarm-triage"];
-    const helpButton = screen.getByRole("button", { name: `Yardım: ${triageTopic.title}` });
     await user.click(helpButton);
 
     const dialog = screen.getByRole("dialog", { name: triageTopic.title });

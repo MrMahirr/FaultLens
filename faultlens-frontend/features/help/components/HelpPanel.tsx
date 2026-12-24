@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { Info, X } from "lucide-react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
 import { useCan, type Permission } from "@/features/auth/hooks/useCan";
+import { useOptionalProject } from "@/features/workspaces/providers/ProjectProvider";
 import { useFocusTrap } from "@/shared/hooks/useFocusTrap";
 import { useIsClient } from "@/shared/hooks/useIsClient";
 import { useMotionAllowed } from "@/shared/hooks/useMotionAllowed";
@@ -36,9 +37,10 @@ export interface HelpPanelProps {
 }
 
 function RoleNotice({ requires }: { requires: Permission }) {
+  const inProject = useOptionalProject() !== null;
   const allowed = useCan(requires);
   const t = useTranslations("help.ui.roleNotice");
-  if (allowed) return null;
+  if (!inProject || allowed) return null;
 
   return (
     <div className="banner c-info" role="note">
@@ -152,11 +154,14 @@ function HelpPanelPortal({ topic, onClose, modal: requestedModal }: HelpPanelPro
     };
   }, [modal, onClose, isTop]);
 
-  useEffect(() => {
-    if (navigationCount === 0) return;
+  useLayoutEffect(() => {
     if (panelRef.current) {
       panelRef.current.scrollTop = 0;
     }
+  }, [currentTopic]);
+
+  useEffect(() => {
+    if (navigationCount === 0) return;
     titleRef.current?.focus({ preventScroll: true });
   }, [navigationCount]);
 

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { MESSAGES } from "@/messages";
 import { API, ok, server } from "@/test/msw/server";
-import { renderWithQuery, signInAs } from "@/test/utils";
+import { renderInProject, signInAs } from "@/test/utils";
 import LogGroupPage from "./page";
 
 vi.mock("next/navigation", () => ({
@@ -73,6 +73,7 @@ describe("LogGroupPage timeline", () => {
 
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
+    sessionStorage.clear();
     useAuthStore.setState({ token: null, user: null });
   });
 
@@ -90,10 +91,11 @@ describe("LogGroupPage timeline", () => {
     // A promise React's `use()` can read synchronously (it honours a pre-set fulfilled status).
     const value = { id: "7" };
     const params = Object.assign(Promise.resolve(value), { status: "fulfilled", value });
-    renderWithQuery(
+    renderInProject(
       <Suspense fallback={null}>
         <LogGroupPage params={params} />
       </Suspense>,
+      "VIEWER",
     );
 
     const first = (await screen.findByText("bora")).closest("li") as HTMLElement;
@@ -110,10 +112,11 @@ describe("LogGroupPage timeline", () => {
     const user = userEvent.setup();
     const value = { id: "7" };
     const params = Object.assign(Promise.resolve(value), { status: "fulfilled", value });
-    renderWithQuery(
+    renderInProject(
       <Suspense fallback={null}>
         <LogGroupPage params={params} />
       </Suspense>,
+      "VIEWER",
     );
 
     const heading = await screen.findByRole("heading", { level: 1, name: group.first_message });

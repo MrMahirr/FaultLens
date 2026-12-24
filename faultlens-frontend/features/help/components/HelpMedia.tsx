@@ -1,6 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type RefObject, type SyntheticEvent } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+  type SyntheticEvent,
+} from "react";
 import { VideoOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/shared/lib/utils";
@@ -42,6 +49,7 @@ export function HelpMedia({
   onError,
 }: HelpMediaProps) {
   const t = useTranslations("help.ui");
+  const openImageId = useId();
   const [hasPlayed, setHasPlayed] = useState(false);
   const noticeRef = useRef<HTMLDivElement>(null);
   const refocusRef = useRef(false);
@@ -89,25 +97,31 @@ export function HelpMedia({
         )}
       </div>
       {!failed && entry.kind === "image" && (
-        <a
-          href={entry.src}
-          target="_blank"
-          rel="noopener"
-          aria-label={t("openImage")}
-          className="block overflow-hidden rounded-[var(--r-md)] border border-border-strong bg-bg-secondary"
-          style={{ aspectRatio }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- sized local webp */}
-          <img
-            src={entry.src}
-            width={entry.width}
-            height={entry.height}
-            alt={alt}
+        <>
+          <a
+            href={entry.src}
+            target="_blank"
+            rel="noopener"
+            aria-describedby={openImageId}
+            className="block overflow-hidden rounded-[var(--r-md)] border border-border-strong bg-bg-secondary"
             style={{ aspectRatio }}
-            className="block h-full w-full object-contain"
-            onError={handleImageError}
-          />
-        </a>
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- sized local webp */}
+            <img
+              src={entry.src}
+              width={entry.width}
+              height={entry.height}
+              alt={alt}
+              style={{ aspectRatio }}
+              className="block h-full w-full object-contain"
+              onError={handleImageError}
+            />
+          </a>
+          {/* Keeps alt as the link's accessible name while describing the full-size action. */}
+          <span id={openImageId} className="sr-only" aria-hidden="true">
+            {t("openImage")}
+          </span>
+        </>
       )}
       {!failed && entry.kind === "video" && (
         <div

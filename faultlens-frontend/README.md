@@ -597,7 +597,7 @@ Gereksinimler: ayakta duran izole `faultlens-e2e` yığını, Playwright Chromiu
    pnpm help:check <konu>
    ```
 
-2. Gerekirse `e2e/help/scenarios/` altındaki senaryoyu güncelleyin, ardından **yalnızca değişen konuyu** kaydedin (tek tema veya tek dil denemesi için `--theme` ve `--locale` verilebilir):
+2. Gerekirse `e2e/help/scenarios/` altındaki senaryoyu güncelleyin. `pnpm help:build` `e2e/help/.out/` klasöründeki **tüm** ham kayıtları kodlar; eski kayıtların güncel medyaların üzerine yazılmaması için başlamadan önce `e2e/help/.out/` klasörünü boşaltın, ardından **yalnızca değişen konuyu** kaydedin (tek tema veya tek dil denemesi için `--theme` ve `--locale` verilebilir):
 
    ```bash
    pnpm help:record <konu>
@@ -625,7 +625,7 @@ Gereksinimler: ayakta duran izole `faultlens-e2e` yığını, Playwright Chromiu
 2. **İki dilde metinleri yazın:** `messages/tr/help.json` ve `messages/en/help.json` dosyalarına aynı konu/adım/sorun anahtarlarını ekleyin (özet en fazla 140 karakter, ICU `{}` yer tutucusu olmadan, dosya başına en fazla **64 KB**).
 3. **Tetikleyiciyi bağlayın:** İlgili sayfa başlığına (`PageHeader`), pencereye (`Modal`) veya karta `<HelpButton topic="<konu>" />` ekleyin.
 4. **Kayıt senaryosunu yazın:** `e2e/help/scenarios/` altında [`e2e/help/recorder.ts`](./e2e/help/recorder.ts) içindeki `recordHelp` (video) veya `captureHelp` (işaretli görsel) ile `<konu>.record.ts` dosyasını oluşturun.
-5. **Doğrulayın ve yalnızca yeni konuyu kaydedin:** İzole `faultlens-e2e` yığınına karşı `pnpm help:check <konu>`, ardından `pnpm help:record <konu>` ve `pnpm help:build` çalıştırın; son olarak `pnpm test && pnpm typecheck && pnpm lint && pnpm format:check` ile tüm kontrolleri geçin.
+5. **Doğrulayın ve yalnızca yeni konuyu kaydedin:** Eski ham kayıtları yeniden kodlamamak için `e2e/help/.out/` klasörünü boşaltın; izole `faultlens-e2e` yığınına karşı `pnpm help:check <konu>`, ardından `pnpm help:record <konu>` ve `pnpm help:build` çalıştırın; son olarak `pnpm test && pnpm typecheck && pnpm lint && pnpm format:check` ile tüm kontrolleri geçin.
 
 ## Yeni Özellik Ekleme Rehberi
 

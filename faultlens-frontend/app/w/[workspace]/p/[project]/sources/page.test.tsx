@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { MESSAGES } from "@/messages";
 import { API, ok, server } from "@/test/msw/server";
-import { renderWithQuery, signInAs } from "@/test/utils";
+import { renderInProject, signInAs } from "@/test/utils";
 import SourcesPage from "./page";
 
 vi.mock("next/navigation", () => ({
@@ -30,13 +30,14 @@ describe("SourcesPage", () => {
 
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
+    sessionStorage.clear();
     useAuthStore.setState({ token: null, user: null });
   });
 
   it("shows the source-choose help button even to a viewer without edit rights", async () => {
     signInAs("VIEWER");
     const user = userEvent.setup();
-    renderWithQuery(<SourcesPage />);
+    renderInProject(<SourcesPage />, "VIEWER");
 
     expect(await screen.findByText(MESSAGES.tr.sources.emptyTitle)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: MESSAGES.tr.sources.add })).not.toBeInTheDocument();

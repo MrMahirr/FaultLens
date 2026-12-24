@@ -12,7 +12,7 @@ import { DEFAULT_THEME, type ThemeId } from "@/shared/lib/theme";
 import { useUIStore } from "@/shared/store/ui.store";
 import { API, ok, server } from "@/test/msw/server";
 import { act, fireEvent, render, screen, waitFor, within } from "@/test/rtl";
-import { renderWithQuery, signInAs } from "@/test/utils";
+import { renderInProject, renderWithQuery, signInAs } from "@/test/utils";
 import { HELP_TOPICS } from "../lib/topics";
 import type {
   HelpMediaEntry,
@@ -100,6 +100,7 @@ describe("HelpPanel", () => {
     window.matchMedia = originalMatchMedia;
     document.body.style.overflow = "";
     delete document.documentElement.dataset.motion;
+    sessionStorage.clear();
     useAuthStore.setState({ token: null, user: null });
   });
 
@@ -289,25 +290,76 @@ describe("HelpPanel", () => {
     expect(helpButton).toHaveFocus();
   });
 
-  it("shows the role notice for VIEWER on alarm-rule and hides it for EDITOR", () => {
+  it("shows the role notice only for a project VIEWER", async () => {
+    // Outside a project (e.g. account/workspace screens), no role notice is shown even for VIEWER.
     signInAs("VIEWER");
-    const { unmount } = render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
-
-    expect(screen.getByRole("note")).toHaveTextContent(MESSAGES.tr.help.ui.roleNotice.edit);
-    unmount();
-
-    // Topics without `requires` do not render a role notice even for VIEWER.
-    topicRegistry["alarm-rule"] = { ...ORIGINAL_ALARM_RULE, requires: undefined };
-    const { unmount: unmountUnrestricted } = render(
+    const { unmount: unmountOutside } = render(
       <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />,
     );
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    unmountOutside();
+
+    // Inside a project where the member is VIEWER, the role notice is shown.
+    const { unmount: unmountViewer } = renderInProject(
+      <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />,
+      "VIEWER",
+    );
+    await screen.findByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(screen.getByRole("note")).toHaveTextContent(MESSAGES.tr.help.ui.roleNotice.edit);
+    unmountViewer();
+
+    // Topics without `requires` do not render a role notice even for a project VIEWER.
+    topicRegistry["alarm-rule"] = { ...ORIGINAL_ALARM_RULE, requires: undefined };
+    const { unmount: unmountUnrestricted } = renderInProject(
+      <HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />,
+      "VIEWER",
+    );
+    await screen.findByRole("dialog", { name: ALARM_RULE_TEXT.title });
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
     unmountUnrestricted();
 
+    // Inside a project where the member is EDITOR, no notice is shown (even with a VIEWER token).
     topicRegistry["alarm-rule"] = ORIGINAL_ALARM_RULE;
-    signInAs("EDITOR");
-    render(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />);
+    renderInProject(<HelpPanel topic="alarm-rule" onClose={() => {}} modal={false} />, "EDITOR");
+    await screen.findByRole("dialog", { name: ALARM_RULE_TEXT.title });
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("scrolls to top on topic prop change without moving focus", () => {
+    const onClose = vi.fn();
+    const triageTitle = MESSAGES.tr.help.topics["alarm-triage"].title;
+    const { rerender } = render(
+      <div>
+        <button type="button">Sekme</button>
+        <HelpPanel topic="alarm-triage" onClose={onClose} modal={false} />
+      </div>,
+    );
+
+    const tabButton = screen.getByRole("button", { name: "Sekme" });
+    tabButton.focus();
+    const dialog = screen.getByRole("dialog", { name: triageTitle });
+    dialog.scrollTop = 240;
+
+    // Re-rendering the same topic preserves the current scroll position.
+    rerender(
+      <div>
+        <button type="button">Sekme</button>
+        <HelpPanel topic="alarm-triage" onClose={onClose} modal={false} />
+      </div>,
+    );
+    expect(dialog.scrollTop).toBe(240);
+    expect(tabButton).toHaveFocus();
+
+    // Changing the topic prop resets scroll to the top without stealing focus.
+    rerender(
+      <div>
+        <button type="button">Sekme</button>
+        <HelpPanel topic="alarm-rule" onClose={onClose} modal={false} />
+      </div>,
+    );
+    expect(screen.getByRole("dialog", { name: ALARM_RULE_TEXT.title })).toBe(dialog);
+    expect(dialog.scrollTop).toBe(0);
+    expect(tabButton).toHaveFocus();
   });
 
   it("omits empty related section and navigates related topics in place", async () => {

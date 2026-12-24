@@ -324,7 +324,7 @@
         "problems": {
           "all-empty": {
             "question": "Everything is empty or shows zero",
-            "answer": "With no source yet, add one with “Add source” in “Source health” (you need to be “Editor” or “Admin”). If you have one, check on “Sources” that it shows “Connected”. The error figure and “Severity breakdown” count only the last hour; for older entries, open “Logs” and pick a longer period in the list showing “Last 24 hours”."
+            "answer": "With no source yet, use “Add source” in “Source health” (“Editor” or “Admin”). If you have one, check on “Sources” that it shows “Connected”; an “HTTP / OTLP” source shows “Connected” even before logs arrive, so check its last log time (— means your app is not sending logs). The error count and “Severity breakdown” cover only the last hour; for older entries, pick a longer period than “Last 24 hours” on “Logs”."
           }
         }
       },

@@ -1,8 +1,12 @@
 import { QueryClient, QueryClientProvider, type QueryKey } from "@tanstack/react-query";
+import { http, HttpResponse } from "msw";
 import { render, waitFor } from "@/test/rtl";
 import type { ReactElement, ReactNode } from "react";
 import { expect } from "vitest";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { ProjectProvider } from "@/features/workspaces/providers/ProjectProvider";
+import type { ProjectRole } from "@/features/workspaces/types/workspace.types";
+import { API, ok, server } from "@/test/msw/server";
 
 /** Fresh client per test: no retries (failures surface at once), no cache sharing. */
 export function createTestQueryClient() {
@@ -19,6 +23,41 @@ export function queryWrapper(client = createTestQueryClient()) {
 
 export function renderWithQuery(ui: ReactElement, client = createTestQueryClient()) {
   return { client, ...render(ui, { wrapper: queryWrapper(client) }) };
+}
+
+/**
+ * Renders inside a real `ProjectProvider` (`acme/api`) backed by an MSW `/workspaces` response
+ * giving the caller `role` in that project.
+ */
+export function renderInProject(
+  ui: ReactElement,
+  role: ProjectRole = "VIEWER",
+  client = createTestQueryClient(),
+) {
+  server.use(
+    http.get(`${API}/workspaces`, () =>
+      HttpResponse.json(
+        ok([
+          {
+            id: 10,
+            slug: "acme",
+            name: "Acme",
+            type: "COMPANY",
+            role: "MEMBER",
+            managed: false,
+            allow_host_sources: true,
+            projects: [{ id: 101, slug: "api", name: "API", role }],
+          },
+        ]),
+      ),
+    ),
+  );
+  return renderWithQuery(
+    <ProjectProvider workspaceSlug="acme" projectSlug="api">
+      {ui}
+    </ProjectProvider>,
+    client,
+  );
 }
 
 /** Unsigned JWT carrying the given role claim (the frontend never verifies signatures). */

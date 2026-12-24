@@ -324,7 +324,7 @@
         "problems": {
           "all-empty": {
             "question": "Her yer boş veya sıfır görünüyor",
-            "answer": "Kaynağınız yoksa “Kaynak sağlığı” panelindeki “Kaynak ekle” düğmesiyle ekleyin (“Editör” veya “Yönetici” yetkisi gerekir). Kaynağınız varsa “Kaynaklar” sayfasında “Bağlı” göründüğünü kontrol edin. Hata sayısı ve “Seviye dağılımı” yalnızca son 1 saati sayar; eski kayıtlar için “Loglar” sayfasında “Son 24 saat” yazan listeden daha uzun bir süre seçin."
+            "answer": "Kaynağınız yoksa “Kaynak sağlığı” panelindeki “Kaynak ekle” ile ekleyin (“Editör” veya “Yönetici” gerekir). Varsa “Kaynaklar” sayfasında “Bağlı” göründüğünü kontrol edin; “HTTP / OTLP” kaynağı hiç log gelmeden de “Bağlı” görünür, son log zamanına bakın (— ise uygulama log göndermiyordur). Hata sayısı ve “Seviye dağılımı” yalnızca son 1 saati sayar; eski kayıtlar için “Loglar” sayfasında “Son 24 saat” aralığını uzatın."
           }
         }
       },

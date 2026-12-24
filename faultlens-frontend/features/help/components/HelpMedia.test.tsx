@@ -6,6 +6,7 @@ import type { HelpMediaEntry } from "../types/help.types";
 import { HelpMedia, type HelpMediaProps } from "./HelpMedia";
 
 const ALARM_RULE_TEXT = MESSAGES.tr.help.topics["alarm-rule"];
+const ALARM_RULE_ALT = `${ALARM_RULE_TEXT.title} — ${ALARM_RULE_TEXT.summary}`;
 const VIDEO_FAILED = MESSAGES.tr.help.ui.videoFailed;
 const OPEN_IMAGE = MESSAGES.tr.help.ui.openImage;
 
@@ -61,7 +62,7 @@ describe("HelpMedia", () => {
     expect(screen.getByText("0:38")).toBeInTheDocument();
   });
 
-  it("wraps an image in a full-size link with alt from title and summary", () => {
+  it("wraps an image in a full-size link with alt as name and openImage as description", () => {
     render(
       <HelpMedia
         entry={IMAGE_ENTRY}
@@ -70,15 +71,14 @@ describe("HelpMedia", () => {
       />,
     );
 
-    const link = screen.getByRole("link", { name: OPEN_IMAGE });
+    const link = screen.getByRole("link", { name: ALARM_RULE_ALT });
+    expect(link).toHaveAccessibleDescription(OPEN_IMAGE);
     expect(link).toHaveAttribute("href", IMAGE_ENTRY.src);
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener");
     expect(link.className).not.toContain("outline-none");
 
-    const img = screen.getByRole("img", {
-      name: `${ALARM_RULE_TEXT.title} — ${ALARM_RULE_TEXT.summary}`,
-    });
+    const img = screen.getByRole("img", { name: ALARM_RULE_ALT });
     expect(link).toContainElement(img);
     expect(img).toHaveAttribute("src", IMAGE_ENTRY.src);
     expect(img).toHaveAttribute("width", "960");
@@ -115,13 +115,15 @@ describe("HelpMedia", () => {
     expect(screen.getByRole("status")).toHaveTextContent(VIDEO_FAILED);
 
     rerender(media({ entry: IMAGE_ENTRY, onError, failed: false }));
-    expect(screen.getByRole("link", { name: OPEN_IMAGE })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: ALARM_RULE_ALT })).toHaveAccessibleDescription(
+      OPEN_IMAGE,
+    );
     expect(screen.queryByText(VIDEO_FAILED)).not.toBeInTheDocument();
   });
 
   it("moves focus to the notice when the focused image link fails", () => {
     render(<FailingMedia entry={IMAGE_ENTRY} />);
-    const link = screen.getByRole("link", { name: OPEN_IMAGE });
+    const link = screen.getByRole("link", { name: ALARM_RULE_ALT });
     link.focus();
     expect(link).toHaveFocus();
 
