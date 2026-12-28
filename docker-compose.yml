@@ -64,7 +64,7 @@ services:
       start_period: 15s
 
   kafka-ui:
-    image: kafbat/kafka-ui:v1.5.0
+    image: kafbat/kafka-ui:v1.5.1
     depends_on:
       kafka:
         condition: service_healthy
